@@ -114,7 +114,7 @@ export interface Key {
   membersJoined?: KeysMembersJoined;
   /** The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role. */
   membersChanged?: KeysMembersJoined;
-  /** What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list. */
+  /** What it, or a key made with it, made, last set or changed through the API that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. Commands run, files written and terminals opened inside a machine are not in it. */
   stillStanding?: KeysStillStanding;
   /** The GitHub Actions jobs that may assume it: such a key has no secret. */
   github?: KeyGitHubTrust;

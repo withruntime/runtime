@@ -4,9 +4,9 @@
 import type { RequestOptions, ClientOptions } from "./runtime.js";
 import { EventStream, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunRequest } from "./sandboxes.js";
+import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
@@ -88,17 +88,17 @@ export class PostgresMachine extends Machine {
   }
 
   /** Makes one and returns it, as `new Runtime().postgres.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<PostgresMachine> {
+  static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<PostgresMachine> {
     return new Postgres(new Transport(options)).create(input, options);
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().postgres.run()` does, with a client of its own. */
-  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+  static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Postgres(new Transport(options)).run(input, options);
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().postgres.runStream()` does, with a client of its own. */
-  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+  static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Postgres(new Transport(options)).runStream(input, options);
   }
 
@@ -113,6 +113,13 @@ export class PostgresMachine extends Machine {
   }
 }
 
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface PostgresMachine {
+  tables(...args: any[]): Promise<any>;
+  listTables(...args: any[]): Promise<any>;
+  getTables(...args: any[]): Promise<any>;
+}
+
 /** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class Postgres extends Machines {
   constructor(transport: Transport) {
@@ -120,10 +127,10 @@ export class Postgres extends Machines {
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
-  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<PostgresMachine[]>;
+  create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<PostgresMachine[]>;
   /** Creates a Postgres database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  create(input?: SandboxCreate, options?: RequestOptions): Promise<PostgresMachine>;
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+  create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<PostgresMachine>;
+  async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/postgres`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new PostgresMachine(this, it));
   }
 

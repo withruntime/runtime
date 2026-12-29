@@ -96,7 +96,7 @@ type WebServiceWriteQuery struct {
 	Path string
 	// Mode Its mode, in octal (`644`).
 	Mode *string
-	// Offset Write the bytes into the file in place from this byte, keeping the bytes before and after them (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts of one file may be written so at once and in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
+	// Offset Write the bytes into the file in place from this byte, the rest kept (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts may be written at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
 	Offset *int64
 	// Sha256 The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset.
 	Sha256 *string
@@ -525,7 +525,7 @@ func (c *WebServices) DownloadFolder(ctx context.Context, id string, q WebServic
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (c *WebServices) UploadFolder(ctx context.Context, id string, data []byte, q WebServiceUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/web-services/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -651,7 +651,7 @@ func (c *WebServices) Restore(ctx context.Context, id string, in RestoreRequest,
 	return out, nil
 }
 
-// Snapshot Keeps a web service's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a web service's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *WebServices) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/web-services/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -819,7 +819,7 @@ func (g *WebServiceFiles) DownloadFolder(ctx context.Context, path string, q *We
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (g *WebServiceFiles) UploadFolder(ctx context.Context, path string, data []byte, q *WebServiceUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb WebServiceUploadFolderQuery
 	if q != nil {
@@ -1076,7 +1076,7 @@ func (s *WebService) Restore(ctx context.Context, at string, in *RestoreRequest,
 	return nil
 }
 
-// Snapshot Keeps a web service's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a web service's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (s *WebService) Snapshot(ctx context.Context, in *SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	var b SnapshotRequest
 	if in != nil {

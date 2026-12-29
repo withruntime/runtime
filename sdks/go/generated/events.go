@@ -40,8 +40,10 @@ type EventListQuery struct {
 	Limit *int64
 	// Type Only events of this type (`sandbox.created`).
 	Type *string
-	// ResourceID Only the events of this resource, by its ID.
+	// ResourceID Only the events of this resource, by its ID, or a machine's name.
 	ResourceID *string
+	// Order `newest` first, or `oldest` first. Default: "newest".
+	Order *string
 }
 
 func (q EventListQuery) values() url.Values {
@@ -58,6 +60,9 @@ func (q EventListQuery) values() url.Values {
 	if q.ResourceID != nil {
 		v.Set("resourceId", *q.ResourceID)
 	}
+	if q.Order != nil {
+		v.Set("order", *q.Order)
+	}
 	return v
 }
 
@@ -66,7 +71,7 @@ type Events struct {
 	t *Transport
 }
 
-// List Lists the organization's lifecycle events of the last 14 days, newest first, paginated: each one a webhook is sent, with the same `id` and `type`.
+// List Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`.
 func (c *Events) List(ctx context.Context, q EventListQuery, opts *RequestOptions) (*Page[Event], error) {
 	out := new(Page[Event])
 	if err := c.t.Do(ctx, "GET", "/v2/events", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

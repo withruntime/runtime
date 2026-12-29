@@ -12,6 +12,20 @@ import (
 	"strconv"
 )
 
+// MachineSecret A secret one machine may get.
+type MachineSecret struct {
+	// Name Its name, the variable your code reads.
+	Name string `json:"name"`
+	// Value Its value, for this one alone. Left out: a stored secret, or one it has.
+	Value *string `json:"value,omitzero"`
+	// Hosts The only hosts it goes to, over HTTPS. Left out: its vendor's API, for a name such as `OPENAI_API_KEY`.
+	Hosts []string `json:"hosts,omitzero"`
+	// Header The header it is set in, if not where your code puts it.
+	Header *string `json:"header,omitzero"`
+	// Format That header's value, `{value}` in it.
+	Format *string `json:"format,omitzero"`
+}
+
 // MachineStart A command it starts at every fresh boot.
 type MachineStart struct {
 	// Cmd The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell.
@@ -20,7 +34,7 @@ type MachineStart struct {
 	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitzero"`
-	// User Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
+	// User Who it runs as: `root` when omitted, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
 	User *string `json:"user,omitzero"`
 	// ReadyPort A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535.
 	ReadyPort *int64 `json:"readyPort,omitzero"`
@@ -34,7 +48,7 @@ type MachineStart struct {
 type Door struct {
 	// Port The port in it. At least 1. At most 65535.
 	Port int64 `json:"port"`
-	// Protocol What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni` and the host of its `address`); `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, over HTTPS, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch`, `clickhouse` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door is at its `address`, on its engine's port (5432, 6379, 9092, 27017, 9200, 8443), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
+	// Protocol What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni` and the host of its `address`); `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw` with its own certificate. `mysql`, `ssh` and `raw` have a port of their own; each other is at its `address`, on its engine's port (5432, 6379, 9092, 27017, 9200, 8443).
 	Protocol *string `json:"protocol,omitzero"`
 	// Name A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
 	Name *string `json:"name,omitzero"`
@@ -150,7 +164,7 @@ type Packages struct {
 type SandboxSettings struct {
 	// Vcpu Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
 	Vcpu *int64 `json:"vcpu,omitzero"`
-	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
 	MemoryGb *float64 `json:"memoryGB,omitzero"`
 	// DiskGb Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
 	DiskGb *float64 `json:"diskGB,omitzero"`
@@ -158,15 +172,15 @@ type SandboxSettings struct {
 	Cpu *string `json:"cpu,omitzero"`
 	// Image The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
 	Image *string `json:"image,omitzero"`
-	// Secrets The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
+	// Secrets The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. Each here is a text: its name, `name=value`, or all of it as JSON.
 	Secrets []string `json:"secrets,omitzero"`
 	// Start The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
 	Start *MachineStart `json:"start,omitzero"`
-	// User Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+	// User Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
 	User *string `json:"user,omitzero"`
 	// Doors Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
 	Doors []Door `json:"doors,omitzero"`
-	// Schedule When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
+	// Schedule When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end; it is left as it is. Runs never overlap, and times missed make one run: the first of them, as soon as one can start; the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
 	Schedule *Schedule `json:"schedule,omitzero"`
 	// Copies How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
 	Copies *int64 `json:"copies,omitzero"`
@@ -177,15 +191,15 @@ type SandboxSettings struct {
 // SandboxCreate What to create.
 type SandboxCreate struct {
 	SandboxSettings
-	// Networks The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
+	// Networks The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (a sandbox, a CI runner, a build, a browser and a desktop join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
 	Networks []string `json:"networks,omitzero"`
 	// Volumes Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitzero"`
 	// Run A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again.
 	Run *SandboxRun `json:"run,omitzero"`
-	// Port The port it serves, on a product whose answer has a `url`: that opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535.
+	// Port The port it serves, on a product whose answer has a `url`. That opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535.
 	Port *int64 `json:"port,omitzero"`
-	// Public Whether anyone who has its `url` opens it, with no token, from its first moment: an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
+	// Public Whether anyone who has its `url` opens it, with no token, from its first moment. For an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
 	Public *bool `json:"public,omitzero"`
 	// Name Its name, unique in its project.
 	Name *string `json:"name,omitzero"`
@@ -199,7 +213,7 @@ type SandboxCreate struct {
 	MaxCost *string `json:"maxCost,omitzero"`
 	// IdlePauseSeconds Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
 	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
-	// From What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+	// From What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
 	From *string `json:"from,omitzero"`
 	// PullSecret The secret holding a private `image`'s registry login, as an images create takes it.
 	PullSecret *string `json:"pullSecret,omitzero"`
@@ -209,13 +223,15 @@ type SandboxCreate struct {
 	Network *NetworkRules `json:"network,omitzero"`
 	// Env Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not.
 	Env map[string]string `json:"env,omitzero"`
-	// AutoWake Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
+	// AutoWake Whether a call that reaches it paused resumes it. A preview's visitor's too; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
 	AutoWake *bool `json:"autoWake,omitzero"`
-	// DeleteAfterSeconds Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+	// DeleteAfterSeconds Seconds until Runtime deletes it. Final at once, and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
+	// DeletePausedAfterSeconds Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: a paused one is kept until deleted. At least 0. At most 315360000.
+	DeletePausedAfterSeconds *int64 `json:"deletePausedAfterSeconds,omitzero"`
 	// TimeoutSeconds Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. What ends it for good is `deleteAfterSeconds`. At least 0. At most 86400.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
-	// Files Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+	// Files Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. The program of an app, a worker or a function starts again, once, on them, before its first call. Binary files and big trees go by write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitzero"`
 	// Git A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`.
 	Git *GitClone `json:"git,omitzero"`
@@ -267,6 +283,8 @@ type SandboxInfo struct {
 	SandboxSettings
 	// ID Its ID.
 	ID string `json:"id"`
+	// Secrets The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits.
+	Secrets []string `json:"secrets,omitzero"`
 	// Schedule When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
 	Schedule *Schedule `json:"schedule,omitzero"`
 	// Run The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
@@ -289,7 +307,7 @@ type SandboxInfo struct {
 	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
 	// RestoreHistoryDays Days of its disk's history kept off-site; 0 none. Default: 0.
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitzero"`
-	// RestoredTo The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
+	// RestoredTo The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored.
 	RestoredTo *string `json:"restoredTo,omitzero"`
 	// MaxCost The most it may cost in all, in US dollars; none when it has no such cap.
 	MaxCost *string `json:"maxCost,omitzero"`
@@ -319,12 +337,14 @@ type SandboxInfo struct {
 	Password *string `json:"password,omitzero"`
 	// ConnectionString Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
 	ConnectionString *string `json:"connectionString,omitzero"`
-	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create.
+	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A public one's (`public`) is its plain address, for anyone until it is made private. Another port is shared with previews.create.
 	Url *string `json:"url,omitzero"`
 	// CdpUrl A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
 	CdpUrl *string `json:"cdpUrl,omitzero"`
-	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
+	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted.
 	DeleteAt *string `json:"deleteAt,omitzero"`
+	// DeletePausedAfterSeconds Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted.
+	DeletePausedAfterSeconds *int64 `json:"deletePausedAfterSeconds,omitzero"`
 	// TimeoutSeconds Seconds it runs before it pauses, from each wake; none on one with no time limit.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 	// PausesAt When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit.
@@ -363,7 +383,7 @@ type ExecRequest struct {
 	//
 	// Deprecated: true is refused: Exec answers once it ends: for its output as it comes, use ExecStream.
 	Stream *bool `json:"stream,omitzero"`
-	// Wait Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true.
+	// Wait Wait for it to end and return it with its output. False returns it at once, running: then processOutput, writeProcess and signalProcess. Default: true.
 	Wait *bool `json:"wait,omitzero"`
 	// StdinOpen Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end.
 	StdinOpen *bool `json:"stdinOpen,omitzero"`
@@ -371,7 +391,7 @@ type ExecRequest struct {
 	OutputEncoding *string `json:"outputEncoding,omitzero"`
 	// Pty Run it on a terminal of this size; not with a wait for its end.
 	Pty *Terminal `json:"pty,omitzero"`
-	// User Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
+	// User Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
 	User *string `json:"user,omitzero"`
 }
 
@@ -415,32 +435,42 @@ type RunScreenshot struct {
 
 // Action One step: the mouse, typed text, a key chord, a wait, or a page to open.
 type Action struct {
-	// Type `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load.
+	// Type `move` to `x`,`y`; `click` there, or on what `selector`, `text` or `role` names in a browser's page; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded, and `evaluate` answers `expression` in its page as `value`.
 	Type string `json:"type"`
-	// X Pixels from the left edge. At least 0. At most 16384.
+	// X From the left, in pixels. At least 0. At most 16384.
 	X *int64 `json:"x,omitzero"`
-	// Y Pixels from the top edge. At least 0. At most 16384.
+	// Y From the top. At least 0. At most 16384.
 	Y *int64 `json:"y,omitzero"`
 	// ToX A drag's end. At least 0. At most 16384.
 	ToX *int64 `json:"toX,omitzero"`
 	// ToY A drag's end. At least 0. At most 16384.
 	ToY *int64 `json:"toY,omitzero"`
-	// Button The mouse button. Default: "left".
+	// Button Its button. Default: "left".
 	Button *string `json:"button,omitzero"`
-	// Count 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
+	// Count 2 a double click. At least 1. At most 3. Default: 1.
 	Count *int64 `json:"count,omitzero"`
-	// Dx Wheel clicks to the right (negative: left). At least -100. At most 100.
+	// Dx Clicks right (negative: left). At least -100. At most 100.
 	Dx *int64 `json:"dx,omitzero"`
-	// Dy Wheel clicks down (negative: up). At least -100. At most 100.
+	// Dy Clicks down (negative: up). At least -100. At most 100.
 	Dy *int64 `json:"dy,omitzero"`
-	// Text What a `type` types: any Unicode, new lines too. At most 8192 characters.
+	// Selector What in a browser's page it acts on, by CSS (`#email`), waited for up to 10 s.
+	Selector *string `json:"selector,omitzero"`
+	// Role The same by its role (`button`), with `name`.
+	Role *string `json:"role,omitzero"`
+	// Name What `role`'s says.
+	Name *string `json:"name,omitzero"`
+	// Clear Replace what is there.
+	Clear *bool `json:"clear,omitzero"`
+	// Text What a `type` types, or the words on what a `click` presses (`Save`). At most 8192 characters.
 	Text *string `json:"text,omitzero"`
-	// Keys For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`). At most 1000 characters.
+	// Keys For `key`, chords in turn (`ctrl+l Enter`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`). At most 1000 characters.
 	Keys *string `json:"keys,omitzero"`
-	// Ms A wait's milliseconds. At least 0. At most 10000.
+	// Ms Milliseconds to wait. At least 0. At most 10000.
 	Ms *int64 `json:"ms,omitzero"`
-	// Url The page a `goto` opens: `https://example.com`. At most 8192 characters.
+	// Url The page a `goto` opens. At most 8192 characters.
 	Url *string `json:"url,omitzero"`
+	// Expression An `evaluate`'s JavaScript (`document.title`); a promise is awaited. At most 65536 characters.
+	Expression *string `json:"expression,omitzero"`
 }
 
 // ActRequest Steps of the mouse and keyboard, run in order as one command.
@@ -468,7 +498,7 @@ type RunStep struct {
 // RunRequest A run: a create's settings, then its steps.
 type RunRequest struct {
 	SandboxCreate
-	// Steps The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
+	// Steps The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items.
 	Steps []RunStep `json:"steps"`
 	// Keep Keep it once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
 	Keep *bool `json:"keep,omitzero"`
@@ -645,6 +675,8 @@ type Acted struct {
 	Url *string `json:"url,omitzero"`
 	// Title Its title.
 	Title *string `json:"title,omitzero"`
+	// Value What its last `evaluate` gave, as JSON; none when it gave nothing.
+	Value *any `json:"value,omitzero"`
 }
 
 // RunAnswer One step's answer: the call's name and exactly that call's answer.
@@ -681,7 +713,7 @@ type Run struct {
 	Object string `json:"object"`
 	// Machine What it made; none when its create failed (its `error` says why).
 	Machine *RunMachine `json:"machine,omitzero"`
-	// Steps Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and what it has printed so far, stdout and stderr together in `stdout`.
+	// Steps Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`.
 	Steps []RunAnswer `json:"steps"`
 	// Error The call's error that stopped the run, naming its step; none when every step answered.
 	Error *RunError `json:"error,omitzero"`
@@ -888,7 +920,7 @@ type FolderUploadBegin struct {
 	Path string `json:"path"`
 	// Gzip The archive is gzip-compressed (`.tar.gz`). Default: false.
 	Gzip *bool `json:"gzip,omitzero"`
-	// User Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
+	// User Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
 	User *string `json:"user,omitzero"`
 }
 
@@ -1089,18 +1121,22 @@ type ForkRequest struct {
 	Labels map[string]string `json:"labels,omitzero"`
 	// Secrets The secrets each copy gets, by name: only these, never one its source may not use; its source's when omitted. At most 64 items.
 	Secrets []string `json:"secrets,omitzero"`
-	// MaxCost The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses, as a create's maxCost. When omitted, the least of its key's caps and its source's maxCost.
+	// MaxCost The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses. When omitted, the least of its key's caps and its source's maxCost.
 	MaxCost *string `json:"maxCost,omitzero"`
-	// IdlePauseSeconds Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 60 for a sandbox. At least 0. At most 86400.
+	// IdlePauseSeconds Seconds with nothing happening before each pauses, 60 to 86400; 0 never. When omitted, its source's, or its product's default (60 for a sandbox) where that is 0. At least 0. At most 86400.
 	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
-	// Vcpu The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's, and a number naming one with under 1 or over 8 GB of it per vCPU is refused, naming the numbers that fit. A copy naming none is its source as it is. At least 1. At most 32.
+	// Vcpu The vCPUs each copy runs, at most its source's, the default. With fewer, only this many are online (`nproc` says it) and billed. Its memory is its source's; a number with under 1 or over 8 GB of it per vCPU is refused, naming those that fit. At least 1. At most 32.
 	Vcpu *int64 `json:"vcpu,omitzero"`
-	// DeleteAfterSeconds Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000.
+	// DeleteAfterSeconds Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
-	// DeleteProtection Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's.
+	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
-	// At A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now.
+	// At A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh as after a power cut (no memory), with its own identity. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` with `details.earliest` and `details.latest`. When omitted, its memory and disk as they are now.
 	At *string `json:"at,omitzero"`
+	// Network Where each may connect out from its first moment; as its source when omitted. No `headers`: set them on the copy.
+	Network *NetworkRules `json:"network,omitzero"`
+	// Networks The private networks each joins from its first moment, by name or ID; [] none; its source's when omitted. At most 8 items.
+	Networks []string `json:"networks,omitzero"`
 }
 
 // Forked The copies a fork made, each running.
@@ -1121,8 +1157,10 @@ type SnapshotRequest struct {
 	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
 	Labels map[string]string `json:"labels,omitzero"`
-	// Image Keeps its disk alone, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. Its memory is not kept; name is ignored.
+	// Image Keeps its disk, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. `name` is ignored.
 	Image *string `json:"image,omitzero"`
+	// Memory With `image`, true keeps its memory in that version too, billed as stored: a create naming it as `from` wakes with its programs running, one naming it as `image` boots fresh. False when omitted; a snapshot always keeps its memory.
+	Memory *bool `json:"memory,omitzero"`
 	// DeleteAfterSeconds Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
@@ -1157,6 +1195,8 @@ type Stored struct {
 	ParentID *string `json:"parentId,omitzero"`
 	// AttachedTo What it is attached to now, if any.
 	AttachedTo *string `json:"attachedTo,omitzero"`
+	// Moving A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet.
+	Moving *string `json:"moving,omitzero"`
 	// CreatedAt When it was made.
 	CreatedAt *string `json:"createdAt,omitzero"`
 	// Version An image's version of its name: each build or keep of a name is its next.
@@ -1197,9 +1237,9 @@ type MachineUpdate struct {
 	MemoryGb *float64 `json:"memoryGB,omitzero"`
 	// DiskGb Its disk in GB (10^9 bytes), at most 8 GB per GB of memory; a disk only grows, its file system with it. One that runs grows at its next wake: until then its answer's `refused.diskGB` says so. Pause it, and once it is `paused` the next call wakes it grown, its programs running on. At least 1.
 	DiskGb *float64 `json:"diskGB,omitzero"`
-	// User Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Running ones keep theirs.
+	// User Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Running ones keep theirs.
 	User *string `json:"user,omitzero"`
-	// Env Environment variables to set, each over its own value, the others kept: the update answers once a running one holds the change (a paused one is given it at its wake), so each process, command and terminal it starts after the answer has them; processes already running keep the environment they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered.
+	// Env Environment variables to set, each over its own value, the others kept: each process, command and terminal started after the answer has them (a paused one's, from its wake); processes already running keep what they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered.
 	Env map[string]string `json:"env,omitzero"`
 	// RemoveEnv Names of environment variables to take out, the same way: gone from the next process it starts; processes already running keep them.
 	RemoveEnv []string `json:"removeEnv,omitzero"`
@@ -1207,21 +1247,23 @@ type MachineUpdate struct {
 	MaxCost *string `json:"maxCost,omitzero"`
 	// AutoWake Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`.
 	AutoWake *bool `json:"autoWake,omitzero"`
-	// DeleteAfterSeconds Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+	// DeleteAfterSeconds Seconds from now until Runtime deletes it. As its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
+	// DeletePausedAfterSeconds Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000.
+	DeletePausedAfterSeconds *int64 `json:"deletePausedAfterSeconds,omitzero"`
 	// TimeoutSeconds Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 	// ExtendSeconds Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400.
 	ExtendSeconds *int64 `json:"extendSeconds,omitzero"`
-	// Files Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256.
+	// Files Text files to write in it before it answers, over what is there, each path to its text, as a create's `files` are: at most 256, and its request at most 4 MiB. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. Binary files and big trees go by write and uploadFolder. At most 256.
 	Files map[string]string `json:"files,omitzero"`
-	// Restart true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written.
+	// Restart true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written.
 	Restart *bool `json:"restart,omitzero"`
 	// DeleteProtection true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 	// Start Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then.
 	Start *MachineStart `json:"start,omitzero"`
-	// Secrets The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items.
+	// Secrets The secrets it may get, as a create's: names with values are added, a list takes the place of all, one of its own named alone keeping its value; [] none. A running one holds the change within 5 seconds. At most 64 items. Each here is a text: its name, `name=value`, or all of it as JSON.
 	Secrets []string `json:"secrets,omitzero"`
 	// Doors Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items.
 	Doors []Door `json:"doors,omitzero"`
@@ -1353,7 +1395,7 @@ type SandboxWriteQuery struct {
 	Path string
 	// Mode Its mode, in octal (`644`).
 	Mode *string
-	// Offset Write the bytes into the file in place from this byte, keeping the bytes before and after them (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts of one file may be written so at once and in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
+	// Offset Write the bytes into the file in place from this byte, the rest kept (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts may be written at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
 	Offset *int64
 	// Sha256 The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset.
 	Sha256 *string
@@ -1782,7 +1824,7 @@ func (c *Sandboxes) DownloadFolder(ctx context.Context, id string, q SandboxDown
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (c *Sandboxes) UploadFolder(ctx context.Context, id string, data []byte, q SandboxUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/sandboxes/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -1908,7 +1950,7 @@ func (c *Sandboxes) Restore(ctx context.Context, id string, in RestoreRequest, o
 	return out, nil
 }
 
-// Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (c *Sandboxes) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -2076,7 +2118,7 @@ func (g *SandboxFiles) DownloadFolder(ctx context.Context, path string, q *Sandb
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+// UploadFolder Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
 func (g *SandboxFiles) UploadFolder(ctx context.Context, path string, data []byte, q *SandboxUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb SandboxUploadFolderQuery
 	if q != nil {
@@ -2350,7 +2392,7 @@ func (s *Sandbox) Restore(ctx context.Context, at string, in *RestoreRequest, op
 	return nil
 }
 
-// Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
 func (s *Sandbox) Snapshot(ctx context.Context, in *SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	var b SnapshotRequest
 	if in != nil {

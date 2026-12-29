@@ -9,11 +9,57 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 if TYPE_CHECKING:
     from .previews import AsyncPreview, AsyncPreviews, Preview, PreviewCreate, PreviewInfo, Previews
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
+class MachineSecret:
+    """A secret one machine may get."""
+
+    #: Its name, the variable your code reads.
+    name: str
+    #: Its value, for this one alone. Left out: a stored secret, or one it has.
+    value: Optional[str] = None
+    #: The only hosts it goes to, over HTTPS. Left out: its vendor's API, for a name such as `OPENAI_API_KEY`.
+    hosts: Optional[List[str]] = None
+    #: The header it is set in, if not where your code puts it.
+    header: Optional[str] = None
+    #: That header's value, `{value}` in it.
+    format: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = hiding("value")
+    __eq__ = record_eq
+
+    def __init__(self, name: str, value: Optional[str] = None, hosts: Optional[List[str]] = None, header: Optional[str] = None, format: Optional[str] = None) -> None:
+        self.name = name
+        self.value = value
+        self.hosts = hosts
+        self.header = header
+        self.format = format
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "MachineSecret":
+        return cls(
+            name=d["name"] if "name" in d else unsaid(),
+            value=d.get("value"),
+            hosts=d["hosts"] if d.get("hosts") is not None else None,
+            header=d.get("header"),
+            format=d.get("format"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "name": self.name,
+            "value": self.value,
+            "hosts": self.hosts,
+            "header": self.header,
+            "format": self.format,
+        })
 
 
 @told
@@ -27,7 +73,7 @@ class MachineStart:
     cwd: Optional[str] = None
     #: Environment variables to add.
     env: Optional[Dict[str, str]] = None
-    #: Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
+    #: Who it runs as: `root` when omitted, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
     user: Optional[str] = None
     #: A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535.
     ready_port: Optional[int] = None
@@ -79,7 +125,7 @@ class Door:
 
     #: The port in it. At least 1. At most 65535.
     port: int
-    #: What it carries: `postgres`, a Postgres server, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni` and the host of its `address`); `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, over HTTPS, the same way; `mysql`, a MySQL server, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`, an SSH server; `raw`, any TCP, carried as it is. Runtime ends a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch`, `clickhouse` or `mysql` door's TLS with its own certificate; a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door is at its `address`, on its engine's port (5432, 6379, 9092, 27017, 9200, 8443), any other at a port of its own. `raw` when omitted (`mysql` on a MySQL).
+    #: What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni` and the host of its `address`); `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw` with its own certificate. `mysql`, `ssh` and `raw` have a port of their own; each other is at its `address`, on its engine's port (5432, 6379, 9092, 27017, 9200, 8443).
     protocol: Optional[Literal["postgres", "tls", "kafka", "mongodb", "opensearch", "clickhouse", "mysql", "ssh", "raw", "unknown"]] = None
     #: A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
     name: Optional[str] = None
@@ -479,7 +525,7 @@ class SandboxSettings:
 
     #: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
@@ -487,15 +533,15 @@ class SandboxSettings:
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
-    secrets: Optional[List[str]] = None
+    #: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
+    secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None
     #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
-    #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
     #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
-    #: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
+    #: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end; it is left as it is. Runs never overlap, and times missed make one run: the first of them, as soon as one can start; the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional[Union["Schedule", str]] = None
     #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
     copies: Optional[int] = None
@@ -505,7 +551,7 @@ class SandboxSettings:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None) -> None:
+    def __init__(self, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None) -> None:
         self.vcpu = vcpu
         self.memory_gb = memory_gb
         self.disk_gb = disk_gb
@@ -527,7 +573,7 @@ class SandboxSettings:
             disk_gb=d.get("diskGB"),
             cpu=open_enum(d["cpu"], ("standard", "max",)) if d.get("cpu") is not None else None,
             image=d.get("image"),
-            secrets=d["secrets"] if d.get("secrets") is not None else None,
+            secrets=[MachineSecret.from_dict(i) if isinstance(i, dict) else i for i in d["secrets"]] if isinstance(d.get("secrets"), list) else d.get("secrets"),
             start=MachineStart.from_dict(d["start"]) if d.get("start") is not None else None,
             user=d.get("user"),
             doors=[Door.from_dict(i) for i in d["doors"]] if d.get("doors") is not None else None,
@@ -560,7 +606,7 @@ class SandboxCreate:
 
     #: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
@@ -568,29 +614,29 @@ class SandboxCreate:
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
-    secrets: Optional[List[str]] = None
+    #: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
+    secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None
     #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
-    #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
     #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
-    #: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
+    #: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end; it is left as it is. Runs never overlap, and times missed make one run: the first of them, as soon as one can start; the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional[Union["Schedule", str]] = None
     #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
     copies: Optional[int] = None
     #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
-    #: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
+    #: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (a sandbox, a CI runner, a build, a browser and a desktop join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
     networks: Optional[List[str]] = None
     #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
     #: A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again.
     run: Optional[Union["SandboxRun", str]] = None
-    #: The port it serves, on a product whose answer has a `url`: that opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535.
+    #: The port it serves, on a product whose answer has a `url`. That opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535.
     port: Optional[int] = None
-    #: Whether anyone who has its `url` opens it, with no token, from its first moment: an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
+    #: Whether anyone who has its `url` opens it, with no token, from its first moment. For an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
     public: Optional[bool] = None
     #: Its name, unique in its project.
     name: Optional[str] = None
@@ -604,7 +650,7 @@ class SandboxCreate:
     max_cost: Optional[str] = None
     #: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
     idle_pause_seconds: Optional[int] = None
-    #: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+    #: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
     from_: Optional[str] = None
     #: The secret holding a private `image`'s registry login, as an images create takes it.
     pull_secret: Optional[str] = None
@@ -614,13 +660,15 @@ class SandboxCreate:
     network: Optional["NetworkRules"] = None
     #: Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not.
     env: Optional[Dict[str, str]] = None
-    #: Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
+    #: Whether a call that reaches it paused resumes it. A preview's visitor's too; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
     auto_wake: Optional[bool] = None
-    #: Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes it. Final at once, and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
+    #: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: a paused one is kept until deleted. At least 0. At most 315360000.
+    delete_paused_after_seconds: Optional[int] = None
     #: Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. What ends it for good is `deleteAfterSeconds`. At least 0. At most 86400.
     timeout_seconds: Optional[int] = None
-    #: Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+    #: Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. The program of an app, a worker or a function starts again, once, on them, before its first call. Binary files and big trees go by write and uploadFolder. At most 256.
     files: Optional[Dict[str, str]] = None
     #: A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`.
     git: Optional[Union["GitClone", str]] = None
@@ -636,7 +684,7 @@ class SandboxCreate:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None) -> None:
+    def __init__(self, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None) -> None:
         self.vcpu = vcpu
         self.memory_gb = memory_gb
         self.disk_gb = disk_gb
@@ -667,6 +715,7 @@ class SandboxCreate:
         self.env = env
         self.auto_wake = auto_wake
         self.delete_after_seconds = delete_after_seconds
+        self.delete_paused_after_seconds = delete_paused_after_seconds
         self.timeout_seconds = timeout_seconds
         self.files = files
         self.git = git
@@ -683,7 +732,7 @@ class SandboxCreate:
             disk_gb=d.get("diskGB"),
             cpu=open_enum(d["cpu"], ("standard", "max",)) if d.get("cpu") is not None else None,
             image=d.get("image"),
-            secrets=d["secrets"] if d.get("secrets") is not None else None,
+            secrets=[MachineSecret.from_dict(i) if isinstance(i, dict) else i for i in d["secrets"]] if isinstance(d.get("secrets"), list) else d.get("secrets"),
             start=MachineStart.from_dict(d["start"]) if d.get("start") is not None else None,
             user=d.get("user"),
             doors=[Door.from_dict(i) for i in d["doors"]] if d.get("doors") is not None else None,
@@ -708,6 +757,7 @@ class SandboxCreate:
             env=d.get("env"),
             auto_wake=d.get("autoWake"),
             delete_after_seconds=d.get("deleteAfterSeconds"),
+            delete_paused_after_seconds=d.get("deletePausedAfterSeconds"),
             timeout_seconds=d.get("timeoutSeconds"),
             files=d.get("files"),
             git=GitClone.from_dict(d["git"]) if d.get("git") is not None else None,
@@ -749,6 +799,7 @@ class SandboxCreate:
             "env": self.env,
             "autoWake": self.auto_wake,
             "deleteAfterSeconds": self.delete_after_seconds,
+            "deletePausedAfterSeconds": self.delete_paused_after_seconds,
             "timeoutSeconds": self.timeout_seconds,
             "files": self.files,
             "git": self.git,
@@ -768,7 +819,7 @@ class MachineStartState:
     cmd: Union[str, List[str]]
     #: The directory it runs in: when omitted, its image's `WORKDIR`, else its create's relative `files`', else `/` (`/app` on an app, worker or function); made when missing.
     cwd: Optional[str] = None
-    #: Who it runs as: `root` when omitted, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
+    #: Who it runs as: `root` when omitted, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`.
     user: Optional[str] = None
     #: A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535.
     ready_port: Optional[int] = None
@@ -907,7 +958,7 @@ class SandboxInfo(Answer):
     labels: Dict[str, str]
     #: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
@@ -915,9 +966,7 @@ class SandboxInfo(Answer):
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
-    secrets: Optional[List[str]] = None
-    #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
     #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
@@ -925,6 +974,8 @@ class SandboxInfo(Answer):
     copies: Optional[int] = None
     #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
+    #: The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits.
+    secrets: Optional[List[str]] = None
     #: When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
     schedule: Optional["Schedule"] = None
     #: The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
@@ -941,7 +992,7 @@ class SandboxInfo(Answer):
     idle_pause_seconds: Optional[int] = None
     #: Days of its disk's history kept off-site; 0 none. Default: 0.
     restore_history_days: Optional[int] = None
-    #: The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored.
+    #: The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored.
     restored_to: Optional[str] = None
     #: The most it may cost in all, in US dollars; none when it has no such cap.
     max_cost: Optional[str] = None
@@ -971,12 +1022,14 @@ class SandboxInfo(Answer):
     password: Optional[str] = None
     #: Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
     connection_string: Optional[str] = None
-    #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create.
+    #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A public one's (`public`) is its plain address, for anyone until it is made private. Another port is shared with previews.create.
     url: Optional[str] = None
     #: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
     cdp_url: Optional[str] = None
-    #: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
+    #: When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted.
     delete_at: Optional[str] = None
+    #: Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted.
+    delete_paused_after_seconds: Optional[int] = None
     #: Seconds it runs before it pauses, from each wake; none on one with no time limit.
     timeout_seconds: Optional[int] = None
     #: When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit.
@@ -991,7 +1044,7 @@ class SandboxInfo(Answer):
     __repr__ = hiding("password", "connection_string", "url", "cdp_url")
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, only_answers: Optional[bool] = None, previous_image: Optional[str] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, timeout_seconds: Optional[int] = None, pauses_at: Optional[str] = None, delete_protection: Optional[bool] = None, network: Optional["NetworkRules"] = None, v1_limit: Optional["V1Limit"] = None) -> None:
+    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, secrets: Optional[List[str]] = None, schedule: Optional["Schedule"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, only_answers: Optional[bool] = None, previous_image: Optional[str] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, pauses_at: Optional[str] = None, delete_protection: Optional[bool] = None, network: Optional["NetworkRules"] = None, v1_limit: Optional["V1Limit"] = None) -> None:
         self.id = id
         self.object = object
         self.state = state
@@ -1001,11 +1054,11 @@ class SandboxInfo(Answer):
         self.disk_gb = disk_gb
         self.cpu = cpu
         self.image = image
-        self.secrets = secrets
         self.user = user
         self.doors = doors
         self.copies = copies
         self.make_password = make_password
+        self.secrets = secrets
         self.schedule = schedule
         self.run = run
         self.name = name
@@ -1032,6 +1085,7 @@ class SandboxInfo(Answer):
         self.url = url
         self.cdp_url = cdp_url
         self.delete_at = delete_at
+        self.delete_paused_after_seconds = delete_paused_after_seconds
         self.timeout_seconds = timeout_seconds
         self.pauses_at = pauses_at
         self.delete_protection = delete_protection
@@ -1050,11 +1104,11 @@ class SandboxInfo(Answer):
             disk_gb=d.get("diskGB"),
             cpu=open_enum(d["cpu"], ("standard", "max",)) if d.get("cpu") is not None else None,
             image=d.get("image"),
-            secrets=d["secrets"] if d.get("secrets") is not None else None,
             user=d.get("user"),
             doors=[Door.from_dict(i) for i in d["doors"]] if d.get("doors") is not None else None,
             copies=d.get("copies"),
             make_password=d.get("makePassword"),
+            secrets=d["secrets"] if d.get("secrets") is not None else None,
             schedule=Schedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
             run=SandboxRun.from_dict(d["run"]) if d.get("run") is not None else None,
             name=d.get("name"),
@@ -1081,6 +1135,7 @@ class SandboxInfo(Answer):
             url=d.get("url"),
             cdp_url=d.get("cdpUrl"),
             delete_at=d.get("deleteAt"),
+            delete_paused_after_seconds=d.get("deletePausedAfterSeconds"),
             timeout_seconds=d.get("timeoutSeconds"),
             pauses_at=d.get("pausesAt"),
             delete_protection=d.get("deleteProtection"),
@@ -1099,11 +1154,11 @@ class SandboxInfo(Answer):
             "diskGB": self.disk_gb,
             "cpu": self.cpu,
             "image": self.image,
-            "secrets": self.secrets,
             "user": self.user,
             "doors": self.doors,
             "copies": self.copies,
             "makePassword": self.make_password,
+            "secrets": self.secrets,
             "schedule": self.schedule,
             "run": self.run,
             "name": self.name,
@@ -1130,6 +1185,7 @@ class SandboxInfo(Answer):
             "url": self.url,
             "cdpUrl": self.cdp_url,
             "deleteAt": self.delete_at,
+            "deletePausedAfterSeconds": self.delete_paused_after_seconds,
             "timeoutSeconds": self.timeout_seconds,
             "pausesAt": self.pauses_at,
             "deleteProtection": self.delete_protection,
@@ -1188,7 +1244,7 @@ class ExecRequest:
     timeout_seconds: Optional[float] = None
     #: Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. Deprecated: true is refused: exec answers once it ends: for its output as it comes, use exec_stream.
     stream: Optional[bool] = None
-    #: Wait for it to end and return it with its output. False returns it at once, running: read its output with processOutput, send it input with writeProcess and signals with signalProcess. Default: true.
+    #: Wait for it to end and return it with its output. False returns it at once, running: then processOutput, writeProcess and signalProcess. Default: true.
     wait: Optional[bool] = None
     #: Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end.
     stdin_open: Optional[bool] = None
@@ -1196,7 +1252,7 @@ class ExecRequest:
     output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None
     #: Run it on a terminal of this size; not with a wait for its end.
     pty: Optional["Terminal"] = None
-    #: Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
+    #: Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
     user: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -1394,37 +1450,47 @@ class RunScreenshot:
 class Action:
     """One step: the mouse, typed text, a key chord, a wait, or a page to open."""
 
-    #: `move` to `x`,`y`; `click` (at `x`,`y` when given, `count` times, with `keys` held); `mouseDown` and `mouseUp` of `button`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks (at `x`,`y` when given); `type` `text`; `key` the chords in `keys`; `wait` `ms`; `goto` opens `url` in a browser and waits for its load.
-    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "unknown"]
-    #: Pixels from the left edge. At least 0. At most 16384.
+    #: `move` to `x`,`y`; `click` there, or on what `selector`, `text` or `role` names in a browser's page; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded, and `evaluate` answers `expression` in its page as `value`.
+    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "unknown"]
+    #: From the left, in pixels. At least 0. At most 16384.
     x: Optional[int] = None
-    #: Pixels from the top edge. At least 0. At most 16384.
+    #: From the top. At least 0. At most 16384.
     y: Optional[int] = None
     #: A drag's end. At least 0. At most 16384.
     to_x: Optional[int] = None
     #: A drag's end. At least 0. At most 16384.
     to_y: Optional[int] = None
-    #: The mouse button. Default: "left".
+    #: Its button. Default: "left".
     button: Optional[Literal["left", "middle", "right", "unknown"]] = None
-    #: 2 a double click, 3 a triple click. At least 1. At most 3. Default: 1.
+    #: 2 a double click. At least 1. At most 3. Default: 1.
     count: Optional[int] = None
-    #: Wheel clicks to the right (negative: left). At least -100. At most 100.
+    #: Clicks right (negative: left). At least -100. At most 100.
     dx: Optional[int] = None
-    #: Wheel clicks down (negative: up). At least -100. At most 100.
+    #: Clicks down (negative: up). At least -100. At most 100.
     dy: Optional[int] = None
-    #: What a `type` types: any Unicode, new lines too. At most 8192 characters.
+    #: What in a browser's page it acts on, by CSS (`#email`), waited for up to 10 s.
+    selector: Optional[str] = None
+    #: The same by its role (`button`), with `name`.
+    role: Optional[str] = None
+    #: What `role`'s says.
+    name: Optional[str] = None
+    #: Replace what is there.
+    clear: Optional[bool] = None
+    #: What a `type` types, or the words on what a `click` presses (`Save`). At most 8192 characters.
     text: Optional[str] = None
-    #: For `key`, chords in turn, space-separated (`ctrl+l`, `Enter`, `ctrl+shift+t`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`, `ctrl+alt`). At most 1000 characters.
+    #: For `key`, chords in turn (`ctrl+l Enter`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`). At most 1000 characters.
     keys: Optional[str] = None
-    #: A wait's milliseconds. At least 0. At most 10000.
+    #: Milliseconds to wait. At least 0. At most 10000.
     ms: Optional[int] = None
-    #: The page a `goto` opens: `https://example.com`. At most 8192 characters.
+    #: The page a `goto` opens. At most 8192 characters.
     url: Optional[str] = None
+    #: An `evaluate`'s JavaScript (`document.title`); a promise is awaited. At most 65536 characters.
+    expression: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "unknown"], x: Optional[int] = None, y: Optional[int] = None, to_x: Optional[int] = None, to_y: Optional[int] = None, button: Optional[Literal["left", "middle", "right", "unknown"]] = None, count: Optional[int] = None, dx: Optional[int] = None, dy: Optional[int] = None, text: Optional[str] = None, keys: Optional[str] = None, ms: Optional[int] = None, url: Optional[str] = None) -> None:
+    def __init__(self, type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "unknown"], x: Optional[int] = None, y: Optional[int] = None, to_x: Optional[int] = None, to_y: Optional[int] = None, button: Optional[Literal["left", "middle", "right", "unknown"]] = None, count: Optional[int] = None, dx: Optional[int] = None, dy: Optional[int] = None, selector: Optional[str] = None, role: Optional[str] = None, name: Optional[str] = None, clear: Optional[bool] = None, text: Optional[str] = None, keys: Optional[str] = None, ms: Optional[int] = None, url: Optional[str] = None, expression: Optional[str] = None) -> None:
         self.type = type
         self.x = x
         self.y = y
@@ -1434,15 +1500,20 @@ class Action:
         self.count = count
         self.dx = dx
         self.dy = dy
+        self.selector = selector
+        self.role = role
+        self.name = name
+        self.clear = clear
         self.text = text
         self.keys = keys
         self.ms = ms
         self.url = url
+        self.expression = expression
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Action":
         return cls(
-            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto",)) if "type" in d else unsaid(),
+            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate",)) if "type" in d else unsaid(),
             x=d.get("x"),
             y=d.get("y"),
             to_x=d.get("toX"),
@@ -1451,10 +1522,15 @@ class Action:
             count=d.get("count"),
             dx=d.get("dx"),
             dy=d.get("dy"),
+            selector=d.get("selector"),
+            role=d.get("role"),
+            name=d.get("name"),
+            clear=d.get("clear"),
             text=d.get("text"),
             keys=d.get("keys"),
             ms=d.get("ms"),
             url=d.get("url"),
+            expression=d.get("expression"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1468,10 +1544,15 @@ class Action:
             "count": self.count,
             "dx": self.dx,
             "dy": self.dy,
+            "selector": self.selector,
+            "role": self.role,
+            "name": self.name,
+            "clear": self.clear,
             "text": self.text,
             "keys": self.keys,
             "ms": self.ms,
             "url": self.url,
+            "expression": self.expression,
         })
 
 
@@ -1557,11 +1638,11 @@ class RunStep:
 class RunRequest:
     """A run: a create's settings, then its steps."""
 
-    #: The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. Each is checked before the machine is made; one refused makes nothing, every reason said. At least 1 item. At most 64 items.
+    #: The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items.
     steps: List["RunStep"]
     #: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+    #: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
@@ -1569,27 +1650,27 @@ class RunRequest:
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items.
-    secrets: Optional[List[str]] = None
+    #: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
+    secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None
     #: The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
-    #: Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
     #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
-    #: When it runs on its own: at each time of its cron line, or at its one time, a fork of it boots fresh over its disk as it is then, runs its `run` command to its end and is deleted; it is itself left as it is. Runs never overlap, and times missed make one run: when its times pass while a run is still going or none can start, the first of them runs as soon as one can, and the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
+    #: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end; it is left as it is. Runs never overlap, and times missed make one run: the first of them, as soon as one can start; the rest are skipped. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional[Union["Schedule", str]] = None
     #: How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16.
     copies: Optional[int] = None
     #: Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always.
     make_password: Optional[bool] = None
-    #: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (every product but a sandbox, a CI runner, a build, a browser and a desktop, which join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or from a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
+    #: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (a sandbox, a CI runner, a build, a browser and a desktop join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
     networks: Optional[List[str]] = None
     #: Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
-    #: The port it serves, on a product whose answer has a `url`: that opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535.
+    #: The port it serves, on a product whose answer has a `url`. That opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535.
     port: Optional[int] = None
-    #: Whether anyone who has its `url` opens it, with no token, from its first moment: an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
+    #: Whether anyone who has its `url` opens it, with no token, from its first moment. For an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
     public: Optional[bool] = None
     #: Its name, unique in its project.
     name: Optional[str] = None
@@ -1599,7 +1680,7 @@ class RunRequest:
     max_cost: Optional[str] = None
     #: Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
     idle_pause_seconds: Optional[int] = None
-    #: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+    #: What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
     from_: Optional[str] = None
     #: The secret holding a private `image`'s registry login, as an images create takes it.
     pull_secret: Optional[str] = None
@@ -1609,13 +1690,15 @@ class RunRequest:
     network: Optional["NetworkRules"] = None
     #: Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not.
     env: Optional[Dict[str, str]] = None
-    #: Whether a call or a preview's visitor that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
+    #: Whether a call that reaches it paused resumes it. A preview's visitor's too; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
     auto_wake: Optional[bool] = None
-    #: Seconds until Runtime deletes it, final at once and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes it. Final at once, and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
+    #: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: a paused one is kept until deleted. At least 0. At most 315360000.
+    delete_paused_after_seconds: Optional[int] = None
     #: Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. What ends it for good is `deleteAfterSeconds`. At least 0. At most 86400.
     timeout_seconds: Optional[int] = None
-    #: Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and its first call waits until its port serves. Binary files and big trees go by write and uploadFolder. At most 256.
+    #: Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. The program of an app, a worker or a function starts again, once, on them, before its first call. Binary files and big trees go by write and uploadFolder. At most 256.
     files: Optional[Dict[str, str]] = None
     #: A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`.
     git: Optional[Union["GitClone", str]] = None
@@ -1635,7 +1718,7 @@ class RunRequest:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None) -> None:
+    def __init__(self, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None) -> None:
         self.steps = steps
         self.vcpu = vcpu
         self.memory_gb = memory_gb
@@ -1664,6 +1747,7 @@ class RunRequest:
         self.env = env
         self.auto_wake = auto_wake
         self.delete_after_seconds = delete_after_seconds
+        self.delete_paused_after_seconds = delete_paused_after_seconds
         self.timeout_seconds = timeout_seconds
         self.files = files
         self.git = git
@@ -1683,7 +1767,7 @@ class RunRequest:
             disk_gb=d.get("diskGB"),
             cpu=open_enum(d["cpu"], ("standard", "max",)) if d.get("cpu") is not None else None,
             image=d.get("image"),
-            secrets=d["secrets"] if d.get("secrets") is not None else None,
+            secrets=[MachineSecret.from_dict(i) if isinstance(i, dict) else i for i in d["secrets"]] if isinstance(d.get("secrets"), list) else d.get("secrets"),
             start=MachineStart.from_dict(d["start"]) if d.get("start") is not None else None,
             user=d.get("user"),
             doors=[Door.from_dict(i) for i in d["doors"]] if d.get("doors") is not None else None,
@@ -1705,6 +1789,7 @@ class RunRequest:
             env=d.get("env"),
             auto_wake=d.get("autoWake"),
             delete_after_seconds=d.get("deleteAfterSeconds"),
+            delete_paused_after_seconds=d.get("deletePausedAfterSeconds"),
             timeout_seconds=d.get("timeoutSeconds"),
             files=d.get("files"),
             git=GitClone.from_dict(d["git"]) if d.get("git") is not None else None,
@@ -1746,6 +1831,7 @@ class RunRequest:
             "env": self.env,
             "autoWake": self.auto_wake,
             "deleteAfterSeconds": self.delete_after_seconds,
+            "deletePausedAfterSeconds": self.delete_paused_after_seconds,
             "timeoutSeconds": self.timeout_seconds,
             "files": self.files,
             "git": self.git,
@@ -2316,15 +2402,18 @@ class Acted:
     url: Optional[str] = None
     #: Its title.
     title: Optional[str] = None
+    #: What its last `evaluate` gave, as JSON; none when it gave nothing.
+    value: Optional[Any] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, cursor: "Point", screen: "ScreenSize", url: Optional[str] = None, title: Optional[str] = None) -> None:
+    def __init__(self, cursor: "Point", screen: "ScreenSize", url: Optional[str] = None, title: Optional[str] = None, value: Optional[Any] = None) -> None:
         self.cursor = cursor
         self.screen = screen
         self.url = url
         self.title = title
+        self.value = value
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Acted":
@@ -2333,6 +2422,7 @@ class Acted:
             screen=ScreenSize.from_dict(d["screen"]) if "screen" in d else unsaid(),
             url=d.get("url"),
             title=d.get("title"),
+            value=d.get("value"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2341,6 +2431,7 @@ class Acted:
             "screen": self.screen,
             "url": self.url,
             "title": self.title,
+            "value": self.value,
         })
 
 
@@ -2443,7 +2534,7 @@ class Run:
 
     #: Always `run`.
     object: str
-    #: Each step that ran, in order: an object of one field, the call's name and exactly that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and what it has printed so far, stdout and stderr together in `stdout`.
+    #: Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`.
     steps: List["RunAnswer"]
     #: What it made; none when its create failed (its `error` says why).
     machine: Optional["RunMachine"] = None
@@ -3166,7 +3257,7 @@ class FolderUploadBegin:
     path: str
     #: The archive is gzip-compressed (`.tar.gz`). Default: false.
     gzip: Optional[bool] = None
-    #: Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
+    #: Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`); its own `user` when omitted.
     user: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -3870,23 +3961,27 @@ class ForkRequest:
     labels: Optional[Dict[str, str]] = None
     #: The secrets each copy gets, by name: only these, never one its source may not use; its source's when omitted. At most 64 items.
     secrets: Optional[List[str]] = None
-    #: The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses, as a create's maxCost. When omitted, the least of its key's caps and its source's maxCost.
+    #: The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses. When omitted, the least of its key's caps and its source's maxCost.
     max_cost: Optional[str] = None
-    #: Seconds with nothing happening before each copy pauses, 60 to 86400; 0 never. When omitted, its source's, unless its source never pauses (0): then its product's default, 60 for a sandbox. At least 0. At most 86400.
+    #: Seconds with nothing happening before each pauses, 60 to 86400; 0 never. When omitted, its source's, or its product's default (60 for a sandbox) where that is 0. At least 0. At most 86400.
     idle_pause_seconds: Optional[int] = None
-    #: The vCPUs each copy runs, at most its source's; its source's when omitted. A copy with fewer has only this many CPUs online (the rest of its source's are taken offline, so `nproc` in it is this number) and is held to this many vCPUs of CPU time, which it is placed and billed by. Its memory is its source's, and a number naming one with under 1 or over 8 GB of it per vCPU is refused, naming the numbers that fit. A copy naming none is its source as it is. At least 1. At most 32.
+    #: The vCPUs each copy runs, at most its source's, the default. With fewer, only this many are online (`nproc` says it) and billed. Its memory is its source's; a number with under 1 or over 8 GB of it per vCPU is refused, naming those that fit. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted; a copy never takes its source's. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
-    #: Whether each copy's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`; a copy never takes its source's.
+    #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`.
     delete_protection: Optional[bool] = None
-    #: A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh as after a power cut at that second (no memory; its programs recover as they do from one), with its own identity. Any second its history keeps (`restoreHistoryDays`), refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. When omitted, its memory and disk as they are now.
+    #: A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh as after a power cut (no memory), with its own identity. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` with `details.earliest` and `details.latest`. When omitted, its memory and disk as they are now.
     at: Optional[str] = None
+    #: Where each may connect out from its first moment; as its source when omitted. No `headers`: set them on the copy.
+    network: Optional["NetworkRules"] = None
+    #: The private networks each joins from its first moment, by name or ID; [] none; its source's when omitted. At most 8 items.
+    networks: Optional[List[str]] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None) -> None:
+    def __init__(self, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, network: Optional["NetworkRules"] = None, networks: Optional[List[str]] = None) -> None:
         self.count = count
         self.name = name
         self.labels = labels
@@ -3897,6 +3992,8 @@ class ForkRequest:
         self.delete_after_seconds = delete_after_seconds
         self.delete_protection = delete_protection
         self.at = at
+        self.network = network
+        self.networks = networks
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "ForkRequest":
@@ -3911,6 +4008,8 @@ class ForkRequest:
             delete_after_seconds=d.get("deleteAfterSeconds"),
             delete_protection=d.get("deleteProtection"),
             at=d.get("at"),
+            network=NetworkRules.from_dict(d["network"]) if d.get("network") is not None else None,
+            networks=d["networks"] if d.get("networks") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -3925,6 +4024,8 @@ class ForkRequest:
             "deleteAfterSeconds": self.delete_after_seconds,
             "deleteProtection": self.delete_protection,
             "at": self.at,
+            "network": self.network,
+            "networks": self.networks,
         })
 
 
@@ -3989,8 +4090,10 @@ class SnapshotRequest:
     name: Optional[str] = None
     #: Labels to find it by.
     labels: Optional[Dict[str, str]] = None
-    #: Keeps its disk alone, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. Its memory is not kept; name is ignored.
+    #: Keeps its disk, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. `name` is ignored.
     image: Optional[str] = None
+    #: With `image`, true keeps its memory in that version too, billed as stored: a create naming it as `from` wakes with its programs running, one naming it as `image` boots fresh. False when omitted; a snapshot always keeps its memory.
+    memory: Optional[bool] = None
     #: Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
@@ -3999,10 +4102,11 @@ class SnapshotRequest:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None) -> None:
+    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, memory: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None) -> None:
         self.name = name
         self.labels = labels
         self.image = image
+        self.memory = memory
         self.delete_after_seconds = delete_after_seconds
         self.delete_protection = delete_protection
 
@@ -4012,6 +4116,7 @@ class SnapshotRequest:
             name=d.get("name"),
             labels=d.get("labels"),
             image=d.get("image"),
+            memory=d.get("memory"),
             delete_after_seconds=d.get("deleteAfterSeconds"),
             delete_protection=d.get("deleteProtection"),
         )
@@ -4021,6 +4126,7 @@ class SnapshotRequest:
             "name": self.name,
             "labels": self.labels,
             "image": self.image,
+            "memory": self.memory,
             "deleteAfterSeconds": self.delete_after_seconds,
             "deleteProtection": self.delete_protection,
         })
@@ -4080,6 +4186,8 @@ class Stored(Answer):
     parent_id: Optional[str] = None
     #: What it is attached to now, if any.
     attached_to: Optional[str] = None
+    #: A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet.
+    moving: Optional[Literal["attaching", "detaching", "unknown"]] = None
     #: When it was made.
     created_at: Optional[str] = None
     #: An image's version of its name: each build or keep of a name is its next.
@@ -4108,7 +4216,7 @@ class Stored(Answer):
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["snapshot", "image", "volume", "unknown"], state: Literal["making", "ready", "failed", "deleted", "unknown"], labels: Dict[str, str], size_bytes: int, stored_bytes: int, name: Optional[str] = None, parent_id: Optional[str] = None, attached_to: Optional[str] = None, created_at: Optional[str] = None, version: Optional[int] = None, upload_to: Optional[str] = None, tags: Optional[List[str]] = None, entrypoint: Optional[List[str]] = None, cmd: Optional[List[str]] = None, error: Optional[str] = None, deleted_at: Optional[str] = None, delete_at: Optional[str] = None, delete_waits_for: Optional[str] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None) -> None:
+    def __init__(self, id: str, object: Literal["snapshot", "image", "volume", "unknown"], state: Literal["making", "ready", "failed", "deleted", "unknown"], labels: Dict[str, str], size_bytes: int, stored_bytes: int, name: Optional[str] = None, parent_id: Optional[str] = None, attached_to: Optional[str] = None, moving: Optional[Literal["attaching", "detaching", "unknown"]] = None, created_at: Optional[str] = None, version: Optional[int] = None, upload_to: Optional[str] = None, tags: Optional[List[str]] = None, entrypoint: Optional[List[str]] = None, cmd: Optional[List[str]] = None, error: Optional[str] = None, deleted_at: Optional[str] = None, delete_at: Optional[str] = None, delete_waits_for: Optional[str] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None) -> None:
         self.id = id
         self.object = object
         self.state = state
@@ -4118,6 +4226,7 @@ class Stored(Answer):
         self.name = name
         self.parent_id = parent_id
         self.attached_to = attached_to
+        self.moving = moving
         self.created_at = created_at
         self.version = version
         self.upload_to = upload_to
@@ -4143,6 +4252,7 @@ class Stored(Answer):
             name=d.get("name"),
             parent_id=d.get("parentId"),
             attached_to=d.get("attachedTo"),
+            moving=open_enum(d["moving"], ("attaching", "detaching",)) if d.get("moving") is not None else None,
             created_at=d.get("createdAt"),
             version=d.get("version"),
             upload_to=d.get("uploadTo"),
@@ -4168,6 +4278,7 @@ class Stored(Answer):
             "name": self.name,
             "parentId": self.parent_id,
             "attachedTo": self.attached_to,
+            "moving": self.moving,
             "createdAt": self.created_at,
             "version": self.version,
             "uploadTo": self.upload_to,
@@ -4200,9 +4311,9 @@ class MachineUpdate:
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of memory; a disk only grows, its file system with it. One that runs grows at its next wake: until then its answer's `refused.diskGB` says so. Pause it, and once it is `paused` the next call wakes it grown, its programs running on. At least 1.
     disk_gb: Optional[float] = None
-    #: Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Running ones keep theirs.
+    #: Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Running ones keep theirs.
     user: Optional[str] = None
-    #: Environment variables to set, each over its own value, the others kept: the update answers once a running one holds the change (a paused one is given it at its wake), so each process, command and terminal it starts after the answer has them; processes already running keep the environment they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered.
+    #: Environment variables to set, each over its own value, the others kept: each process, command and terminal started after the answer has them (a paused one's, from its wake); processes already running keep what they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered.
     env: Optional[Dict[str, str]] = None
     #: Names of environment variables to take out, the same way: gone from the next process it starts; processes already running keep them.
     remove_env: Optional[List[str]] = None
@@ -4210,22 +4321,24 @@ class MachineUpdate:
     max_cost: Optional[str] = None
     #: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`.
     auto_wake: Optional[bool] = None
-    #: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+    #: Seconds from now until Runtime deletes it. As its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
+    #: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000.
+    delete_paused_after_seconds: Optional[int] = None
     #: Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400.
     timeout_seconds: Optional[int] = None
     #: Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400.
     extend_seconds: Optional[int] = None
-    #: Text files to write in it before it answers, over what is there, each path to its text: absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. An app's, a worker's or a function's program is then started again, once, on them, and it answers once its port serves again, or within 60 seconds, as it is then, its `start` saying how it runs. Binary files and big trees go by write and uploadFolder. At most 256.
+    #: Text files to write in it before it answers, over what is there, each path to its text, as a create's `files` are: at most 256, and its request at most 4 MiB. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. Binary files and big trees go by write and uploadFolder. At most 256.
     files: Optional[Dict[str, str]] = None
-    #: true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, as it is then, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written.
+    #: true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written.
     restart: Optional[bool] = None
     #: true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
     delete_protection: Optional[bool] = None
     #: Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then.
     start: Optional[Union["MachineStart", str]] = None
-    #: The secrets it may get, by name, at most 64, in place of its list: only those of them whose scope admits it; [] none. A running one holds the change within 5 seconds (about 3 today): a visible secret's file in `/run/secrets` appears or is removed, and the proxy puts in or leaves out a hidden one's value. At most 64 items.
-    secrets: Optional[List[str]] = None
+    #: The secrets it may get, as a create's: names with values are added, a list takes the place of all, one of its own named alone keeping its value; [] none. A running one holds the change within 5 seconds. At most 64 items.
+    secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None
     #: Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items.
     doors: Optional[List["Door"]] = None
     #: Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
@@ -4244,7 +4357,7 @@ class MachineUpdate:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None) -> None:
+    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None) -> None:
         self.name = name
         self.labels = labels
         self.idle_pause_seconds = idle_pause_seconds
@@ -4257,6 +4370,7 @@ class MachineUpdate:
         self.max_cost = max_cost
         self.auto_wake = auto_wake
         self.delete_after_seconds = delete_after_seconds
+        self.delete_paused_after_seconds = delete_paused_after_seconds
         self.timeout_seconds = timeout_seconds
         self.extend_seconds = extend_seconds
         self.files = files
@@ -4287,13 +4401,14 @@ class MachineUpdate:
             max_cost=d.get("maxCost"),
             auto_wake=d.get("autoWake"),
             delete_after_seconds=d.get("deleteAfterSeconds"),
+            delete_paused_after_seconds=d.get("deletePausedAfterSeconds"),
             timeout_seconds=d.get("timeoutSeconds"),
             extend_seconds=d.get("extendSeconds"),
             files=d.get("files"),
             restart=d.get("restart"),
             delete_protection=d.get("deleteProtection"),
             start=MachineStart.from_dict(d["start"]) if d.get("start") is not None else None,
-            secrets=d["secrets"] if d.get("secrets") is not None else None,
+            secrets=[MachineSecret.from_dict(i) if isinstance(i, dict) else i for i in d["secrets"]] if isinstance(d.get("secrets"), list) else d.get("secrets"),
             doors=[Door.from_dict(i) for i in d["doors"]] if d.get("doors") is not None else None,
             restore_history_days=d.get("restoreHistoryDays"),
             schedule=Schedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
@@ -4317,6 +4432,7 @@ class MachineUpdate:
             "maxCost": self.max_cost,
             "autoWake": self.auto_wake,
             "deleteAfterSeconds": self.delete_after_seconds,
+            "deletePausedAfterSeconds": self.delete_paused_after_seconds,
             "timeoutSeconds": self.timeout_seconds,
             "extendSeconds": self.extend_seconds,
             "files": self.files,
@@ -4509,7 +4625,7 @@ class MachineFiles:
         return self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path, **given)
 
     def upload_folder(self, path: str, data: Data, *, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
+        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
         return self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key, **given)
 
     def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
@@ -4544,6 +4660,10 @@ class MachineFiles:
         """Ends every file link made for a machine so far; links made after work."""
         return self._c.revoke_links(self._id, idempotency_key=idempotency_key, **given)
 
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        """Its list."""
+        return self.list(*args, **given)
+
 
 @told
 class MachineProcesses:
@@ -4572,6 +4692,10 @@ class MachineProcesses:
     def list(self, **given: NoReturn) -> ProcessListItem:
         """Lists a machine's processes, newest first: those running and those that ended lately."""
         return self._c.list_processes(self._id, **given)
+
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        """Its list."""
+        return self.list(*args, **given)
 
     def follow(self, process: str, *, cursor: int = 0, tail: Optional[int] = None) -> Stream["OutputChunk", ProcessItem]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
@@ -4623,7 +4747,7 @@ class Machine:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
         return read(self, "memory_gb")
 
     @property
@@ -4642,13 +4766,8 @@ class Machine:
         return read(self, "image")
 
     @property
-    def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
-        return read(self, "secrets")
-
-    @property
     def user(self) -> Optional[str]:
-        """Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -4665,6 +4784,11 @@ class Machine:
     def make_password(self) -> Optional[bool]:
         """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always."""
         return read(self, "make_password")
+
+    @property
+    def secrets(self) -> Optional[List[str]]:
+        """The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits."""
+        return read(self, "secrets")
 
     @property
     def schedule(self) -> Optional["Schedule"]:
@@ -4718,7 +4842,7 @@ class Machine:
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
+        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored."""
         return read(self, "restored_to")
 
     @property
@@ -4793,7 +4917,7 @@ class Machine:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A public one's (`public`) is its plain address, for anyone until it is made private. Another port is shared with previews.create."""
         return read(self, "url")
 
     @property
@@ -4803,8 +4927,13 @@ class Machine:
 
     @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted."""
         return read(self, "delete_at")
+
+    @property
+    def delete_paused_after_seconds(self) -> Optional[int]:
+        """Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted."""
+        return read(self, "delete_paused_after_seconds")
 
     @property
     def timeout_seconds(self) -> Optional[int]:
@@ -4830,21 +4959,21 @@ class Machine:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    def create(cls: Type[M_], *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> M_:
+    def create(cls: Type[M_], *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> M_:
         """Makes one and returns it, as ``its product's client.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return cls._client(Transport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, run=run, port=port, public=public, name=name, labels=labels, count=count, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key, **given)
+        return cls._client(Transport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, run=run, port=port, public=public, name=name, labels=labels, count=count, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key, **given)
 
     @classmethod
-    def run(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Run":
+    def run(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Run":
         """Makes one, runs its steps on it and deletes it unless kept, in one call, as ``its product's client.run()`` does,
         with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's."""
-        return cls._client(Transport(api_key=api_key, base_url=base_url, project=project)).run(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, port=port, public=public, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key, **given)
+        return cls._client(Transport(api_key=api_key, base_url=base_url, project=project)).run(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, port=port, public=public, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key, **given)
 
     @classmethod
-    def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "EventStream[RunEvent, Run]":
+    def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "EventStream[RunEvent, Run]":
         """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As ``its product's client.run_stream()`` does, with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``."""
-        return cls._client(Transport(api_key=api_key, base_url=base_url, project=project)).run_stream(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, port=port, public=public, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key, **given)
+        return cls._client(Transport(api_key=api_key, base_url=base_url, project=project)).run_stream(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, port=port, public=public, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key, **given)
 
     def refresh(self: M_, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> M_:
         """Returns a machine."""
@@ -4863,9 +4992,9 @@ class Machine:
         """Returns a machine's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return self._c.metrics(self.id, range=range, **given)
 
-    def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
-        """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return self._c.snapshot(self.id, name=name, labels=labels, image=image, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
+    def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, memory: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
+        """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        return self._c.snapshot(self.id, name=name, labels=labels, image=image, memory=memory, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
 
     def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
         """Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
@@ -4910,18 +5039,18 @@ class Machines(Generic[M_]):
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> M_:
+    def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> M_:
         """Creates a machine, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one."""
         # Several made at once are a list, one made is it.
-        return alike(count, self._transport.request("POST", f"/v2/{self._at}", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "run": run, "port": port, "public": public, "name": name, "labels": labels, "count": count, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}, given), idempotency_key=idempotency_key, idempotent=True), lambda it: self._one(self, SandboxInfo.from_dict(it)))
+        return alike(count, self._transport.request("POST", f"/v2/{self._at}", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "run": run, "port": port, "public": public, "name": name, "labels": labels, "count": count, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}, given), idempotency_key=idempotency_key, idempotent=True), lambda it: self._one(self, SandboxInfo.from_dict(it)))
 
-    def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Run:
+    def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Run:
         """Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`."""
-        return made(Run.from_dict(self._transport.request("POST", f"/v2/{self._at}:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "port": port, "public": public, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}, given), idempotency_key=idempotency_key, idempotent=True, runs=True)), lambda run: (ProcessCalls, self, run.machine and run.machine.id), "steps", "exec")
+        return made(Run.from_dict(self._transport.request("POST", f"/v2/{self._at}:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "port": port, "public": public, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}, given), idempotency_key=idempotency_key, idempotent=True, runs=True)), lambda run: (ProcessCalls, self, run.machine and run.machine.id), "steps", "exec")
 
-    def run_stream(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> EventStream[RunEvent, Run]:
+    def run_stream(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> EventStream[RunEvent, Run]:
         """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
-        return EventStream(lambda key: self._transport.request("POST", f"/v2/{self._at}:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "port": port, "public": public, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+        return EventStream(lambda key: self._transport.request("POST", f"/v2/{self._at}:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "port": port, "public": public, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
                 lambda d: made(Run.from_dict(d), lambda run: (ProcessCalls, self, run.machine and run.machine.id), "steps", "exec"), idempotency_key)
 
     def get_run(self, id: str, *, wait: Optional[float] = None, **given: NoReturn) -> Run:
@@ -4994,7 +5123,7 @@ class Machines(Generic[M_]):
         return self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files/archive", query=compact({"path": path, "gzip": gzip, "user": user, "exclude": exclude}, given), raw=True, idempotent=True)
 
     def upload_folder(self, id: str, data: Data, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
+        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
         return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files/archive", query=compact({"path": path, "user": user}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
@@ -5041,9 +5170,9 @@ class Machines(Generic[M_]):
         """Replaces where a machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
         return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound, "headers": headers}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
-        """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return made(Stored.from_dict(self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
+    def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, memory: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
+        """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "memory": memory, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
 
     def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
         """Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
@@ -5128,18 +5257,18 @@ class Sandbox(Machine):
         keep(self, self._c.resume(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    def fork(self, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ForkedItem:
+    def fork(self, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, network: Optional["NetworkRules"] = None, networks: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ForkedItem:
         """Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
-        return self._c.fork(self.id, count=count, name=name, labels=labels, secrets=secrets, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, at=at, idempotency_key=idempotency_key, **given)
+        return self._c.fork(self.id, count=count, name=name, labels=labels, secrets=secrets, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, at=at, network=network, networks=networks, idempotency_key=idempotency_key, **given)
 
     def restore(self, at: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Sandbox":
         """Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         keep(self, self._c.restore(self.id, at=at, idempotency_key=idempotency_key, **given))
         return self
 
-    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Sandbox":
+    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Sandbox":
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, volumes=volumes, idempotency_key=idempotency_key, **given))
+        keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
 
@@ -5196,17 +5325,17 @@ class Sandboxes(Machines["Sandbox"]):
         """Resumes a sandbox that is paused where it was, its memory and processes as they were."""
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:resume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
 
-    def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ForkedItem:
+    def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, network: Optional["NetworkRules"] = None, networks: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ForkedItem:
         """Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
-        return made(Forked.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self), "sandboxes")
+        return made(Forked.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "at": at, "network": network, "networks": networks}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self), "sandboxes")
 
     def restore(self, id: str, *, at: str, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:restore", body=compact({"at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
 
-    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
+    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
 
 
 Sandbox._client = Sandboxes
@@ -5266,7 +5395,7 @@ class AsyncMachineFiles:
         return await self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path, **given)
 
     async def upload_folder(self, path: str, data: Data, *, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
+        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
         return await self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key, **given)
 
     async def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
@@ -5301,6 +5430,10 @@ class AsyncMachineFiles:
         """Ends every file link made for a machine so far; links made after work."""
         return await self._c.revoke_links(self._id, idempotency_key=idempotency_key, **given)
 
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        """Its list."""
+        return self.list(*args, **given)
+
 
 @told
 class AsyncMachineProcesses:
@@ -5329,6 +5462,10 @@ class AsyncMachineProcesses:
     async def list(self, **given: NoReturn) -> AsyncProcessListItem:
         """Lists a machine's processes, newest first: those running and those that ended lately."""
         return await self._c.list_processes(self._id, **given)
+
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        """Its list."""
+        return self.list(*args, **given)
 
     def follow(self, process: str, *, cursor: int = 0, tail: Optional[int] = None) -> AsyncStream["OutputChunk", AsyncProcessItem]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
@@ -5380,7 +5517,7 @@ class AsyncMachine:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
         return read(self, "memory_gb")
 
     @property
@@ -5399,13 +5536,8 @@ class AsyncMachine:
         return read(self, "image")
 
     @property
-    def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
-        return read(self, "secrets")
-
-    @property
     def user(self) -> Optional[str]:
-        """Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -5422,6 +5554,11 @@ class AsyncMachine:
     def make_password(self) -> Optional[bool]:
         """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always."""
         return read(self, "make_password")
+
+    @property
+    def secrets(self) -> Optional[List[str]]:
+        """The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits."""
+        return read(self, "secrets")
 
     @property
     def schedule(self) -> Optional["Schedule"]:
@@ -5475,7 +5612,7 @@ class AsyncMachine:
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
+        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored."""
         return read(self, "restored_to")
 
     @property
@@ -5550,7 +5687,7 @@ class AsyncMachine:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A public one's (`public`) is its plain address, for anyone until it is made private. Another port is shared with previews.create."""
         return read(self, "url")
 
     @property
@@ -5560,8 +5697,13 @@ class AsyncMachine:
 
     @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted."""
         return read(self, "delete_at")
+
+    @property
+    def delete_paused_after_seconds(self) -> Optional[int]:
+        """Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted."""
+        return read(self, "delete_paused_after_seconds")
 
     @property
     def timeout_seconds(self) -> Optional[int]:
@@ -5587,21 +5729,21 @@ class AsyncMachine:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    async def create(cls: Type[AsyncM_], *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncM_:
+    async def create(cls: Type[AsyncM_], *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncM_:
         """Makes one and returns it, as ``its product's client.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return await cls._client(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, run=run, port=port, public=public, name=name, labels=labels, count=count, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key, **given)
+        return await cls._client(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, run=run, port=port, public=public, name=name, labels=labels, count=count, get_or_create=get_or_create, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, idempotency_key=idempotency_key, **given)
 
     @classmethod
-    async def run(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Run":
+    async def run(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Run":
         """Makes one, runs its steps on it and deletes it unless kept, in one call, as ``its product's client.run()`` does,
         with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's."""
-        return await cls._client(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, port=port, public=public, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key, **given)
+        return await cls._client(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, port=port, public=public, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key, **given)
 
     @classmethod
-    def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncEventStream[RunEvent, Run]":
+    def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncEventStream[RunEvent, Run]":
         """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As ``its product's client.run_stream()`` does, with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``."""
-        return cls._client(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run_stream(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, port=port, public=public, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key, **given)
+        return cls._client(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run_stream(steps=steps, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, cpu=cpu, image=image, secrets=secrets, start=start, user=user, doors=doors, schedule=schedule, copies=copies, make_password=make_password, networks=networks, volumes=volumes, port=port, public=public, name=name, labels=labels, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, from_=from_, pull_secret=pull_secret, snapshot=snapshot, network=network, env=env, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, files=files, git=git, packages=packages, setup=setup, delete_protection=delete_protection, restore_history_days=restore_history_days, keep=keep, preview=preview, idempotency_key=idempotency_key, **given)
 
     async def refresh(self: AsyncM_, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncM_:
         """Returns a machine."""
@@ -5620,9 +5762,9 @@ class AsyncMachine:
         """Returns a machine's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading."""
         return await self._c.metrics(self.id, range=range, **given)
 
-    async def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
-        """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return await self._c.snapshot(self.id, name=name, labels=labels, image=image, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
+    async def snapshot(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, memory: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
+        """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        return await self._c.snapshot(self.id, name=name, labels=labels, image=image, memory=memory, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
 
     async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
         """Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
@@ -5667,18 +5809,18 @@ class AsyncMachines(Generic[AsyncM_]):
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncM_:
+    async def create(self, *, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, run: Optional[Union["SandboxRun", str]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, count: Optional[int] = None, get_or_create: Optional[bool] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncM_:
         """Creates a machine, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one."""
         # Several made at once are a list, one made is it.
-        return alike(count, await self._transport.request("POST", f"/v2/{self._at}", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "run": run, "port": port, "public": public, "name": name, "labels": labels, "count": count, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}, given), idempotency_key=idempotency_key, idempotent=True), lambda it: self._one(self, SandboxInfo.from_dict(it)))
+        return alike(count, await self._transport.request("POST", f"/v2/{self._at}", body=compact({"vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "run": run, "port": port, "public": public, "name": name, "labels": labels, "count": count, "getOrCreate": get_or_create, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days}, given), idempotency_key=idempotency_key, idempotent=True), lambda it: self._one(self, SandboxInfo.from_dict(it)))
 
-    async def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Run:
+    async def run(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Run:
         """Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`."""
-        return made(Run.from_dict(await self._transport.request("POST", f"/v2/{self._at}:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "port": port, "public": public, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}, given), idempotency_key=idempotency_key, idempotent=True, runs=True)), lambda run: (AsyncProcessCalls, self, run.machine and run.machine.id), "steps", "exec")
+        return made(Run.from_dict(await self._transport.request("POST", f"/v2/{self._at}:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "port": port, "public": public, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}, given), idempotency_key=idempotency_key, idempotent=True, runs=True)), lambda run: (AsyncProcessCalls, self, run.machine and run.machine.id), "steps", "exec")
 
-    def run_stream(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[List[str]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncEventStream[RunEvent, Run]:
+    def run_stream(self, *, steps: List["RunStep"], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, start: Optional[Union["MachineStart", str]] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, schedule: Optional[Union["Schedule", str]] = None, copies: Optional[int] = None, make_password: Optional[bool] = None, networks: Optional[List[str]] = None, volumes: Optional[List["VolumeMount"]] = None, port: Optional[int] = None, public: Optional[bool] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, from_: Optional[str] = None, pull_secret: Optional[str] = None, snapshot: Optional[str] = None, network: Optional["NetworkRules"] = None, env: Optional[Dict[str, str]] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, git: Optional[Union["GitClone", str]] = None, packages: Optional["Packages"] = None, setup: Optional[List[str]] = None, delete_protection: Optional[bool] = None, restore_history_days: Optional[int] = None, keep: Optional[bool] = None, preview: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncEventStream[RunEvent, Run]:
         """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
-        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/{self._at}:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "port": port, "public": public, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
+        return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/{self._at}:run", body=compact({"steps": steps, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "cpu": cpu, "image": image, "secrets": secrets, "start": start, "user": user, "doors": doors, "schedule": schedule, "copies": copies, "makePassword": make_password, "networks": networks, "volumes": volumes, "port": port, "public": public, "name": name, "labels": labels, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "from": from_, "pullSecret": pull_secret, "snapshot": snapshot, "network": network, "env": env, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "files": files, "git": git, "packages": packages, "setup": setup, "deleteProtection": delete_protection, "restoreHistoryDays": restore_history_days, "keep": keep, "preview": preview}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
                 lambda d: made(Run.from_dict(d), lambda run: (AsyncProcessCalls, self, run.machine and run.machine.id), "steps", "exec"), idempotency_key)
 
     async def get_run(self, id: str, *, wait: Optional[float] = None, **given: NoReturn) -> Run:
@@ -5751,7 +5893,7 @@ class AsyncMachines(Generic[AsyncM_]):
         return await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files/archive", query=compact({"path": path, "gzip": gzip, "user": user, "exclude": exclude}, given), raw=True, idempotent=True)
 
     async def upload_folder(self, id: str, data: Data, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
+        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
         return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files/archive", query=compact({"path": path, "user": user}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     async def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
@@ -5798,9 +5940,9 @@ class AsyncMachines(Generic[AsyncM_]):
         """Replaces where a machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut."""
         return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/network", body=compact({"allowOutbound": allow_outbound, "denyOutbound": deny_outbound, "headers": headers}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
-        """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
-        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
+    async def snapshot(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, image: Optional[str] = None, memory: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
+        """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "memory": memory, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
 
     async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
         """Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
@@ -5885,18 +6027,18 @@ class AsyncSandbox(AsyncMachine):
         keep(self, await self._c.resume(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    async def fork(self, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncForkedItem:
+    async def fork(self, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, network: Optional["NetworkRules"] = None, networks: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncForkedItem:
         """Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
-        return await self._c.fork(self.id, count=count, name=name, labels=labels, secrets=secrets, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, at=at, idempotency_key=idempotency_key, **given)
+        return await self._c.fork(self.id, count=count, name=name, labels=labels, secrets=secrets, max_cost=max_cost, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, at=at, network=network, networks=networks, idempotency_key=idempotency_key, **given)
 
     async def restore(self, at: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSandbox":
         """Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         keep(self, await self._c.restore(self.id, at=at, idempotency_key=idempotency_key, **given))
         return self
 
-    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSandbox":
+    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSandbox":
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, volumes=volumes, idempotency_key=idempotency_key, **given))
+        keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
 
@@ -5953,17 +6095,17 @@ class AsyncSandboxes(AsyncMachines["AsyncSandbox"]):
         """Resumes a sandbox that is paused where it was, its memory and processes as they were."""
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:resume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
 
-    async def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncForkedItem:
+    async def fork(self, id: str, *, count: Optional[int] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, secrets: Optional[List[str]] = None, max_cost: Optional[str] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, at: Optional[str] = None, network: Optional["NetworkRules"] = None, networks: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncForkedItem:
         """Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies."""
-        return made(Forked.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self), "sandboxes")
+        return made(Forked.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:fork", body=compact({"count": count, "name": name, "labels": labels, "secrets": secrets, "maxCost": max_cost, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "at": at, "network": network, "networks": networks}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self), "sandboxes")
 
     async def restore(self, id: str, *, at: str, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:restore", body=compact({"at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
 
-    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[List[str]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
+    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
 
 
 AsyncSandbox._client = AsyncSandboxes
@@ -6012,4 +6154,4 @@ else:
     AsyncProcessListItem = ProcessList
     AsyncSnapshotItem = Stored
 
-__all__ = ["MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "SandboxRun", "HostHeaders", "NetworkRules", "GitClone", "Packages", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeForms", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FileEvent", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "CodeEvent", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]
+__all__ = ["MachineSecret", "MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "SandboxRun", "HostHeaders", "NetworkRules", "GitClone", "Packages", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeForms", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FileEvent", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "SnapshotSchedule", "Stored", "MachineUpdate", "CodeEvent", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]

@@ -109,6 +109,7 @@ export class Identity {
   }
 }
 
+
 /** An agent or CI pipeline: who a key acts as besides a person, holding grants of its own. */
 export class Identities {
   static {

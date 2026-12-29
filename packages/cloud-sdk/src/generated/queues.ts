@@ -4,9 +4,9 @@
 import type { RequestOptions, ClientOptions } from "./runtime.js";
 import { EventStream, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunRequest } from "./sandboxes.js";
+import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 import type { Connection } from "./postgres.js";
@@ -47,17 +47,17 @@ export class Queue extends Machine {
   }
 
   /** Makes one and returns it, as `new Runtime().queues.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Queue> {
+  static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Queue> {
     return new Queues(new Transport(options)).create(input, options);
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().queues.run()` does, with a client of its own. */
-  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+  static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Queues(new Transport(options)).run(input, options);
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().queues.runStream()` does, with a client of its own. */
-  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+  static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Queues(new Transport(options)).runStream(input, options);
   }
 
@@ -67,6 +67,62 @@ export class Queue extends Machine {
   }
 }
 
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Queue {
+  push(...args: any[]): Promise<any>;
+  send(...args: any[]): Promise<any>;
+  add(...args: any[]): Promise<any>;
+  publish(...args: any[]): Promise<any>;
+  enqueue(...args: any[]): Promise<any>;
+  sendMessage(...args: any[]): Promise<any>;
+  addMessage(...args: any[]): Promise<any>;
+  sendMany(...args: any[]): Promise<any>;
+  sendBatch(...args: any[]): Promise<any>;
+  sendMessages(...args: any[]): Promise<any>;
+  sendMessageBatch(...args: any[]): Promise<any>;
+  pushMany(...args: any[]): Promise<any>;
+  pushBatch(...args: any[]): Promise<any>;
+  pushAll(...args: any[]): Promise<any>;
+  addMany(...args: any[]): Promise<any>;
+  addBulk(...args: any[]): Promise<any>;
+  publishMany(...args: any[]): Promise<any>;
+  publishBatch(...args: any[]): Promise<any>;
+  enqueueMany(...args: any[]): Promise<any>;
+  enqueueBatch(...args: any[]): Promise<any>;
+  purge(...args: any[]): Promise<any>;
+  clear(...args: any[]): Promise<any>;
+  empty(...args: any[]): Promise<any>;
+  flush(...args: any[]): Promise<any>;
+  drain(...args: any[]): Promise<any>;
+  purgeMessages(...args: any[]): Promise<any>;
+  clearMessages(...args: any[]): Promise<any>;
+  receive(...args: any[]): Promise<any>;
+  pop(...args: any[]): Promise<any>;
+  take(...args: any[]): Promise<any>;
+  pull(...args: any[]): Promise<any>;
+  claim(...args: any[]): Promise<any>;
+  dequeue(...args: any[]): Promise<any>;
+  receiveMessage(...args: any[]): Promise<any>;
+  receiveMessages(...args: any[]): Promise<any>;
+  messages(...args: any[]): Promise<any>;
+  peek(...args: any[]): Promise<any>;
+  listMessages(...args: any[]): Promise<any>;
+  getMessages(...args: any[]): Promise<any>;
+  count(...args: any[]): Promise<any>;
+  depth(...args: any[]): Promise<any>;
+  length(...args: any[]): Promise<any>;
+  size(...args: any[]): Promise<any>;
+  stats(...args: any[]): Promise<any>;
+  messageCount(...args: any[]): Promise<any>;
+  pending(...args: any[]): Promise<any>;
+  waiting(...args: any[]): Promise<any>;
+  ack(...args: any[]): Promise<any>;
+  acknowledge(...args: any[]): Promise<any>;
+  done(...args: any[]): Promise<any>;
+  complete(...args: any[]): Promise<any>;
+  deleteMessage(...args: any[]): Promise<any>;
+}
+
 /** A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on its disk before it is acknowledged, and none is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Queues extends Machines {
   constructor(transport: Transport) {
@@ -74,10 +130,10 @@ export class Queues extends Machines {
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
-  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<Queue[]>;
+  create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<Queue[]>;
   /** Creates a queue, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  create(input?: SandboxCreate, options?: RequestOptions): Promise<Queue>;
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+  create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Queue>;
+  async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/queues`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Queue(this, it));
   }
 

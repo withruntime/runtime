@@ -2,11 +2,11 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions } from "./runtime.js";
-import { EventStream, alike, Transport } from "./runtime.js";
+import { EventStream, ofFolder, deployed, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunRequest } from "./sandboxes.js";
+import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
@@ -44,19 +44,34 @@ export class Container extends Machine {
   }
 
   /** Makes one and returns it, as `new Runtime().containers.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Container> {
+  static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Container> {
     return new Containers(new Transport(options)).create(input, options);
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().containers.run()` does, with a client of its own. */
-  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+  static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Containers(new Transport(options)).run(input, options);
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().containers.runStream()` does, with a client of its own. */
-  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+  static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Containers(new Transport(options)).runStream(input, options);
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Container {
+  attachVolume(...args: any[]): Promise<any>;
+  mountVolume(...args: any[]): Promise<any>;
+  addVolume(...args: any[]): Promise<any>;
+  detachVolume(...args: any[]): Promise<any>;
+  unmountVolume(...args: any[]): Promise<any>;
+  removeVolume(...args: any[]): Promise<any>;
+  deploy(...args: any[]): Promise<any>;
+  deploys(...args: any[]): Promise<any>;
+  deployments(...args: any[]): Promise<any>;
+  redeploy(...args: any[]): Promise<any>;
+  release(...args: any[]): Promise<any>;
 }
 
 /** A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. */
@@ -66,10 +81,11 @@ export class Containers extends Machines {
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
-  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<Container[]>;
+  create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<Container[]>;
   /** Creates a container, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  create(input?: SandboxCreate, options?: RequestOptions): Promise<Container>;
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+  create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Container>;
+  async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
+    if (ofFolder(input)) return deployed(this.transport, input) as never;
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/containers`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Container(this, it));
   }
 

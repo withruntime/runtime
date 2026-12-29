@@ -13,9 +13,10 @@ import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
+import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
 import { type Mend, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
-import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, unbuiltOf } from "./needs.js";
+import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
 import { firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { commandsOf, document } from "./table.js";
 import { wholeOf } from "./whole.js";
@@ -32,6 +33,8 @@ const PRODUCT = "compose.product";
 const UNSERVED = "compose.unserved";
 /** The label that keeps how `up` mended what a machine runs (mends.ts), by each mend's key; and that of one that has not come online yet. */
 const [MENDS, UNMET] = ["compose.mends", "compose.unmet"];
+/** The label that keeps which keys of known vendors a machine holds itself and which it has a placeholder of (keys.ts); one made before there was a choice has none. */
+const KEYS = "compose.keys";
 const LISTENS = "ss -Hltnp 'sport = :8080' | sed -E 's/.*pid=([0-9]+).*/-\\1/; t; s/.*/unknown/' | sort -u | tr -d '\\n'";
 const NOUN: Record<string, string> = { containers: "container", webServices: "web service", sites: "site", workers: "worker" };
 /** What a stack's container is made with when its flags say nothing: the peak of the public stacks it was raced on fits. */
@@ -390,6 +393,23 @@ print(json.dumps({"ports": [{"service": s, "port": p} for s, p in [x for x in fo
  */
 export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl try-reload-or-restart docker; fi; true`;
 
+/** An image built on the machine it runs on is not packed for another: Docker's newer store gzips each layer, and unpacks it again (a mean 17 of 72 s of
+ * 265 strangers' stacks, 271 s of one). Its classic store is chosen where Docker holds nothing yet and its owner has chosen none; Docker goes on in the one its
+ * data is in, whatever is said later. */
+export const UNPACKED = String.raw`python3 - <<'X'
+import json, os, subprocess
+path = "/etc/docker/daemon.json"
+said = json.load(open(path)) if os.path.exists(path) else {}
+its = ["/var/lib/docker/containers", "/var/lib/docker/volumes", "/var/lib/docker/image", "/var/lib/containerd/io.containerd.content.v1.content/blobs/sha256"]
+held = [p for p in its if os.path.isdir(p) and set(os.listdir(p)) - {"metadata.db", "backingFsBlockDev"}]
+if "features" not in said and not held:
+    said["features"] = {"containerd-snapshotter": False}
+    with open(path + ".new", "w") as f: json.dump(said, f, indent=2)
+    os.replace(path + ".new", path)
+    subprocess.run(["systemctl", "try-restart", "docker"], check=False)
+X`;
+/** What a Compose file asks of a build that the classic store does not have. */
+const PACKED = /^\s*(platforms|cache_to|provenance|sbom|attest|outputs?)\s*:/m;
 /**
  * Public images that are gone, whose files start nowhere now: each released version of Docker Hub's `openjdk`, and MinIO's (14 of 1587 strangers'
  * projects keep files in it). The same program, by those who make it now, stands in under the old name on the stack's machine alone: the same Java, and
@@ -526,13 +546,14 @@ export const privateOf = (dir: string, at = ""): string[] =>
   readdirSync(join(dir, at), { withFileTypes: true }).flatMap((f) => { const its = posix.join(at, f.name); return f.name === ".git" || (!f.isDirectory() && PRIVATE[0].test(its)) ? [its] : f.isDirectory() && f.name !== "node_modules" ? privateOf(dir, its) : []; });
 
 /** Of the private ones of the `files` of `dir`, those that the address `url` gives as they are to whoever asks: a server of a project's whole folder
- * gives these too (`express.static(".")`). Asked for from here, as a visitor would, and told by what they hold, since a page may answer every path. */
-async function givenAway(url: string, dir: string, files: string[]): Promise<string[]> {
+ * gives these too (`express.static(".")`). Asked for from here, as a visitor would, and told by what they hold there (`as`: those sent otherwise than they
+ * are here), since a page may answer every path. */
+async function givenAway(url: string, dir: string, files: string[], as: Map<string, Buffer>): Promise<string[]> {
   const its = PRIVATE.flatMap((is) => files.filter((f) => is.test(f)).sort((a, b) => a.split("/").length - b.split("/").length)).slice(0, 16);
   const at = new URL(url), token = at.searchParams.get("runtime_preview_token"), of = Buffer.alloc(4096);
   const opened = its.map((f) => {
-    const fd = openSync(join(dir, f), "r"), holds = Buffer.from(of.subarray(0, readSync(fd, of, 0, of.length, 0)));
-    closeSync(fd);
+    const first = () => { const fd = openSync(join(dir, f), "r"); try { return Buffer.from(of.subarray(0, readSync(fd, of, 0, of.length, 0))); } finally { closeSync(fd); } };
+    const holds = as.get(f)?.subarray(0, of.length) ?? first();
     // From its own folder's top too, where a service of the project serves that one alone.
     return Promise.all([...new Set([f, f.replace(/^[^/]+\//, "")])].map(async (path) => {
       const r = await fetch(new URL(`/${path.split("/").map(encodeURIComponent).join("/")}`, at), { headers: { range: `bytes=0-${of.length - 1}`, ...(token && { "x-runtime-preview-token": token }) }, signal: AbortSignal.timeout(5_000) });
@@ -544,22 +565,21 @@ async function givenAway(url: string, dir: string, files: string[]): Promise<str
   return (await Promise.all(opened)).flatMap((any, i) => (any.includes(true) ? [its[i]!] : []));
 }
 
-/** What a build for browsers puts before a name whose value its pages may show. */
-const SHOWN = /^(NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|PUBLIC|VITE|REACT_APP|VUE_APP|GATSBY)_/;
 /** Whether the value `v` of `name` is its owner's alone, by its maker's own mark or its name: never a key made to be in a page (`pk_`, an `ANON_KEY`). */
 function secret(name: string, v: string): boolean {
   if (v.length < 12) return false;
+  if (PLACEHOLDER.test(v)) return true;
   if (/^(sk-|[sr]k_(live|test)_|whsec_|gh[opsru]_|github_pat_|xox[abp]-|SG\.|hf_|gsk_|xai-|r8_|pplx-|sbp_|sb_secret_|rtkey_|\w+(\+srv)?:\/\/[^/\s]*:[^/\s]+@)/.test(v)) return true;
   if (v.startsWith("eyJ")) return /"service_role"/.test(Buffer.from(v.split(".")[1] ?? "", "base64url").toString());
   return /SECRET|PASSWORD|PRIVATE_KEY|SERVICE_ROLE|GEMINI|OPENAI|ANTHROPIC|CLAUDE/.test(name.replace(SHOWN, "")) && !/^(pk_|https?:)|PUBLISHABLE/.test(v) && !/_(URL|MODEL|HOST|ID)$/.test(name);
 }
 
-/** The names of `held`, a project's settings, whose secret values the page at `url` or a script of it holds: a build put them there, and every visitor has them. */
-async function inPages(url: string, held: [name: string, value: string][]): Promise<string[]> {
-  const secrets = held.filter(([k, v]) => secret(k, v)), at = new URL(url), token = at.searchParams.get("runtime_preview_token"), seen = new Set<string>(), found = new Set<string>();
+/** Those of `held`, a project's settings, whose secret values the page at `url` or a script of it holds: a build put them there, and every visitor has them. */
+async function inPages(url: string, held: [name: string, value: string][]): Promise<[name: string, value: string][]> {
+  const secrets = held.filter(([k, v]) => secret(k, v)), at = new URL(url), token = at.searchParams.get("runtime_preview_token"), seen = new Set<string>(), found = new Set<[name: string, value: string]>();
   const read = async (to: string): Promise<string[]> => {
     const r = await fetch(to, { headers: token ? { "x-runtime-preview-token": token } : {}, signal: AbortSignal.timeout(8_000) }), text = r.ok ? await r.text() : "";
-    for (const [k, v] of secrets) if (text.includes(v)) found.add(k);
+    for (const its of secrets) if (text.includes(its[1])) found.add(its);
     // A script names those it opens later from its own folder, and a build's list of them from the top.
     return [...text.matchAll(/["'`=]([\w@./-]+\.m?js)\b/g)].flatMap(([, f]) => [new URL(f!, to), new URL(f!.replace(/^[./]*/, "/"), at)]).filter((u) => u.origin === at.origin).map((u) => u.href);
   };
@@ -646,7 +666,8 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   const home = relative(realpathSync(dir), existsSync(homedir()) ? realpathSync(homedir()) : homedir());
   if (!home.startsWith("..") && !isAbsolute(home)) throw new Error(`${realpathSync(dir)} holds your home folder, keys and all; run up in a project's own folder.`);
   const same = argv.includes("--same"), { sent: all } = filesOf(dir);
-  argv = argv.filter((a) => a !== "--same");
+  const { rest, plain } = plainIn(argv.filter((a) => a !== "--same"));
+  argv = rest;
   const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => readFileSync(join(dir, f), "utf8")];
   // What no file of the folder says, whoever runs up may: `--start` is then its start, as a Procfile's `web:` would
   // say it, and no file is added to the project.
@@ -716,8 +737,8 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     let [code, more] = [0, [] as Mend[]];
     for (;;) {
       const project = keys.reduce((p, k) => mended(p, k, its) ?? p, way.project), origin = new URL(String(kept.made?.["url"] ?? "http://localhost:8080")).origin;
-      const mends = (said: string) => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => had.has(k), origin, draw: () => randomBytes(32).toString("hex") }, had)).length > 0;
-      code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above && { above: way.at }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, keys, lacks, mends: (last) => mends(last ?? said()), undo: n < tried.length - 1 }, say));
+      const mends = (said: string) => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => had.has(k), origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim() }, had)).length > 0;
+      code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above && { above: way.at }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, plain, keys, lacks, mends: (last) => mends(last ?? said()), undo: n < tried.length - 1 }, say));
       if (code !== MENDED) break;
       for (const m of more) {
         say(m.said);
@@ -786,9 +807,9 @@ export function mendOf(project: Project, as: string, fetched: boolean): string {
 }
 
 /** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, or the one that holds it where its folder `above` reads files over it, named as [`By`] says, `kept` what holds that name already, `its` whether that is this folder's, `same`
- * whether its owner says so of all that has its names, `orSame` how they would. `keys`: how it is mended, `lacks`: settings made up for
+ * whether its owner says so of all that has its names, `orSame` how they would. `plain`: the keys its owner says it holds itself. `keys`: how it is mended, `lacks`: settings made up for
  * it, `mends`: whether a rule mends what it said. `undo`: what it makes is deleted again where it does not answer. */
-async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, above, fields, answer }: { as: string; label: string | undefined; above?: string } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, kept, its: ofIts, same, orSame, keys, lacks, mends, undo }: { bidden: boolean; kept: Kept; its: boolean; same: boolean; orSame: string; keys: string[]; lacks: Record<string, string>; mends: (last?: string) => boolean; undo: boolean }, say: (line: string) => void): Promise<number> {
+async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, above, fields, answer }: { as: string; label: string | undefined; above?: string } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, kept, its: ofIts, same, orSame, plain: bared, keys, lacks, mends, undo }: { bidden: boolean; kept: Kept; its: boolean; same: boolean; orSame: string; plain: string[]; keys: string[]; lacks: Record<string, string>; mends: (last?: string) => boolean; undo: boolean }, say: (line: string) => void): Promise<number> {
   const doc = document();
   const { sent: all, left, env: dotenv, repositories, unread: gitless } = filesOf(dir), both = project.kind === "compose" ? project.whole : undefined, settled = both ? settingsOf(dir, all, [both.front, both.back]) : above ? settingsOf(dir, all, [above]) : [];
   const [own, read] = [[...readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), ...settled], (f: string) => readFileSync(join(dir, f), "utf8")];
@@ -797,6 +818,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const product = productOf(project), worker = project.kind !== "site" && project.worker === true;
   const { name: named, ...flags } = parse(commandsOf(doc).find((c) => c.name === `${product}.create`)!, argv);
   const { name: wished, ...more } = fields, asked: Thing = { ...flags, ...more };
+  const theirs = (asked["env"] as Record<string, string> | undefined) ?? {};
   if (Object.keys(lacks).length) asked["env"] = { ...lacks, ...(asked["env"] as Thing | undefined) };
   if (!name) throw new Error(`no name can be made of the folder ${basename(realpathSync(dir))}; give one with --name.`);
   /** The programs that listen at the port `id`'s visitors reach; undefined where that cannot be known. */
@@ -806,7 +828,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   const top = join(dir, above ?? ""), folder = label ?? folderOf(top), alone = label === undefined ? {} : { networks: [], secrets: [] }, mine = kept.mine;
   /** Whether nothing was put there yet: what a try before this one drew (its database's password) is kept, as its database is. */
-  const untouched = mine.length > 0 && !kept.ran;
+  const untouched = mine.length > 0 && !kept.ran, anew = untouched || made === undefined;
   /** Whether it was never online. One that was is given nothing new: what it lacks now is its owner's to say. */
   const unmet = () => mine.length > 0 || UNMET in ((made?.["labels"] as Thing | undefined) ?? {});
   /** Its labels as they are, changed so. */
@@ -861,6 +883,44 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     await callRoute(t, routes[`${was}.delete`]!, { id: old });
     made = undefined;
   }
+  // The keys of known vendors its settings hold, for an app or a build that runs its own code there: no container's, whose programs trust no
+  // certificate of ours. What an app made before keeps is as it was, until its owner says otherwise.
+  const keyed = kind === "app" || (kind === "site" && project.build !== undefined);
+  const choice = made ? choiceOf(marks[KEYS]) : choiceOf("hidden"), holds = ((made?.["secrets"] as unknown[] | undefined) ?? []).map(String);
+  const turns = made !== undefined && !choice.hides && bared.includes("none");
+  if (bared.includes("none")) Object.assign(choice, { hides: true, plain: [], named: [] });
+  choice.plain = [...new Set([...choice.plain, ...bared.filter((k) => k !== "none")])];
+  // A stored secret its owner names by one's name is that key here, whatever a file says.
+  if (Array.isArray(settings["secrets"])) choice.named = settings["secrets"].filter((s): s is string => typeof s === "string" && choice.hides && hostsOf(s).length > 0);
+  choice.named = choice.named.filter((k) => !choice.plain.includes(k));
+  const settingsFiles = keyed ? [...new Set(own.filter((f) => sent.includes(f) && holdsSettings(f)).map((f) => relative(realpathSync(dir), realpathSync(join(dir, f))).replaceAll("\\", "/")))] : [];
+  const found = keyed ? keysIn(settingsFiles, read, theirs) : new Map<string, { value?: string; two?: string[] }>(), open = [...found].filter(([k]) => !choice.plain.includes(k));
+  const whys = keptPlain(own, read, theirs, open.flatMap(([name, { value }]) => (value ? [{ name, value }] : [])));
+  for (const [k, { two }] of open) if (two) whys.set(k, { at: two.join(" and "), why: "say two values for it" });
+  const hidden: { name: string; value: string }[] = [], stays: string[] = [], ever = open.filter(([k]) => !whys.has(k)).map(([k]) => k);
+  const again = (flag: string) => `npx withruntime up ${as} --name ${name} --plain ${flag}`;
+  if (!choice.hides) {
+    if (ever.length) say(`${name} holds ${ever.join(", ")} itself, where any package it runs can read ${ever.length > 1 ? "them" : "it"}. To keep ${ever.length > 1 ? "them" : "it"} out: ${again("none")}`);
+  } else for (const [k, { value }] of open) {
+    if (choice.named.includes(k)) { stays.push(k); continue; }
+    const why = whys.get(k);
+    // One its app has a placeholder of already stays so: never put in it by a guess.
+    if (why && !holds.includes(k)) choice.plain.push(k), say(`${k} is in ${name} itself, where any package it runs can read it: ${why.at} ${why.why}.`);
+    else if (value) {
+      hidden.push({ name: k, value });
+      if (why) say(`${name} has only a placeholder of ${k}, and ${why.at} ${why.why}: that is refused. To give ${name} the key itself: ${again(k)}`);
+    } else stays.push(k), say(`${why!.at} ${why!.why.replace("it", k)}: ${name} goes on with the one it has.`);
+  }
+  const [news, back] = [hidden.map(({ name: k }) => k).filter((k) => !holds.includes(k)), bared.filter((k) => holds.includes(k) && hostsOf(k).length)];
+  if (news.length) say(`${news.join(", ")}: not in ${name}, which holds a placeholder${news.length > 1 ? " of each. Each" : ". It"} goes in on the way to ${[...new Set(news.flatMap(hostsOf))].join(", ")} alone.`);
+  // The same key written in its code is still there, and said, never changed.
+  for (const { name: k, value } of hidden) {
+    const its = own.filter((f) => sent.includes(f) && !settingsFiles.includes(f) && statSync(join(dir, f)).size < 512 * 1024 && readFileSync(join(dir, f)).includes(value));
+    if (its.length) say(`${k} is written in ${its.join(", ")} too, which ${its.length > 1 ? "are" : "is"} sent as ${its.length > 1 ? "they are" : "it is"}: have your code read it from its environment instead.`);
+  }
+  if (asked["env"]) asked["env"] = Object.fromEntries(Object.entries(asked["env"] as Thing).filter(([k]) => !stays.includes(k) && !hidden.some((h) => h.name === k)));
+  if (asked["env"] && !Object.keys(asked["env"] as Thing).length) delete asked["env"];
+  if (keyed && (choice.hides || choice.plain.length)) labels[KEYS] = labelOf(choice);
   if (!made) {
     const says = kind === "compose" && !project.text && !project.stores ? machineOf(sent.filter((f) => COMPOSE.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n")) : {};
     const its: Thing = { ...alone, ...(product === "workers" ? { vcpu: 1, memoryGB: 1 } : kind !== "compose" ? BUILDS : project.text || project.stores ? { ...STACK, ...BUILDS, ...(!worker && !(kind === "compose" && project.works) && { idlePauseSeconds: 300 }) } : STACK), ...says, ...settings };
@@ -868,7 +928,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (kind === "compose" && says["diskGB"] === undefined && settings["diskGB"] === undefined) its["diskGB"] = Math.min(Number(its["diskGB"] ?? 8 * Number(its["memoryGB"])), 8 * Number(its["memoryGB"]));
     const rests = its["idlePauseSeconds"] === undefined && !worker ? "sleeps while nobody uses it" : its["idlePauseSeconds"] ? `sleeps after ${its["idlePauseSeconds"]} quiet seconds` : worker ? "never sleeps, as it answers no visitor" : "never sleeps (--idle-pause-seconds 300 lets it)";
     say(`${name}: a new ${NOUN[product]} of ${its["vcpu"]} vCPU and ${its["memoryGB"]} GB that ${rests}. What it costs: https://withruntime.com/pricing`);
-    made = kept.made = await call("create", { ...its, name, labels });
+    made = kept.made = await call("create", { ...its, ...(hidden.length && { secrets: withKeys(its["secrets"], hidden) }), name, labels });
     mine.push([product, made["id"]]);
   } else {
     // Refused before anything is sent: one not made here, one of another product, and one of another folder not named.
@@ -877,23 +937,49 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (is !== product) throw new Error(`${name} is a ${NOUN[is] ?? is}, and this folder now runs as a ${NOUN[product]}: give this one a name of its own with --name, or delete that one, with all it holds: npx withruntime ${is.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} delete ${name}`);
     // A name typed at a command replaces what it runs; one a program gives, as any script of another project may, names its own alone.
     if (named === undefined && !ofIts && of !== folder) throw new Error(`${name} is not this folder's; ${wished === undefined ? `give this one a name of its own with --name.${orSame}` : `give this one a name of its own${orSame ? `.${orSame}` : `, or replace what ${name} runs: npx withruntime up ${quoted(realpathSync(dir))} --name ${name}`}`}`);
-    if (Object.keys(settings).length) await call("update", { id: made["id"], ...settings, ...(settings["labels"] ? { labels } : {}) });
+    // A key its owner takes back in is let go as a secret. A list is all a machine gets, so one that got all it may goes on with each stored now.
+    const rest = holds.filter((k) => !back.includes(k) && !hidden.some((h) => h.name === k)), every = back.length && !settings["secrets"] && label === undefined && rest.every((k) => hostsOf(k).length > 0);
+    const stored = every ? (((await callRoute(t, routes["secrets.list"]!, { limit: 100 })) as { items?: { name: string }[] }).items ?? []).map((s) => s.name).filter((k) => !back.includes(k) && !rest.includes(k) && !hidden.some((h) => h.name === k)) : [];
+    const secrets = back.length ? withKeys(settings["secrets"] ?? [...rest, ...stored].map((k) => ({ name: k })), hidden) : withKeys(settings["secrets"], hidden);
+    const its = { ...settings, ...(secrets !== undefined && { secrets }), ...(turns && news.length && { removeEnv: news }), ...(settings["labels"] ? { labels } : {}) };
+    if (Object.keys(its).length) await call("update", { id: made["id"], ...its });
+    if (back.length) say(`${back.join(", ")}: in ${name} itself from now on.${every ? " It goes on with each secret you store now; one you store later, it gets only where --secrets names it." : ""}`);
   }
+  if (hidden.length || back.length) made = kept.made = { ...made, secrets: [...new Set([...holds.filter((k) => !back.includes(k)), ...hidden.map((h) => h.name)])] };
   // Kept before it runs so, so whatever ends this `up`, the next begins with it.
-  if (keys.length && (made["labels"] as Thing | undefined)?.[MENDS] !== labels[MENDS]) await mark((l) => ({ ...l, [MENDS]: labels[MENDS] }));
+  const has = (made["labels"] as Thing | undefined) ?? {}, kept_ = [...(keys.length ? [MENDS] : []), ...(KEYS in labels ? [KEYS] : [])].filter((k) => has[k] !== labels[k]);
+  if (kept_.length) await mark((l) => ({ ...l, ...Object.fromEntries(kept_.map((k) => [k, labels[k]])) }));
   const id = made["id"], database = `${name}-db`;
+  // What it holds in each hidden key's place, which it alone says, and each file of settings as it is sent: that in the key's.
+  const placed = hidden.length || stays.length || back.length ? await placeholders() : [], sentAs = new Map<string, Buffer>();
+  for (const f of placed.length ? settingsFiles : []) {
+    const is = readFileSync(join(dir, f), "latin1"), to = without(f, is, placed);
+    if (to !== is) sentAs.set(f, Buffer.from(to, "latin1"));
+  }
+  /** Each hidden key with its placeholder, read of the machine's own environment, which holds a change within 5 seconds. */
+  async function placeholders(): Promise<{ name: string; value: string; placeholder: string }[]> {
+    const its_ = [...hidden, ...stays.map((k) => ({ name: k, value: "" }))], names = [...its_.map((h) => h.name), ...back];
+    for (let n = 0; ; n++) {
+      const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'for k; do echo "$k=${!k}"; done', "up", ...names] }))["stdout"] ?? ""), its = new Map(said.split("\n").map((l) => [l.split("=")[0]!, l.slice(l.indexOf("=") + 1)]));
+      const lacks = names.filter((k) => PLACEHOLDER.test(its.get(k) ?? "") === back.includes(k));
+      if (!lacks.length) return its_.map((h) => ({ ...h, placeholder: its.get(h.name)! }));
+      if (n >= 20) throw new Error(`${name} did not take ${lacks.join(", ")} as told; nothing of your folder was sent. Run it again${lacks.some((k) => !back.includes(k)) ? `, or have ${name} hold it itself: ${again(lacks.join(","))}` : ""}.`);
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
   if (answer) Object.assign(answer, { product, id, name, url: undefined, urls: undefined });
-  const valued = [...sent.filter((f) => /(^|\/)\.env(\.(local|production))?$/.test(f)).flatMap((f) => pairs(read(f))), ...Object.entries((asked["env"] as Record<string, string> | undefined) ?? {})].map(([k, v]): [string, string] => [k, v]);
+  const valued = [...sent.filter((f) => /(^|\/)\.env(\.(local|production))?$/.test(f)).flatMap((f) => pairs(read(f))), ...Object.entries((asked["env"] as Record<string, string> | undefined) ?? {})].map(([k, v]): [string, string] => [k, v]).concat(placed.flatMap(({ name: k, value, placeholder }): [string, string][] => [...(value ? [[k, value] as [string, string]] : []), [k, placeholder]]));
   /** The address `url` of its `service` told to whoever ran this. */
   const serves = (url: string, service?: string) => {
     if (!answer) process.stdout.write(`${service === undefined ? "" : `${service} `}${url}\n`);
     else Object.assign(answer, { url: answer["url"] ?? url, ...(service !== undefined && { urls: { ...(answer["urls"] as Thing | undefined), [service]: url } }) });
-    away.push(givenAway(url, dir, sent)), built.push(inPages(url, valued));
+    away.push(givenAway(url, dir, sent, sentAs)), built.push(inPages(url, valued));
   };
   /** Each file no visitor is meant to read that an address told gives them, said. */
-  const away: Promise<string[]>[] = [], built: Promise<string[]>[] = [], warned = async () => {
-    const [all_, keys] = [[...new Set((await Promise.all(away)).flat())], [...new Set((await Promise.all(built)).flat())]];
+  const away: Promise<string[]>[] = [], built: Promise<[name: string, value: string][]>[] = [], warned = async () => {
+    const [all_, its] = [[...new Set((await Promise.all(away)).flat())], (await Promise.all(built)).flat()], [keys, marks] = [false, true].map((is) => [...new Set(its.filter(([, v]) => PLACEHOLDER.test(v) === is).map(([k]) => k))]) as [string[], string[]];
     if (keys.length) say(`Whoever opens it has the value of ${keys.join(", ")}: its build put ${keys.length > 1 ? "them" : "it"} in the page's own scripts. Use ${keys.length > 1 ? "each" : "it"} on a server the page asks instead, then make a new one where it came from.`);
+    if (marks.length) say(`Its page's own scripts hold the placeholder of ${marks.join(", ")}, which works in ${name} and in no visitor's browser: what the page asks with it is refused. Have a server of yours ask instead, which the page asks.`);
     if (all_.length) say(`Whoever opens it can also read ${all_.join(", ")}: it serves its whole folder. ${kind === "site" ? "Move what visitors are not meant to read out of it" : "Have it serve a folder of what visitors are meant to read alone (public/)"}, then run this again.`);
   };
   /** The address of a container's `port`, made where it has none; none where this key may make no link. */
@@ -956,7 +1042,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     else if (port) for (const [k, path] of Object.entries(needs.addresses)) env[k] = heldAt(k, `http://localhost:${port}`, path);
     if (Object.keys(env).length) say(`${name}: set ${Object.keys(env).join(", ")}, as nothing here did.${needs.secrets.length ? ` To read one: npx withruntime ${product} exec ${name} -- printenv ${needs.secrets[0]}` : ""}`);
     needs.others = needs.others.filter((k) => !ownText?.includes(`      ${k}: `));
-    const asks = needs.others.length ? `It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${kind === "compose" ? `up ${as} --name ${name}` : `${product} update ${name}`} --env ${needs.others[0]}=...` : undefined;
+    const asks = needs.others.length ? `It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${kind === "compose" || (choice.hides && hostsOf(needs.others[0]!).length) ? `up ${as} --name ${name}` : `${product} update ${name}`} --env ${needs.others[0]}=...` : undefined;
     // All its machine was given, now or before, its one container gets too, by name; but what its own .env sets. Given
     // what this up
     // gives alone, its container would be made again, from the second on, with no database's address.
@@ -989,7 +1075,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
   // Settings its Compose file reads and its folder leaves out of git, with an example beside them: made there of the example,
   // as its README says to.
-  const lacked = stack === undefined ? [] : insistsOf(stack).filter((k) => !(k in ((asked["env"] as Thing | undefined) ?? {})));
+  // One begun with an empty password goes on with it, as its volume was made with it; one given a random one here keeps that.
+  const seals = stack === undefined || own.includes(`${pre}.env`) ? [] : sealsOf(stack), begunWith = !seals.length || anew ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${its}/.env`] }))["stdout"]);
+  const lacked = stack === undefined ? [] : [...new Set([...insistsOf(stack), ...seals.filter((k) => anew || new RegExp(`^${k}=.`, "m").test(begunWith))])].filter((k) => !(k in ((asked["env"] as Thing | undefined) ?? {})));
   const fits = plainOf(stack ?? "", lacked, [basename(realpathSync(dir)), ...(own.includes("package.json") ? [String((JSON.parse(read("package.json")) as Thing)["name"] ?? "").replace(/^@[^/]+\//, "")] : []), ...[...(stack ?? "").matchAll(/^(?:name|\s+container_name):\s*["']?([\w.-]+)/gm)].map(([, x]) => x!)]);
   // An image its owner is to name, with the Dockerfile that makes it beside: built of that one.
   const unbuilt = stack !== undefined && all.includes(`${pre}Dockerfile`) && !own.some((f) => /compose\.override\.ya?ml$/.test(f)) ? unbuiltOf(stack) : undefined;
@@ -1019,6 +1107,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[to] = text;
     say(`${to} is not in your folder: made there of ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
+  // An image made here of its source takes all of it: what its author's own Dockerfile was to be spared is said for that one.
+  if (kind === "compose" && project.text && keys.includes("source") && all.includes(".dockerignore")) aside[".dockerignore"] = "**/node_modules\n**/.git\n**/.venv\n**/__pycache__\n";
   // Its program's configuration that a service mounts, in the same way: as its example is, or as it was changed there.
   for (const example of stack === undefined ? [] : own.filter((f) => { const to = configOf(f); return to && !all.includes(to) && !own.some((o) => o < f && configOf(o) === to) && new RegExp(`(^|[\\s"':/-])${to.slice(to.startsWith(pre) ? pre.length : 0).replace(/[^\w/]/g, "\\$&")}(?=[\\s"':}]|$)`, "m").test(stack); })) {
     const to = configOf(example)!, was = untouched ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]);
@@ -1052,11 +1142,16 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const beside = { Procfile: kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
   // What its author does once, before the first start, is done with none of its owner's settings there: no step of a page ever reaches what those open.
   const once = project.kind !== "compose" && (mine.length || kind === "site") ? project.once : undefined, later = once ? sent.filter((f) => KEYS_OF_OWNER.test(f) && !exampleOf(f) && !/example|sample|template/i.test(f)) : [];
-  const tar = tarOf(dir, sent.filter((f) => !later.includes(f)));
+  /** The files `its` of the folder put there, those that held a hidden key without it. */
+  const put = async (its: string[]) => {
+    const whole = its.filter((f) => !sentAs.has(f));
+    if (whole.length || !its.length) await call("uploadFolder", { id: name, path: at, ...user, data: tarOf(dir, whole) });
+    for (const f of its) if (sentAs.has(f)) await call("write", { id: name, path: `${at}/${f}`, mode: (statSync(join(dir, f)).mode & 0o777).toString(8), data: sentAs.get(f)! });
+  };
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a
   // hidden secret is never filled in and a network that allows the API alone does not reach.
   await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(aside), ...(kind === "app" ? ["Procfile"] : [])])].join("\n")}\n`) });
-  await call("uploadFolder", { id: name, path: at, ...user, data: tar });
+  await put(sent.filter((f) => !later.includes(f)));
   for (const [f, text] of Object.entries(aside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(text) });
   // A web app's own build is always given its commit; an image's only where it asks, since each new commit makes such an image anew.
   const commits = stamped.flatMap((r, n) => { const its = commitOf(join(dir, r)); return its ? [{ ...its, to: quoted(posix.join(srv, r)), from: `${at}.git${n || ""}` }] : []; }), [commit] = commits;
@@ -1064,12 +1159,14 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   say(`${name}: ${sent.length} files sent`);
 
   // The addresses alone go to standard output, so a build's lines go to the other.
+  // Node takes half of a machine's memory at most by itself, and a build of many pages ends short of it with the other half free.
+  const room = 'export NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=$(awk \'/^MemTotal/ {print int($2 * 0.8 / 1024)}\' /proc/meminfo)"; ';
   const run = async (script: string) => ((await called(t, routes, `${product}.exec`, { id, ...user, cwd: at, env: env && { ...(asked["env"] as Thing | undefined), ...env }, cmd: ["bash", "-c", script, PUT, MOUNTS] })) as Thing)["exitCode"];
   if (once) {
     say("What its author does once, before the first start, is done there now, with none of your settings.");
     const its = Object.keys(env ?? {}).map((k) => `${k}="$${k}" `).join("");
     await run(`{ [ -e ${at}.once ] && [ ${kind} = app ]; } || { env -i HOME="$HOME" PATH="/tmp/once/bin:$PATH" LANG=C.UTF-8 CI=1 VIRTUAL_ENV=/tmp/once UV_PROJECT_ENVIRONMENT=/tmp/once ${its}timeout 180 bash -c ${quoted(`{ [ ! -e requirements.txt ] && [ ! -e pyproject.toml ]; } || uv venv -q --allow-existing /tmp/once; pip() { uv pip "$@"; }; ${once}; [ -n "$bad" ] || touch ${at}.once`)}; } >&2`);
-    if (later.length) await call("uploadFolder", { id: name, path: at, ...user, data: tarOf(dir, later) });
+    if (later.length) await put(later);
   }
   // A file made there of its example is there for each build after.
   const copies = kind === "app" && !mine.length ? [...(project.once ?? "").matchAll(/\{ cp (?:-\w+ )?[\w./-]+ ([\w./-]+); \}/g)].map(([, to]) => to!) : [];
@@ -1095,7 +1192,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // On its author's computer the folder is the author's, the first user's, which is whom an image's own user most often is: what it mounts it may write
   // there. A stack that is there already keeps whose it is.
   const owned = `{ [ -e ${srv} ] || install -d ${mine.length ? "-o 1000 -g 1000 " : ""}${srv}; } && chown -hR "$(stat -c %u:%g ${srv})" ${at} && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'`;
-  const compose = `{ ${HUB}; } && ${owned} && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const of = kind === "site" && project.from ? `${project.from}/` : "";
@@ -1106,7 +1204,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     ? putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")
     : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; ${ELSEWHERE}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
   // An install that sets up Git's hooks ends where there is no repository, and a build may ask it for its version: its build alone is given one.
-  const build = kind !== "compose" && project.build && `(trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
+  const build = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
   // Settings the folder leaves out of git: what its start says it lacks.

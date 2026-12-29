@@ -40,14 +40,19 @@ INLINE_FILES, INLINE_BYTES = 256, 1 << 20
 BUILDER = {"vcpu": 4, "memory_gb": 16, "disk_gb": 120}
 """The sandbox that builds a task's services. One started from its disk has as large a one."""
 UNPACKED = """python3 - <<'X'
-import json
+import json, os, subprocess
 path = "/etc/docker/daemon.json"
-said = json.load(open(path))
-said["features"] = {**said.get("features", {}), "containerd-snapshotter": False}
-json.dump(said, open(path, "w"), indent=2)
+said = json.load(open(path)) if os.path.exists(path) else {}
+its = ["/var/lib/docker/containers", "/var/lib/docker/volumes", "/var/lib/docker/image", "/var/lib/containerd/io.containerd.content.v1.content/blobs/sha256"]
+held = [p for p in its if os.path.isdir(p) and set(os.listdir(p)) - {"metadata.db", "backingFsBlockDev"}]
+if "features" not in said and not held:
+    said["features"] = {"containerd-snapshotter": False}
+    with open(path + ".new", "w") as f: json.dump(said, f, indent=2)
+    os.replace(path + ".new", path)
+    subprocess.run(["systemctl", "try-restart", "docker"], check=False)
 X"""
-"""Docker's classic store, which holds a layer once: its other packs each layer as it is built and keeps both. One build of
-PyTorch took 145 s and 14 GB of disk against 381 s and 32 GB (4 vCPUs, 28 December 2026)."""
+"""Docker's classic store, which holds a layer once, for a Docker that holds nothing yet: its other packs each layer as it is built and keeps
+both. One build of PyTorch took 145 s and 14 GB of disk against 381 s and 32 GB (4 vCPUs, 28 December 2026)."""
 _ours: Set[str] = set()
 _waiting: List["asyncio.Future[None]"] = []
 _making: Dict[str, "asyncio.Task[str]"] = {}

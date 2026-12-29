@@ -101,6 +101,8 @@ function clojureOf(files: string[], read: Read): Built | undefined {
 function swiftOf(files: string[], read: Read): Built | undefined {
   const text = read("Package.swift"), vapor = /vapor\/vapor/.test(text);
   if (!vapor && !/hummingbird|swift-nio/i.test(text)) return undefined;
+  // One made of what only Apple's own computers have, with nothing else said for another, is built on no server.
+  if (files.some((f) => f.endsWith(".swift") && !/(^|\/)(Tests|Examples)\//.test(f) && ((code) => /^import (CryptoKit|AppKit|UIKit|SwiftUI|Cocoa|Virtualization)\b/m.test(code) && !/^\s*#if /m.test(code))(read(f)))) return undefined;
   const least = /swift-tools-version:\s*6\.(\d+)/.exec(text)?.[1];
   return { lines: [`FROM swift:6.${Math.max(2, Number(least ?? 0))}`, "WORKDIR /app", "COPY . .", `RUN ${KEEPS("/root/.cache/org.swift.swiftpm")}swift build -c release && cp "$(find -L .build/release -maxdepth 1 -type f -executable ! -name '*.so' ! -name '*Tests*' ! -name '*.xctest' | head -1)" /bin/program`],
     start: `exec /bin/program ${vapor ? "serve --env production --hostname 0.0.0.0 --port $PORT" : "--hostname 0.0.0.0 --port $PORT"}` };

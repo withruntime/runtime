@@ -118,6 +118,7 @@ export class Role {
   }
 }
 
+
 /** One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here. */
 export class Roles {
   static {

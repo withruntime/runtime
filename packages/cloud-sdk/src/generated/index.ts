@@ -277,4 +277,25 @@ export class Runtime {
   }
 }
 
+/** Its products by another cloud's word for each. */
+export interface Runtime {
+  readonly services: WebServices;
+  readonly webs: WebServices;
+  readonly web: WebServices;
+  readonly staticSites: Sites;
+  readonly runners: CiRunners;
+  readonly runner: CiRunners;
+  readonly cron: CronJobs;
+  readonly crons: CronJobs;
+  readonly postgresql: Postgres;
+  readonly valkey: KeyValueStores;
+  readonly redis: KeyValueStores;
+  readonly kv: KeyValueStores;
+  readonly mongodb: DocumentDatabases;
+  readonly apiKeys: Keys;
+  readonly whoami: MeClient;
+  readonly billing: UsageClient;
+  readonly links: Previews;
+}
+
 export default Runtime;

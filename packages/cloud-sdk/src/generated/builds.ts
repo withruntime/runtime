@@ -4,9 +4,9 @@
 import type { RequestOptions, ClientOptions } from "./runtime.js";
 import { EventStream, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunRequest } from "./sandboxes.js";
+import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
@@ -44,20 +44,21 @@ export class Build extends Machine {
   }
 
   /** Makes one and returns it, as `new Runtime().builds.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Build> {
+  static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Build> {
     return new Builds(new Transport(options)).create(input, options);
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().builds.run()` does, with a client of its own. */
-  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+  static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Builds(new Transport(options)).run(input, options);
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().builds.runStream()` does, with a client of its own. */
-  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+  static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Builds(new Transport(options)).runStream(input, options);
   }
 }
+
 
 /** An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds. */
 export class Builds extends Machines {
@@ -66,10 +67,10 @@ export class Builds extends Machines {
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
-  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<Build[]>;
+  create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<Build[]>;
   /** Creates a build, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  create(input?: SandboxCreate, options?: RequestOptions): Promise<Build>;
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+  create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Build>;
+  async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/builds`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Build(this, it));
   }
 

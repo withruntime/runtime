@@ -178,8 +178,20 @@ public final class Volumes {
     /** true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
     public Boolean deleteProtection;
 
+    /** A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600. */
+    public Long sizeMiB;
+
     /** Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off. */
     public SnapshotSchedule snapshotSchedule;
+
+    /** What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. It starts again from its disk with the volume mounted, its files kept and its programs begun anew. A cron job's runs each attach it. */
+    public String attachedTo;
+
+    /** Where `attachedTo` mounts it, such as `/data`. */
+    public String path;
+
+    /** What to detach it from, by ID or name; empty (`""`) for whatever has it. That starts again from its disk without it. Refused where something else has it. */
+    public String detachFrom;
 
     public VolumeUpdate deleteAfterSeconds(Long v) {
       this.deleteAfterSeconds = v;
@@ -191,8 +203,28 @@ public final class Volumes {
       return this;
     }
 
+    public VolumeUpdate sizeMiB(Long v) {
+      this.sizeMiB = v;
+      return this;
+    }
+
     public VolumeUpdate snapshotSchedule(SnapshotSchedule v) {
       this.snapshotSchedule = v;
+      return this;
+    }
+
+    public VolumeUpdate attachedTo(String v) {
+      this.attachedTo = v;
+      return this;
+    }
+
+    public VolumeUpdate path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    public VolumeUpdate detachFrom(String v) {
+      this.detachFrom = v;
       return this;
     }
 
@@ -201,7 +233,11 @@ public final class Volumes {
       VolumeUpdate o = new VolumeUpdate();
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.sizeMiB = KitJson.asLong(m.get("sizeMiB"));
       o.snapshotSchedule = (m.get("snapshotSchedule") == null ? null : SnapshotSchedule.of(m.get("snapshotSchedule")));
+      o.attachedTo = KitJson.asString(m.get("attachedTo"));
+      o.path = KitJson.asString(m.get("path"));
+      o.detachFrom = KitJson.asString(m.get("detachFrom"));
       return o;
     }
 
@@ -209,7 +245,11 @@ public final class Volumes {
       Map<String, Object> m = new LinkedHashMap<>();
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (sizeMiB != null) m.put("sizeMiB", sizeMiB);
       if (snapshotSchedule != null) m.put("snapshotSchedule", snapshotSchedule.toMap());
+      if (attachedTo != null) m.put("attachedTo", attachedTo);
+      if (path != null) m.put("path", path);
+      if (detachFrom != null) m.put("detachFrom", detachFrom);
       return m;
     }
   }
@@ -308,7 +348,7 @@ public final class Volumes {
     return Stored.of(t.request("GET", "/v2/volumes/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
   public Stored delete(String id, Transport.RequestOptions opts) {
     return Stored.of(t.request("DELETE", "/v2/volumes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
@@ -318,7 +358,7 @@ public final class Volumes {
     return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
+  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done; or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
   public Stored update(String id, VolumeUpdate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -24,7 +24,7 @@ class PreviewCreate:
     visibility: Optional[Literal["private", "public", "unknown"]] = None
     #: The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
     embed_origins: Optional[List[str]] = None
-    #: The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, as on your own computer, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is.
+    #: The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is.
     host: Optional[Literal["public", "localhost", "unknown"]] = None
     #: How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
     ttl_seconds: Optional[int] = None

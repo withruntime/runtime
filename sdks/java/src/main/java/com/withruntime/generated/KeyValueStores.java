@@ -6,6 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.withruntime.generated.Sandboxes.MachineSecret;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.Door;
 import com.withruntime.generated.Sandboxes.JobRetry;
@@ -216,7 +217,7 @@ public final class KeyValueStores {
     /** Its mode, in octal (`644`). */
     public String mode;
 
-    /** Write the bytes into the file in place from this byte, keeping the bytes before and after them (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts of one file may be written so at once and in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+    /** Write the bytes into the file in place from this byte, the rest kept (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts may be written at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
     public Long offset;
 
     /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset. */
@@ -654,7 +655,7 @@ public final class KeyValueStores {
     return t.requestBytes("GET", "/v2/key-value-stores/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, nothing of it kept on disk but what tar writes; returns once tar has ended. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
+  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
   public FolderUnpacked uploadFolder(String id, byte[] data, KeyValueStoreUploadFolderQuery query, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.requestData("PUT", "/v2/key-value-stores/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
@@ -724,7 +725,7 @@ public final class KeyValueStores {
     return Sandbox.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Keeps a key-value store's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk alone as that image's next version. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Keeps a key-value store's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   public Stored snapshot(String id, SnapshotRequest input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/key-value-stores/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

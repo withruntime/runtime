@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed } from "./runtime.js";
-import { Paginated, told, Transport } from "./runtime.js";
+import { Paginated, told, OF, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
@@ -41,8 +41,16 @@ export interface VolumeSnapshot {
 
 /** A change to a volume: each field left out stays as it is. */
 export interface VolumeUpdate extends StoredUpdate {
+  /** A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600. */
+  sizeMiB?: number;
   /** Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off. */
   snapshotSchedule?: SnapshotSchedule;
+  /** What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. It starts again from its disk with the volume mounted, its files kept and its programs begun anew. A cron job's runs each attach it. */
+  attachedTo?: string;
+  /** Where `attachedTo` mounts it, such as `/data`. */
+  path?: string;
+  /** What to detach it from, by ID or name; empty (`""`) for whatever has it. That starts again from its disk without it. Refused where something else has it. */
+  detachFrom?: string;
 }
 
 /** What list takes in its query. */
@@ -77,6 +85,11 @@ export class Volume {
   constructor(client: Volumes, info: Stored) {
     this.#c = client;
     this.info = info;
+  }
+
+  /** @internal */
+  get [OF](): Transport {
+    return this.#c.transport;
   }
 
   /** Its id. */
@@ -122,6 +135,11 @@ export class Volume {
   /** What it is attached to now, if any. */
   get attachedTo(): string | undefined {
     return this.info.attachedTo;
+  }
+
+  /** A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet. */
+  get moving(): "attaching" | "detaching" | (string & {}) | undefined {
+    return this.info.moving;
   }
 
   /** When it was made. */
@@ -195,7 +213,7 @@ export class Volume {
     return this;
   }
 
-  /** Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
   delete(options?: RequestOptions): Promise<Stored> {
     return this.#c.delete(this.id, options);
   }
@@ -205,7 +223,7 @@ export class Volume {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
+  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done; or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
   async update(input: VolumeUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
@@ -215,6 +233,16 @@ export class Volume {
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete();
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Volume {
+  attach(...args: any[]): Promise<any>;
+  mount(...args: any[]): Promise<any>;
+  detach(...args: any[]): Promise<any>;
+  unmount(...args: any[]): Promise<any>;
+  grow(...args: any[]): Promise<any>;
+  expand(...args: any[]): Promise<any>;
 }
 
 /** A disk that outlives what it is attached to. */
@@ -242,7 +270,7 @@ export class Volumes {
     return new Volume(this, await this.transport.request<Stored>("GET", `/v2/volumes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
   }
 
-  /** Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("DELETE", `/v2/volumes/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
@@ -252,7 +280,7 @@ export class Volumes {
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
+  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done; or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is. */
   update(id: string, input: VolumeUpdate = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }

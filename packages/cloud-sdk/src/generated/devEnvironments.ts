@@ -73,7 +73,7 @@ export type DevEnvironmentWriteQuery = {
   path: string;
   /** Its mode, in octal (`644`). */
   mode?: string;
-  /** Write the bytes into the file in place from this byte, keeping the bytes before and after them (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts of one file may be written so at once and in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+  /** Write the bytes into the file in place from this byte, the rest kept (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts may be written at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
   offset?: number;
   /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset. */
   sha256?: string;
@@ -457,7 +457,7 @@ export class DevEnvironment {
     return this.info.vcpu;
   }
 
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
@@ -477,12 +477,7 @@ export class DevEnvironment {
     return this.info.image;
   }
 
-  /** The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it. At most 64 items. */
-  get secrets(): string[] | undefined {
-    return this.info.secrets;
-  }
-
-  /** Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
@@ -500,6 +495,11 @@ export class DevEnvironment {
   /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
+  }
+
+  /** The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits. */
+  get secrets(): string[] | undefined {
+    return this.info.secrets;
   }
 
   /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
@@ -552,7 +552,7 @@ export class DevEnvironment {
     return this.info.restoreHistoryDays;
   }
 
-  /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored. */
+  /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored. */
   get restoredTo(): string | undefined {
     return this.info.restoredTo;
   }
@@ -627,7 +627,7 @@ export class DevEnvironment {
     return this.info.connectionString;
   }
 
-  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create. */
+  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A public one's (`public`) is its plain address, for anyone until it is made private. Another port is shared with previews.create. */
   get url(): string | undefined {
     return this.info.url;
   }
@@ -637,9 +637,14 @@ export class DevEnvironment {
     return this.info.cdpUrl;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
+  /** When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
+  }
+
+  /** Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted. */
+  get deletePausedAfterSeconds(): number | undefined {
+    return this.info.deletePausedAfterSeconds;
   }
 
   /** Seconds it runs before it pauses, from each wake; none on one with no time limit. */
@@ -802,6 +807,7 @@ export class DevEnvironment {
     await this.delete();
   }
 }
+
 
 /** Deprecated: dev environments were removed. Run VS Code on a sandbox instead. */
 export class DevEnvironments {

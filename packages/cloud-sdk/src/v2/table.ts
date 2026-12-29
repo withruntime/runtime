@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Route } from "../generated/runtime.js";
 import { type Json, arr, num, obj, str, strs } from "./json.js";
 
 /** One flag: a field of a verb's query or body, or a shortcut's argument. */
@@ -15,7 +16,7 @@ export interface Flag {
   list: boolean;
   /** A command (text run by bash -lc, or a list run without a shell): what follows `--` on the command line. */
   command?: boolean;
-  /** A secret (writeOnly): never a flag, where shell history and `ps` keep it; read from standard input or --from-file. */
+  /** A secret (writeOnly): read from standard input or --from-file, or given on the line, which shell history may keep. */
   secret?: boolean;
   /** The values it takes, when its schema lists them. */
   choices?: string[];
@@ -46,8 +47,8 @@ export interface Command {
   /** It deletes what it names. */
   deletes?: boolean;
   shortcut?: Shortcut;
-  /** The path it is called at in place of its own: a domain added at its service's (`service domain add ID HOST`). */
-  at?: string;
+  /** The route it is called at in place of its own: a domain added at its service's (`service domain add ID HOST`). */
+  at?: Partial<Route>;
 }
 
 export interface Step {
@@ -88,9 +89,12 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
     .filter(([name]) => !skip.includes(name))
     .map(([name, v]) => {
       // An object given as text too (the spec's `Field::text`) is the object, and its flag takes either.
-      const either = arr(obj(v)["oneOf"]).map(obj).find((o) => o["$ref"]);
+      // So is a list of objects each given as text too (`Field::pairs`), and its flag takes each one's text: the rest of it may
+      // be a secret, which no command line holds.
+      const either = arr(obj(v)["oneOf"]).map(obj).find((o) => o["$ref"] || obj(o["items"])["oneOf"]);
       const s = either ?? obj(v);
-      const one = s["type"] === "array" ? obj(s["items"]) : s;
+      const item = obj(s["items"]);
+      const one = s["type"] === "array" ? obj(arr(item["oneOf"])[0] ?? item) : s;
       const shape = one["$ref"] ? resolve(doc, one) : undefined;
       return {
         flag: kebab(name),
@@ -105,7 +109,7 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
         list: s["type"] === "array" || Array.isArray(s["oneOf"]),
         command: Array.isArray(s["oneOf"]),
         secret: s["writeOnly"] === true,
-        text: either !== undefined,
+        text: either?.["$ref"] !== undefined,
         bytes: s["contentEncoding"] === "base64",
         ...(Array.isArray(one["enum"])
           ? { choices: arr(one["enum"]).map((c) => String(c as string | number | boolean)) }

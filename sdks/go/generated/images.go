@@ -62,7 +62,7 @@ type ImageCreate struct {
 	Labels map[string]string `json:"labels,omitzero"`
 	// Image An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
 	Image *string `json:"image,omitzero"`
-	// PullSecret The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
+	// PullSecret The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission.
 	PullSecret *string `json:"pullSecret,omitzero"`
 	// Dockerfile A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
 	Dockerfile *string `json:"dockerfile,omitzero"`
@@ -70,7 +70,7 @@ type ImageCreate struct {
 	Recipe *ImageRecipe `json:"recipe,omitzero"`
 	// Files The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
 	Files []ImageFile `json:"files,omitzero"`
-	// Context A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create. Each call needs `builds:write`.
+	// Context A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`.
 	Context *string `json:"context,omitzero"`
 	// DockerfilePath The Dockerfile's path in `context`; `Dockerfile` when omitted.
 	DockerfilePath *string `json:"dockerfilePath,omitzero"`

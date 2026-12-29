@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
@@ -170,7 +170,7 @@ class ImageCreate:
     labels: Optional[Dict[str, str]] = None
     #: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
     image: Optional[str] = None
-    #: The secret holding the registry login that pulls a private `image`: a hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, the registry's own name for `ghcr.io`, `quay.io` and others), and as its scope `{"none": true}`, so no request of anything you run carries it. Runtime's egress proxy signs in with it for this import's build server alone, which never holds the login. The caller needs the `secrets:use` permission.
+    #: The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission.
     pull_secret: Optional[str] = None
     #: A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
     dockerfile: Optional[str] = None
@@ -178,7 +178,7 @@ class ImageCreate:
     recipe: Optional["ImageRecipe"] = None
     #: The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
     files: Optional[List["ImageFile"]] = None
-    #: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo`, whole within 10 minutes of the create. Each call needs `builds:write`.
+    #: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`.
     context: Optional[str] = None
     #: The Dockerfile's path in `context`; `Dockerfile` when omitted.
     dockerfile_path: Optional[str] = None
@@ -403,6 +403,11 @@ class Image:
         return read(self, "attached_to")
 
     @property
+    def moving(self) -> Optional[Literal["attaching", "detaching", "unknown"]]:
+        """A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet."""
+        return read(self, "moving")
+
+    @property
     def created_at(self) -> Optional[str]:
         """When it was made."""
         return read(self, "created_at")
@@ -583,6 +588,11 @@ class AsyncImage:
     def attached_to(self) -> Optional[str]:
         """What it is attached to now, if any."""
         return read(self, "attached_to")
+
+    @property
+    def moving(self) -> Optional[Literal["attaching", "detaching", "unknown"]]:
+        """A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet."""
+        return read(self, "moving")
 
     @property
     def created_at(self) -> Optional[str]:

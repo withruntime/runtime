@@ -11,6 +11,9 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
   process.exit(process.exitCode ?? 0);
 });
-void main(process.argv.slice(2)).then((code) => {
+const argv = process.argv.slice(2);
+// What `ps` shows of this process while it runs: its name, never a secret or a variable's value it was given.
+process.title = "runtime";
+void main(argv).then((code) => {
   process.exitCode = code;
 });

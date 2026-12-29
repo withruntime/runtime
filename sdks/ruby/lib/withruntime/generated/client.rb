@@ -6,6 +6,7 @@ require_relative "routes"
 
 module Withruntime
   # Each product loads at the first use of a name of its own.
+  autoload :MachineSecret, File.expand_path("sandboxes", __dir__)
   autoload :MachineStart, File.expand_path("sandboxes", __dir__)
   autoload :Door, File.expand_path("sandboxes", __dir__)
   autoload :JobRetry, File.expand_path("sandboxes", __dir__)

@@ -46,8 +46,16 @@ type VolumeSnapshot struct {
 // VolumeUpdate A change to a volume: each field left out stays as it is.
 type VolumeUpdate struct {
 	StoredUpdate
+	// SizeMib A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600.
+	SizeMib *int64 `json:"sizeMiB,omitzero"`
 	// SnapshotSchedule Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
 	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
+	// AttachedTo What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. It starts again from its disk with the volume mounted, its files kept and its programs begun anew. A cron job's runs each attach it.
+	AttachedTo *string `json:"attachedTo,omitzero"`
+	// Path Where `attachedTo` mounts it, such as `/data`.
+	Path *string `json:"path,omitzero"`
+	// DetachFrom What to detach it from, by ID or name; empty (`""`) for whatever has it. That starts again from its disk without it. Refused where something else has it.
+	DetachFrom *string `json:"detachFrom,omitzero"`
 }
 
 // VolumeListQuery is what List takes in its query.
@@ -143,7 +151,7 @@ func (c *Volumes) Get(ctx context.Context, id string, q VolumeGetQuery, opts *Re
 	return newVolume(c, out), nil
 }
 
-// Delete Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted.
+// Delete Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted.
 func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "DELETE", "/v2/volumes/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -161,7 +169,7 @@ func (c *Volumes) Snapshot(ctx context.Context, id string, in VolumeSnapshot, op
 	return out, nil
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
+// Update Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done; or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
 func (c *Volumes) Update(ctx context.Context, id string, in VolumeUpdate, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -198,7 +206,7 @@ func (s *Volume) Refresh(ctx context.Context, q *VolumeGetQuery, opts *RequestOp
 	return nil
 }
 
-// Delete Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted.
+// Delete Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted.
 func (s *Volume) Delete(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
@@ -212,7 +220,7 @@ func (s *Volume) Snapshot(ctx context.Context, in *VolumeSnapshot, opts *Request
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
+// Update Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done; or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
 func (s *Volume) Update(ctx context.Context, in *VolumeUpdate, opts *RequestOptions) error {
 	var b VolumeUpdate
 	if in != nil {

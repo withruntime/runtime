@@ -94,8 +94,12 @@ module Withruntime
   # A change to a volume: each field left out stays as it is.
   # - +delete_after_seconds+: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
   # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
+  # - +size_mib+: A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600.
   # - +snapshot_schedule+: Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
-  VolumeUpdate = Struct.new(:delete_after_seconds, :delete_protection, :snapshot_schedule, keyword_init: true) do
+  # - +attached_to+: What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. It starts again from its disk with the volume mounted, its files kept and its programs begun anew. A cron job's runs each attach it.
+  # - +path+: Where `attachedTo` mounts it, such as `/data`.
+  # - +detach_from+: What to detach it from, by ID or name; empty (`""`) for whatever has it. That starts again from its disk without it. Refused where something else has it.
+  VolumeUpdate = Struct.new(:delete_after_seconds, :delete_protection, :size_mib, :snapshot_schedule, :attached_to, :path, :detach_from, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -104,7 +108,11 @@ module Withruntime
       new(
         delete_after_seconds: h["deleteAfterSeconds"],
         delete_protection: h["deleteProtection"],
+        size_mib: h["sizeMiB"],
         snapshot_schedule: SnapshotSchedule.from(h["snapshotSchedule"]),
+        attached_to: h["attachedTo"],
+        path: h["path"],
+        detach_from: h["detachFrom"],
       )
     end
 
@@ -112,7 +120,11 @@ module Withruntime
       {
         "deleteAfterSeconds" => self.delete_after_seconds,
         "deleteProtection" => self.delete_protection,
+        "sizeMiB" => self.size_mib,
         "snapshotSchedule" => self.snapshot_schedule,
+        "attachedTo" => self.attached_to,
+        "path" => self.path,
+        "detachFrom" => self.detach_from,
       }.compact
     end
   end
@@ -173,6 +185,11 @@ module Withruntime
     # What it is attached to now, if any.
     def attached_to
       @info.attached_to
+    end
+
+    # A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet.
+    def moving
+      @info.moving
     end
 
     # When it was made.
@@ -245,7 +262,7 @@ module Withruntime
       self
     end
 
-    # Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted.
+    # Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
@@ -255,9 +272,9 @@ module Withruntime
       @c.snapshot(@info.id, name: name, labels: labels, idempotency_key: idempotency_key, **given)
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
-    def update(delete_after_seconds: nil, delete_protection: nil, snapshot_schedule: nil, idempotency_key: nil, **given)
-      @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, snapshot_schedule: snapshot_schedule, idempotency_key: idempotency_key, **given)
+    # Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done; or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
+    def update(delete_after_seconds: nil, delete_protection: nil, size_mib: nil, snapshot_schedule: nil, attached_to: nil, path: nil, detach_from: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, size_mib: size_mib, snapshot_schedule: snapshot_schedule, attached_to: attached_to, path: path, detach_from: detach_from, idempotency_key: idempotency_key, **given)
       self
     end
   end
@@ -287,7 +304,7 @@ module Withruntime
       Volume.new(self, Stored.from(@transport.request("GET", "/v2/volumes/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Deletes a volume and what it holds. One attached is refused (409): detach it by its machine's update (`volumes`), or delete that machine, first. Its snapshots are kept until each is deleted.
+    # Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/volumes/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
@@ -297,9 +314,9 @@ module Withruntime
       Stored.from(@transport.request("POST", "/v2/volumes/#{Withruntime.quoted(id)}:snapshot", body: Withruntime.fields({ "name" => name, "labels" => labels }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
-    def update(id, delete_after_seconds: nil, delete_protection: nil, snapshot_schedule: nil, idempotency_key: nil, **given)
-      Stored.from(@transport.request("POST", "/v2/volumes/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "snapshotSchedule" => snapshot_schedule }, given), idempotency_key: idempotency_key, idempotent: true))
+    # Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done; or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has, its first snapshot `everySeconds` from now; `everySeconds` 0 turns it off, and the snapshots it made are kept. Each field left out stays as it is.
+    def update(id, delete_after_seconds: nil, delete_protection: nil, size_mib: nil, snapshot_schedule: nil, attached_to: nil, path: nil, detach_from: nil, idempotency_key: nil, **given)
+      Stored.from(@transport.request("POST", "/v2/volumes/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "sizeMiB" => size_mib, "snapshotSchedule" => snapshot_schedule, "attachedTo" => attached_to, "path" => path, "detachFrom" => detach_from }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

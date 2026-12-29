@@ -4,9 +4,9 @@
 import type { RequestOptions, ClientOptions } from "./runtime.js";
 import { EventStream, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunRequest } from "./sandboxes.js";
+import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 import type { Connection } from "./postgres.js";
@@ -47,17 +47,17 @@ export class KeyValueStore extends Machine {
   }
 
   /** Makes one and returns it, as `new Runtime().keyValueStores.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<KeyValueStore> {
+  static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<KeyValueStore> {
     return new KeyValueStores(new Transport(options)).create(input, options);
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().keyValueStores.run()` does, with a client of its own. */
-  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+  static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new KeyValueStores(new Transport(options)).run(input, options);
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().keyValueStores.runStream()` does, with a client of its own. */
-  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+  static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new KeyValueStores(new Transport(options)).runStream(input, options);
   }
 
@@ -67,6 +67,31 @@ export class KeyValueStore extends Machine {
   }
 }
 
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface KeyValueStore {
+  getKey(...args: any[]): Promise<any>;
+  setKey(...args: any[]): Promise<any>;
+  put(...args: any[]): Promise<any>;
+  del(...args: any[]): Promise<any>;
+  delKey(...args: any[]): Promise<any>;
+  deleteKey(...args: any[]): Promise<any>;
+  incr(...args: any[]): Promise<any>;
+  increment(...args: any[]): Promise<any>;
+  incrBy(...args: any[]): Promise<any>;
+  decr(...args: any[]): Promise<any>;
+  decrement(...args: any[]): Promise<any>;
+  decrBy(...args: any[]): Promise<any>;
+  keys(...args: any[]): Promise<any>;
+  listKeys(...args: any[]): Promise<any>;
+  getKeys(...args: any[]): Promise<any>;
+  allKeys(...args: any[]): Promise<any>;
+  scan(...args: any[]): Promise<any>;
+  command(...args: any[]): Promise<any>;
+  sendCommand(...args: any[]): Promise<any>;
+  runCommand(...args: any[]): Promise<any>;
+  executeCommand(...args: any[]): Promise<any>;
+}
+
 /** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class KeyValueStores extends Machines {
   constructor(transport: Transport) {
@@ -74,10 +99,10 @@ export class KeyValueStores extends Machines {
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
-  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<KeyValueStore[]>;
+  create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<KeyValueStore[]>;
   /** Creates a key-value store, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  create(input?: SandboxCreate, options?: RequestOptions): Promise<KeyValueStore>;
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+  create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<KeyValueStore>;
+  async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/key-value-stores`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new KeyValueStore(this, it));
   }
 

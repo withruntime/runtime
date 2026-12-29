@@ -4,9 +4,9 @@
 import type { RequestOptions, ClientOptions } from "./runtime.js";
 import { EventStream, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunRequest } from "./sandboxes.js";
+import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
@@ -44,19 +44,52 @@ export class Desktop extends Machine {
   }
 
   /** Makes one and returns it, as `new Runtime().desktops.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Desktop> {
+  static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Desktop> {
     return new Desktops(new Transport(options)).create(input, options);
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().desktops.run()` does, with a client of its own. */
-  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+  static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Desktops(new Transport(options)).run(input, options);
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().desktops.runStream()` does, with a client of its own. */
-  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+  static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Desktops(new Transport(options)).runStream(input, options);
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Desktop {
+  clone(...args: any[]): Promise<any>;
+  duplicate(...args: any[]): Promise<any>;
+  type(...args: any[]): Promise<any>;
+  typeText(...args: any[]): Promise<any>;
+  press(...args: any[]): Promise<any>;
+  key(...args: any[]): Promise<any>;
+  pressKey(...args: any[]): Promise<any>;
+  click(...args: any[]): Promise<any>;
+  leftClick(...args: any[]): Promise<any>;
+  doubleClick(...args: any[]): Promise<any>;
+  dblClick(...args: any[]): Promise<any>;
+  rightClick(...args: any[]): Promise<any>;
+  hover(...args: any[]): Promise<any>;
+  move(...args: any[]): Promise<any>;
+  moveMouse(...args: any[]): Promise<any>;
+  mouseDown(...args: any[]): Promise<any>;
+  mouseUp(...args: any[]): Promise<any>;
+  scroll(...args: any[]): Promise<any>;
+  drag(...args: any[]): Promise<any>;
+  goto(...args: any[]): Promise<any>;
+  navigate(...args: any[]): Promise<any>;
+  open(...args: any[]): Promise<any>;
+  visit(...args: any[]): Promise<any>;
+  evaluate(...args: any[]): Promise<any>;
+  eval(...args: any[]): Promise<any>;
+  evaluateScript(...args: any[]): Promise<any>;
+  executeScript(...args: any[]): Promise<any>;
+  extend(...args: any[]): Promise<any>;
+  setTimeout(...args: any[]): Promise<any>;
 }
 
 /** A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was. */
@@ -66,10 +99,10 @@ export class Desktops extends Machines {
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
-  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<Desktop[]>;
+  create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<Desktop[]>;
   /** Creates a desktop, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  create(input?: SandboxCreate, options?: RequestOptions): Promise<Desktop>;
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+  create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Desktop>;
+  async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/desktops`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Desktop(this, it));
   }
 

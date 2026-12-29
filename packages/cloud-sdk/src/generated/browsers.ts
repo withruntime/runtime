@@ -2,11 +2,11 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions } from "./runtime.js";
-import { EventStream, alike, Transport } from "./runtime.js";
+import { EventStream, alike, text, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunRequest } from "./sandboxes.js";
+import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
@@ -44,19 +44,72 @@ export class Browser extends Machine {
   }
 
   /** Makes one and returns it, as `new Runtime().browsers.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Browser> {
+  static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Browser> {
     return new Browsers(new Transport(options)).create(input, options);
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().browsers.run()` does, with a client of its own. */
-  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+  static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Browsers(new Transport(options)).run(input, options);
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().browsers.runStream()` does, with a client of its own. */
-  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+  static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Browsers(new Transport(options)).runStream(input, options);
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Browser {
+  clone(...args: any[]): Promise<any>;
+  duplicate(...args: any[]): Promise<any>;
+  type(...args: any[]): Promise<any>;
+  typeText(...args: any[]): Promise<any>;
+  press(...args: any[]): Promise<any>;
+  key(...args: any[]): Promise<any>;
+  pressKey(...args: any[]): Promise<any>;
+  click(...args: any[]): Promise<any>;
+  leftClick(...args: any[]): Promise<any>;
+  doubleClick(...args: any[]): Promise<any>;
+  dblClick(...args: any[]): Promise<any>;
+  rightClick(...args: any[]): Promise<any>;
+  hover(...args: any[]): Promise<any>;
+  fill(...args: any[]): Promise<any>;
+  move(...args: any[]): Promise<any>;
+  moveMouse(...args: any[]): Promise<any>;
+  mouseDown(...args: any[]): Promise<any>;
+  mouseUp(...args: any[]): Promise<any>;
+  scroll(...args: any[]): Promise<any>;
+  drag(...args: any[]): Promise<any>;
+  goto(...args: any[]): Promise<any>;
+  navigate(...args: any[]): Promise<any>;
+  open(...args: any[]): Promise<any>;
+  visit(...args: any[]): Promise<any>;
+  evaluate(...args: any[]): Promise<any>;
+  eval(...args: any[]): Promise<any>;
+  evaluateScript(...args: any[]): Promise<any>;
+  executeScript(...args: any[]): Promise<any>;
+  title(...args: any[]): Promise<any>;
+  getTitle(...args: any[]): Promise<any>;
+  pageTitle(...args: any[]): Promise<any>;
+  text(...args: any[]): Promise<any>;
+  getText(...args: any[]): Promise<any>;
+  innerText(...args: any[]): Promise<any>;
+  pageText(...args: any[]): Promise<any>;
+  textContent(...args: any[]): Promise<any>;
+  content(...args: any[]): Promise<any>;
+  html(...args: any[]): Promise<any>;
+  getHtml(...args: any[]): Promise<any>;
+  getContent(...args: any[]): Promise<any>;
+  pageContent(...args: any[]): Promise<any>;
+  pageHtml(...args: any[]): Promise<any>;
+  source(...args: any[]): Promise<any>;
+  pageSource(...args: any[]): Promise<any>;
+  currentUrl(...args: any[]): Promise<any>;
+  pageUrl(...args: any[]): Promise<any>;
+  extend(...args: any[]): Promise<any>;
+  setTimeout(...args: any[]): Promise<any>;
+  readonly page: Browser;
 }
 
 /** A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it. */
@@ -66,10 +119,10 @@ export class Browsers extends Machines {
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
-  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<Browser[]>;
+  create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<Browser[]>;
   /** Creates a browser, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  create(input?: SandboxCreate, options?: RequestOptions): Promise<Browser>;
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+  create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Browser>;
+  async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/browsers`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Browser(this, it));
   }
 

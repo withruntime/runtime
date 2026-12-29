@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
 import { STREAMS } from "../generated/routes.js";
-import { ELSEWHERE, OWN_HOSTS, STEPS, Stream, Transport, apiUrl, callRoute, cardWait, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, OWN_HOSTS, Stream, Transport, apiUrl, callRoute, cardWait, meaning, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
@@ -41,7 +41,7 @@ const OWN: Record<string, [string, string]> = {
   logout: ["logout", "Deletes the key runtime login saved."],
   mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
   ssh: ["ssh <id> [command]", "Opens a shell in a sandbox in this terminal, or runs a command in it."],
-  up: ["up [folder, Git address or app]", "Runs the project in a folder (this one when none is named), at a Git address such as github.com/owner/project, or an open-source app by its name (n8n, umami: withruntime.com/deploy), and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed. --same: what has its name was put online from another computer or folder, and is this same project."],
+  up: ["up [folder, Git address or app]", "Runs the project in a folder (this one when none is named), at a Git address such as github.com/owner/project, or an open-source app by its name (n8n, umami: withruntime.com/deploy), and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed. --same: what has its name was put online from another computer or folder, and is this same project. --plain NAME: the app holds the key NAME itself, not a placeholder of it; --plain none: no key."],
 };
 
 /** An own command's `--help`; up's flags are those every product a folder runs on is made with. */
@@ -107,7 +107,7 @@ function help(c: Command): string {
   for (const f of c.flags) {
     if (f.secret)
       lines.push(
-        `  ${"--from-file <path>".padEnd(26)} Its ${f.field}, read from this file, or else from standard input; never a flag. ${f.doc}`,
+        `  ${"--from-file <path>".padEnd(26)} Its ${f.field}, read from this file, or else from standard input. ${f.doc}`,
       );
     else
       lines.push(
@@ -290,8 +290,17 @@ function piped(): boolean {
 /** Where parse keeps --from-file's path until the secret is read. */
 const FROM_FILE = "\u0000fromFile";
 
-/** A command's secret field, from --from-file's file, or else standard input when it is piped in: one trailing
- * newline dropped (what `echo` and editors add). Left out when neither gives one, as a set that keeps the value. */
+/** What a line that gives a secret's value is told, in every case true: how the next one is given with no trace. */
+const inHistory = (c: Command, args: Record<string, unknown>): string => {
+  const name = String(args[c.args[0]!] ?? "");
+  const [hosts] = [args["hosts"] ?? args["host"]].flat();
+  const reaches = args["visible"] === true ? " --visible" : hosts ? ` --hosts ${String(hosts)}` : "";
+  return `runtime: a value written out on a command line can stay in the shell's history. Piped in, it does not: printf %s "$VALUE" | runtime ${kebab(c.product)} ${c.verb} ${name}${reaches}\n`;
+};
+
+/** A command's secret field: as its line gave it, standard input then unread; else from --from-file's file, or else standard
+ * input when it is piped in: one trailing newline dropped (what `echo` and editors add). Left out when none gives one, as a set
+ * that keeps the value. */
 export function readSecret(
   c: Command,
   args: Record<string, unknown>,
@@ -301,6 +310,11 @@ export function readSecret(
   const path = args[FROM_FILE] as string | undefined;
   delete args[FROM_FILE];
   if (!f) return;
+  if (args[f.field] !== undefined) {
+    if (path !== undefined) throw new Error(`${c.name} takes its ${f.field} once: on its line, or from --from-file.`);
+    process.stderr.write(inHistory(c, args));
+    return;
+  }
   const text = path !== undefined ? readFileSync(path, "utf8") : stdin();
   const value = text?.replace(/\r?\n$/, "");
   if (path !== undefined && !value) throw new Error(`--from-file ${path} is empty.`);
@@ -383,9 +397,9 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     if (a === "--") {
       const rest = argv.slice(i + 1);
       // A job runs a command; what else is made may run one or serve, which it is told apart by its own flag.
-      const runs = !command && c.flags.some((f) => f.field === "run") && (/^(jobs|cronJobs)$/.test(c.product) || !c.flags.some((f) => f.field === "start"));
-      // Made with a port to reach it at, it is a server, kept running.
-      const serves = !command && !runs && args["port"] !== undefined && c.flags.some((f) => f.field === "start");
+      const runs = !command && c.flags.some((f) => f.field === "run") && (/^(jobs|cronJobs)$/.test(c.product) || (c.name === "sandboxes.create" && args["port"] === undefined) || !c.flags.some((f) => f.field === "start"));
+      // Made with a port to reach it at, or as what only serves, it is a server, kept running.
+      const serves = !command && !runs && (args["port"] !== undefined || /^(workers|webServices)$/.test(c.product)) && c.flags.some((f) => f.field === "start");
       if (!command && !runs && !serves) throw new Error(`${c.name} takes nothing after --.`);
       if (command) args[command.field] = rest;
       else if (serves) args["start"] = { cmd: rest };
@@ -433,6 +447,10 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       continue;
     }
     const short = /^-[a-z]/i.test(a) && !(c.args.length === 0 && attaches(c) && positional.length);
+    const hidden = c.flags.find((x) => x.secret);
+    // Never said back: it may be the secret itself.
+    const dashed = hidden && new Error(`A ${hidden.field} that starts with a dash is given as --${hidden.flag}=..., or piped in.`);
+    if (dashed && short && !(a.length === 2 && SHORT[a[1]!])) throw dashed;
     if (short && !(a.length === 2 && SHORT[a[1]!])) throw new Error(`${c.name} has no flag ${a}. runtime ${c.shortcut ? c.name : `${c.product} ${c.verb}`} --help lists them.`);
     if (!short && !a.startsWith("--")) {
       positional.push(a);
@@ -450,10 +468,12 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     // labels in the place of those an update's thing has.
     const f = c.flags.find((x) => x.flag === name || x.flag === kebab(name))
       ?? ELSEWHERE.flatMap(([its, ours, also]) => (kebab(its) === kebab(name) && !also ? c.flags.filter((x) => x.field === ours && (args[ours] === undefined || x.list || x.type === "map") && !x.command && x.type !== "object" && !(c.verb === "update" && (x.list || x.field === "labels"))) : []))[0];
+    if (dashed && !f && inline === undefined && argv[i + 1] === undefined) throw dashed;
     if (f?.secret) {
-      throw new Error(
-        `--${f.flag} would leave the ${f.field} in shell history and ps. Pipe it in (printf %s "$VALUE" | runtime ${c.product} ${c.verb} ...) or name a file with --from-file.`,
-      );
+      const value = inline ?? argv[++i];
+      if (value === undefined) throw new Error(`--${f.flag} needs a value.`);
+      args[f.field] = value;
+      continue;
     }
     // Who opens it: anyone, or its members.
     if (f?.field === "visibility" && name === "public" && /^(true|false)?$/.test(inline ?? "")) {
@@ -523,15 +543,14 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       throw new Error(`${c.name} makes a new one, runs its steps on it and deletes it: ${text} is no step. For one you have: runtime ${kebab(c.product)} exec ${text} -- <command>${all.some((x) => x.product === c.product && x.verb === "trigger") ? `, or its run now: runtime ${kebab(c.product)} trigger ${text}` : ""}.`);
     args[bare.field] = bare.command ? text : given(bare, text);
   }
-  // A secret typed on the line: said how it is given, and never said again.
+  // A secret's value beside its name: `NAME VALUE`, or `NAME=VALUE`.
   const secret = c.flags.find((f) => f.secret);
-  if (secret && (positional.length > c.args.length || positional.some((p) => p.includes("=")))) {
-    const name = (positional[0] ?? "").split("=")[0];
-    // The line it is told is one that works: a secret says where it may go.
-    const [hosts] = [args["hosts"]].flat();
-    const reaches = args["visible"] === true ? " --visible" : c.flags.some((f) => f.field === "hosts") && (hosts || !OWN_HOSTS.includes(name!)) ? ` --hosts ${hosts ?? "api.example.com"}` : "";
-    throw new Error(`${c.name} takes its ${secret.field} from standard input, never on its line, where shell history and ps keep it: printf %s "$VALUE" | runtime ${kebab(c.product)} ${c.verb} ${name}${reaches}`);
+  if (secret && args[secret.field] === undefined) {
+    const [, name, value] = /^([^=]+)=(.*)$/s.exec(positional.length === c.args.length ? (positional.at(-1) ?? "") : "") ?? [];
+    if (positional.length > c.args.length) args[secret.field] = positional.splice(c.args.length, 1)[0];
+    else if (name !== undefined) [args[secret.field], positional[positional.length - 1]] = [value, name];
   }
+  if (secret && positional.length > c.args.length) throw new Error(`${c.name} takes ${c.args.join(", ")} and one ${secret.field}, and no other argument: a ${secret.field} of several words is quoted.`);
   if (isLogs(c) && positional.length === 1) positional.push(c.name === RAN ? "latest" : "start");
   // An empty word is an unset variable's: nothing of its line is deleted.
   if (c.deletes && positional.includes("")) throw new Error(`${c.name}: one of its names is empty.`);
@@ -950,23 +969,21 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
 };
 own["--version"] = own["version"]!;
 
-/** A file's call by the words other tools have for it. */
-const FILED: Record<string, string> = {
-  get: "read", cat: "read", download: "read", read: "read", ls: "list-files", list: "list-files", mv: "rename", move: "rename", rename: "rename",
-  rm: "remove", remove: "remove", delete: "remove", stat: "stat", exists: "stat", info: "stat", mkdir: "mkdir", write: "write", watch: "watch-files",
-};
+/** A file's call of ours by what a word does to it. */
+const FILED: Record<string, string> = { read: "read", download: "read", list: "list-files", rename: "rename", remove: "remove", stat: "stat", exists: "stat", mkdir: "mkdir", write: "write", watch: "watch-files" };
 
 /** `processes VERB ID PROCESS ...` as the call of `of` that does it: started at once, never waited for; none for a word that
  * is no process's. */
 function processed(of: string, verb: string, given: string[]): string[] | undefined {
   const [id = "", process = "", ...more] = given;
   const at = more.indexOf("--") < 0 ? more.length : more.indexOf("--");
-  if (/^(ls|list|ps)$/.test(verb)) return [of, "list-processes", ...given];
-  if (/^(logs?|output|get|show|inspect)$/.test(verb)) return [of, "logs", ...given];
-  if (verb === "wait") return [of, "logs", ...given, "--follow"];
-  if (/^(kill|stop|signal|terminate)$/.test(verb)) return [of, "signal-process", ...given];
-  if (/^(stdin|input|write|send|send-stdin|write-stdin)$/.test(verb)) return [of, "write-process", id, process, ...(more[0] !== undefined && !more[0].startsWith("-") && at > 0 ? ["--data", Buffer.from(more[0]).toString("base64"), ...more.slice(1)] : more)];
-  if (/^(start|run|spawn|create|exec)$/.test(verb)) return [of, "exec", id, ...(given.some((a) => /^(-d|--(background|detach|wait))(=|$)/.test(a)) ? [] : ["--background"]), ...given.slice(1)];
+  const does = meaning("processes", verb);
+  if (does === "list") return [of, "list-processes", ...given];
+  if (does === "output" || does === "get") return [of, "logs", ...given];
+  if (does === "wait" || does === "follow") return [of, "logs", ...given, "--follow"];
+  if (does === "signal") return [of, "signal-process", ...given];
+  if (does === "input") return [of, "write-process", id, process, ...(more[0] !== undefined && !more[0].startsWith("-") && at > 0 ? ["--data", Buffer.from(more[0]).toString("base64"), ...more.slice(1)] : more)];
+  if (does === "start") return [of, "exec", id, ...(given.some((a) => /^(-d|--(background|detach|wait))(=|$)/.test(a)) ? [] : ["--background"]), ...given.slice(1)];
   return undefined;
 }
 
@@ -980,6 +997,7 @@ const dockered = (rest: string[]): string[] => {
 function filed(of: string, verb: string, given: string[]): string[] | undefined {
   const [id = "", a, b, ...more] = given;
   const two = b !== undefined && !b.startsWith("-") && a !== undefined && !a.startsWith("-");
+  const does = meaning("files", verb);
   // Said by its flag, a file's text is the last word of its line.
   const said = verb === "write" ? given.findIndex((v) => /^--(content|contents|data|text)$/.test(v)) : -1;
   if (said === 2 && given.length === 4 && !given[3]!.startsWith("-")) return [of, "write", id, a!, given[3]!];
@@ -987,13 +1005,13 @@ function filed(of: string, verb: string, given: string[]): string[] | undefined 
   if (said === 2 && given.length > 4 && given.slice(1).every((v, i) => (i % 3 === 1) === /^--(content|contents|data|text)$/.test(v)) && given.length % 3 === 1)
     return [of, "update", id, `--files=${JSON.stringify(Object.fromEntries(given.slice(1).flatMap((v, i, all) => (i % 3 === 0 ? [[v, all[i + 2]!]] : []))))}`];
   // What each file is is in every list; `-a` is those a dot hides.
-  if (/^(ls|list)$/.test(verb) && given.some((v) => /^(-[lha]+|--(long|all))$/.test(v)))
+  if (does === "list" && given.some((v) => /^(-[lha]+|--(long|all))$/.test(v)))
     return [of, "list-files", ...given.filter((v) => !/^(-[lha]+|--(long|all))$/.test(v)), ...(given.some((v) => /^(-[lh]*a[lha]*|--all)$/.test(v)) ? ["--hidden"] : [])];
   if (verb === "mkdir") given = given.map((v) => (v === "-p" ? "--parents" : v));
   // Looked for by grep, in it: the path is the word that is one.
-  if (/^(grep|search|find)$/.test(verb) && two && !more.length && a.startsWith("/") !== b.startsWith("/")) return [of, "exec", id, "--", "grep", "-rn", "--", ...(a.startsWith("/") ? [b, a] : [a, b])];
-  if (/^(put|upload|push)$/.test(verb) && two) return ["cp", a, `${id}:${b}`, ...more];
-  const ours = Object.hasOwn(FILED, verb) ? FILED[verb]! : undefined;
+  if (does === "search" && two && !more.length && a.startsWith("/") !== b.startsWith("/")) return [of, "exec", id, "--", "grep", "-rn", "--", ...(a.startsWith("/") ? [b, a] : [a, b])];
+  if (does === "upload" && two) return ["cp", a, `${id}:${b}`, ...more];
+  const ours = does && FILED[does];
   if (ours === "rename" && two) return [of, ours, id, "--from", a, "--to", b, ...more];
   if (ours === "read" && two) return [of, ours, id, a, "-o", b, ...more];
   return ours ? [of, ours, ...given] : undefined;
@@ -1008,6 +1026,9 @@ const ofOne = (product: string, given: string[]) => {
 
 /** `ID PORT` as a link's create takes them, its port a flag. */
 const ported = (given: string[]) => given.flatMap((a, i) => (/^\d{1,5}$/.test(a) && (i === 0 || !/^--/.test(given[i - 1]!)) ? ["--port", a] : [a]));
+
+/** `ID PORT ...` as the delete of that port's link. */
+const closed = ([id, port, ...more]: string[]) => ["previews", "delete", `${port!}-${id!}`, ...more];
 
 /** A step's `name` typed as `raw`: a place on the screen is a number. */
 const guessed = (name: string, raw: string): unknown => (/^(x|y|toX|toY)$/.test(name) ? guess(raw) : raw);
@@ -1038,7 +1059,11 @@ function worded(commands: Command[], argv: string[]): string[] {
   // SQL run in a database: its own client's words, and those of a cloud with one kind of database.
   if (first === "psql" && second && !second.startsWith("-")) return ["postgres", "query", second, ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
   if (/^(db|databases?|postgres|postgresql|pg)$/.test(first) && /^(query|sql|psql)$/.test(verb)) return ["postgres", "query", ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
-  if (first === "code" && verb === "run") return ["sandboxes", "run-code", ...rest.flatMap((a, i) => (a === "--" && i === rest.length - 2 ? ["--code"] : [a.replace(/^--lang(?==|$)/, "--language")]))];
+  // Code run in one: `code run ID -- 'print(1)'`, `sandbox code ID --lang python -- 'print(1)'`.
+  if ((first === "code" && verb === "run") || (productOf(commands, first) === "sandboxes" && /^(run-?|exec(ute)?-)?code$/.test(verb)))
+    return ["sandboxes", "run-code", ...rest.flatMap((a, i) => (a === "--" && i === rest.length - 2 ? ["--code"] : [a.replace(/^--lang(?==|$)/, "--language")]))];
+  // SQL given to a database's exec in one text, which no shell reads as a command.
+  if (/^(db|postgres|postgresql|pg)$/.test(first) && verb === "exec" && rest.length >= 2 && !rest.includes("--") && /^\s*(select|insert|update|delete|create|alter|drop|with|truncate|explain|begin|show)\s/i.test(rest[1]!)) return ["postgres", "query", ...rest];
   // The runners of its CI.
   if (first === "ci" && /^runners?$/.test(second)) return worded(commands, ["ci-runners", ...rest]);
   // Gone once it ended is what a run is.
@@ -1051,9 +1076,17 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (/^(snapshots?|backups?)$/.test(first) && /^(create|new|take)$/.test(verb) && /^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "")) return ["sandboxes", "snapshot", ...rest];
   // The links to a machine's ports, and what happened to it: each of its own product's.
   if (/^(ports?|previews?|links?|events?)$/.test(first) && /^[a-z]+_\w+$/.test(second)) return worded(commands, ["sandboxes", first, second, ...rest]);
+  // `ports close box 3000`, never one that names a public port of its own.
+  if (meaning("noun", first) === "ports" && meaning("ports", verb) === "close" && rest.length === 2 && /^\d{1,5}$/.test(rest[1]!)) return closed(rest);
   // `ports` alone is its own product's: the public TCP ones.
   if (/^(port|links?)$/.test(first) || (first === "ports" && /^(open|expose|share)$/.test(second))) return /^(ls|list)$/.test(verb) ? ofOne("previews", rest) : /^(open|expose|create|share|add)$/.test(verb) ? ["previews", "create", ...ported(rest)] : argv;
   const product = productOf(commands, first);
+  // A domain added to the service a flag names.
+  const to = product === "domains" && /^(add|create)$/.test(verb) ? rest.findIndex((a) => /^--(service|web-service|app|to|for)(=|$)/.test(a)) : -1;
+  if (to >= 0) {
+    const [, inline] = rest[to]!.split(/=(.*)/s);
+    return ["web-services", "domains", "add", inline ?? rest[to + 1] ?? "", ...rest.slice(0, to), ...rest.slice(to + (inline === undefined ? 2 : 1))];
+  }
   if (product === "previews" && /^(ls|list|create)$/.test(verb)) return verb === "create" ? [first, verb, ...ported(rest)] : ofOne("previews", rest);
   if (product === "events" && second.startsWith("--") && second !== "--help") return ofOne("events", argv.slice(1));
   if (!product) return argv;
@@ -1066,6 +1099,8 @@ function worded(commands: Command[], argv: string[]): string[] {
     const image = given.some((a) => /^--image(=|$)/.test(a));
     if (words.length === (image ? 0 : 1)) return [first, "create", ...(image ? given : ["--image", words[0]!, ...given.filter((a) => a !== words[0])])];
   }
+  // The key a store's delete names is that key, and its store stays.
+  if (product === "keyValueStores" && /^(delete|rm|remove)$/.test(verb) && rest.length === 2 && bareWords(rest, 2)) return [first, "exec", rest[0]!, "--", ...VALKEY, "del", rest[1]!];
   // A key of a store, by Redis's own words: the store is named first, and its client run beside it.
   if (product === "keyValueStores" && REDIS.test(verb) && bareWords(rest, verb === "keys" || verb === "ping" || verb === "dbsize" || verb === "scan" ? 1 : 2)) {
     const [id = "", ...given] = rest, more = given.length ? given : verb === "keys" ? ["*"] : verb === "scan" ? ["0"] : [];
@@ -1075,7 +1110,9 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (product === "cronJobs" && verb === "run" && bareWords(rest, 1) && !rest.includes("--") && !/^\s*[[{]/.test(rest[0]!) && !rest.some((a) => /^--(steps|image)(=|$)/.test(a))) return [first, "trigger", ...rest];
   // A verb of ours is ours, whatever another cloud means by it (`sandboxes link ID --path FILE`).
   const own = commands.some((x) => !x.shortcut && x.product === product && x.verb === verb) && !rest.slice(1).some((a) => /^(--port(=|$)|\d{1,5}$)/.test(a));
-  const machine = !own && commands.some((x) => x.name === `${product}.update`) && commands.some((x) => x.name === `${product}.${LOGS}`);
+  // Another cloud's word for what one of it does (`queue pull jobs`), before what a word is of every machine (`pull`, a file's copy).
+  const [, , , path = "", always, names = []] = (bareWords(rest, 1) && carriedBy(commands, product, second)) || [];
+  const machine = !own && (!path || verb === "deploy") && commands.some((x) => x.name === `${product}.update`) && commands.some((x) => x.name === `${product}.${LOGS}`);
   if (machine) {
     const [id = "", ...more] = rest;
     if (/^(shell|terminal|attach|console|bash|ssh)$/.test(verb) && id && !id.startsWith("-")) return ["ssh", ...rest];
@@ -1099,27 +1136,50 @@ function worded(commands: Command[], argv: string[]): string[] {
     // One label of it, beside those it has.
     if (/^(label|tag)$/.test(verb) && more.length && more.every((a) => /^[^-=][^=]*=/.test(a))) return [first, "update", id, ...more.flatMap((a) => ["--label", a])];
     if (/^(command|cmd|cli)$/.test(verb) && product === "keyValueStores" && more.length) return [first, "exec", id, "--", ...VALKEY, ...(more[0] === "--" ? more.slice(1) : more)];
-    if (verb === "restart" && id) return [first, "update", id, "--restart", ...more];
-    if (verb === "expose") return ["previews", "create", ...ported(rest)];
-    if (/^(ports?|previews?|links?)$/.test(verb)) return /^(ls|list)$/.test(id) ? ofOne("previews", more) : /^(create|open|expose|share|add)$/.test(id) ? ["previews", "create", ...ported(more)] : more.some((a) => /^(--port(=|$)|\d+$)/.test(a)) ? ["previews", "create", ...ported(rest)] : ofOne("previews", rest);
-    if (verb === "events") return ofOne("events", rest);
+    if (meaning("machine", verb) === "restart" && id) return [first, "update", id, "--restart", ...more];
+    const what = meaning("machine", verb), at = meaning("ports", id);
+    if (what === "open" && verb !== "port") return ["previews", "create", ...ported(rest)];
+    // A port shared no more: its one link, by the port and what has it.
+    if (what === "close" && bareWords(rest, 2)) return closed(rest);
+    if (meaning("noun", verb) === "ports" && at === "close" && bareWords(more, 2)) return closed(more);
+    if (meaning("noun", verb) === "ports") return at === "list" ? ofOne("previews", more) : at === "open" ? ["previews", "create", ...ported(more)] : more.some((a) => /^(--port(=|$)|\d+$)/.test(a)) ? ["previews", "create", ...ported(rest)] : ofOne("previews", rest);
+    if (what === "events") return ofOne("events", ((given) => (given[0] && !given[0].startsWith("-") ? ["--resource-id", ...given] : given))((id === "list" ? more : rest).map((a) => a.replace(/^--(newest|oldest)(-first)?$/, "--order=$1"))));
+    // Where it answers is in what it is.
+    if (/^(url|get-url)$/.test(verb) && /^(webServices|sites|containers|functions)$/.test(product) && id && !id.startsWith("-") && !more.length) return [first, "get", id];
+    // A volume beside those it has: `web-services volumes attach web data --path /data`.
+    if (/^volumes?$/.test(verb) && /^(attach|mount|add|detach|unmount|remove)$/.test(id)) return [first, /^(attach|mount|add)$/.test(id) ? "attach-volume" : "detach-volume", ...more];
     // One that is made is waited out of its start.
     if (/^wait(-until-(running|ready))?$/.test(verb) && id && more.every((a, i) => /^(--(state|for|until)(=running)?|running)$/.test(a) && (a !== "running" || i > 0))) return [first, "get", id, "--wait", "50", "--if-state", "starting"];
     // What it runs with: said beside what it has.
     if (verb === "set" && more.some((a) => /^(--env|-e)(=|$)/.test(a))) return [first, "update", ...rest];
     if (verb === "env" && /^(set|add)$/.test(id) && more.length > 1) return [first, "update", more[0]!, ...more.slice(1).flatMap((a) => (/^\w+=/.test(a) ? ["--env", a] : [a]))];
-    const step = /^(browsers|desktops)$/.test(product) ? STEPS.find(([its]) => kebab(its) === verb) : undefined;
-    if (step && !commands.some((x) => x.name === `${product}.${second}`) && more.length === step[2].length && !more.some((a) => a.startsWith("--")))
-      return [first, "act", id, "--actions", JSON.stringify([{ type: step[1], ...Object.fromEntries(step[2].map((name, i) => [name, guessed(name, more[i]!)])) }])];
     // A folder or a file of code put up as this product.
-    if (verb === "deploy") {
+    if (verb === "deploy" || (verb === "publish" && product === "sites")) {
       const at = rest.findIndex((a) => /\.[mc]?[jt]s$/.test(a) && existsSync(a));
       if (product === "functions" && at >= 0) return [first, "create", ...rest.slice(0, at), ...rest.slice(at + 1), `--code=${readFileSync(rest[at]!, "utf8")}`];
-      // A new version of one that runs, by the image it names; a folder of this computer's is `up`'s.
-      if (/^(webServices|workers|containers)$/.test(product) && bareWords(rest, 1) && !folder(id) && rest.some((a) => /^--image(=|$)/.test(a))) return [first, "update", ...rest];
-      if (/^(sites|webServices|containers)$/.test(product)) return ["up", ...rest];
+      // A folder of this computer's; the image of a new version (`service deploy web nginx:1.27`) is an update's.
+      const image = rest.some((a) => /^--image(=|$)/.test(a)) || (path && rest.length === 2 && bareWords(rest, 2) && !folder(rest[1]!));
+      if (/^(sites|webServices|containers)$/.test(product) && !image) return ["up", ...rest];
     }
   }
+  // Its row's verb of ours, with what that is always given and the word's arguments by their fields.
+  if (path.startsWith(":")) {
+    const [id = "", ...more] = rest, flags = more.findIndex((a) => a.startsWith("-")), said = flags < 0 ? more : more.slice(0, flags);
+    const its = Object.fromEntries(said.map((a, i) => [names[i], guessed(names[i] ?? "", a)]));
+    // What a step takes beside its place, by its fields' names (`click br --text "More information"`).
+    if (path === ":act" && flags >= 0 && !more.some((a) => /^--(actions|help)(=|$)/.test(a)) && more.slice(flags).every((a, i, all) => /^--\w[\w-]*(=|$)/.test(a) || (i > 0 && all[i - 1]!.startsWith("--") && !all[i - 1]!.includes("=")))) {
+      for (let i = flags; i < more.length; i++) {
+        const [name = "", inline] = more[i]!.slice(2).split(/=(.*)/s), field = name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+        const next = more[i + 1];
+        its[field] = inline !== undefined ? guess(inline) : next === undefined || next.startsWith("--") ? true : (i++, /^(text|name|selector|url|keys|expression)$/.test(field) ? next : guess(next));
+      }
+      return [first, "act", id, "--actions", JSON.stringify([{ ...always, ...its }])];
+    }
+    if (path === ":act" && flags < 0 && said.length === names.length) return [first, "act", id, "--actions", JSON.stringify([{ ...always, ...its }])];
+    if (path !== ":act" && said.length <= names.length && more.length >= names.length) return [first, path.slice(1), id, ...Object.entries({ ...always, ...its }).map(([k, v]) => `--${kebab(k)}=${String(v)}`), ...more.slice(said.length)];
+  }
+  // Several messages, each a word of the line.
+  if (((path === "messages" && names[0] === "body" && rest.length > 2) || (path === "messages/batch" && rest.length > 1 && !/^\s*\[/.test(rest[1]!))) && bareWords(rest, rest.length)) return [first, "send-batch", rest[0]!, JSON.stringify(rest.slice(1).map((a) => json(a) ?? a))];
   if (product === "images" && verb === "build") return [first, "create", ...built(rest)];
   // An image made of a sandbox: its disk, by that name.
   if (product === "images" && verb === "create" && /^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "")) return ["sandboxes", "snapshot", rest[0]!, ...rest.slice(1).map((a) => a.replace(/^--name(?==|$)/, "--image"))];
@@ -1129,13 +1189,26 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (product === "cronJobs" && verb === "logs" && !rest.some((a) => /^--(latest|last)$/.test(a))) return argv;
     return ["cron-jobs", "logs", ...rest.filter((a) => !/^--(latest|last)$/.test(a))];
   }
+  if (/^(jobs|cronJobs)$/.test(product) && verb === "runs" && rest.some((a) => /^--(latest|last)$/.test(a)))
+    return ["cron-jobs", ...(rest.some((a) => /^--(logs?|output)$/.test(a)) ? ["logs"] : ["list-runs", "--limit", "1"]), ...rest.filter((a) => !/^--(latest|last|logs?|output)$/.test(a))];
   if (/^(jobs|cronJobs)$/.test(product) && verb === "runs") return ["cron-jobs", "list-runs", ...rest.slice(/^(list|ls)$/.test(rest[0] ?? "") ? 1 : 0)];
   if (/^backups?$/.test(verb) && rest[0] === "create") return [first, "snapshot", ...rest.slice(1)];
   // A process of it, named after it: a machine alone is deleted by that word, and is told so.
   if (verb === "kill" && bare) return [first, "signal-process", ...rest];
+  // A copy of it, by its name.
+  if (verb === "fork" && bare && rest.length === 2) return [first, "fork", rest[0]!, "--name", rest[1]!];
   // What it is called; `rename` with two paths is a file's.
   if (verb === "rename" && bare && !rest[1]!.includes("/")) return [first, "update", rest[0]!, "--name", ...rest.slice(1)];
+  // What it does and to what, in one word (`sandbox rm-file box /tmp/a`).
+  const [, does = "", noun = ""] = /^([a-z]+)-([a-z]+)$/.exec(verb) ?? [];
+  if (/^(files|processes|ports)$/.test(meaning("noun", noun) ?? "") && meaning(meaning("noun", noun)!, does) && !commands.some((x) => x.product === product && x.verb === verb)) return worded(commands, [first, meaning("noun", noun)!, does, ...rest]);
   return argv;
+}
+
+/** What `word` asks of one of `product` ([`CARRIED`]), where no verb of ours is that word. */
+function carriedBy(commands: Command[], product: string, word = ""): (typeof CARRIED)[number] | undefined {
+  if (commands.some((x) => !x.shortcut && x.product === product && x.verb === kebab(word))) return undefined;
+  return CARRIED.find(([at, words]) => at.includes(kebab(product)) && words.includes(word.replace(/[-_]/g, "").toLowerCase()));
 }
 
 /** docker's own words of a build: its tag is the image's name, the folder at its end its context, and `-f` that folder's
@@ -1164,8 +1237,17 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
   const product = first === undefined ? undefined : productOf(commands, first);
   // A domain of a service, added at the service's own path, which moves no name that serves another.
   const domain = /^domains?$/.test(second ?? "") && /^(add|create)$/.test(argv[2] ?? "") && commands.some((x) => x.name === `${product}.${LOGS}`) ? commands.find((x) => x.name === "domains.create") : undefined;
-  if (domain) return { c: { ...domain, args: ["id"], bare: "hostname", flags: domain.flags.filter((f) => f.field !== "sandboxId"), at: `/v2/${kebab(product!)}/{id}/domains` }, rest: argv.slice(3) };
+  if (domain) return { c: { ...domain, args: ["id"], bare: "hostname", flags: domain.flags.filter((f) => f.field !== "sandboxId"), at: { path: `/v2/${kebab(product!)}/{id}/domains`, params: ["id"] } }, rest: argv.slice(3) };
   const is = (x: Command) => !x.shortcut && x.product === product;
+  // A word one of a product is asked at a path of its own (`queue push jobs hi`, `kv get cache user`).
+  const carried = product && carriedBy(commands, product, second);
+  if (carried && !carried[3].startsWith(":")) {
+    const [, , method, path, , names] = carried, at = kebab(product);
+    const params = ["id", ...names.filter((n) => path.includes(`{${n}}`))], given = names.filter((n) => !params.includes(n));
+    const flags: Flag[] = given.map((field) => ({ flag: kebab(field), field, type: field === "limit" ? "integer" : field === "messages" ? "json" : "string", list: field === "messages", required: false, doc: "" }));
+    const route: Route = { method, path: `/v2/${at}/{id}/${path}`, params, query: method === "GET" ? given : [], body: method === "GET" ? "none" : "json", raw: false, idempotent: true, runs: null };
+    return { c: { name: `${product}.${second}`, product: product!, verb: second!, doc: `${method} ${route.path}`, args: params, flags, stdin: false, ...(given[0] ? { bare: given[0] } : {}), at: route }, rest: argv.slice(2) };
+  }
   const brief = commands.find((x) => x.shortcut && x.name === first);
   const [c, words] = brief ? [brief, 0] : ((product && verbOf(commands, product, second, argv[2])) || [undefined, 0]);
   // A command to run on one new and gone after (`job run --image python:3.12 -- python a.py`) is the shortcut's.
@@ -1238,7 +1320,7 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const routes = routesOf(doc);
-  if (c.at) routes[c.name] = { ...routes[c.name]!, path: c.at, params: c.args };
+  if (c.at) routes[c.name] = { ...routes[c.name]!, ...c.at };
   let args: Record<string, unknown>;
   let here: Here = {};
   try {

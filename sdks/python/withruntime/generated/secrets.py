@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -204,9 +204,9 @@ class SecretPolicies:
 class SecretSettings:
     """A secret's settings: what it keeps beside its sealed value."""
 
-    #: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
+    #: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
     visible: Optional[bool] = None
-    #: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+    #: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
     hosts: Optional[List[str]] = None
     #: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
     header: Optional[str] = None
@@ -268,9 +268,9 @@ class SecretInfo(Answer):
     state: Literal["active", "deleted", "unknown"]
     #: Raised by each change.
     version: int
-    #: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
+    #: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
     visible: Optional[bool] = None
-    #: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+    #: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
     hosts: Optional[List[str]] = None
     #: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
     header: Optional[str] = None
@@ -356,9 +356,9 @@ class SecretInfo(Answer):
 class SecretSet:
     """A secret to store or replace, or, without its value, to change."""
 
-    #: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
+    #: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
     visible: Optional[bool] = None
-    #: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+    #: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
     hosts: Optional[List[str]] = None
     #: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
     header: Optional[str] = None
@@ -370,7 +370,7 @@ class SecretSet:
     scope: Optional["SecretScope"] = None
     #: How it may be used. Hidden secrets only.
     policies: Optional["SecretPolicies"] = None
-    #: Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole, as its fields say. Without it, the set changes only the hosts, `policies.rules` and scope it names, and keeps the rest: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope, since what it reaches holds its value; any other field is refused 400.
+    #: Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole. Without it, the set changes only the hosts, `policies.rules` and scope it names: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope; any other field is refused 400.
     value: Optional[str] = None
     #: Replaced only from this version; 409 otherwise.
     expected_version: Optional[int] = None
@@ -434,12 +434,12 @@ class Secret:
 
     @property
     def visible(self) -> Optional[bool]:
-        """What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted."""
+        """What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted."""
         return read(self, "visible")
 
     @property
     def hosts(self) -> Optional[List[str]]:
-        """The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible."""
+        """The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible."""
         return read(self, "hosts")
 
     @property
@@ -568,12 +568,12 @@ class AsyncSecret:
 
     @property
     def visible(self) -> Optional[bool]:
-        """What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted."""
+        """What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted."""
         return read(self, "visible")
 
     @property
     def hosts(self) -> Optional[List[str]]:
-        """The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible."""
+        """The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible."""
         return read(self, "hosts")
 
     @property

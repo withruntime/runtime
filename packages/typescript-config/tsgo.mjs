@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// TypeScript 7, the compiler in native code, as `tsgo`: each package's check-types (and agents' and
-// scripts' types) runs it. packages/cloud takes 6 s on it, cold, on 4 vCPU, and 47 s on TypeScript
-// 5.9 (with 4 GB for node). TypeScript 5.9 stays as `tsc` for what reads its JavaScript API:
-// Next.js's build and the website's eslint parser.
-//
-// It runs only the pinned package's own command (root package.json's "typescript7":
-// "npm:typescript@7.0.2"), refuses any other version, hands it the arguments unchanged and exits as
-// it did: a type error fails the check.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";

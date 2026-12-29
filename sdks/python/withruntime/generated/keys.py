@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -280,7 +280,7 @@ class Key:
     members_joined: Optional["KeysMembersJoined"] = None
     #: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
     members_changed: Optional["KeysMembersJoined"] = None
-    #: What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list.
+    #: What it, or a key made with it, made, last set or changed through the API that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. Commands run, files written and terminals opened inside a machine are not in it.
     still_standing: Optional["KeysStillStanding"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None
@@ -564,7 +564,7 @@ class KeyCreated:
     members_joined: Optional["KeysMembersJoined"] = None
     #: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
     members_changed: Optional["KeysMembersJoined"] = None
-    #: What it, or a key made with it, made, last set or changed that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. It lists what was made and what was changed through the API; commands run, files written and terminals opened inside a machine are not in the list.
+    #: What it, or a key made with it, made, last set or changed through the API that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. Commands run, files written and terminals opened inside a machine are not in it.
     still_standing: Optional["KeysStillStanding"] = None
     #: The GitHub Actions jobs that may assume it: such a key has no secret.
     github: Optional["KeyGitHubTrust"] = None

@@ -46,7 +46,7 @@ type JobSettings struct {
 	DiskGb *float64 `json:"diskGB,omitzero"`
 	// Image The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
 	Image *string `json:"image,omitzero"`
-	// User Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+	// User Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
 	User *string `json:"user,omitzero"`
 	// Volumes Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitzero"`

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
@@ -100,6 +100,11 @@ class Snapshot:
     def attached_to(self) -> Optional[str]:
         """What it is attached to now, if any."""
         return read(self, "attached_to")
+
+    @property
+    def moving(self) -> Optional[Literal["attaching", "detaching", "unknown"]]:
+        """A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet."""
+        return read(self, "moving")
 
     @property
     def created_at(self) -> Optional[str]:
@@ -264,6 +269,11 @@ class AsyncSnapshot:
     def attached_to(self) -> Optional[str]:
         """What it is attached to now, if any."""
         return read(self, "attached_to")
+
+    @property
+    def moving(self) -> Optional[Literal["attaching", "detaching", "unknown"]]:
+        """A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet."""
+        return read(self, "moving")
 
     @property
     def created_at(self) -> Optional[str]:

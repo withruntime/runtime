@@ -4,9 +4,9 @@
 import type { RequestOptions, ClientOptions } from "./runtime.js";
 import { EventStream, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import type { SandboxCreate } from "./sandboxes.js";
+import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
-import type { RunRequest } from "./sandboxes.js";
+import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
@@ -44,20 +44,21 @@ export class AuthMachine extends Machine {
   }
 
   /** Makes one and returns it, as `new Runtime().auth.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
-  static async create(input: SandboxCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<AuthMachine> {
+  static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<AuthMachine> {
     return new Auth(new Transport(options)).create(input, options);
   }
 
   /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().auth.run()` does, with a client of its own. */
-  static async run(input: RunRequest, options: ClientOptions & RequestOptions = {}): Promise<Run> {
+  static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Auth(new Transport(options)).run(input, options);
   }
 
   /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().auth.runStream()` does, with a client of its own. */
-  static runStream(input: RunRequest, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
+  static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Auth(new Transport(options)).runStream(input, options);
   }
 }
+
 
 /** Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class Auth extends Machines {
@@ -66,10 +67,10 @@ export class Auth extends Machines {
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
-  create(input: SandboxCreate & { count: number }, options?: RequestOptions): Promise<AuthMachine[]>;
+  create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<AuthMachine[]>;
   /** Creates an auth server, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  create(input?: SandboxCreate, options?: RequestOptions): Promise<AuthMachine>;
-  async create(input: SandboxCreate = {}, options?: RequestOptions): Promise<never> {
+  create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<AuthMachine>;
+  async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/auth`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new AuthMachine(this, it));
   }
 

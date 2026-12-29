@@ -7,8 +7,8 @@ import { NAMED, KNOWN } from "./project.js";
 
 /** One mend: what is changed of how it runs, by its `key`, or the settings made up for it, and what its owner is told. */
 export type Mend = { key?: string; env?: Record<string, string>; said: string };
-/** What is known of the project: its files' text, the settings it was given, its address and a new random value. */
-export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; origin: string; draw: () => string };
+/** What is known of the project: its files' text, the settings it was given, its address, a new random value, and the day of its last commit. */
+export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; origin: string; draw: () => string; day?: string };
 
 const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
 const LACKS = [
@@ -21,6 +21,8 @@ const LACKS = [
 const ASIDE_LINE = /\b(warn(ing)?|optional|default(s|ing)?|deprecated|disabled|skipp(ed|ing)|fall(s|ing)? back)\b/i;
 /** `value`, 32 random bytes in hex, as the line that asks for `name` says its shape. */
 const shapedFor = (said: string, name: string, value: string | undefined) => {
+  // Laravel's own key says its shape before it.
+  if (name === "APP_KEY" && /\bartisan\b|\blaravel\b/i.test(said) && value && /^[0-9a-f]{64}$/.test(value)) return `base64:${Buffer.from(value, "hex").toString("base64")}`;
   const line = said.split("\n").find((l) => l.includes(name) && /\b(fernet|base-?64)\b/i.test(l));
   return line && value && /^[0-9a-f]{64}$/.test(value) ? Buffer.from(value, "hex").toString("base64").replace(/[+/]/g, (c) => (/fernet|url/i.test(line) ? (c === "+" ? "-" : "_") : c)) : value;
 };
@@ -72,6 +74,9 @@ export function serveOf(said: string): string | undefined {
   return SERVES.split("|").find((c) => listed.includes(c));
 }
 
+/** Whether a package it named with no version has moved on from what its code asks of it: a name, a part or an argument that is there no more. */
+const MOVED_ON = /ImportError: cannot import name|ModuleNotFoundError: No module named '\w+\.[\w.]+'|AttributeError: (?:module|type object|partially initialized module) .* has no attribute|TypeError: .* got an unexpected keyword argument/;
+
 /** The newest Python that every package it names is made for, where the one here is not, by uv's own words. */
 export function pythonFor(said: string): string | undefined {
   // Packages of an older day build by what Python itself held until 3.12, and by its insides until 3.11.
@@ -82,6 +87,12 @@ export function pythonFor(said: string): string | undefined {
 }
 
 const TOOLS = "streamlit|gunicorn|uvicorn|gradio|hypercorn", START = /^( +CMD (?:exec )?\/bin\/(?:app|program))$/m;
+/** The package that a list of the project's own names for `module`, in a group its start is not installed with (`debug_toolbar` is its `django-debug-toolbar`). */
+export function listedFor(module: string, { files, read }: Pick<Knows, "files" | "read">): string | undefined {
+  const its = module.toLowerCase().replaceAll("_", "-"), names = files.filter((f) => /^(pyproject\.toml|Pipfile|requirements[\w.-]*\.txt|requirements\/[\w.-]+\.txt)$/.test(f)).flatMap((f) => [...read(f).matchAll(/^\s*["']?([A-Za-z][\w.-]*)["']?\s*(?:\[[\w, -]*\])?\s*(?:[=<>~!]|["',]|$)/gm)].map(([, n]) => n!));
+  const same = (n: string) => n.toLowerCase().replace(/[_.]/g, "-");
+  return names.find((n) => same(n) === its) ?? names.find((n) => its.length > 3 && (same(n).endsWith(`-${its}`) || same(n) === `python-${its}` || same(n) === `py${its}`));
+}
 const packageOf = (module: string) => NAMED[module] ?? module.replaceAll("_", "-");
 /** The port a program listens at in place of the one it is told, as its machine saw: the one most like a page's, where it has more. */
 export function portOf(said: string): string | undefined {
@@ -138,7 +149,10 @@ export function mended(project: Project, key: string, files: string[]): Project 
   if (rule === "tool") return project.web && new RegExp(`^(${TOOLS}) `).exec(project.web)?.[1] === of ? { ...project, web: `uv run --no-project --python python3 --with ${of} ${project.web}` } : undefined;
   if (!files.includes("requirements.txt") && !/> requirements\.txt/.test(build ?? "")) return undefined;
   const lists = (line: string): Project => ({ ...project, build: [build, line].filter(Boolean).join(" && ") });
+  // The versions its author had: the newest of the day it was last worked on, each version it names still its own.
+  if (rule === "asof") return /^20\d\d-\d\d-\d\d$/.test(of) && !files.includes("uv.toml") ? lists(`printf 'exclude-newer = "%s"\\n' ${of} > uv.toml && { cmp -s uv.toml /app/uv.toml || rm -rf /app/.venv; }`) : undefined;
   if (rule === "cv2") return lists(`sed -i -E 's/^(opencv(-contrib)?-python)([^-]|$)/\\1-headless\\3/' requirements.txt`);
+  if (rule === "listed") return /^[A-Za-z][\w.-]*$/.test(of) ? lists(`printf '\\n%s\\n' ${of} >> requirements.txt`) : undefined;
   return rule === "python" && (KNOWN.has(of) || Object.hasOwn(NAMED, of)) ? lists(`printf '\\n%s\\n' ${packageOf(of)} >> requirements.txt`) : undefined;
 }
 
@@ -149,16 +163,18 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   const stack = own ? files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)).map(knows.read).join("\n") : "", takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack) || /^\s*env_file:[^\n]*(\n\s*-[^\n]*)*?\.env\b(?!\.)/m.test(stack);
   const unset = own ? (/^Its Compose file does not start without a value for ([\w, ]+):/m.exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];
   const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k))])];
-  const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : [[k, v]]; })), names = Object.keys(env);
-  const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain);
+  const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(files.includes("artisan") ? `${plain}\nlaravel` : plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : [[k, v]]; })), names = Object.keys(env);
+  const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)'/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain), listed = module && listedFor(module, knows);
   const all: (Mend | "" | false | undefined)[] = [
     port && { key: `port:${port}`, said: `It serves at port ${port} of its own choice, and only its own machine may ask there: what comes to its address is handed on to it.` },
     names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: made up, so that it starts. What needs your own works once you give it: --env ${names[0]}=...` },
     /\berror TS\d+/.test(plain) && { key: "types", said: "Its types do not check, which its pages do not need: built all the same." },
     /libGL\.so|libgthread|libglib-2/.test(plain) && /\bcv2\b/.test(plain) && { key: "cv2", said: "Its OpenCV draws on a screen, which no server has: the one made for servers takes its place." },
+    knows.day && MOVED_ON.test(plain) && { key: `asof:${knows.day}`, said: `A package it names no version of has changed since it was written: its packages are installed as they were on ${knows.day}, the day of its last commit.` },
     python && { key: `runs:${python}`, said: `Its packages are not made for the Python here: run by Python ${python}, which they are.` },
     tool && { key: `tool:${tool}`, said: `It starts by ${tool}, which its own list of packages leaves out: installed.` },
-    module && !files.some((f) => f.split("/").some((d) => d.replace(/\.py$/, "") === module)) && { key: `python:${module}`, said: `It imports ${module}, which its own list of packages leaves out: ${packageOf(module)} is installed.` },
+    listed && { key: `listed:${listed}`, said: `It imports ${module}, which its own list names for development alone: ${listed} is installed here too.` },
+    !listed && module && !files.some((f) => f.split("/").some((d) => d.replace(/\.py$/, "") === module)) && { key: `python:${module}`, said: `It imports ${module}, which its own list of packages leaves out: ${packageOf(module)} is installed.` },
     serve && { key: `serve:${serve}`, said: `Begun with no command, it lists them and ends: begun with ${serve}.` },
   ];
   return all.flatMap((m) => (m && (!m.key || (!had.has(m.key) && mended(project, m.key, files) !== undefined)) ? [m] : []));

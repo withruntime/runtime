@@ -87,6 +87,11 @@ module Withruntime
       @info.attached_to
     end
 
+    # A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet.
+    def moving
+      @info.moving
+    end
+
     # When it was made.
     def created_at
       @info.created_at

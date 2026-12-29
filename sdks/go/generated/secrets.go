@@ -60,9 +60,9 @@ type SecretPolicies struct {
 
 // SecretSettings A secret's settings: what it keeps beside its sealed value.
 type SecretSettings struct {
-	// Visible What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, owned by root), which is rewritten within a second of each change and removed within a second of a delete or a scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
+	// Visible What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
 	Visible *bool `json:"visible,omitzero"`
-	// Hosts The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it, but where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a secret that is there keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+	// Hosts The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
 	Hosts []string `json:"hosts,omitzero"`
 	// Header The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
 	Header *string `json:"header,omitzero"`
@@ -100,7 +100,7 @@ type SecretInfo struct {
 // SecretSet A secret to store or replace, or, without its value, to change.
 type SecretSet struct {
 	SecretSettings
-	// Value Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole, as its fields say. Without it, the set changes only the hosts, `policies.rules` and scope it names, and keeps the rest: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope, since what it reaches holds its value; any other field is refused 400.
+	// Value Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole. Without it, the set changes only the hosts, `policies.rules` and scope it names: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope; any other field is refused 400.
 	Value *string `json:"value,omitzero"`
 	// ExpectedVersion Replaced only from this version; 409 otherwise.
 	ExpectedVersion *int64 `json:"expectedVersion,omitzero"`

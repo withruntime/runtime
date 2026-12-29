@@ -32,8 +32,10 @@ export type EventListQuery = {
   limit?: number;
   /** Only events of this type (`sandbox.created`). */
   type?: string;
-  /** Only the events of this resource, by its ID. */
+  /** Only the events of this resource, by its ID, or a machine's name. */
   resourceId?: string;
+  /** `newest` first, or `oldest` first. Default: "newest". */
+  order?: "oldest" | "newest" | (string & {});
 };
 
 /** What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days. */
@@ -46,7 +48,7 @@ export class Events {
     this.transport = transport;
   }
 
-  /** Lists the organization's lifecycle events of the last 14 days, newest first, paginated: each one a webhook is sent, with the same `id` and `type`. */
+  /** Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. */
   list(query: EventListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Event> {
     return new Paginated<Event>((cursor) => this.transport.request<Page<Event>>("GET", `/v2/events`, { query: { ...query, cursor }, options, idempotent: true }));
   }

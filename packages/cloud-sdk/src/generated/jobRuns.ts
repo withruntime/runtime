@@ -188,6 +188,7 @@ export class JobRun {
   }
 }
 
+
 /** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 export class JobRuns {
   static {

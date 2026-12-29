@@ -64,7 +64,7 @@ module Withruntime
   # - +memory_gb+: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
   # - +disk_gb+: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
   JobSettings = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, keyword_init: true) do
@@ -112,7 +112,7 @@ module Withruntime
   # - +memory_gb+: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
   # - +disk_gb+: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
   # - +schedule+: When it runs; once, now, when omitted.
@@ -170,7 +170,7 @@ module Withruntime
   # - +memory_gb+: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
   # - +disk_gb+: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
   # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
   # - +id+: Its ID.
@@ -294,7 +294,7 @@ module Withruntime
       @info.image
     end
 
-    # Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+    # Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
     def user
       @info.user
     end

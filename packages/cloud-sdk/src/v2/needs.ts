@@ -133,6 +133,10 @@ export function envOf(example: string, insists: string[], held: string, random: 
 /** The names a Compose file, `text`, will not start without a value of (`${X:?why}`). */
 export const insistsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/(?<!\$)(?:\$\$)*\$\{([A-Za-z_]\w*):?\?/g)].map(([, k]) => k!))];
 
+/** The names a Compose file, `text`, gives a database as its own first password, with nothing for one that is not set (`POSTGRES_PASSWORD: ${DB_PASSWORD}`): its
+ * image does not start on an empty one. Never another name: an app given a password for a server that has none is refused by it. */
+export const sealsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/\b(?:POSTGRES|MYSQL_ROOT|MARIADB_ROOT|MONGO_INITDB_ROOT|MINIO_ROOT|MSSQL_SA)_PASSWORD["']?\s*[:=]\s*["']?\$\{?([A-Za-z_]\w*)\}?["']?\s*$/gm)].map(([, k]) => k!))];
+
 /** The random value a Compose file's name is given, of `hex`: as long as the file says it must be (`${KEY:?32 characters}`), else whole. */
 export const drawnOf = (text: string, name: string, hex: string) => {
   const n = Number(new RegExp(`\\$\\{${name}:?\\?[^}]*?\\b(\\d+) characters`).exec(text)?.[1]);

@@ -44,7 +44,7 @@ export interface JobSettings {
   diskGB?: number;
   /** The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
   image?: string;
-  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
+  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
   user?: string;
   /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item. */
   volumes?: VolumeMount[];
@@ -163,7 +163,7 @@ export class Job {
     return this.info.image;
   }
 
-  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
+  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
@@ -289,6 +289,7 @@ export class Job {
     await this.delete();
   }
 }
+
 
 /** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. */
 export class Jobs {

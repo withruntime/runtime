@@ -130,8 +130,11 @@ public final class Events {
     /** Only events of this type (`sandbox.created`). */
     public String type;
 
-    /** Only the events of this resource, by its ID. */
+    /** Only the events of this resource, by its ID, or a machine's name. */
     public String resourceId;
+
+    /** `newest` first, or `oldest` first. Default: "newest". */
+    public String order;
 
     public EventListQuery cursor(String v) {
       this.cursor = v;
@@ -153,17 +156,23 @@ public final class Events {
       return this;
     }
 
+    public EventListQuery order(String v) {
+      this.order = v;
+      return this;
+    }
+
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
       if (type != null) q.put("type", String.valueOf(type));
       if (resourceId != null) q.put("resourceId", String.valueOf(resourceId));
+      if (order != null) q.put("order", String.valueOf(order));
       return q;
     }
   }
 
-  /** Lists the organization's lifecycle events of the last 14 days, newest first, paginated: each one a webhook is sent, with the same `id` and `type`. */
+  /** Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. */
   public Page<Event> list(EventListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/events", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Event::of);
   }

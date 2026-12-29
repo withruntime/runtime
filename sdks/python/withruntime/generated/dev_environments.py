@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import Door
 from .sandboxes import Schedule
@@ -174,6 +174,10 @@ class DevEnvironmentFiles:
         """
         return self._c.revoke_links(self._id, idempotency_key=idempotency_key, **given)
 
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        """Its list."""
+        return self.list(*args, **given)
+
 
 @told
 class DevEnvironmentProcesses:
@@ -217,6 +221,10 @@ class DevEnvironmentProcesses:
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         return self._c.list_processes(self._id, **given)
+
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        """Its list."""
+        return self.list(*args, **given)
 
 
 @told
@@ -284,7 +292,7 @@ class DevEnvironment:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
         return read(self, "memory_gb")
 
     @property
@@ -303,13 +311,8 @@ class DevEnvironment:
         return read(self, "image")
 
     @property
-    def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
-        return read(self, "secrets")
-
-    @property
     def user(self) -> Optional[str]:
-        """Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -326,6 +329,11 @@ class DevEnvironment:
     def make_password(self) -> Optional[bool]:
         """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always."""
         return read(self, "make_password")
+
+    @property
+    def secrets(self) -> Optional[List[str]]:
+        """The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits."""
+        return read(self, "secrets")
 
     @property
     def schedule(self) -> Optional["Schedule"]:
@@ -379,7 +387,7 @@ class DevEnvironment:
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
+        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored."""
         return read(self, "restored_to")
 
     @property
@@ -454,7 +462,7 @@ class DevEnvironment:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A public one's (`public`) is its plain address, for anyone until it is made private. Another port is shared with previews.create."""
         return read(self, "url")
 
     @property
@@ -464,8 +472,13 @@ class DevEnvironment:
 
     @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted."""
         return read(self, "delete_at")
+
+    @property
+    def delete_paused_after_seconds(self) -> Optional[int]:
+        """Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted."""
+        return read(self, "delete_paused_after_seconds")
 
     @property
     def timeout_seconds(self) -> Optional[int]:
@@ -1091,6 +1104,10 @@ class AsyncDevEnvironmentFiles:
         """
         return await self._c.revoke_links(self._id, idempotency_key=idempotency_key, **given)
 
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        """Its list."""
+        return self.list(*args, **given)
+
 
 @told
 class AsyncDevEnvironmentProcesses:
@@ -1134,6 +1151,10 @@ class AsyncDevEnvironmentProcesses:
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         return await self._c.list_processes(self._id, **given)
+
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        """Its list."""
+        return self.list(*args, **given)
 
 
 @told
@@ -1201,7 +1222,7 @@ class AsyncDevEnvironment:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
         return read(self, "memory_gb")
 
     @property
@@ -1220,13 +1241,8 @@ class AsyncDevEnvironment:
         return read(self, "image")
 
     @property
-    def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, where their scope admits it; [] none. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it."""
-        return read(self, "secrets")
-
-    @property
     def user(self) -> Optional[str]:
-        """Who every command, process, terminal and code run in it runs as when the call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -1243,6 +1259,11 @@ class AsyncDevEnvironment:
     def make_password(self) -> Optional[bool]:
         """Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always."""
         return read(self, "make_password")
+
+    @property
+    def secrets(self) -> Optional[List[str]]:
+        """The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits."""
+        return read(self, "secrets")
 
     @property
     def schedule(self) -> Optional["Schedule"]:
@@ -1296,7 +1317,7 @@ class AsyncDevEnvironment:
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked, or, when that second fell inside a span Runtime keeps compacted (its disk rewrote the same blocks faster than they reached off-site, so only each block's latest version is kept), the last second before that span, the latest one kept whole. None for one never restored."""
+        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored."""
         return read(self, "restored_to")
 
     @property
@@ -1371,7 +1392,7 @@ class AsyncDevEnvironment:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it, in every answer that is it itself (its create, get, update, pause and resume; never a list's), none for a key that may not share its ports. It works for a day, or until the calling key's end when that is sooner; a browser that opens it keeps its token in a cookie for that address alone, so the pages it opens there need no token. A public one's (`public`) is its plain address, which works for anyone until it is made private. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A public one's (`public`) is its plain address, for anyone until it is made private. Another port is shared with previews.create."""
         return read(self, "url")
 
     @property
@@ -1381,8 +1402,13 @@ class AsyncDevEnvironment:
 
     @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted."""
         return read(self, "delete_at")
+
+    @property
+    def delete_paused_after_seconds(self) -> Optional[int]:
+        """Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted."""
+        return read(self, "delete_paused_after_seconds")
 
     @property
     def timeout_seconds(self) -> Optional[int]:

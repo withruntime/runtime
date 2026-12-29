@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
@@ -105,7 +105,7 @@ class JobSettings:
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+    #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
     user: Optional[str] = None
     #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
@@ -179,7 +179,7 @@ class JobCreate:
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+    #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
     user: Optional[str] = None
     #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
@@ -275,7 +275,7 @@ class JobInfo(Answer):
     disk_gb: Optional[float] = None
     #: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+    #: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
     user: Optional[str] = None
     #: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
@@ -424,7 +424,7 @@ class Job:
 
     @property
     def user(self) -> Optional[str]:
-        """Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`."""
+        """Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`."""
         return read(self, "user")
 
     @property
@@ -673,7 +673,7 @@ class AsyncJob:
 
     @property
     def user(self) -> Optional[str]:
-        """Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid, a group after a colon (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`."""
+        """Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`."""
         return read(self, "user")
 
     @property

@@ -97,6 +97,11 @@ export class Snapshot {
     return this.info.attachedTo;
   }
 
+  /** A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet. */
+  get moving(): "attaching" | "detaching" | (string & {}) | undefined {
+    return this.info.moving;
+  }
+
   /** When it was made. */
   get createdAt(): string | undefined {
     return this.info.createdAt;
@@ -179,6 +184,7 @@ export class Snapshot {
     await this.delete();
   }
 }
+
 
 /** The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
 export class Snapshots {

@@ -1,27 +1,3 @@
-// The SDK release's steps. In the public mirror, the publish workflow's (publish.yml), run by Node from
-// .github/release/ at the mirror's root:
-//
-//   node .github/release/cli.ts record          the tag's record checked against lands.pub beside it;
-//                                               due=<its line> on stdout (for $GITHUB_OUTPUT); exit 1 refuses
-//   node .github/release/cli.ts decide <target> version=X and do=publish|skip on stdout, from DUE (the record's
-//                                               due line); exit 1 refuses
-//   node .github/release/cli.ts wait [target]   until the registry lists DUE's version of it; none named: every one of
-//                                               DUE's, the last step of the line's release (sdks.rs)
-//
-// and on the line, from its checkout of the landed commit, before and after export.sh writes the copy
-// (runtime-line sdks, facts/line/line/src/sdks.rs):
-//
-//   bun scripts/public-sdk/release/cli.ts next MIRROR SPEC
-//                                               each SDK's next version (`js=X python=X ruby=X go=X java=X`),
-//                                               for export.sh's SDK_VERSIONS; SPEC is the API's description the
-//                                               landed commit's set holds (openapi-v2.json), SPEC_GEN its spec-gen,
-//                                               whose `step` says what SPEC gained since each release's
-//   bun scripts/public-sdk/release/cli.ts due MIRROR OUT js=X python=X ...
-//                                               each SDK in OUT whose tree is the release of its registry's newest
-//                                               (versions.ts), its version lines aside, put back as that release has
-//                                               it; the due line of the rest on stdout
-//
-// SDK_REGISTRY_LISTS, JSON of each target's versions, stands in for the registries (the tests').
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,12 +16,10 @@ function target(name: string | undefined): Target {
   return name as Target;
 }
 
-/** The version the record's due line names for `t`, or undefined when it names none. */
 const dueVersion = (t: Target) => dueOf(process.env.DUE ?? "").get(t);
 
 const git = (dir: string, ...args: string[]) => {
   try {
-    // Node's 1 MiB default cut every release since the SDKs passed it (ENOBUFS, read as no answer); the mirror's own size bounds it.
     return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", maxBuffer: 1 << 30 }).trim();
   } catch {
     return undefined;
@@ -60,7 +34,6 @@ const read = (path: string) => {
   }
 };
 
-/** Every file under `dir`, relative to it, sorted, but those under `skip` (other packages' folders inside it). */
 function files(dir: string, skip: readonly string[] = [], at = ""): string[] {
   if (!existsSync(join(dir, at))) return [];
   return readdirSync(join(dir, at))
@@ -71,9 +44,6 @@ function files(dir: string, skip: readonly string[] = [], at = ""): string[] {
 
 const [command, arg, arg2] = process.argv.slice(2);
 
-/** Each package's registry listing (its first target's), with `withTaken` every number it has used, and the mirror's tag of the release that published its newest
- * version, if any (versions.ts): the registry says what is out, the mirror's tags only where its files are. A package whose
- * every registry is withheld is left out: it counts toward no version and is never due, its code copied as written. */
 async function baselines(mirror: string, withTaken = false) {
   const lists = process.env.SDK_REGISTRY_LISTS ? (JSON.parse(process.env.SDK_REGISTRY_LISTS) as Record<string, string[]>) : undefined;
   const tags = (git(mirror, "for-each-ref", "refs/tags/publish", "--sort=-creatordate", "--format=%(refname:short)%00%(contents)%00") ?? "")
@@ -87,7 +57,6 @@ async function baselines(mirror: string, withTaken = false) {
     const t = SDKS[pkg].targets[0] as Target;
     const listed = lists ? (lists[t] ?? []) : await REGISTRIES[t].read(fetch);
     if (!Array.isArray(listed)) refuse(listed.unread);
-    // Every number it has used, for `next` alone (a withdrawn one is never used again).
     const taken = !withTaken ? [] : lists ? (lists[`${t}-taken`] ?? listed) : await (REGISTRIES[t].taken ?? REGISTRIES[t].read)(fetch);
     if (!Array.isArray(taken)) refuse(taken.unread);
     out.set(pkg, { listed, taken, release: releaseOf(tags, t, newest(listed)) });
@@ -166,8 +135,6 @@ if (command === "record") {
   const specAt = arg2 ?? refuse("next MIRROR SPEC");
   const spec = read(specAt) ?? refuse(`${specAt} is no API description`);
   const steps = new Map<string, Step | undefined>();
-  /** What SPEC gained since `release`'s description, by the set's spec-gen (compat.rs, the one classifier): the same
-   * text gains nothing; none found, undefined. */
   const gained = (release: string): Step | undefined => {
     const was = git(mirror, "show", `${release}:${SDKS.js.dir}/openapi.json`);
     if (was === undefined) return undefined;
@@ -175,7 +142,6 @@ if (command === "record") {
     const old = join(mkdtempSync(join(tmpdir(), "sdk-step-")), "openapi.json");
     writeFileSync(old, was);
     const lines = execFileSync(process.env.SPEC_GEN ?? refuse("SPEC_GEN names no spec-gen"), ["step", old, specAt], { encoding: "utf8" }).trim().split("\n");
-    // Each gain, then the step.
     const said = lines.pop();
     console.error(`Since ${release}: ${lines.length ? lines.join("; ") : "nothing gained"}.`);
     return said === "minor" || said === "patch" ? said : refuse(`spec-gen step said ${said}`);
@@ -187,12 +153,10 @@ if (command === "record") {
     console.error(`${pkg}: the registry's newest is ${newest(listed) ?? "none"}, released by ${release ?? "no record here"}: a ${step} step.`);
     counted.set(pkg, next(listed, step, taken));
   }
-  // A number another registry of the line has taken is stepped past too: the line's one number is free on each.
   console.log([...oneLine(counted)].map(([p, v]) => `${p}=${v}`).join(" "));
 } else if (command === "due") {
   const mirror = arg ?? refuse("due MIRROR OUT");
   const out = arg2 ?? refuse("due MIRROR OUT");
-  // The versions export.sh wrote, as `next` printed them.
   const versions = new Map(process.argv.slice(5).map((w) => w.split("=") as [string, string]));
   const due: { pkg: (typeof PKGS)[number]; version: string }[] = [];
   const tmp = mkdtempSync(join(tmpdir(), "sdk-due-"));
@@ -202,7 +166,6 @@ if (command === "record") {
     const [a, b] = [join(tmp, pkg, dir), join(out, dir)];
     if (release) {
       mkdirSync(join(tmp, pkg), { recursive: true });
-      // Through a file, never a buffer: the TypeScript SDK's archive is 3.5 MB, past Node's 1 MiB default.
       execFileSync("git", ["-C", mirror, "archive", "-o", join(tmp, pkg, "a.tar"), release, "--", dir]);
       execFileSync("tar", ["-x", "-C", join(tmp, pkg), "-f", join(tmp, pkg, "a.tar")]);
     }
@@ -220,10 +183,7 @@ if (command === "record") {
     }
     due.push({ pkg, version: versions.get(pkg) ?? refuse(`no version of ${pkg} among ${process.argv.slice(5).join(" ")}`) });
   }
-  // Each ships only when its own code changed; the line's one number skips it.
   for (const { pkg, a, b } of kept) {
-    // Nothing changed since the release the registry holds: the copy keeps that release's files and version, and the
-    // packages inside its folder (langchain-withruntime in sdks/python) keep their own.
     const held = join(tmp, `held-${pkg}`);
     for (const n of nested(pkg)) if (existsSync(join(b, n))) cpSync(join(b, n), join(held, n), { recursive: true });
     rmSync(b, { recursive: true, force: true });
@@ -233,7 +193,6 @@ if (command === "record") {
       if (existsSync(join(held, n))) cpSync(join(held, n), join(b, n), { recursive: true });
     }
   }
-  // A due integration ships at its version: export.sh copied it as committed, so its version lines are written here.
   for (const { pkg, version } of due)
     if ((INTEGRATIONS as readonly Pkg[]).includes(pkg))
       for (const f of SDKS[pkg].versioned) {

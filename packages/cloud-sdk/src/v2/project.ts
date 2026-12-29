@@ -70,10 +70,12 @@ const READS_JS: [name: string, starts: RegExp][] = [
   ["@slack/(?:bolt|socket-mode)", /socketMode:\s*true|SocketModeClient\(/],
   ["bullmq|bull|bee-queue|amqplib|kafkajs|pg-boss|graphile-worker", /new Worker\(|\.process\(|\.consume\(|eachMessage|eachBatch|\.work\(|\brun\(\{/],
 ];
+/** What opens a port, or hands its framework a request to answer. */
+const OPENS = /\.listen\(|\bserve\(|createServer\(|\b(FastAPI|Flask|Starlette|Quart|Sanic|Bottle|Dash|FastMCP|\w*HTTPServer|TCPServer|TCPSite)\(|run_app\(|\buvicorn\b|\bgunicorn\b|\b(import|from) (streamlit|gradio|django|tornado|flask_\w+)\b|(run|start)_webhook|webhookCallback|\bexport default \{/;
 /** Whether the code of a program answers visitors: it listens, or its framework does. One lone page that says a bot is up answers none: a host
  * that puts to sleep what nobody visits made its author add it (`keep_alive.py`). Anything more, or not known, does. */
 export function answers(code: string): boolean {
-  if (!/\.listen\(|\bserve\(|createServer\(|\b(FastAPI|Flask|Starlette|Quart|Sanic|Bottle|Dash|FastMCP|\w*HTTPServer|TCPServer|TCPSite)\(|run_app\(|\buvicorn\b|\bgunicorn\b|\b(import|from) (streamlit|gradio|django|tornado|flask_\w+)\b|(run|start)_webhook|webhookCallback|\bexport default \{/.test(code)) return false;
+  if (!OPENS.test(code)) return false;
   const paths = [...code.matchAll(/(?:@\w+\.(?:route|get|post|put|delete|api_route|websocket)|\b\w*(?:app|server|router|routes|fastify|api)\w*\.(?:get|post|put|patch|delete|use|route|all|register|include_router|mount))\(\s*(?:["'`]([^"'`]*))?/gi)].map(([, p]) => p ?? "?");
   const bare = !paths.length && /createServer\(|HTTPServer\(/.test(code) && !/["'](express|fastify|koa|hono|polka|restify|elysia|ws|socket\.io|@(nestjs|hapi|apollo|trpc|hono)\/[\w-]+)["']|\b(req|request)\.(url|path)\b|\bself\.path\b/.test(code);
   const lone = paths.length === 1 && /^\/?(health\w*|ping|status|alive|up|live\w*|ready\w*)?$/.test(paths[0]!) && !/render_template|sendFile|\b(import|from) (streamlit|gradio|django|tornado)\b|(run|start)_webhook|webhookCallback/.test(code);
@@ -228,6 +230,8 @@ function jdkOf(files: string[], read: (file: string) => string): string {
 /** Whether a folder in a language the machine does not hold answers visitors, said by its own code: asked where a package.json is
  * beside it, whose scripts then only build its pages (a Rust service's, run as a site, writes no page). A Go
  * program does whatever framework it imports, but beside a site of its own: there it is a tool of that site's. */
+/** What draws a window, among Rust's packages. */
+const WINDOWS = /^\s*(tauri|gtk4?|gdk4?|iced|eframe|egui|winit|slint|dioxus-desktop|fltk|bevy|gpui|cosmic-text|wry)\b[^\n]*=/m;
 const SERVES: Record<string, (files: string[], read: (file: string) => string) => boolean> = {
   "go.mod": (files, read) => files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /"net\/http"|gin-gonic\/gin|labstack\/echo|gofiber\/fiber|go-chi\/chi/.test(read(f)))
     || (files.some((f) => /^(cmd\/([^/]+\/)*)?[^/]+\.go$/.test(f) && /^package main\b/m.test(read(f))) && !files.includes("index.html") && !Object.keys({ ...JSON.parse(read("package.json")).dependencies, ...JSON.parse(read("package.json")).devDependencies }).some((d) => SITES.includes(d))),
@@ -353,9 +357,11 @@ export function projectOf(files: string[], read: (file: string) => string, share
   const web = told ?? (render.start && !render.root ? render.start : undefined);
   // A language the machine does not hold comes with its own official image. Laravel's package.json only builds its pages' assets.
   // A library has nothing to run: a Go module with no `package main`, a gem with no app beside it.
-  const library: Record<string, () => boolean> = { "go.mod": () => !files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /^package main\b/m.test(read(f))), Gemfile: () => files.some((f) => /^[^/]+\.gemspec$/.test(f)) && !["config.ru", "bin/rails", "app.rb"].some(has) };
+  const library: Record<string, () => boolean> = { "go.mod": () => !files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /^package main\b/m.test(read(f))), Gemfile: () => !["config.ru", "bin/rails", "app.rb"].some(has) && (files.some((f) => /^[^/]+\.gemspec$/.test(f)) || /^\s*(gemspec\b|gem\s*\(?["']fastlane)/m.test(read("Gemfile")) || !has("Procfile") && !files.some((f) => /^[^/]+\.rb$/.test(f) && /sinatra|webrick|rack|roda|puma|TCPServer/i.test(read(f)))),
+    // One that draws its own windows serves nobody (28 Dec: five of eighteen Rust projects); a Tauri program's pages are its package.json's.
+    "Cargo.toml": () => { const its = files.filter((f) => /(^|\/)Cargo\.toml$/.test(f)).map(read).join("\n"); return !(/^\s*\[\[bin\]\]/m.test(its) || files.some((f) => /(^|\/)src\/(main\.rs$|bin\/)/.test(f))) || WINDOWS.test(its) && !WEB_CRATE.test(its) && !files.some((f) => f.endsWith(".rs") && !ASIDE.test(f) && /\bTcpListener\b/.test(read(f))); } };
   // Nor is a build of many services one program where each has an image of its own.
-  for (const f of ["pom.xml", "build.gradle", "build.gradle.kts"]) library[f] = () => (!files.some((x) => x.startsWith("src/main/")) && rootedOf(files, read).length > 0) || files.some((x) => /(^|\/)build\.gradle(\.kts)?$/.test(x) && /com\.android\.|android\.application/.test(read(x))) || !files.some((x) => /\.(java|kt|groovy)$/.test(x) && !/(^|\/)(test|tests)\//.test(x) && /@SpringBootApplication|@QuarkusMain|@MicronautApplication|\bstatic void main\b|^fun main\(/m.test(read(x)));
+  for (const f of ["pom.xml", "build.gradle", "build.gradle.kts"]) library[f] = () => (!files.some((x) => x.startsWith("src/main/")) && rootedOf(files, read).length > 0) || files.some((x) => /(^|\/)build\.gradle(\.kts)?$/.test(x) && /com\.android\.|android\.application|libs\.plugins\.android/.test(read(x))) || !files.some((x) => /\.(java|kt|groovy)$/.test(x) && !/(^|\/)(test|tests)\//.test(x) && /@SpringBootApplication|@QuarkusMain|@MicronautApplication|\bstatic void main\b|^fun main\(/m.test(read(x)));
   // A Spring program's settings that git leaves out, as the example beside their place says them.
   const examples = files.filter((f) => /(^|\/)src\/main\/resources\/application\.\w+$/.test(configOf(f) ?? "")).filter((f, i, all) => !files.some((x) => x.replace(/\.\w+$/, "") === configOf(f)!.replace(/\.\w+$/, "")) && all.findIndex((x) => configOf(x) === configOf(f)) === i);
   const other = OTHERS.find(([file]) => has(file) && !(web === undefined && library[file]?.()));
@@ -486,7 +492,7 @@ export function readsAbove(at: string, files: string[], read: (file: string) => 
 
 /** Whether a part that the folder `at` is built of, by its own language's list, is a folder over it: a library's example, which is run on the library beside it. */
 function partsAbove(at: string, files: string[], read: (file: string) => string): boolean {
-  return files.some((f) => f.startsWith(`${at}/`) && /(^|\/)(mix\.exs|go\.mod|Cargo\.toml|settings\.gradle(\.kts)?|[^/]+\.[cf]sproj)$/.test(f) && [...read(f).matchAll(/(?:\bpath:\s*"|\bInclude="|=>\s*|\bpath\s*=\s*"|includeBuild\(?\s*["'])((?:\.\.[/\\]?)+)/g)].some(([, up]) => up!.split("..").length - 1 > f.slice(at.length + 1).split("/").length - 1));
+  return files.some((f) => f.startsWith(`${at}/`) && /(^|\/)(mix\.exs|go\.mod|Cargo\.toml|Gemfile|settings\.gradle(\.kts)?|[^/]+\.[cf]sproj)$/.test(f) && [...read(f).matchAll(/(?:\bpath:\s*["']|\bInclude="|=>\s*|\bpath\s*=\s*"|includeBuild\(?\s*["'])((?:\.\.[/\\]?)+)/g)].some(([, up]) => up!.split("..").length - 1 > f.slice(at.length + 1).split("/").length - 1));
 }
 
 /** Each way the folder of `files` runs, the likeliest first. Its top where that says how. Where it says nothing: each folder
@@ -494,6 +500,9 @@ function partsAbove(at: string, files: string[], read: (file: string) => string)
  * last; then the one folder that holds a page as it stands, as GitHub Pages serves a `docs` (of 64 strangers' projects, 20 hold such a page
  * and 4 a folder that runs). `given`: the names the command gives a value. */
 export function waysOf(files: string[], read: (file: string) => string, given: string[] = [], kept?: string): Way[] {
+  // A stack of one container that is told to run a shell is its author's workbench, and answers nobody: the program in the folder is what runs.
+  const bench = files.filter((f) => /^(docker-)?compose\.ya?ml$/.test(f)).filter((f) => { const text = read(f).replace(/^\s*#.*$/gm, ""); return [...text.matchAll(/^[ \t]+(?:image|build):/gm)].length === 1 && /^[ \t]+command:[ \t]*[["']*(?:(?:\/usr)?\/bin\/)?(?:(?:ba|z)?sh|sleep["', ]+infinity|tail["', ]+-f["', ]+\/dev\/null)["'\] \t]*$/m.test(text); });
+  if (bench.length) return waysOf(files.filter((f) => !bench.includes(f)), read, given, kept);
   // A file made for a machine goes first; one that does not build is no reason not to run what it was made of (28 Dec: of 403 strangers' projects that
   // did not come online, 109 hold one).
   const its = files.filter((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile)$/.test(f));
@@ -604,7 +613,11 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
   const migrate = applies && `npm run ${applies[0]}`;
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
-  const run = main && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
+  // A library's build writes modules for other programs and no page: what shows it is its documentation or an example, in a folder of it.
+  const made = runsOf(p.scripts?.["build"] ?? "", p.scripts ?? {}, [], read), modules = LIBRARY.test(made) && !SITES.some(uses) && !/\b(vite|webpack|parcel|rsbuild|farm|eleventy|hugo)\b(?! build --(mode|config) \S*lib)/.test(made) && !files.some((f) => /(^|\/)index\.html?$/.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|examples?|playground|docs?|website)\//.test(f));
+  // A library has a main file too, and it opens nothing: begun, it ends (28 Dec: 3 of 20 strangers' projects ran one of their workspace's libraries).
+  const opens = main && (/(^|\/)server\.[cm]?[jt]s$/.test(main) || (!modules && Object.keys(p.dependencies ?? {}).some((d) => /^(express|fastify|koa|hono|polka|restify|elysia|@hapi\/hapi)$/.test(d))) || begunBy(main, files, read).some((f) => OPENS.test(read(f))));
+  const run = opens && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
   if (shares && (web || (start ? !dev : run))) return image(["FROM node:22", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`, `CMD ${web ?? begins ?? (start ? "npm start" : run)}`], shares);
   // A top that is a site or a program itself runs as it is, whatever packages are beside it: many keep pnpm's settings in a workspace file.
   const itself = SITES.some(uses) || files.includes("index.html") || /^(NODE_ENV=\w+ )?(node|bun|tsx|ts-node) [\w./-]+\.[cm]?[jt]s\b/.test(runs);
@@ -625,7 +638,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   if (astro) return app("if [ -f dist/server/entry.mjs ]; then HOST=0.0.0.0 exec node dist/server/entry.mjs; else exec python3 -m http.server $PORT -d dist; fi");
   if (svelte || kit || uses("@sveltejs/adapter-node")) return app("node build");
   // Its pages, unless its main file listens at a port (a router's `history.listen(` takes a function).
-  if (p.scripts?.["build"] && !first("server.js", "server.ts") && !(main && /\.listen\(\s*(\d|((Number|parseInt)\()?[^()]*port\b)/i.test(read(main)))) return { kind: "site", build };
+  if (p.scripts?.["build"] && !modules && !first("server.js", "server.ts") && !(main && /\.listen\(\s*(\d|((Number|parseInt)\()?[^()]*port\b)/i.test(read(main)))) return { kind: "site", build };
   return run ? app(run) : first("index.html") ? { kind: "site" } : undefined;
 }
 
@@ -675,6 +688,19 @@ export function importsOf(files: string[], read: (file: string) => string): stri
 /** A package whose build writes pages, beside those of its own that serve. */
 const PAGES = ["astro", "react-scripts", "gatsby", "@docusaurus/core", "vitepress", "vuepress", "@angular/core", "@11ty/eleventy", "@vue/cli-service"];
 /** One whose folder is a site or a web program by itself. */
+/** The files that `file` begins: itself, and each of the project's own that it imports, and they; never what it only hands on (`export * from`), as a library's does. */
+function begunBy(file: string, files: string[], read: (file: string) => string): string[] {
+  const seen = [file];
+  for (let n = 0; n < seen.length && n < 60; n++) for (const [, to] of read(seen[n]!).replace(/^\s*export\b[^;'"]*\bfrom\s*["'][^"']+["']/gm, "").matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)["'](\.{1,2}\/[^"']+)["']/g)) {
+    const at = seen[n]!.split("/").slice(0, -1);
+    for (const part of to!.split("/")) if (part === "..") at.pop(); else if (part !== ".") at.push(part);
+    const its = at.join("/").replace(/\.[cm]?jsx?$/, ""), found = files.find((f) => f === at.join("/") || (f.startsWith(its) && /^(\/index)?\.[cm]?[jt]sx?$/.test(f.slice(its.length))));
+    if (found && !seen.includes(found)) seen.push(found);
+  }
+  return seen;
+}
+/** What builds a library: its modules, never a page. */
+const LIBRARY = /(^|[\s;&|/])(tsc|tsup|tsdown|unbuild|rollup|microbundle|esbuild|swc|babel|pkgroll|bunchee|father|tshy|ng-packagr|zshy|svelte-package|bun build|obuild|vp pack)(?=\s|$)/m;
 const SITES = ["next", "nuxt", "@sveltejs/kit", ...PAGES];
 
 /** The one package of a workspace that people open, where its top says no start: its web app before its others, never a library, a
