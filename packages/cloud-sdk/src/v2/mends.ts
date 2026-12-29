@@ -179,3 +179,13 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   ];
   return all.flatMap((m) => (m && (!m.key || (!had.has(m.key) && mended(project, m.key, files) !== undefined)) ? [m] : []));
 }
+
+/** What a program says that ends because of another that may only be late: a server not up yet, a table not made yet. A trace of Java's or .NET's may hold it above
+ * what is read of it. */
+const LATE = /refused|ECONN|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN|no such host|name or service|name resolution|could not translate|unreachable|time(?:d)?[ _-]?out|not (?:yet )?(?:ready|available|accepting)|starting up|shutting down|recovery mode|connect(?:ion|ing)?\b|reach|access denied for user|password authentication|does not exist|doesn't exist|no such table|unknown database|migrat|\bdial\b|broker|leader|quorum|retry|waiting|database|datasource|redis|mongo|postgres|mysql|\.java:\d|\bat \S+\(.*\)|frames omitted|Spring|\.cs:line|SqlException/i;
+/** Whether a program begun again and again, whose last words are `now` and were `before` them, ends for a cause of its own, which no wait mends (28 Dec: 203 of the
+ * 233 loops recorded, each waited for a minute). */
+export const endsForGood = (times: number, before: string | undefined, now: string): boolean => {
+  const last = (text: string) => text.trim().split("\n").at(-1)!.replace(/\d+/g, "0");
+  return times >= 7 && before !== undefined && last(now) !== "" && last(before) === last(now) && !LATE.test(now);
+};

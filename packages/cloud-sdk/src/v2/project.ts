@@ -161,6 +161,24 @@ const JAVA = "SERVER_PORT=$PORT QUARKUS_HTTP_PORT=$PORT MICRONAUT_SERVER_PORT=$P
  * guide); its sessions and cache are tables its own `migrate` makes. Any other's never reads them. */
 const GO = "/bin/app", LARAVEL = `if [ -n "$DATABASE_URL" ]; then /bin/app migrate --force || /bin/app migrate; fi; SERVER_HOST=0.0.0.0 SERVER_PORT=$PORT exec /bin/app`;
 
+/** The folder of the Go program that serves, where the first of several does not, by its own code or by what it imports of its module: a client at the top, its
+ * server under `cmd` or `deploy`. None where the first serves, or none does. */
+export function goMainOf(files: string[], read: (file: string) => string): string | undefined {
+  const module = /^module\s+(\S+)/m.exec(read("go.mod"))?.[1], nested = files.filter((f) => /\/go\.mod$/.test(f)).map((f) => f.slice(0, -"go.mod".length));
+  const at = new Map<string, string[]>();
+  for (const f of files) if (f.endsWith(".go") && !f.endsWith("_test.go") && !ASIDE.test(f) && !/(^|\/)([._]|testdata\/)/.test(f) && !nested.some((n) => f.startsWith(n))) { const dir = f.includes("/") ? f.replace(/\/[^/]*$/, "") : "."; at.set(dir, [...(at.get(dir) ?? []), read(f)]); }
+  const serves = (dir: string, seen = new Set<string>()): boolean => {
+    if (seen.has(dir)) return false;
+    seen.add(dir);
+    const texts = at.get(dir) ?? [];
+    return texts.some((x) => /\bListenAndServe(TLS)?\(|\bnet\.Listen\(|\.Listen\(["\w:]|\bgin\.(Default|New)\(|\becho\.New\(|\bfiber\.New\(/.test(x)) || texts.some((x) => [...x.matchAll(/^\s*(?:import\s+)?(?:[\w.]+\s+)?"([^"\n]+)"\s*$/gm)].some(([, i]) => i!.startsWith(`${module}/`) && serves(i!.slice(module!.length + 1), seen)));
+  };
+  const mains = [...at].filter(([, texts]) => texts.some((x) => /^package main\b/m.test(x))).map(([d]) => d).sort((a, b) => (a === "." ? -1 : b === "." ? 1 : a < b ? -1 : 1));
+  if (mains.length < 2 || serves(mains[0]!)) return undefined;
+  const its = mains.filter((d) => serves(d));
+  return its.find((d) => /(^|\/)(server|api|web|app|\w+[-_]?(server|api|web))$/i.test(d)) ?? its[0];
+}
+
 /** What a build keeps on its machine for the next, so a change compiles what it changed: Go's and Java's caches go by content. */
 const KEEPS_FOR = (...folders: string[]) => folders.map((f) => `--mount=type=cache,target=${f} `).join("");
 /** Cargo builds again what is newer than its last build, by the files' times, which a computer whose clock is behind gets wrong: so each file is
@@ -371,7 +389,8 @@ export function projectOf(files: string[], read: (file: string) => string, share
   if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) {
     const module = /^build\.gradle/.test(other[0]) ? gradleOf(files, read) : undefined;
     const held = /^(go\.mod|Cargo\.toml)$/.test(other[0]) ? heldOf(files, read) : undefined, install = held && (files.includes(`${held}/pnpm-lock.yaml`) ? "pnpm install" : files.includes(`${held}/yarn.lock`) ? "npx -y yarn@1 install" : "bun install");
-    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run build && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP_EXTENSIONS" ? (phpOf(files, read).length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${phpOf(files, read).join(" ")}`] : []) : l === "CARGO" ? [CARGO(crateOf(files, read))] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read))), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
+    const main = other[0] === "go.mod" ? goMainOf(files, read) : undefined;
+    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run build && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP_EXTENSIONS" ? (phpOf(files, read).length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${phpOf(files, read).join(" ")}`] : []) : l === "CARGO" ? [CARGO(crateOf(files, read))] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read)).replace("./... | head -1 > /tmp/main", main ? `./${main} > /tmp/main` : "$&")), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && !main && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
     // Symfony reads its settings files itself, a mode's own last (`.env.prod`): handed `.env` as well, that one would win.
     return has("bin/console") && its.kind === "compose" ? { ...its, text: its.text!.replace(/^    env_file: .*\n/m, "") } : its;
   }
@@ -476,7 +495,7 @@ const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
 /** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. `stored`:
  * the same beside the databases it needs and has no Compose file for, as one never put online runs. `above`: it is built of files over
  * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it, `author`: the page on which its author does, `source`: the file for a machine that did not run, before it is run from its source. */
-export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string };
+export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string; deploy?: string };
 
 /** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place: pages whose data is beside their folder.
  * That folder sent alone, its build finds no such file. */
@@ -500,9 +519,18 @@ function partsAbove(at: string, files: string[], read: (file: string) => string)
  * last; then the one folder that holds a page as it stands, as GitHub Pages serves a `docs` (of 64 strangers' projects, 20 hold such a page
  * and 4 a folder that runs). `given`: the names the command gives a value. */
 export function waysOf(files: string[], read: (file: string) => string, given: string[] = [], kept?: string): Way[] {
+  const ways = likeliestOf(files, read, given, kept), deep = ways.some((w) => !w.source && w.project.kind === "compose" && w.project.text === undefined) ? undefined : deepOf(files, read);
+  return deep ? [...ways, { at: "", project: { kind: "compose", in: deep.replace(/\/[^/]*$/, "") }, deploy: deep }] : ways;
+}
+/** The Compose file its author deploys the project by, a folder or two down: what runs where nothing else of it does. */
+const deepOf = (files: string[], read: (file: string) => string): string | undefined => {
+  const its = files.filter((f) => /^\.?(deploy\w*|docker|infra\w*|ops|self-?host\w*)\/([\w-]+\/)?(docker-)?compose\.ya?ml$/.test(f) && !/\/(\w*dev\w*|tests?|ci|e2e|examples?|monitoring|observability|postgres|nginx|worker\w*|[\w-]*worker)\//i.test(f) && !storesOf(read(f)));
+  return its.sort((a, b) => a.split("/").length - b.split("/").length || Number(/worker|gpu/.test(a)) - Number(/worker|gpu/.test(b)) || (a < b ? -1 : 1))[0];
+};
+function likeliestOf(files: string[], read: (file: string) => string, given: string[], kept?: string): Way[] {
   // A stack of one container that is told to run a shell is its author's workbench, and answers nobody: the program in the folder is what runs.
   const bench = files.filter((f) => /^(docker-)?compose\.ya?ml$/.test(f)).filter((f) => { const text = read(f).replace(/^\s*#.*$/gm, ""); return [...text.matchAll(/^[ \t]+(?:image|build):/gm)].length === 1 && /^[ \t]+command:[ \t]*[["']*(?:(?:\/usr)?\/bin\/)?(?:(?:ba|z)?sh|sleep["', ]+infinity|tail["', ]+-f["', ]+\/dev\/null)["'\] \t]*$/m.test(text); });
-  if (bench.length) return waysOf(files.filter((f) => !bench.includes(f)), read, given, kept);
+  if (bench.length) return likeliestOf(files.filter((f) => !bench.includes(f)), read, given, kept);
   // A file made for a machine goes first; one that does not build is no reason not to run what it was made of (28 Dec: of 403 strangers' projects that
   // did not come online, 109 hold one).
   const its = files.filter((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile)$/.test(f));
@@ -632,7 +660,8 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   }
   if (web || (start && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(!web && begins && { web: begins }), ...(migrate && { migrate }) };
   const app = (web: string): Project => ({ kind: "app", build, web, ...(migrate && { migrate }) });
-  if (uses("next") && !/output:\s*["']export/.test(text("next.config.js", "next.config.mjs", "next.config.ts"))) return app("node_modules/.bin/next start");
+  // A library made to be used in Next.js names it too, and holds none of its pages.
+  if (uses("next") && files.some((f) => /^(src\/)?(app|pages)\/.*\.(jsx?|tsx?|mdx?)$/.test(f)) && !/output:\s*["']export/.test(text("next.config.js", "next.config.mjs", "next.config.ts"))) return app("node_modules/.bin/next start");
   if (uses("nuxt")) return app("node .output/server/index.mjs");
   if (uses("@astrojs/node")) return app("HOST=0.0.0.0 node dist/server/entry.mjs");
   if (astro) return app("if [ -f dist/server/entry.mjs ]; then HOST=0.0.0.0 exec node dist/server/entry.mjs; else exec python3 -m http.server $PORT -d dist; fi");

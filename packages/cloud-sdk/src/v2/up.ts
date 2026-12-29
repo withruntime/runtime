@@ -15,7 +15,7 @@ import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
 import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
-import { type Mend, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
+import { type Mend, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
 import { firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { commandsOf, document } from "./table.js";
@@ -565,6 +565,17 @@ async function givenAway(url: string, dir: string, files: string[], as: Map<stri
   return (await Promise.all(opened)).flatMap((any, i) => (any.includes(true) ? [its[i]!] : []));
 }
 
+/** The first addresses the code of `files` answers a read at. */
+export function routesOfCode(files: string[], read: (file: string) => string): string[] {
+  const found = new Set<string>();
+  for (const f of files) {
+    if (found.size >= 5) break;
+    if (!/\.([cm]?[jt]s|py|go|rs|java|kt|cs|rb|php|ex)$/.test(f) || /\.(test|spec|min|d)\.|(^|\/)(tests?|spec|dist|build|examples?|migrations)\//.test(f)) continue;
+    for (const [, path] of read(f).matchAll(/(?:\b(?:app|router|api|server|r|mux|e|route)\.(?:get|GET|Get|HandleFunc)|\bMapGet|@GetMapping|Route::get|@(?:app|router|bp)\.route)\(\s*["'`](?:GET )?(\/[\w./-]+)["'`]/g)) if (found.size < 5) found.add(path!);
+  }
+  return [...found];
+}
+
 /** Whether the value `v` of `name` is its owner's alone, by its maker's own mark or its name: never a key made to be in a page (`pk_`, an `ANON_KEY`). */
 function secret(name: string, v: string): boolean {
   if (v.length < 12) return false;
@@ -731,6 +742,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     const kept: Kept = { made, mine: [] }, keys = keysOf(made), had = new Set([...given, ...keys]), lacks: Record<string, string> = {};
     if (way.cloud) say(`Its ${way.cloud} says how its pages are built: doing as it says.`);
     if (way.source && !made) say(`Its ${way.source} did not run as it is, for the cause said above: run from its own source instead. Once that file is mended, give it a name of its own with --name, or delete this one first.`);
+    if (way.deploy) say(`${n ? "It is run by the Compose file its author deploys it with" : "Nothing at its top says how it runs: running the Compose file its author deploys it with"}, ${way.deploy}.`);
     if (way.author) say(`Its ${way.author} says how it is run: doing as it says.`);
     for (const k of HOW) if (way[k] && !keys.includes(k)) keys.push(k);
     // What an `up` before found it lacks is so still. What its own words say now, it is given all at once, and run again where it is, until they say nothing new.
@@ -760,18 +772,24 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
 /** Files that open what is the owner's: settings, and keys of other services. */
 const KEYS_OF_OWNER = /(^|\/)\.(envrc|env|dev\.vars)(\.[\w-]+)*$|(^|\/)[^/]*(service[-_]?account|credential|secret|firebase-adminsdk)[^/]*\.(json|ya?ml|toml|ini|txt)$|\.(pem|key|p12|pfx|jks|keystore)$|(^|\/)\.(aws|gcloud|kube|ssh)\//i;
 /** The keys by which a machine keeps which of a folder's ways it was made by. */
-const HOW = ["cloud", "author", "source"] as const;
+const HOW = ["cloud", "author", "source", "deploy"] as const;
 /** What `one` ends with where a rule mends it; how much of its words is read. */
 const [MENDED, HEARD] = [-2, 100_000];
 /** Whether what is written is `up`'s own word, which is no project's: "set JWT_SECRET, as nothing here did" lacks nothing. Of it a project said what
  * follows "Its last lines:", and Docker which settings its Compose file has no value for. */
 let ours = false;
-/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; where it is a server's error, then the page's text and what $1 prints. */
+/** Where a program that has no page at its top is most often read: its pages first, then what an interface says of itself. */
+const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-docs /scalar/v1 /redoc /admin/login/ /admin /login /dashboard /ui /app /api /api/health /health /healthz /v1/models /openapi.json";
+/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
 const ERRED = String.raw`p=$(curl -s -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0/") || exit 0; s=${"$"}{p##*$'\n'}
-case $s in 5??) echo "$s"; bash -c "$1" | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr '\n' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g' | head -c 4000;; esac`;
-/** Says `local` where the program at port $0 of the machine it runs on refuses, at any path, the name a visitor asks for, and not `localhost`, the one it was written under ([`LOOK`]). */
+case $s in 404) for t in ${PLACES}; do [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
+5??) echo "$s"; bash -c "$1" | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr '\n' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g' | head -c 4000;; esac`;
+/** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
+ * is this: online, and none of the project's (5 recorded projects were told as online so). */
+const SAMPLE = "Hello from a Runtime App";
+/** Says `sample` where that answers, and `local` where the program at port $0 of the machine it runs on refuses, at any path, the name a visitor asks for, and not `localhost`, the one it was written under ([`LOOK`]). */
 const STRICT = String.raw`n="$0-$(printf '0%.0s' {1..32})${"$"}{__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS:-.runtimehost.com}"; ask() { curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $1" -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$p$2"; }; p=$0
-a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && [ "$(ask "localhost:$p" /)" != "$a" ] && echo local;; esac; true`;
+a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && [ "$(ask "localhost:$p" /)" != "$a" ] && echo local;; esac; curl -s -m 5 "http://127.0.0.1:$p/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`;
 const wordsOf = (chunk: string) => (!ours || chunk.startsWith("Its Compose file does not start without a value for ") ? chunk : /Its last lines:\n([^]*)$/.exec(chunk)?.[1] ?? "");
 /** `run`, given what the project wrote to this terminal since it began: its build's lines and its program's last. */
 async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
@@ -839,6 +857,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** What the project says where its own page at `port` of its machine is an error of its server (`logs` prints its program's last lines), told to its owner. */
   const erred = async (port: number, logs: string) => {
     const said = String((await call("exec", { id: made!["id"], ...(kind === "compose" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", ERRED, String(port), logs] }).catch(() => ({} as Thing)))["stdout"] ?? "");
+    place = /^404 (.*)$/m.exec(said)?.[1];
     const [, status, words = ""] = /^(5\d\d)\n([^]*)$/.exec(said) ?? [];
     if (!status) return false;
     if (unmet() && mends(words)) return true;
@@ -969,14 +988,21 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
   if (answer) Object.assign(answer, { product, id, name, url: undefined, urls: undefined });
   const valued = [...sent.filter((f) => /(^|\/)\.env(\.(local|production))?$/.test(f)).flatMap((f) => pairs(read(f))), ...Object.entries((asked["env"] as Record<string, string> | undefined) ?? {})].map(([k, v]): [string, string] => [k, v]).concat(placed.flatMap(({ name: k, value, placeholder }): [string, string][] => [...(value ? [[k, value] as [string, string]] : []), [k, placeholder]]));
+  /** The first address told; and where its top is a 404, the path its program answers at, empty where none is found ([`ERRED`]). */
+  let [at0, place]: [string | undefined, string | undefined] = [undefined, undefined];
   /** The address `url` of its `service` told to whoever ran this. */
   const serves = (url: string, service?: string) => {
     if (!answer) process.stdout.write(`${service === undefined ? "" : `${service} `}${url}\n`);
     else Object.assign(answer, { url: answer["url"] ?? url, ...(service !== undefined && { urls: { ...(answer["urls"] as Thing | undefined), [service]: url } }) });
-    away.push(givenAway(url, dir, sent, sentAs)), built.push(inPages(url, valued));
+    away.push(givenAway(url, dir, sent, sentAs)), built.push(inPages(url, valued)), at0 ??= url;
   };
   /** Each file no visitor is meant to read that an address told gives them, said. */
   const away: Promise<string[]>[] = [], built: Promise<[name: string, value: string][]>[] = [], warned = async () => {
+    if (place !== undefined && at0) {
+      const its = place ? [] : routesOfCode(own, read), to = new URL(at0);
+      to.pathname = place;
+      say(`Its program has no page at its top, which answers 404.${place ? ` It answers here: ${to}` : its.length ? ` Its code names: ${its.join(", ")}` : ""}`);
+    }
     const [all_, its] = [[...new Set((await Promise.all(away)).flat())], (await Promise.all(built)).flat()], [keys, marks] = [false, true].map((is) => [...new Set(its.filter(([, v]) => PLACEHOLDER.test(v) === is).map(([k]) => k))]) as [string[], string[]];
     if (keys.length) say(`Whoever opens it has the value of ${keys.join(", ")}: its build put ${keys.length > 1 ? "them" : "it"} in the page's own scripts. Use ${keys.length > 1 ? "each" : "it"} on a server the page asks instead, then make a new one where it came from.`);
     if (marks.length) say(`Its page's own scripts hold the placeholder of ${marks.join(", ")}, which works in ${name} and in no visitor's browser: what the page asks with it is refused. Have a server of yours ask instead, which the page asks.`);
@@ -1271,6 +1297,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       }
     };
     let [waited, starting, heard] = [0, false, undefined as string | undefined];
+    const words: Record<string, string> = {};
     /** Whether the one service answers a page or data at `port` of its own network's own address. */
     const pageAt = async (port: string) => ((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", `p=$(docker inspect -f '{{.State.Pid}}' $(docker compose ps -q ${ports[0]!.service} | head -1)) && nsenter -t $p -n curl -s -m 5 -o /dev/null -w '%{http_code} %{content_type}' http://127.0.0.1:${port}/ | grep -qE '^(3|(2..|401|403|404) .*(text/|json))'`] })) as Thing)["exitCode"] === 0;
     for (let left = ANSWERS_WITHIN_S; ports.length && left > 0 && waited < STARTS_WITHIN_S; waited += 5) {
@@ -1281,6 +1308,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       left -= 5;
       // One that ends each time it begins says why at once.
       if (unmet() && Object.values(look.left).some(([state, , logs]) => state === "loops" && mends(logs))) break;
+      const over = waits.map((s) => { const [state, why, logs] = look.left[s]!, was = words[s]; words[s] = logs; return state === "loops" && endsForGood(Number(/again (\d+) times/.exec(why)?.[1]), was, logs); });
+      if (unmet() && over.every(Boolean)) break;
       // A program that never read the port it is told listens at its own: where `up` wrote its service, that one is published instead, as a web
       // service's is found ("listens on *:3000, not on 0.0.0.0:8080"). Beside its databases it is on its machine's own network, where the port is open as it
       // is.
@@ -1364,10 +1393,17 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     return failed(1);
   }
   if (kind === "app" && (await erred(8080, "true"))) return MENDED;
+  const seen = kind === "app" ? String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", STRICT, "8080"] }).catch(() => ({}) as Thing))["stdout"]).trim() : "";
+  if (seen === "sample" && !own.some((f) => /\.(py|[cm]?[jt]s|rb|go|html)$/.test(f) && read(f).includes(SAMPLE))) {
+    const start = (await call("get", { id }))["start"] as Thing | undefined, last = String(start?.["lastLines"] ?? "");
+    if (unmet() && mends(last)) return MENDED;
+    say(`${name}'s program does not serve${start?.["exitCode"] === undefined ? "" : `: it ended (exit ${String(start["exitCode"])})`}. What answers at its address is Runtime's own sample page. ${last ? `Its last lines:\n${last}` : "It printed nothing."}`);
+    return failed(1);
+  }
   await online();
   // Its link asked for as it is, which changes nothing: whether its owner opened it to everyone, or why it has none.
   let refused: Error | undefined;
-  const local = kind === "app" && String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", STRICT, "8080"] }).catch(() => ({}) as Thing))["stdout"]).trim() === "local";
+  const local = seen === "local";
   if (local) say(`${name} answers only as localhost:8080, so its link tells it that name: every visitor is a local one to it.`);
   const linked = (more: Thing) => callRoute(t, routes["previews.create"]!, { id, port: 8080, ...more }).catch((e: Error) => void (refused = e)) as Promise<Thing | undefined>;
   let link = (await linked(local ? { host: "localhost" } : {})) ?? {};
