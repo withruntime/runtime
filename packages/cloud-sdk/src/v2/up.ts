@@ -214,9 +214,21 @@ function fetched({ url, ref, folder }: Address, under: string): string {
  * in it (`repositories`, itself as "") is read by its own rules, and none's `.git` is sent. All else is sent whole, as is a repository git reads nothing of here
  * (`unread`: there is no git, or it refuses another user's folder). */
 export function filesOf(dir: string): Record<"sent" | "left" | "env" | "repositories" | "unread", string[]> {
-  const listed = (...how: string[]) => git(dir, "ls-files", "-z", "-o", "--exclude-standard", ...how)?.split("\0").filter(Boolean);
+  const by = (own: string[]) => (...how: string[]) => git(dir, ...own, "ls-files", "-z", "-o", "--exclude-standard", ...how)?.split("\0").filter(Boolean);
+  let listed = by([]), all = listed("-c");
+  // Harm: a folder with a .gitignore and no repository, an unzipped project, would put online what it names: git reads it by an empty repository beside it.
+  if (!all && !existsSync(join(dir, ".git")) && existsSync(join(dir, ".gitignore"))) {
+    const none = mkdtempSync(join(tmpdir(), "runtime-git-"));
+    try {
+      git(none, "init", "-q", "--bare");
+      const loose = by([`--git-dir=${none}`, `--work-tree=${dir}`]), [sent, left] = [loose("-c"), loose("-i", "--directory")];
+      if (sent) (all = sent), (listed = () => left);
+    } finally {
+      rmSync(none, { recursive: true, force: true });
+    }
+  }
   // A folder whose `.git` holds no repository is answered of by the one around it, as the one name ./
-  const all = listed("-c"), own = all?.includes("./") ? undefined : all, self = own || existsSync(join(dir, ".git")) ? [""] : [];
+  const own = all?.includes("./") ? undefined : all, self = existsSync(join(dir, ".git")) || (own && git(dir, "rev-parse", "--git-dir")) ? [""] : [];
   // A Worker's own settings are in the file that its command line reads.
   const env = own ? [".env", ...(own.some((f) => WRANGLER.test(f)) ? [".dev.vars"] : [])].filter((f) => existsSync(join(dir, f)) && statSync(join(dir, f)).isFile() && !own.includes(f)) : [];
   const files = { sent: [] as string[], left: own ? (listed("-i", "--directory") ?? []).filter((f) => !env.includes(f)) : [], env, repositories: self, unread: own ? [] : self };
