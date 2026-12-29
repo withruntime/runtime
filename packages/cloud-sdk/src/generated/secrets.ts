@@ -250,6 +250,10 @@ export class Secrets {
 
   /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404). */
   set(name: string, input: SecretSet = {}, options?: RequestOptions): Promise<SecretInfo> {
+    if (typeof (name as unknown) === "object") {
+      const { name: its, ...more } = name as unknown as SecretSet & { name: string };
+      return this.set(its, more, input as RequestOptions);
+    }
     if (typeof input === "string") input = { value: input };
     return this.transport.request<SecretInfo>("PUT", `/v2/secrets/${encodeURIComponent(name)}`, { body: input, options, idempotent: true });
   }

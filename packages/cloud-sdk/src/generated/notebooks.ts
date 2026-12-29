@@ -1198,6 +1198,11 @@ export interface Notebook {
   readonly sleepAfterSeconds: Notebook["idlePauseSeconds"];
   readonly idleSeconds: Notebook["idlePauseSeconds"];
   readonly autoPauseSeconds: Notebook["idlePauseSeconds"];
+  readonly autoPauseAfter: Notebook["idlePauseSeconds"];
+  readonly pauseAfter: Notebook["idlePauseSeconds"];
+  readonly autoSleepAfter: Notebook["idlePauseSeconds"];
+  readonly deletionProtection: Notebook["deleteProtection"];
+  readonly terminationProtection: Notebook["deleteProtection"];
   readonly historyRetentionDays: Notebook["restoreHistoryDays"];
   readonly historyDays: Notebook["restoreHistoryDays"];
   readonly backupRetentionDays: Notebook["restoreHistoryDays"];

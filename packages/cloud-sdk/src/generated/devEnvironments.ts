@@ -1198,6 +1198,11 @@ export interface DevEnvironment {
   readonly sleepAfterSeconds: DevEnvironment["idlePauseSeconds"];
   readonly idleSeconds: DevEnvironment["idlePauseSeconds"];
   readonly autoPauseSeconds: DevEnvironment["idlePauseSeconds"];
+  readonly autoPauseAfter: DevEnvironment["idlePauseSeconds"];
+  readonly pauseAfter: DevEnvironment["idlePauseSeconds"];
+  readonly autoSleepAfter: DevEnvironment["idlePauseSeconds"];
+  readonly deletionProtection: DevEnvironment["deleteProtection"];
+  readonly terminationProtection: DevEnvironment["deleteProtection"];
   readonly historyRetentionDays: DevEnvironment["restoreHistoryDays"];
   readonly historyDays: DevEnvironment["restoreHistoryDays"];
   readonly backupRetentionDays: DevEnvironment["restoreHistoryDays"];

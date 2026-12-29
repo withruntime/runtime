@@ -347,6 +347,9 @@ export interface Agent {
   readonly sleepAfterSeconds: Agent["idlePauseSeconds"];
   readonly idleSeconds: Agent["idlePauseSeconds"];
   readonly autoPauseSeconds: Agent["idlePauseSeconds"];
+  readonly autoPauseAfter: Agent["idlePauseSeconds"];
+  readonly pauseAfter: Agent["idlePauseSeconds"];
+  readonly autoSleepAfter: Agent["idlePauseSeconds"];
   readonly time: Agent["createdAt"];
   readonly timestamp: Agent["createdAt"];
   readonly kind: Agent["object"];

@@ -1158,6 +1158,11 @@ export interface Machine {
   readonly sleepAfterSeconds: Machine["idlePauseSeconds"];
   readonly idleSeconds: Machine["idlePauseSeconds"];
   readonly autoPauseSeconds: Machine["idlePauseSeconds"];
+  readonly autoPauseAfter: Machine["idlePauseSeconds"];
+  readonly pauseAfter: Machine["idlePauseSeconds"];
+  readonly autoSleepAfter: Machine["idlePauseSeconds"];
+  readonly deletionProtection: Machine["deleteProtection"];
+  readonly terminationProtection: Machine["deleteProtection"];
   readonly historyRetentionDays: Machine["restoreHistoryDays"];
   readonly historyDays: Machine["restoreHistoryDays"];
   readonly backupRetentionDays: Machine["restoreHistoryDays"];

@@ -351,6 +351,8 @@ export class Images {
 
 /** What it says by other words for its fields. */
 export interface Image {
+  readonly deletionProtection: Image["deleteProtection"];
+  readonly terminationProtection: Image["deleteProtection"];
   readonly expiresAt: Image["deleteAt"];
   readonly endsAt: Image["deleteAt"];
   readonly time: Image["createdAt"];

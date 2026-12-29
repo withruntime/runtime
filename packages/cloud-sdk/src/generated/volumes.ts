@@ -303,6 +303,8 @@ export class Volumes {
 
 /** What it says by other words for its fields. */
 export interface Volume {
+  readonly deletionProtection: Volume["deleteProtection"];
+  readonly terminationProtection: Volume["deleteProtection"];
   readonly expiresAt: Volume["deleteAt"];
   readonly endsAt: Volume["deleteAt"];
   readonly time: Volume["createdAt"];

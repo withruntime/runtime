@@ -222,6 +222,8 @@ export class Snapshots {
 
 /** What it says by other words for its fields. */
 export interface Snapshot {
+  readonly deletionProtection: Snapshot["deleteProtection"];
+  readonly terminationProtection: Snapshot["deleteProtection"];
   readonly expiresAt: Snapshot["deleteAt"];
   readonly endsAt: Snapshot["deleteAt"];
   readonly time: Snapshot["createdAt"];

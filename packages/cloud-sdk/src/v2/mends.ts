@@ -127,6 +127,11 @@ export function listedFor(module: string, { files, read }: Pick<Knows, "files" |
   return names.find((n) => same(n) === its) ?? names.find((n) => its.length > 3 && (same(n).endsWith(`-${its}`) || same(n) === `python-${its}` || same(n) === `py${its}`));
 }
 const packageOf = (module: string) => NAMED[module] ?? module.replaceAll("_", "-");
+/** The module of a well-known package that a program ends for and names itself, as FastAPI does (`requires "python-multipart" to be installed`). */
+const askedFor = (said: string) => {
+  const its = /\brequires? ["'`]?([A-Za-z][\w.-]*)["'`]? to be installed\b/.exec(said)?.[1]?.toLowerCase();
+  return its && [...Object.keys(NAMED), ...KNOWN].find((m) => packageOf(m).toLowerCase() === its);
+};
 /** The port a program listens at in place of the one it is told, as its machine saw: the one most like a page's, where it has more. */
 export function portOf(said: string): string | undefined {
   const line = /^It listens on (.+?)(?: alone, which only its own machine reaches)?, and nothing answers on port \d+: have it listen/m.exec(said)?.[1];
@@ -218,7 +223,7 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   const unset = own ? (/^Its Compose file does not start without a value for ([\w, ]+):/m.exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];
   const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k) || !from(k).includes(k))])];
   const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(files.includes("artisan") ? `${plain}\nlaravel` : plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : from(k).map((n) => [n, v]); })), names = Object.keys(env);
-  const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)'/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain), listed = module && listedFor(module, knows);
+  const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)'/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain), listed = module && listedFor(module, knows), asked = askedFor(plain);
   const all: (Mend | "" | false | undefined)[] = [
     port && { key: `port:${port}`, said: `It serves at port ${port} of its own choice, and only its own machine may ask there: what comes to its address is handed on to it.` },
     names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: made up, so that it starts. What needs your own works once you give it: --env ${names[0]}=...` },
@@ -231,6 +236,7 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
     tool && { key: `tool:${tool}`, said: `It starts by ${tool}, which its own list of packages leaves out: installed.` },
     listed && { key: `listed:${listed}`, said: `It imports ${module}, which its own list names for development alone: ${listed} is installed here too.` },
     !listed && module && !files.some((f) => f.split("/").some((d) => d.replace(/\.py$/, "") === module)) && { key: `python:${module}`, said: `It imports ${module}, which its own list of packages leaves out: ${packageOf(module)} is installed.` },
+    asked && { key: `python:${asked}`, said: `It needs ${packageOf(asked)}, which its own list of packages leaves out: installed.` },
     serve && { key: `serve:${serve}`, said: `Begun with no command, it lists them and ends: begun with ${serve}.` },
   ];
   return all.flatMap((m) => (m && (!m.key || (!had.has(m.key) && mended(project, m.key, files) !== undefined)) ? [m] : []));

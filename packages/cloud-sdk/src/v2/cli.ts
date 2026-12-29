@@ -1299,6 +1299,9 @@ function worded(commands: Command[], argv: string[]): string[] {
   }
   // Whose domains they are.
   if (product && product !== "domains" && /^domains?$/.test(verb) && /^(ls|list)$/.test(rest[0] ?? "") && rest[1] && !rest[1].startsWith("-")) return ["domains", "list", "--sandbox-id", ...rest.slice(1)];
+  // A folder in one, as cp says it (`sandbox ls box:/srv/app`).
+  const [, holds, under] = /^([\w-]+):(\/.*)$/.exec(rest[0] ?? "") ?? [];
+  if (product && holds && /^(ls|list|list-files)$/.test(verb)) return [first, "list-files", holds, under!, ...rest.slice(1)];
   if (product === "domains" && /^(ls|list)$/.test(verb)) return [first, "list", ...rest.flatMap((a, i) => (i === 0 && !a.startsWith("-") ? ["--sandbox-id", a] : [a.replace(/^--(service|web-service|app|for|of)(?==|$)/, "--sandbox-id")]))];
   if (product === "previews" && /^(ls|list|create)$/.test(verb)) return verb === "create" ? [first, verb, ...ported(rest)] : ofOne("previews", rest);
   if (product === "events" && second.startsWith("--") && second !== "--help") return ofOne("events", argv.slice(1));
@@ -1570,6 +1573,8 @@ function ofShell([first = "", verb = "", id = "", ...rest]: string[]): { c: Comm
 /** The API's command argv names (a shortcut by its name, a verb by its product and verb), and what follows it; an
  * argv that names none is refused, with the verbs its product has. */
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
+  // What runs in one (`ps box`).
+  if (argv[0] === "ps" && argv.length === 2 && !argv[1]!.startsWith("-")) argv = ["sandboxes", "list-processes", argv[1]!];
   // Everything that runs, whatever product each is of: `ps`, `ps -a`, `resources list`, `list --status running`.
   const all = argv[0] === "ps" ? argv.slice(1) : /^resources?$/.test(argv[0] ?? "") && /^(list|ls)$/.test(argv[1] ?? "list") ? argv.slice(2) : argv[0] === "list" && (argv[1] ?? "-").startsWith("-") ? argv.slice(1) : undefined;
   const lists = commands.find((x) => x.name === "sandboxes.list");
