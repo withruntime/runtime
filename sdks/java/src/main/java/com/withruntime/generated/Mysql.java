@@ -846,7 +846,7 @@ public final class Mysql {
     return QueryResult.of(t.request("POST", "/v2/mysql/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Writes the database out as SQL (`application/sql`), as `mysqldump` in it streams it, of any size: `mysql &lt; dump.sql` loads it anywhere. It holds no accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission. */
+  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql &lt; dump.sql` or `mysql &lt; dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission. */
   public byte[] dump(String id, MySQLDumpQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/mysql/" + Transport.path(id) + "/dump", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }

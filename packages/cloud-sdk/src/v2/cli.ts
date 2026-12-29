@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, OWN_HOSTS, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, deployed, endEach, meaning, ofFolder, quiet, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, deployed, endEach, meaning, ofFolder, quiet, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { cp, folder, tarOf } from "./cp.js";
@@ -1261,7 +1261,7 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (at) {
       const others = rest.filter((_, i) => i !== file.i && !(inline === undefined && i === file.i + 1));
       const says = others.some((a) => /^--(runtime|language)(=|$)/.test(a)) || !at.endsWith(".py") ? [] : ["--runtime", "python"];
-      return ["functions", "create", ...(bareWords(others, 1) ? ["--name", ...others] : others), ...says, existsSync(at) ? `--code=${readFileSync(at, "utf8")}` : `--code-file=${at}`];
+      return ["functions", "create", ...(bareWords(others, 1) ? ["--name", ...others] : others), ...says, existsSync(at) ? `--code=${readFileSync(at, "utf8")}` : file.a.startsWith("--code") && /[\s(]/.test(at) ? `--code=${at}` : `--code-file=${at}`];
     }
   }
   // Waited for: a port something listens on, or to run (`sandbox wait box --port 3000 --timeout 30s`).
@@ -1273,6 +1273,9 @@ function worded(commands: Command[], argv: string[]): string[] {
   }
   // Its users, by a list's word (`postgres user create main reader --read-only`).
   if (product === "postgres" && /^users?$/.test(verb) && /^(create|add|new)$/.test(rest[0] ?? "")) return worded(commands, [first, "create-user", ...rest.slice(1)]);
+  // What it cost is read; what it may cost is no key's to say.
+  if (first === "billing" && /^(set-?)?(spend(ing)?-?)?(limits?|budgets?|cap)$/.test(verb)) throw new TypeError(SPEND);
+  if (first === "billing") return worded(commands, ["usage", ...argv.slice(1)]);
   // The month is what usage is of.
   if (first === "usage" || verb === "usage") {
     const month = /^(this|current)?-?month(-to-date)?$|^mtd$/;
@@ -1295,6 +1298,7 @@ function worded(commands: Command[], argv: string[]): string[] {
     return ["web-services", "domains", "add", inline ?? rest[to + 1] ?? "", ...rest.slice(0, to), ...rest.slice(to + (inline === undefined ? 2 : 1))];
   }
   // Whose domains they are.
+  if (product && product !== "domains" && /^domains?$/.test(verb) && /^(ls|list)$/.test(rest[0] ?? "") && rest[1] && !rest[1].startsWith("-")) return ["domains", "list", "--sandbox-id", ...rest.slice(1)];
   if (product === "domains" && /^(ls|list)$/.test(verb)) return [first, "list", ...rest.flatMap((a, i) => (i === 0 && !a.startsWith("-") ? ["--sandbox-id", a] : [a.replace(/^--(service|web-service|app|for|of)(?==|$)/, "--sandbox-id")]))];
   if (product === "previews" && /^(ls|list|create)$/.test(verb)) return verb === "create" ? [first, verb, ...ported(rest)] : ofOne("previews", rest);
   if (product === "events" && second.startsWith("--") && second !== "--help") return ofOne("events", argv.slice(1));
@@ -1327,6 +1331,26 @@ function worded(commands: Command[], argv: string[]): string[] {
   }
   // The key a store's delete names is that key, and its store stays.
   if (product === "keyValueStores" && /^(delete|rm|remove)$/.test(verb) && rest.length === 2 && bareWords(rest, 2)) return [first, "exec", rest[0]!, "--", ...VALKEY, "del", rest[1]!];
+  // Its variables, set and taken away in one line (`service env web --set A=1 --unset OLD`).
+  if (verb === "env" && bareWords(rest, 1) && rest.slice(1).some((a) => /^--(set|unset)(=|$)/.test(a))) return [first, "update", rest[0]!, ...rest.slice(1).map((a) => a.replace(/^--set(?==|$)/, "--env").replace(/^--unset(?==|$)/, "--remove-env"))];
+  // Steps on the page of a browser that is there (`browser run br1 --goto URL --fill "#user=ada" --click text=Sign`), and where it is.
+  if (product === "browsers" && /^(url|current-?url|page-?url)$/.test(verb) && bareWords(rest, 1) && rest.length === 1) return [first, "act", rest[0]!, "--actions", '[{"type":"wait","ms":0}]'];
+  if (product === "browsers" && verb === "run" && bareWords(rest, 1) && rest.length > 1 && rest.slice(1).every((a, i, all) => /^--(goto|open|fill|click|press|wait|print-url)(=|$)/.test(a) || /^--(goto|open|fill|click|press|wait)$/.test(all[i - 1] ?? ""))) {
+    const said = rest.slice(1).join("\0").replace(/(--[a-z]+)\0(?!--)/g, "$1=").split("\0").filter((a) => a !== "--print-url");
+    const steps = said.map((a) => {
+      const [, does, value = ""] = /^--(\w+)=(.*)$/s.exec(a)!, cut = value.lastIndexOf("=");
+      return does === "fill" ? { type: "type", clear: true, selector: value.slice(0, cut), text: value.slice(cut + 1) } : does === "click" ? { type: "click", selector: value } : does === "press" ? { type: "key", keys: value } : does === "wait" ? { type: "wait", ...(/^\d+$/.test(value) ? { ms: Number(value) } : { selector: value }) } : { type: "goto", url: value };
+    });
+    return [first, "act", rest[0]!, "--actions", JSON.stringify(steps)];
+  }
+  // Its lines run in one shell (`sandbox shell box --run "cd /srv" --run pwd`).
+  if (/^(shell|ssh|terminal)$/.test(verb) && bareWords(rest, 1) && rest.length > 1) {
+    const lines = rest.slice(1).join("\0").replaceAll("--run\0", "--run=").split("\0");
+    if (lines.every((a) => a.startsWith("--run="))) return [first, "exec", rest[0]!, "--", "sh", "-c", lines.map((a) => a.slice(6)).join("\n")];
+  }
+  // Backups at a time, kept so many days: its history, every second of them (`postgres backup schedule main --cron "0 3 * * *" --keep-days 7`).
+  if (/^(backups?|snapshots?)$/.test(verb) && rest[0] === "schedule" && product && bareWords(rest, 2))
+    return [first, "update", rest[1]!, "--backups-enabled=true", ...rest.slice(2).map((a) => a.replace(/^--(cron|schedule|at)(?==|$)/, "--backup-schedule").replace(/^--(keep|keep-days|keep-for|retain|retention|retention-days|days)(?==|$)/, "--backup-retention"))];
   // Its variables, by a list's word (`service env list web`).
   if (verb === "env" && /^(list|ls|get|show)$/.test(rest[0] ?? "") && bareWords(rest, 2) && rest.slice(2).every((a) => /^--(names|names-only|keys|json)$/.test(a))) return [first, "env", rest[1]!];
   // A stored secret given by its name: beside those it gets, or as its variable (`KEY --secret KEY`, `KEY=secret:KEY`).
@@ -1360,7 +1384,7 @@ function worded(commands: Command[], argv: string[]): string[] {
   // The fewest and the most of it, grown as the API grows it: once those there are 70% busy.
   if (/^(scale|autoscale)$/.test(verb) && bareWords(rest, 1) && rest.some((a) => /^--(min|max)(=|$)/.test(a))) {
     const said = Object.fromEntries(rest.slice(1).join(" ").replaceAll("=", " ").split(/\s*--/).slice(1).map((f) => f.split(/\s+/) as [string, string?])) as Record<string, string | undefined>;
-    const { min, max, metric, ...cpu } = said, [full, ...more] = Object.entries(cpu);
+    const { min, max, metric, auto: _, ...cpu } = said, [full, ...more] = Object.entries(cpu);
     if (more.length || (full && (!/^(target|cpu|(target-)?cpu-(target|percent)|target-cpu(-percent)?)$/.test(full[0]) || !/^(70%?|0\.70?)$/.test(full[1] ?? ""))) || (metric !== undefined && metric !== "cpu"))
       throw new TypeError("It grows once its copies are 70% busy, and at no other share: say --min and --max alone.");
     return [first, "update", rest[0]!, ...(min === undefined ? [] : ["--copies", min]), ...(max === undefined ? [] : ["--max-copies", max])];
@@ -1593,6 +1617,9 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
   const brief = commands.find((x) => x.shortcut && x.name === first);
   const [c, words] = brief ? [brief, 0] : ((product && verbOf(commands, product, second, argv[2])) || [undefined, 0]);
   // A command to run on one new and gone after (`job run --image python:3.12 -- python a.py`) is the shortcut's.
+  const its = c && !c.shortcut && c.verb === "run" && argv[3] === "--" && !argv[2]!.startsWith("-") ? commands.find((x) => x.name === `${product}.exec`) : undefined;
+  // In one that is there, named before it (`sandbox run box -- npm test`).
+  if (its) return { c: its, rest: argv.slice(2) };
   const run = c && !c.shortcut && c.verb === "run" && !c.flags.some((f) => f.command) && argv.includes("--") ? commands.find((x) => x.shortcut && x.name === "run") : undefined;
   if (run) return { c: run, rest: argv.slice(2) };
   // A word that is no product's own name is a sandbox's verb (`runtime exec dev -- npm test`), but for one that deletes:

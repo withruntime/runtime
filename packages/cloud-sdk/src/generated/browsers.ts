@@ -117,6 +117,10 @@ export interface Browser {
   pageHtml(...args: any[]): Promise<any>;
   source(...args: any[]): Promise<any>;
   pageSource(...args: any[]): Promise<any>;
+  waitForLoadState(...args: any[]): Promise<any>;
+  waitForLoad(...args: any[]): Promise<any>;
+  waitForNavigation(...args: any[]): Promise<any>;
+  waitUntilLoaded(...args: any[]): Promise<any>;
   cookies(...args: any[]): Promise<any>;
   getCookies(...args: any[]): Promise<any>;
   setCookies(...args: any[]): Promise<any>;
@@ -222,6 +226,10 @@ export interface Browsers {
   pageHtml(id: string, ...args: any[]): Promise<any>;
   source(id: string, ...args: any[]): Promise<any>;
   pageSource(id: string, ...args: any[]): Promise<any>;
+  waitForLoadState(id: string, ...args: any[]): Promise<any>;
+  waitForLoad(id: string, ...args: any[]): Promise<any>;
+  waitForNavigation(id: string, ...args: any[]): Promise<any>;
+  waitUntilLoaded(id: string, ...args: any[]): Promise<any>;
   cookies(id: string, ...args: any[]): Promise<any>;
   getCookies(id: string, ...args: any[]): Promise<any>;
   setCookies(id: string, ...args: any[]): Promise<any>;

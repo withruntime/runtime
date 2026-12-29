@@ -3,6 +3,7 @@
    that did not come online, about 40 named their own mend). The text only ever chooses among these rules: nothing in it is run, and no package is
    fetched by a name it alone gives. What is changed is kept with the machine by its `key`, so each later `up` of the project begins with it. */
 import type { Project } from "./project.js";
+import { decoupledOf, exampleOf } from "./needs.js";
 import { NAMED, KNOWN } from "./project.js";
 import { NEEDS_CARD } from "./torch.js";
 
@@ -31,13 +32,17 @@ const shapedFor = (said: string, name: string, value: string | undefined) => {
 const NOT_MADE = /(^|_)(DATABASE|DB|POSTGRES|PG|MYSQL|MARIADB|MONGO(DB)?|REDIS|SQL)(_\w+)?_?(URL|URI|DSN|HOST|PORT)$|^RUNTIME_/;
 
 /** The settings `said` names as lacking, that the project's own files read. */
-export function lacksOf(said: string, { files, read, given }: Pick<Knows, "files" | "read" | "given">): string[] {
+export function lacksOf(said: string, { files, read, given, holds }: Pick<Knows, "files" | "read" | "given" | "holds">): string[] {
   const names = new Set<string>();
   for (const line of said.split("\n")) if (!ASIDE_LINE.test(line)) {
     for (const how of LACKS) for (const [all, one, other] of line.matchAll(how)) for (const n of new Set([one ?? other!, ...(all.match(new RegExp(`(?<![\\w$])${NAME}(?!\\w)`, "g")) ?? [])])) names.add(n);
   }
   // Pydantic's own words, on two lines: a field's name, then that it is required.
   for (const [, k] of said.matchAll(/^(\w+)\n\s+(?:Field required \[type=missing|Input should be a valid \w+[^\n]*input_value='')/gm)) names.add(k!.toUpperCase());
+  // Django's own reader of settings, by its whole sentence. And decouple, which ends at the first name nothing sets: all it insists on at once,
+  // but what `up` has given its machine by then: a database's own user is never made up over.
+  for (const [, k] of said.matchAll(/\bSet the ([A-Z]\w*) environment variable\b/g)) names.add(k!);
+  if (/\bnot found\. Declare it as envvar\b/.test(said)) for (const k of decoupledOf(files, read, (n) => given(n) || (holds?.(n) ?? false)).insists) names.add(k);
   // A SvelteKit build ends at each name its code takes from its settings at build time and nothing sets, one file at a time: all of them at once.
   if (/\$?env\/static\/(public|private)/.test(said) && /missing export|is not exported/i.test(said)) for (const f of files) if (/(?<!\.(test|spec))\.([cm]?[jt]s|svelte)$/.test(f)) {
     for (const [, of] of read(f).matchAll(/import\s*\{([^}]*)\}\s*from\s*["']\$env\/static\/(?:public|private)["']/g)) for (const [k] of of!.matchAll(/(?<!\bas\s+)\b[A-Z][A-Z0-9_]*\b/g)) names.add(k);
@@ -51,6 +56,8 @@ export function lacksOf(said: string, { files, read, given }: Pick<Knows, "files
 /** A value a program starts with, by its setting's name: random where it guards something, else plain. None for a name no rule here knows, nor for a
  * switch, which may be one that lets more in. */
 export function madeUpFor(name: string, origin: string, draw: () => string): string | undefined {
+  if (name === "DEBUG") return "false";
+  if (/(^|_)(E?MAIL|SMTP)(_\w+)?_PORT$/.test(name)) return "587";
   if (name === "NODE_ENV" || /(^|_)(APP|GO|RAILS|RACK|MIX)_ENV$/.test(name)) return "production";
   if (/(EXPIR\w*|TTL|SECONDS|MINUTES|TIMEOUT|LIMIT|COUNT|SIZE|MAX|ROUNDS)$/.test(name)) return "3600";
   if (/(^|_)(ENABLED?|DEBUG|DISABLED?|ALLOW(ED)?|SKIP|INSECURE|TRUST(ED)?|BYPASS|PORT)(_|$)/.test(name) && !/(ORIGINS?|HOSTS?)$/.test(name)) return undefined;
@@ -60,6 +67,8 @@ export function madeUpFor(name: string, origin: string, draw: () => string): str
   if (/(EMAIL|MAIL|FROM|SENDER)(_|$)/.test(name)) return "admin@example.com";
   if (/(USER|USERNAME|LOGIN|ADMIN|OWNER)$/.test(name)) return "admin";
   if (/REGION$/.test(name)) return "us-east-1";
+  if (/(^|_)MODEL$/.test(name)) return "default";
+  if (/_NAME(SPACE)?$/.test(name) && !/BUCKET|DB|DATABASE|POSTGRES|MYSQL|MONGO|ACCOUNT|CONTAINER|QUEUE|TABLE|INDEX/.test(name)) return "app";
   return /PREFIX$/.test(name) ? "api" : undefined;
 }
 
@@ -200,7 +209,10 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   if (knows.moved === "only" || (as.length && UNFETCHED.test(plain))) return as;
   const own = project.kind === "compose" && textOf(project) === undefined, { files } = knows;
   // Its own Compose file says its programs' settings itself: only one it takes from outside can be given.
-  const stack = own ? files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)).map(knows.read).join("\n") : "", takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack) || /^\s*env_file:[^\n]*(\n\s*-[^\n]*)*?\.env\b(?!\.)/m.test(stack);
+  const stack = own ? files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)).map(knows.read).join("\n") : "",
+    // A settings file of another name, which `up` makes there of its example, takes one as well.
+    handed = [...stack.matchAll(/^\s*env_file:([^\n]*(?:\n\s*-[^\n]*)*)/gm)].flatMap(([, its]) => its!.match(/(?<![\w.\/-])[\w.\/-]*\.env[\w.-]*/g) ?? []).map((f) => f.replace(/^\.\//, "")),
+    takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack) || /^\s*env_file:[^\n]*(\n\s*-[^\n]*)*?\.env\b(?!\.)/m.test(stack) || handed.some((f) => !files.includes(f) && files.some((e) => exampleOf(e) === f));
   // One its file hands on by another name from outside (`SERVICE_TOKEN: ${MIND_TOKEN}`) is given by that.
   const from = (k: string) => { const all = [...stack.matchAll(new RegExp(`^\\s*(?:-\\s*)?["']?${k}["']?\\s*[:=]\\s*["']?\\$\\{(\\w+)(?::?-)?\\}["']?\\s*$`, "gm"))].map(([, name]) => name!); return all.length ? [...new Set(all)].filter((n) => !knows.given(n)) : [k]; };
   const unset = own ? (/^Its Compose file does not start without a value for ([\w, ]+):/m.exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];

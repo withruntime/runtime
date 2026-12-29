@@ -1306,6 +1306,8 @@ type MachineUpdate struct {
 	Restart *bool `json:"restart,omitzero"`
 	// MakePassword true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on.
 	MakePassword *bool `json:"makePassword,omitzero"`
+	// Public Whether anyone who has its `url` opens it, with no token, as its create's `public`; false asks for a link's token again.
+	Public *bool `json:"public,omitzero"`
 	// HealthCheck As its create's `healthCheck`, from its next version on.
 	HealthCheck *HealthCheck `json:"healthCheck,omitzero"`
 	// Copies As its create's `copies`. At least 1. At most 16.

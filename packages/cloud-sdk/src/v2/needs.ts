@@ -162,6 +162,23 @@ function laravelOf(files: string[], read: (file: string) => string): string | un
   return HERE.test(said.get("DB_HOST") || "localhost") ? /^(pgsql|mysql|mariadb)$/.exec(said.get("DB_CONNECTION") ?? "")?.[0] : undefined;
 }
 
+/** What Python code that reads its settings by decouple names (`config("SECRET_KEY")`), where it `insists` on one that nothing gives: neither `set`, nor the file
+ * decouple itself finds first from that code upward (`settings.ini`, then `.env`). None otherwise: what runs without is not to be given another database. */
+export function decoupledOf(files: string[], read: (file: string) => string, set: (name: string) => boolean): { names: string[]; insists: string[] } {
+  const [names, insists] = [new Set<string>(), new Set<string>()];
+  for (const f of files) if (f.endsWith(".py") && !ASIDE.test(f)) {
+    const code = read(f), [is, as] = /^\s*from\s+decouple\s+import\s[^#\n]*?\bconfig\b(?:\s+as\s+(\w+))?/m.exec(code) ?? (/^\s*(?:from\s+decouple\s+import|import\s+decouple)\b/m.test(code) ? ["config"] : []);
+    if (!is) continue;
+    const ups = f.split("/").slice(0, -1).map((_, i, all) => `${all.slice(0, all.length - i).join("/")}/`).concat(""), at = ups.flatMap((d) => [`${d}settings.ini`, `${d}.env`]).find((x) => files.includes(x));
+    const held = new Set(at === undefined ? [] : ownOf(read(at).replace(/^[ \t]*([A-Za-z_]\w*)[ \t]*[:=]/gm, (_, k: string) => `${k.toUpperCase()}=`)));
+    for (const [, k, rest] of code.matchAll(new RegExp(`(?<!\\w)${as ?? "config"}\\(\\s*["']([A-Z][A-Z0-9_]*)["']\\s*((?:,[^)]*)?)\\)`, "g"))) if (!held.has(k!) && !set(k!)) {
+      names.add(k!);
+      if (!/\bdefault\s*=/.test(rest!) && !/^,\s*(?!\w+\s*=)\S/.test(rest!)) insists.add(k!);
+    }
+  }
+  return insists.size ? { names: [...names], insists: [...insists] } : { names: [], insists: [] };
+}
+
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = []): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => (/\.exs?$/.test(f) ? read(f).replace(/^\s*#.*$/gm, "") : read(f))).join("\n");
@@ -192,6 +209,9 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], ["APP_SECRET", symfony], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
   // Its own .env counts, but for an address on its author's computer.
   const held = new Set([...set, ...ownOf(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
+  const decoupled = decoupledOf(files, read, (k) => held.has(k));
+  for (const k of decoupled.names) reads.add(k);
+  for (const k of decoupled.insists) insisted.add(k);
   // A settings class says no name in its code, and its example does.
   // Rails gives DATABASE_URL to its first database alone; each other its database.yml names (a new one's cache, queue and
   // cable) reads one of its own, and is a database beside the first, on the same Postgres. None where that one is its owner's.
@@ -242,7 +262,7 @@ export function storesFor(files: string[], read: (file: string) => string, given
   const laravel = /^m/.test(laravelOf(files, read) ?? "");
   if (!laravel && (files.some((f) => /^(artisan|manage\.py|config\.ru)$/.test(f)) || /laravel/.test(packages))) return undefined;
   const own = new Map(pairs(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f)).map(read).join("\n")).filter(([, v]) => v)), example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
-  const names = [...new Set([...[...code.matchAll(READ)].map(([, k]) => k!), ...[...code.matchAll(/\$\{((?:MYSQL|DB|DATABASE|MONGO\w*|REDIS)_[A-Z0-9_]+)(?=[:}])/g)].map(([, k]) => k!), ...(laravel ? ["DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"] : []), ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])])], said = (k: string) => own.get(k) ?? example.get(k) ?? "";
+  const names = [...new Set([...[...code.matchAll(READ)].map(([, k]) => k!), ...decoupledOf(files, read, (k) => own.has(k) || given.includes(k)).names, ...[...code.matchAll(/\$\{((?:MYSQL|DB|DATABASE|MONGO\w*|REDIS)_[A-Z0-9_]+)(?=[:}])/g)].map(([, k]) => k!), ...(laravel ? ["DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"] : []), ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])])], said = (k: string) => own.get(k) ?? example.get(k) ?? "";
   const plain = (v: string) => /^[\w:/.@?=&%+~-]+$/.test(v), has = (r: RegExp) => r.test(packages);
   const [mongo, redis, driver] = [/["'\s:>](mongoose|mongodb|pymongo|motor|mongoengine|beanie|spring-boot-starter-data-mongodb)["'\s\[=~<>@,]|go\.mongodb\.org\/mongo-driver/, /["'\s:>](redis|ioredis|bullmq|bull|aioredis|celery|rq|arq|dramatiq|spring-boot-starter-data-redis|jedis|redisson(?:-spring-boot-starter)?)["'\s\[=~<>@,]|\/go-redis\//, /["'\s:>](mysql2?|pymysql|mysqlclient|aiomysql|mysql-connector-(python|java|j))["'\s\[=~<>@,]|go-sql-driver\/mysql/i].map(has), mysql = driver || laravel;
   const [env, by, services]: [Record<string, string>, Record<string, string[]>, Record<string, string>] = [{}, {}, {}];

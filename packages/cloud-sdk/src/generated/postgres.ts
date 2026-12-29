@@ -135,7 +135,7 @@ export class PostgresMachine extends Machine {
     return this.#c.query(this.id, { ...(Array.isArray(input) ? { params: input } : input), sql: sql } as Query, options);
   }
 
-  /** Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
   dump(query: PostgresDumpQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return dumped(this, query, options);
     return this.#c.dump(this.id, query, options);
@@ -219,7 +219,7 @@ export class Postgres extends Machines {
     return this.transport.request<QueryResult>("POST", `/v2/postgres/${encodeURIComponent(id)}:query`, { body: input, options });
   }
 
-  /** Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
   dump(id: string, query: PostgresDumpQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return byOne(this, "dump", arguments);
     return this.transport.request<Uint8Array>("GET", `/v2/postgres/${encodeURIComponent(id)}/dump`, { query: { ...query }, raw: true, options, idempotent: true });

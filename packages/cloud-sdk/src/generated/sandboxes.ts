@@ -1294,6 +1294,8 @@ export interface MachineUpdate {
   restart?: boolean;
   /** true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on. */
   makePassword?: boolean;
+  /** Whether anyone who has its `url` opens it, with no token, as its create's `public`; false asks for a link's token again. */
+  public?: boolean;
   /** As its create's `healthCheck`, from its next version on. */
   healthCheck?: HealthCheck | string;
   /** As its create's `copies`. At least 1. At most 16. */

@@ -6681,6 +6681,9 @@ public final class Sandboxes {
     /** true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on. */
     public Boolean makePassword;
 
+    /** Whether anyone who has its `url` opens it, with no token, as its create's `public`; false asks for a link's token again. */
+    public Boolean public_;
+
     /** As its create's `healthCheck`, from its next version on. */
     public HealthCheck healthCheck;
 
@@ -6816,6 +6819,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public MachineUpdate public_(Boolean v) {
+      this.public_ = v;
+      return this;
+    }
+
     public MachineUpdate healthCheck(HealthCheck v) {
       this.healthCheck = v;
       return this;
@@ -6912,6 +6920,7 @@ public final class Sandboxes {
       o.files = KitJson.asStringMap(m.get("files"));
       o.restart = (m.get("restart") instanceof Boolean b ? b : null);
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
+      o.public_ = (m.get("public") instanceof Boolean b ? b : null);
       o.healthCheck = (m.get("healthCheck") == null ? null : HealthCheck.of(m.get("healthCheck")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.maxCopies = KitJson.asLong(m.get("maxCopies"));
@@ -6950,6 +6959,7 @@ public final class Sandboxes {
       if (files != null) m.put("files", files);
       if (restart != null) m.put("restart", restart);
       if (makePassword != null) m.put("makePassword", makePassword);
+      if (public_ != null) m.put("public", public_);
       if (healthCheck != null) m.put("healthCheck", healthCheck.toMap());
       if (copies != null) m.put("copies", copies);
       if (maxCopies != null) m.put("maxCopies", maxCopies);

@@ -20,6 +20,7 @@ import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
 import { AUDIT, PNPM, saysAudit, type Setting, withSettings } from "./images.js";
+import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
@@ -751,7 +752,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   const asks = argv.findIndex((a) => /^--copy-of(=|$)/.test(a)), source = asks < 0 ? (by.fields["copyOf"] as string | undefined) : argv[asks]!.split("=")[1] ?? argv[asks + 1];
   if (asks >= 0) argv = argv.filter((_, i) => i !== asks && !(i === asks + 1 && !argv[asks]!.includes("=")));
   if (source !== undefined) { const { copyOf: _, ...others } = by.fields; by = { ...by, fields: others }; }
-  const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => readFileSync(join(dir, f), "utf8")];
+  const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => textOf(readFileSync(join(dir, f)))];
   // What no file of the folder says, whoever runs up may: `--start` is then its start, as a Procfile's `web:` would
   // say it, and no file is added to the project.
   const flag = argv.indexOf("--start"), begins = by.fields["start"], word = flag >= 0 ? argv[flag + 1] : typeof begins === "object" ? JSON.stringify(begins) : (begins as string | undefined), start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
@@ -945,7 +946,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const { name: wished, port: theirPort, ...more } = fields, listens = port ?? theirPort;
   if (listens !== undefined) project = portedAt(project, Number(listens));
   const { sent: all, left, env: dotenv, repositories, unread: gitless } = filesOf(dir), both = project.kind === "compose" ? project.whole : undefined, settled = both ? settingsOf(dir, all, [both.front, both.back]) : above ? settingsOf(dir, all, [above]) : [];
-  const [own, read] = [[...readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), ...settled], (f: string) => readFileSync(join(dir, f), "utf8")];
+  const [own, read] = [[...readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), ...settled], (f: string) => textOf(readFileSync(join(dir, f)))];
   const { kind } = project;
   let made = kept.made;
   const product = productOf(project), worker = project.kind !== "site" && project.worker === true;
@@ -1092,8 +1093,16 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const id = made["id"], database = `${name}-db`;
   // What it holds in each hidden key's place, which it alone says, and each file of settings as it is sent: that in the key's.
   const placed = hidden.length || stays.length || back.length ? await placeholders() : [], sentAs = new Map<string, Buffer>();
+  // Its setup as Windows wrote it goes as every machine reads it, before a key is looked for in it.
+  const [wides, lefts] = [[] as string[], new Set<string>()];
+  for (const f of sent) if (isSetup(f) && lstatSync(join(dir, f)).isFile()) {
+    const its = asSent(f, readFileSync(join(dir, f)));
+    if (its) sentAs.set(f, its.data), its.wide && wides.push(f), its.left.forEach((p) => lefts.add(p));
+  }
+  if (wides.length) say(`Written in UTF-16, as Windows does, which no tool here reads: ${wides.join(", ")}. Sent as UTF-8; your folder stays as it is.`);
+  if (lefts.size) say(`Made for Windows alone, so not installed here: ${[...lefts].join(", ")}.`);
   for (const f of placed.length ? settingsFiles : []) {
-    const is = readFileSync(join(dir, f), "latin1"), to = without(f, is, placed);
+    const is = (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"), to = without(f, is, placed);
     if (to !== is) sentAs.set(f, Buffer.from(to, "latin1"));
   }
   // Its packages come from where the mirrors its files name have them, but where a build of it went well by the mirrors alone.
@@ -1266,10 +1275,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   const madeUp = (given: string[], told: string[] | undefined, values: Record<string, string>) => [given.length && `a random value for ${given.join(", ")}`, told && told.map((k) => `${k}=${values[k]}`).join(", ")].filter(Boolean).join(", and ");
   // Whether its programs are handed its settings file whole: what was made up for them is said there.
-  const handsIt = /^\s*env_file:[^\n]*(\n\s*-[^\n]*)*?\.env\b(?!\.)/m.test(stack ?? "");
+  const hands = (file: string) => new RegExp(`^\\s*env_file:[^\\n]*(\\n\\s*-[^\\n]*)*?(?<![\\w.-])${file.slice(pre.length).replace(/[^\w/-]/g, "\\$&")}(?![\\w.-])`, "m").test(stack ?? ""), handsIt = hands(`${pre}.env`);
   for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`].includes(exampleOf(f)!) || stack.replace(/\$\{\w+:?-([^{}]*)\}/g, "$1").includes(exampleOf(f)!)))) {
     const [to, top] = [exampleOf(example)!, exampleOf(example) === `${pre}.env`];
-    const was = untouched ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]) + (top && handsIt ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : "");
+    const was = untouched ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]) + (hands(to) ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : "");
     const values = top ? { ...foldersOf(read(example), stack ?? ""), ...(await plain(was)) } : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), stack, values), up = madeUp(given, told, values);
     aside[to] = text;
     say(`${to} is not in your folder: made there of ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
@@ -1306,7 +1315,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (more.length) aside[file] = `${text}${more.map(([k, v]) => `${k}=${v}\n`).join("")}`;
   }
   if (project.kind === "compose" && project.beside && !project.stores) say("Its Compose file runs only what the program beside it needs: that program runs with them, on the same machine's own network.");
-  const beside = { Procfile: kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${given && project.django ? project.web.replace("; ", "; python manage.py migrate --noinput && ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
+  const beside = { Procfile: kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${project.django ? project.web.replace("; ", given ? "; python manage.py migrate --noinput && " : own.some((f) => f.endsWith(".py") && /sqlite/i.test(read(f))) ? "; python -m runtime_settings; " : "; ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
   // What its author does once, before the first start, is done with none of its owner's settings there: no step of a page ever reaches what those open.
   const once = project.kind !== "compose" && (mine.length || kind === "site") ? project.once : undefined, later = once ? sent.filter((f) => KEYS_OF_OWNER.test(f) && !exampleOf(f) && !/example|sample|template/i.test(f)) : [];
   /** The files `its` of the folder put there, those that held a hidden key without it. */

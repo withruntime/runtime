@@ -374,6 +374,22 @@ def __getattr__(name):
         def get_traceback_html(self): return super().get_traceback_html() if self.is_email else defaults.server_error(self.request).content.decode()
         def get_traceback_text(self): return super().get_traceback_text() if self.is_email else "Server Error (500)"
     return ErrorPage
+if __name__ == "__main__":
+    # Before the server: a SQLite database that is not there yet is made by the project's own migrations, and says inside that it was. No other is opened.
+    import django, sqlite3
+    django.setup()
+    from django.core.management import call_command
+    from django.db import connection
+    at = str(connection.settings_dict["NAME"]) if connection.vendor == "sqlite" else ""
+    if at and ":memory:" not in at and "mode=memory" not in at:
+        at = os.path.abspath(at[5:].split("?")[0] if at.startswith("file:") else at)
+        if not os.path.exists(at) or not os.path.getsize(at):
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            made = sqlite3.connect(at)
+            made.execute("PRAGMA application_id = %d" % int.from_bytes(b"RUNT", "big"))
+            made.close()
+        with open(at, "rb") as f: ours = f.read(72)[68:] == b"RUNT"
+        if ours: call_command("migrate", run_syncdb=True, interactive=False, verbosity=0)
 `;
 
 /** What a Render blueprint, `text`, says of its first web service: its Dockerfile and the folder it is built in, or its
