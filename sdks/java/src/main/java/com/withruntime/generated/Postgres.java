@@ -239,6 +239,40 @@ public final class Postgres {
     }
   }
 
+  /** What a CSV brought. */
+  public static final class Loaded {
+    /** The table it went to. */
+    public String table;
+
+    /** How many rows it brought. */
+    public Long rows;
+
+    public Loaded table(String v) {
+      this.table = v;
+      return this;
+    }
+
+    public Loaded rows(Long v) {
+      this.rows = v;
+      return this;
+    }
+
+    static Loaded of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Loaded o = new Loaded();
+      o.table = KitJson.asString(m.get("table"));
+      o.rows = KitJson.asLong(m.get("rows"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (table != null) m.put("table", table);
+      if (rows != null) m.put("rows", rows);
+      return m;
+    }
+  }
+
   /** How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password. */
   public static final class Connection {
     /** Its ID. */
@@ -344,6 +378,9 @@ public final class Postgres {
     /** Only the one of this name. */
     public String name;
 
+    /** Only those made since. */
+    public String createdAfter;
+
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
     public List<String> label;
 
@@ -360,6 +397,11 @@ public final class Postgres {
 
     public PostgresListQuery name(String v) {
       this.name = v;
+      return this;
+    }
+
+    public PostgresListQuery createdAfter(String v) {
+      this.createdAfter = v;
       return this;
     }
 
@@ -382,6 +424,7 @@ public final class Postgres {
       Map<String, Object> q = new LinkedHashMap<>();
       if (state != null) q.put("state", String.valueOf(state));
       if (name != null) q.put("name", String.valueOf(name));
+      if (createdAfter != null) q.put("createdAfter", String.valueOf(createdAfter));
       if (label != null) q.put("label", label);
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
@@ -467,6 +510,9 @@ public final class Postgres {
     /** Only lines this bad or worse. */
     public String level;
 
+    /** Only lines that hold this text, in capitals or not. */
+    public String search;
+
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
@@ -501,6 +547,11 @@ public final class Postgres {
       return this;
     }
 
+    public PostgresProcessOutputQuery search(String v) {
+      this.search = v;
+      return this;
+    }
+
     public PostgresProcessOutputQuery waitSeconds(Double v) {
       this.waitSeconds = v;
       return this;
@@ -523,6 +574,7 @@ public final class Postgres {
       if (since != null) q.put("since", String.valueOf(since));
       if (until != null) q.put("until", String.valueOf(until));
       if (level != null) q.put("level", String.valueOf(level));
+      if (search != null) q.put("search", String.valueOf(search));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));
@@ -800,6 +852,50 @@ public final class Postgres {
     }
   }
 
+  /** What load takes in its query. */
+  public static final class PostgresLoadQuery {
+    /** The table its rows go to, which is there already (`orders`, `sales.orders`). */
+    public String table;
+
+    /** Whether its first line names the table's columns, in any order; true when omitted. false: every line is values, in the table's own order. */
+    public Boolean header;
+
+    /** What stands between its values, `,` when omitted; `tab` or `;` for others. */
+    public String delimiter;
+
+    /** The database the table is in, when not its own. */
+    public String database;
+
+    public PostgresLoadQuery table(String v) {
+      this.table = v;
+      return this;
+    }
+
+    public PostgresLoadQuery header(Boolean v) {
+      this.header = v;
+      return this;
+    }
+
+    public PostgresLoadQuery delimiter(String v) {
+      this.delimiter = v;
+      return this;
+    }
+
+    public PostgresLoadQuery database(String v) {
+      this.database = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (table != null) q.put("table", String.valueOf(table));
+      if (header != null) q.put("header", String.valueOf(header));
+      if (delimiter != null) q.put("delimiter", String.valueOf(delimiter));
+      if (database != null) q.put("database", String.valueOf(database));
+      return q;
+    }
+  }
+
   /** Creates a Postgres database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/postgres", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
@@ -1023,6 +1119,11 @@ public final class Postgres {
   /** Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql &lt; dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
   public byte[] dump(String id, PostgresDumpQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/postgres/" + Transport.path(id) + "/dump", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
+  }
+
+  /** Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission. */
+  public Loaded load(String id, byte[] data, PostgresLoadQuery query, Transport.RequestOptions opts) {
+    return Loaded.of(t.requestData("POST", "/v2/postgres/" + Transport.path(id) + "/load", query == null ? null : query.query(), data, new Transport.Call(false, null), opts));
   }
 
   /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */

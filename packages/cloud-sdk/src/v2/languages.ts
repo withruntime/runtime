@@ -63,7 +63,7 @@ function elixirOf(files: string[], read: Read): Built | undefined {
   const version = newest(mix, /elixir:\s*"[^"]*?1\.(\d+)/g, 18), node = files.filter((f) => /^(apps\/[^/]+\/)?assets\/package\.json$/.test(f)).map((f) => f.replace(/\/package\.json$/, ""));
   const assets = ["mix.exs", ...apps].filter((f) => /"assets\.deploy"|assets\.deploy:/.test(read(f))).map((f) => `(cd ${f.replace(/\/?mix\.exs$/, "") || "."} && ${/assets\.setup/.test(read(f)) ? "mix assets.setup && " : ""}mix assets.deploy)`);
   return { lines: [`FROM elixir:1.${version}-otp-${version > 18 ? 28 : 27}`, ...(node.length ? [NODE] : []), "ENV MIX_ENV=prod PHX_SERVER=true LANG=C.UTF-8", "WORKDIR /app", "COPY . .",
-    `RUN ${KEEPS("/root/.hex/packages")}[ ! -f config/runtime.exs ] || mv config/runtime.exs /tmp/; ${["mix local.hex --force", "mix local.rebar --force", "mix deps.get --only prod", DEEPER, ...node.map((d) => `npm install --prefix ${d}`), "mix compile", ...assets, "{ [ ! -f /tmp/runtime.exs ] || mv /tmp/runtime.exs config/; }"].join(" && ")}`],
+    `RUN ${KEEPS("/root/.hex/packages")}[ ! -f config/runtime.exs ] || mv config/runtime.exs /tmp/; ${["mix local.hex --force", "mix local.rebar --force", "mix deps.get --only prod", DEEPER, ...node.map((d) => `npm install --no-audit --prefix ${d}`), "mix compile", ...assets, "{ [ ! -f /tmp/runtime.exs ] || mv /tmp/runtime.exs config/; }"].join(" && ")}`],
     start: `${/:ecto_sqlite3\b/.test(mix) ? "export DATABASE_PATH=${DATABASE_PATH:-/app/app.db}; " : ""}${/:ecto_sql\b/.test(mix) ? "mix ecto.create --quiet; mix ecto.migrate; " : ""}exec mix ${phoenix ? "phx.server" : "run --no-halt"}` };
 }
 

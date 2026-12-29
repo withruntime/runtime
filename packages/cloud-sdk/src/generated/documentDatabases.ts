@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, named, alike, Transport } from "./runtime.js";
+import { One, EventStream, ONE, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -10,6 +10,30 @@ import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 import type { Connection } from "./postgres.js";
+
+/** A command to run. */
+export interface DocumentCommand {
+  /** One MongoDB command as `runCommand` takes it, its own key first: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. An ID, a date or another type JSON lacks is in extended JSON: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`. */
+  command: any;
+  /** The database its collection is in, `test` when omitted, as in a driver. */
+  database?: string;
+  /** Seconds it may take, 45 when omitted. At least 1. At most 50. */
+  timeoutSeconds?: number;
+}
+
+/** What a command answered. */
+export interface DocumentAnswer {
+  /** The documents it found or changed, or the values it told apart; types JSON lacks in extended JSON, a whole number past 2^53 too. */
+  documents: any[];
+  /** How many it counted, inserted, matched or deleted. */
+  n?: number;
+  /** How many an update changed. */
+  modified?: number;
+  /** The `_id` of each document inserted, or made by an update, in order. */
+  insertedIds?: any[];
+  /** Whether documents past 1 MiB were left out: read on with `skip`, or by a driver. */
+  truncated: boolean;
+}
 
 export type { MachineGetRunQuery as DocumentDatabaseGetRunQuery } from "./machines.js";
 /** What get takes in its query. */
@@ -61,6 +85,11 @@ export class DocumentDatabase extends Machine {
     return new DocumentDatabases(new Transport(options)).runStream(input, options);
   }
 
+  /** Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission. */
+  query(command: any, input: Omit<DocumentCommand, "command"> = {}, options?: RequestOptions): Promise<DocumentAnswer> {
+    return this.#c.query(this.id, { ...input, command: command } as DocumentCommand, options);
+  }
+
   /** Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
   connection(options?: RequestOptions): Promise<Connection> {
     return this.#c.connection(this.id, options);
@@ -75,12 +104,19 @@ export interface DocumentDatabase {
   clones(...args: any[]): Promise<any>;
   branch(...args: any[]): Promise<any>;
   branches(...args: any[]): Promise<any>;
+  collection(...args: any[]): Promise<any>;
+  getCollection(...args: any[]): Promise<any>;
 }
 
 /** A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class DocumentDatabases extends Machines {
   constructor(transport: Transport) {
     super(transport, "document-databases");
+  }
+
+  /** @internal */
+  override [ONE](id: string): DocumentDatabase {
+    return new DocumentDatabase(this, { id } as never);
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
@@ -98,6 +134,11 @@ export class DocumentDatabases extends Machines {
   get(id: string, query: DocumentDatabaseGetQuery & RequestOptions = {}, options?: RequestOptions): any {
     const read = async () => new DocumentDatabase(this, await this.transport.request<SandboxInfo>("GET", `/v2/document-databases/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new DocumentDatabase(this, info as never), { id: id });
+  }
+
+  /** Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission. */
+  query(id: string, input: DocumentCommand, options?: RequestOptions): Promise<DocumentAnswer> {
+    return this.transport.request<DocumentAnswer>("POST", `/v2/document-databases/${encodeURIComponent(id)}:query`, { body: input, options });
   }
 
   /** Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */

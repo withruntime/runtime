@@ -7,6 +7,64 @@ require_relative "postgres"
 require_relative "sandboxes"
 
 module Withruntime
+  # A command to run.
+  # - +command+: One MongoDB command as `runCommand` takes it, its own key first: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. An ID, a date or another type JSON lacks is in extended JSON: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`.
+  # - +database+: The database its collection is in, `test` when omitted, as in a driver.
+  # - +timeout_seconds+: Seconds it may take, 45 when omitted. At least 1. At most 50.
+  DocumentCommand = Struct.new(:command, :database, :timeout_seconds, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        command: h["command"],
+        database: h["database"],
+        timeout_seconds: h["timeoutSeconds"],
+      )
+    end
+
+    def to_wire
+      {
+        "command" => self.command,
+        "database" => self.database,
+        "timeoutSeconds" => self.timeout_seconds,
+      }.compact
+    end
+  end
+
+  # What a command answered.
+  # - +documents+: The documents it found or changed, or the values it told apart; types JSON lacks in extended JSON, a whole number past 2^53 too.
+  # - +n+: How many it counted, inserted, matched or deleted.
+  # - +modified+: How many an update changed.
+  # - +inserted_ids+: The `_id` of each document inserted, or made by an update, in order.
+  # - +truncated+: Whether documents past 1 MiB were left out: read on with `skip`, or by a driver.
+  DocumentAnswer = Struct.new(:documents, :n, :modified, :inserted_ids, :truncated, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        documents: h["documents"],
+        n: h["n"],
+        modified: h["modified"],
+        inserted_ids: h["insertedIds"],
+        truncated: h["truncated"],
+      )
+    end
+
+    def to_wire
+      {
+        "documents" => self.documents,
+        "n" => self.n,
+        "modified" => self.modified,
+        "insertedIds" => self.inserted_ids,
+        "truncated" => self.truncated,
+      }.compact
+    end
+  end
+
   DocumentDatabaseRun = MachineRun
   DocumentDatabaseFiles = MachineFiles
   DocumentDatabaseProcesses = MachineProcesses
@@ -14,6 +72,11 @@ module Withruntime
 
   # One of documentDatabases: A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
   class DocumentDatabase < Machine
+    # Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission.
+    def query(command = nil, database: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      @c.query(@info.id, command: command, database: database, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
+    end
+
     # Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(**given)
       @c.connection(@info.id, **given)
@@ -24,6 +87,12 @@ module Withruntime
   class DocumentDatabases < Machines
     AT = "document-databases"
     ONE = DocumentDatabase
+
+    # Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission.
+    def query(id, command: nil, database: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, command: command)
+      DocumentAnswer.from(@transport.request("POST", "/v2/document-databases/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "command" => command, "database" => database, "timeoutSeconds" => timeout_seconds }, given), idempotency_key: idempotency_key))
+    end
 
     # Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(id, **given)

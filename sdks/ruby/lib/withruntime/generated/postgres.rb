@@ -87,6 +87,29 @@ module Withruntime
     end
   end
 
+  # What a CSV brought.
+  # - +table+: The table it went to.
+  # - +rows+: How many rows it brought.
+  Loaded = Struct.new(:table, :rows, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        table: h["table"],
+        rows: h["rows"],
+      )
+    end
+
+    def to_wire
+      {
+        "table" => self.table,
+        "rows" => self.rows,
+      }.compact
+    end
+  end
+
   # How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password.
   # - +id+: Its ID.
   # - +connection_string+: The one string its clients connect with, its password in it: for a Postgres or a document database with its door open.
@@ -137,6 +160,11 @@ module Withruntime
       @c.dump(@info.id, database: database, **given)
     end
 
+    # Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission.
+    def load(table, data, header: nil, delimiter: nil, database: nil, idempotency_key: nil, **given)
+      @c.load(@info.id, data, table: table, header: header, delimiter: delimiter, database: database, idempotency_key: idempotency_key, **given)
+    end
+
     # Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(**given)
       @c.connection(@info.id, **given)
@@ -157,6 +185,12 @@ module Withruntime
     # Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
     def dump(id, database: nil, **given)
       @transport.request("GET", "/v2/postgres/#{Withruntime.quoted(id)}/dump", query: Withruntime.fields({ "database" => database }, given), raw: true, idempotent: true)
+    end
+
+    # Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission.
+    def load(id, data, table: nil, header: nil, delimiter: nil, database: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, table: table)
+      Loaded.from(@transport.request("POST", "/v2/postgres/#{Withruntime.quoted(id)}/load", query: Withruntime.fields({ "table" => table, "header" => header, "delimiter" => delimiter, "database" => database }, given), data: data, idempotency_key: idempotency_key))
     end
 
     # Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.

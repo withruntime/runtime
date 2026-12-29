@@ -2331,10 +2331,10 @@ public final class Sandboxes {
 
   /** One step: the mouse, typed text, a key chord, a wait, or a page to open. */
   public static final class Action {
-    /** `move` to `x`,`y`; `click` there, or on what `selector`, `text` or `role` names in a page; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded, and `evaluate` answers `expression` in its page as `value`; `viewport` sizes its page `width` by `height` in this call and each after. */
+    /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page `width` by `height` from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets `cookies`. */
     public String type;
 
-    /** From the left, in pixels. At least 0. At most 16384. */
+    /** Pixels from the left. At least 0. At most 16384. */
     public Long x;
 
     /** From the top. At least 0. At most 16384. */
@@ -2358,10 +2358,10 @@ public final class Sandboxes {
     /** Clicks down (negative: up). At least -100. At most 100. */
     public Long dy;
 
-    /** What in a browser's page it acts on, by CSS (`#email`), waited for up to 10 s. */
+    /** What on its page, by CSS (`#email`), waited for 10 s. */
     public String selector;
 
-    /** The same by its role (`button`), with `name`. */
+    /** Or by role (`button`), with `name`. */
     public String role;
 
     /** What `role`'s says. */
@@ -2370,31 +2370,34 @@ public final class Sandboxes {
     /** Replace what is there. */
     public Boolean clear;
 
-    /** What a `type` types, or the words on what a `click` presses (`Save`). At most 8192 characters. */
+    /** What `type` types, or the words a `click` presses (`Save`). At most 8192 characters. */
     public String text;
 
-    /** For `key`, chords in turn (`ctrl+l Enter`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`). At most 1000 characters. */
+    /** A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters. */
     public String keys;
 
-    /** Milliseconds to wait. At least 0. At most 10000. */
+    /** How long to wait. At least 0. At most 10000. */
     public Long ms;
 
-    /** The page a `goto` opens. At most 8192 characters. */
+    /** A page's address. At most 8192 characters. */
     public String url;
 
-    /** A `viewport`'s, as a phone's 390 by 844; 0 for the browser's own. At least 0. At most 4096. */
+    /** A `viewport`'s (a phone's 390 by 844); 0: its own. At least 0. At most 4096. */
     public Long width;
 
     /** Its height. At least 0. At most 4096. */
     public Long height;
 
-    /** As a phone: touch, and its browser's name. */
+    /** As a phone: touch, its name. */
     public Boolean mobile;
 
-    /** Its picture's pixels to one of its own. At least 1. At most 4. */
+    /** Its picture's scale. At least 1. At most 4. */
     public Long scale;
 
-    /** An `evaluate`'s JavaScript (`document.title`); a promise is awaited. At most 65536 characters. */
+    /** `[{ name, value, domain }]`. */
+    public Object cookies;
+
+    /** JavaScript; a promise is awaited. At most 65536 characters. */
     public String expression;
 
     public Action type(String v) {
@@ -2502,6 +2505,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Action cookies(Object v) {
+      this.cookies = v;
+      return this;
+    }
+
     public Action expression(String v) {
       this.expression = v;
       return this;
@@ -2531,6 +2539,7 @@ public final class Sandboxes {
       o.height = KitJson.asLong(m.get("height"));
       o.mobile = (m.get("mobile") instanceof Boolean b ? b : null);
       o.scale = KitJson.asLong(m.get("scale"));
+      o.cookies = m.get("cookies");
       o.expression = KitJson.asString(m.get("expression"));
       return o;
     }
@@ -2558,6 +2567,7 @@ public final class Sandboxes {
       if (height != null) m.put("height", height);
       if (mobile != null) m.put("mobile", mobile);
       if (scale != null) m.put("scale", scale);
+      if (cookies != null) m.put("cookies", cookies);
       if (expression != null) m.put("expression", expression);
       return m;
     }
@@ -3909,7 +3919,7 @@ public final class Sandboxes {
     /** Its title. */
     public String title;
 
-    /** What its last `evaluate` gave, as JSON; none when it gave nothing. */
+    /** What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing. */
     public Object value;
 
     public Acted cursor(Point v) {
@@ -6668,6 +6678,9 @@ public final class Sandboxes {
     /** true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site. */
     public Boolean restart;
 
+    /** true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on. */
+    public Boolean makePassword;
+
     /** As its create's `healthCheck`, from its next version on. */
     public HealthCheck healthCheck;
 
@@ -6710,7 +6723,7 @@ public final class Sandboxes {
     /** As its create's `registryAuth`. */
     public RegistryAuth registryAuth;
 
-    /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */
+    /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one runs on, or starts again from its disk with them where a file under their paths is open. A paused one has the new ones as it wakes, and is refused 409 for one it is to let go of until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */
     public List<VolumeMount> volumes;
 
     public MachineUpdate name(String v) {
@@ -6795,6 +6808,11 @@ public final class Sandboxes {
 
     public MachineUpdate restart(Boolean v) {
       this.restart = v;
+      return this;
+    }
+
+    public MachineUpdate makePassword(Boolean v) {
+      this.makePassword = v;
       return this;
     }
 
@@ -6893,6 +6911,7 @@ public final class Sandboxes {
       o.extendSeconds = KitJson.asLong(m.get("extendSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.restart = (m.get("restart") instanceof Boolean b ? b : null);
+      o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
       o.healthCheck = (m.get("healthCheck") == null ? null : HealthCheck.of(m.get("healthCheck")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.maxCopies = KitJson.asLong(m.get("maxCopies"));
@@ -6930,6 +6949,7 @@ public final class Sandboxes {
       if (extendSeconds != null) m.put("extendSeconds", extendSeconds);
       if (files != null) m.put("files", files);
       if (restart != null) m.put("restart", restart);
+      if (makePassword != null) m.put("makePassword", makePassword);
       if (healthCheck != null) m.put("healthCheck", healthCheck.toMap());
       if (copies != null) m.put("copies", copies);
       if (maxCopies != null) m.put("maxCopies", maxCopies);
@@ -7214,6 +7234,9 @@ public final class Sandboxes {
     /** Only the one of this name. */
     public String name;
 
+    /** Only those made since. */
+    public String createdAfter;
+
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
     public List<String> label;
 
@@ -7230,6 +7253,11 @@ public final class Sandboxes {
 
     public SandboxListQuery name(String v) {
       this.name = v;
+      return this;
+    }
+
+    public SandboxListQuery createdAfter(String v) {
+      this.createdAfter = v;
       return this;
     }
 
@@ -7252,6 +7280,7 @@ public final class Sandboxes {
       Map<String, Object> q = new LinkedHashMap<>();
       if (state != null) q.put("state", String.valueOf(state));
       if (name != null) q.put("name", String.valueOf(name));
+      if (createdAfter != null) q.put("createdAfter", String.valueOf(createdAfter));
       if (label != null) q.put("label", label);
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
@@ -7337,6 +7366,9 @@ public final class Sandboxes {
     /** Only lines this bad or worse. */
     public String level;
 
+    /** Only lines that hold this text, in capitals or not. */
+    public String search;
+
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
@@ -7371,6 +7403,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxProcessOutputQuery search(String v) {
+      this.search = v;
+      return this;
+    }
+
     public SandboxProcessOutputQuery waitSeconds(Double v) {
       this.waitSeconds = v;
       return this;
@@ -7393,6 +7430,7 @@ public final class Sandboxes {
       if (since != null) q.put("since", String.valueOf(since));
       if (until != null) q.put("until", String.valueOf(until));
       if (level != null) q.put("level", String.valueOf(level));
+      if (search != null) q.put("search", String.valueOf(search));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));

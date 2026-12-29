@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, ran, ranNow, named, pictured, unpacked, running, doing, rulesOf, writeEach, appended, text, led } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, running, doing, rulesOf, writeEach, appended, text, led } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
@@ -76,6 +76,8 @@ export type MachineListQuery = {
   state?: string;
   /** Only the one of this name. */
   name?: string;
+  /** Only those made since. */
+  createdAfter?: string;
   /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
   label?: string[];
   /** The most items the page holds. At least 1. At most 200. Default: 50. */
@@ -112,6 +114,8 @@ export type MachineProcessOutputQuery = {
   until?: string;
   /** Only lines this bad or worse. */
   level?: "error" | "warn" | "info" | "debug" | (string & {});
+  /** Only lines that hold this text, in capitals or not. */
+  search?: string;
   /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
@@ -734,6 +738,7 @@ export class Machine {
 
   /** Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`. */
   spawn(cmd: string | string[], input: Omit<ExecRequest, "cmd" | "wait"> = {}, options?: RequestOptions): Promise<Process> {
+    if (typeof cmd !== "string" && !Array.isArray(cmd)) return spawned(this.#c as never, this.id, cmd, input) as never;
     return this.exec(cmd, { ...input, wait: false }, options);
   }
 
@@ -752,6 +757,17 @@ export class Machine {
 export interface Machine {
   restart(...args: any[]): Promise<any>;
   reboot(...args: any[]): Promise<any>;
+  rotatePassword(...args: any[]): Promise<any>;
+  resetPassword(...args: any[]): Promise<any>;
+  regeneratePassword(...args: any[]): Promise<any>;
+  newPassword(...args: any[]): Promise<any>;
+  changePassword(...args: any[]): Promise<any>;
+  renewPassword(...args: any[]): Promise<any>;
+  rollPassword(...args: any[]): Promise<any>;
+  generatePassword(...args: any[]): Promise<any>;
+  rotateCredentials(...args: any[]): Promise<any>;
+  resetCredentials(...args: any[]): Promise<any>;
+  regenerateCredentials(...args: any[]): Promise<any>;
   waitUntilRunning(...args: any[]): Promise<any>;
   waitForRunning(...args: any[]): Promise<any>;
   waitUntilReady(...args: any[]): Promise<any>;
@@ -819,6 +835,10 @@ export interface Machine {
   writeStdin(...args: any[]): Promise<any>;
   sendInput(...args: any[]): Promise<any>;
   writeInput(...args: any[]): Promise<any>;
+  consume(...args: any[]): Promise<any>;
+  listen(...args: any[]): Promise<any>;
+  subscribe(...args: any[]): Promise<any>;
+  poll(...args: any[]): Promise<any>;
   newPage(...args: any[]): Promise<any>;
   createPage(...args: any[]): Promise<any>;
   openPage(...args: any[]): Promise<any>;
@@ -1172,6 +1192,8 @@ export interface MachineFiles {
   writeAll(...args: any[]): Promise<any>;
   chmod(...args: any[]): Promise<any>;
   setPermissions(...args: any[]): Promise<any>;
+  chown(...args: any[]): Promise<any>;
+  setOwner(...args: any[]): Promise<any>;
   append(...args: any[]): Promise<any>;
   appendFile(...args: any[]): Promise<any>;
   watch(...args: any[]): Promise<any>;
@@ -1220,6 +1242,17 @@ export interface MachineFiles {
 export interface Machines {
   restart(id: string, ...args: any[]): Promise<any>;
   reboot(id: string, ...args: any[]): Promise<any>;
+  rotatePassword(id: string, ...args: any[]): Promise<any>;
+  resetPassword(id: string, ...args: any[]): Promise<any>;
+  regeneratePassword(id: string, ...args: any[]): Promise<any>;
+  newPassword(id: string, ...args: any[]): Promise<any>;
+  changePassword(id: string, ...args: any[]): Promise<any>;
+  renewPassword(id: string, ...args: any[]): Promise<any>;
+  rollPassword(id: string, ...args: any[]): Promise<any>;
+  generatePassword(id: string, ...args: any[]): Promise<any>;
+  rotateCredentials(id: string, ...args: any[]): Promise<any>;
+  resetCredentials(id: string, ...args: any[]): Promise<any>;
+  regenerateCredentials(id: string, ...args: any[]): Promise<any>;
   waitUntilRunning(id: string, ...args: any[]): Promise<any>;
   waitForRunning(id: string, ...args: any[]): Promise<any>;
   waitUntilReady(id: string, ...args: any[]): Promise<any>;
@@ -1236,6 +1269,15 @@ export interface Machines {
   setAutoscaling(id: string, ...args: any[]): Promise<any>;
   autoScale(id: string, ...args: any[]): Promise<any>;
   setName(id: string, ...args: any[]): Promise<any>;
+  importCsv(id: string, ...args: any[]): Promise<any>;
+  loadCsv(id: string, ...args: any[]): Promise<any>;
+  import(id: string, ...args: any[]): Promise<any>;
+  importData(id: string, ...args: any[]): Promise<any>;
+  importFile(id: string, ...args: any[]): Promise<any>;
+  uploadCsv(id: string, ...args: any[]): Promise<any>;
+  copyFrom(id: string, ...args: any[]): Promise<any>;
+  importFrom(id: string, ...args: any[]): Promise<any>;
+  importTable(id: string, ...args: any[]): Promise<any>;
   events(id: string, ...args: any[]): Promise<any>;
   getEvents(id: string, ...args: any[]): Promise<any>;
   listEvents(id: string, ...args: any[]): Promise<any>;
@@ -1309,6 +1351,15 @@ export interface Machines {
   setIdlePause(id: string, ...args: any[]): Promise<any>;
   invoke(id: string, ...args: any[]): Promise<any>;
   call(id: string, ...args: any[]): Promise<any>;
+  spawn(id: string, ...args: any[]): Promise<any>;
+  invokeAsync(id: string, ...args: any[]): Promise<any>;
+  callAsync(id: string, ...args: any[]): Promise<any>;
+  enqueue(id: string, ...args: any[]): Promise<any>;
+  invokeLater(id: string, ...args: any[]): Promise<any>;
+  submit(id: string, ...args: any[]): Promise<any>;
+  invocation(id: string, ...args: any[]): Promise<any>;
+  getInvocation(id: string, ...args: any[]): Promise<any>;
+  getCall(id: string, ...args: any[]): Promise<any>;
   watch(id: string, ...args: any[]): Promise<any>;
   search(id: string, ...args: any[]): Promise<any>;
   grep(id: string, ...args: any[]): Promise<any>;
@@ -1316,6 +1367,12 @@ export interface Machines {
   writeStdin(id: string, ...args: any[]): Promise<any>;
   sendInput(id: string, ...args: any[]): Promise<any>;
   writeInput(id: string, ...args: any[]): Promise<any>;
+  collection(id: string, ...args: any[]): Promise<any>;
+  getCollection(id: string, ...args: any[]): Promise<any>;
+  consume(id: string, ...args: any[]): Promise<any>;
+  listen(id: string, ...args: any[]): Promise<any>;
+  subscribe(id: string, ...args: any[]): Promise<any>;
+  poll(id: string, ...args: any[]): Promise<any>;
   newPage(id: string, ...args: any[]): Promise<any>;
   createPage(id: string, ...args: any[]): Promise<any>;
   openPage(id: string, ...args: any[]): Promise<any>;

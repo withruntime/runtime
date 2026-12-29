@@ -43,6 +43,14 @@ type QueryResult struct {
 	Truncated bool `json:"truncated"`
 }
 
+// Loaded What a CSV brought.
+type Loaded struct {
+	// Table The table it went to.
+	Table string `json:"table"`
+	// Rows How many rows it brought.
+	Rows int64 `json:"rows"`
+}
+
 // Connection How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password.
 type Connection struct {
 	// ID Its ID.
@@ -94,6 +102,8 @@ type PostgresListQuery struct {
 	State *string
 	// Name Only the one of this name.
 	Name *string
+	// CreatedAfter Only those made since.
+	CreatedAfter *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
 	// Cursor Where the page starts: a page's `next`.
@@ -109,6 +119,9 @@ func (q PostgresListQuery) values() url.Values {
 	}
 	if q.Name != nil {
 		v.Set("name", *q.Name)
+	}
+	if q.CreatedAfter != nil {
+		v.Set("createdAfter", *q.CreatedAfter)
 	}
 	for _, x := range q.Label {
 		v.Add("label", x)
@@ -173,6 +186,8 @@ type PostgresProcessOutputQuery struct {
 	Until *string
 	// Level Only lines this bad or worse.
 	Level *string
+	// Search Only lines that hold this text, in capitals or not.
+	Search *string
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
@@ -197,6 +212,9 @@ func (q PostgresProcessOutputQuery) values() url.Values {
 	}
 	if q.Level != nil {
 		v.Set("level", *q.Level)
+	}
+	if q.Search != nil {
+		v.Set("search", *q.Search)
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))
@@ -387,6 +405,33 @@ type PostgresDumpQuery struct {
 
 func (q PostgresDumpQuery) values() url.Values {
 	v := url.Values{}
+	if q.Database != nil {
+		v.Set("database", *q.Database)
+	}
+	return v
+}
+
+// PostgresLoadQuery is what Load takes in its query.
+type PostgresLoadQuery struct {
+	// Table The table its rows go to, which is there already (`orders`, `sales.orders`).
+	Table string
+	// Header Whether its first line names the table's columns, in any order; true when omitted. false: every line is values, in the table's own order.
+	Header *bool
+	// Delimiter What stands between its values, `,` when omitted; `tab` or `;` for others.
+	Delimiter *string
+	// Database The database the table is in, when not its own.
+	Database *string
+}
+
+func (q PostgresLoadQuery) values() url.Values {
+	v := url.Values{}
+	v.Set("table", q.Table)
+	if q.Header != nil {
+		v.Set("header", strconv.FormatBool(*q.Header))
+	}
+	if q.Delimiter != nil {
+		v.Set("delimiter", *q.Delimiter)
+	}
 	if q.Database != nil {
 		v.Set("database", *q.Database)
 	}
@@ -800,6 +845,15 @@ func (c *Postgres) Query(ctx context.Context, id string, in Query, opts *Request
 func (c *Postgres) Dump(ctx context.Context, id string, q PostgresDumpQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/dump", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Load Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission.
+func (c *Postgres) Load(ctx context.Context, id string, data []byte, q PostgresLoadQuery, opts *RequestOptions) (*Loaded, error) {
+	out := new(Loaded)
+	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/load", q.values(), data, Call{}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1265,6 +1319,16 @@ func (s *PostgresMachine) Dump(ctx context.Context, q *PostgresDumpQuery, opts *
 		qb = *q
 	}
 	return s.c.Dump(ctx, s.Info.ID, qb, opts)
+}
+
+// Load Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission.
+func (s *PostgresMachine) Load(ctx context.Context, table string, data []byte, q *PostgresLoadQuery, opts *RequestOptions) (*Loaded, error) {
+	var qb PostgresLoadQuery
+	if q != nil {
+		qb = *q
+	}
+	qb.Table = table
+	return s.c.Load(ctx, s.Info.ID, data, qb, opts)
 }
 
 // Connection Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.

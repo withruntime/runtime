@@ -109,15 +109,17 @@ sandbox = runtime.sandboxes.create(vcpu: 4, memory_gb: 8)
 | `Volume` | `runtime.volumes.create` | A disk that outlives what it is attached to. |
 | `Project` | `runtime.projects.create` | A project: where everything you run, its storage, addresses and keys sit, each in one. |
 | `Domain` | `runtime.domains.create` | Your own hostname serving a port of anything you run, with HTTPS. |
+| `Network` | `runtime.networks.create` | A private network: its members reach each other by name, over TCP. |
 
 Every class above with `files` has `refresh`, `delete`, `pause`, `resume`, `exec`, `watch_files`, `metrics`, `fork`, `restore`, `snapshot`, `update`, `screenshot`, `act`, `run_code`, `exec_stream`, `run.get`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.download_folder`, `files.upload_folder`, `files.begin_folder_upload`, `files.write_folder_upload`, `files.commit_folder_upload`, `files.abort_folder_upload`, `files.mkdir`, `files.rename`, `files.link`, `files.revoke_links`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `processes.follow`, `network.get`, `network.set`.
 
 - `Sandbox` also has `previews.create`.
+- `FunctionMachine` also has `invocations.create`, `invocations.get`.
 - `Job` also has `run`.
-- `PostgresMachine` also has `query`, `dump`, `connection`.
+- `PostgresMachine` also has `query`, `dump`, `load`, `connection`.
 - `MySQL` also has `query`, `dump`, `connection`.
 - `KeyValueStore` also has `connection`.
-- `DocumentDatabase` also has `connection`.
+- `DocumentDatabase` also has `query`, `connection`.
 - `SearchMachine` also has `connection`.
 - `Queue` also has `connection`.
 - `StreamMachine` also has `connection`.

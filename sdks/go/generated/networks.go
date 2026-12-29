@@ -24,8 +24,8 @@ type NetworkSettings struct {
 	Members []string `json:"members,omitzero"`
 }
 
-// Network A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP.
-type Network struct {
+// NetworkInfo A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP.
+type NetworkInfo struct {
 	NetworkSettings
 	// ID Its ID.
 	ID string `json:"id"`
@@ -47,6 +47,10 @@ type NetworkUpdate struct {
 	Name *string `json:"name,omitzero"`
 	// Members What is in it, by name or ID, a name being one in the project it acts in, in place of what was.
 	Members []string `json:"members,omitzero"`
+	// AddMembers What joins it, beside what is in it, by name or ID.
+	AddMembers []string `json:"addMembers,omitzero"`
+	// RemoveMembers What leaves it, by name or ID.
+	RemoveMembers []string `json:"removeMembers,omitzero"`
 }
 
 // NetworkListQuery is what List takes in its query.
@@ -68,6 +72,25 @@ func (q NetworkListQuery) values() url.Values {
 	return v
 }
 
+// NetworkGetQuery is what Get takes in its query.
+type NetworkGetQuery struct {
+	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	Wait *float64
+	// IfState The state the caller last read, which `wait` waits for it to leave.
+	IfState *string
+}
+
+func (q NetworkGetQuery) values() url.Values {
+	v := url.Values{}
+	if q.Wait != nil {
+		v.Set("wait", strconv.FormatFloat(*q.Wait, 'f', -1, 64))
+	}
+	if q.IfState != nil {
+		v.Set("ifState", *q.IfState)
+	}
+	return v
+}
+
 // Networks A private network: its members reach each other by name, over TCP.
 type Networks struct {
 	t *Transport
@@ -75,16 +98,16 @@ type Networks struct {
 
 // Create Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network.
 func (c *Networks) Create(ctx context.Context, in NetworkCreate, opts *RequestOptions) (*Network, error) {
-	out := new(Network)
+	out := new(NetworkInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/networks", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return newNetwork(c, out), nil
 }
 
 // List Lists the org's private networks the key reaches every member of, by name.
-func (c *Networks) List(ctx context.Context, q NetworkListQuery, opts *RequestOptions) (*Page[Network], error) {
-	out := new(Page[Network])
+func (c *Networks) List(ctx context.Context, q NetworkListQuery, opts *RequestOptions) (*Page[NetworkInfo], error) {
+	out := new(Page[NetworkInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/networks", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
@@ -92,16 +115,25 @@ func (c *Networks) List(ctx context.Context, q NetworkListQuery, opts *RequestOp
 }
 
 // ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
-func (c *Networks) ListAll(ctx context.Context, q NetworkListQuery, opts *RequestOptions) iter.Seq2[Network, error] {
-	return all(q.Cursor, func(cursor *string) (*Page[Network], error) {
+func (c *Networks) ListAll(ctx context.Context, q NetworkListQuery, opts *RequestOptions) iter.Seq2[NetworkInfo, error] {
+	return all(q.Cursor, func(cursor *string) (*Page[NetworkInfo], error) {
 		q.Cursor = cursor
 		return c.List(ctx, q, opts)
 	})
 }
 
+// Get Returns a private network and what is in it.
+func (c *Networks) Get(ctx context.Context, id string, q NetworkGetQuery, opts *RequestOptions) (*Network, error) {
+	out := new(NetworkInfo)
+	if err := c.t.Do(ctx, "GET", "/v2/networks/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return newNetwork(c, out), nil
+}
+
 // Update Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
-func (c *Networks) Update(ctx context.Context, id string, in NetworkUpdate, opts *RequestOptions) (*Network, error) {
-	out := new(Network)
+func (c *Networks) Update(ctx context.Context, id string, in NetworkUpdate, opts *RequestOptions) (*NetworkInfo, error) {
+	out := new(NetworkInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/networks/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
@@ -109,10 +141,57 @@ func (c *Networks) Update(ctx context.Context, id string, in NetworkUpdate, opts
 }
 
 // Delete Deletes a private network: its members reach each other through it no more. Each keeps its address.
-func (c *Networks) Delete(ctx context.Context, id string, opts *RequestOptions) (*Network, error) {
-	out := new(Network)
+func (c *Networks) Delete(ctx context.Context, id string, opts *RequestOptions) (*NetworkInfo, error) {
+	out := new(NetworkInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/networks/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// Network is one of networks: A private network: its members reach each other by name, over TCP.
+type Network struct {
+	c *Networks
+	// Info is what it was when last read.
+	Info *NetworkInfo
+}
+
+func newNetwork(c *Networks, info *NetworkInfo) *Network {
+	return &Network{c: c, Info: info}
+}
+
+// ID is its id.
+func (s *Network) ID() string { return s.Info.ID }
+
+// Refresh Returns a private network and what is in it.
+func (s *Network) Refresh(ctx context.Context, q *NetworkGetQuery, opts *RequestOptions) error {
+	var qb NetworkGetQuery
+	if q != nil {
+		qb = *q
+	}
+	got, err := s.c.Get(ctx, s.Info.ID, qb, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got.Info
+	return nil
+}
+
+// Update Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
+func (s *Network) Update(ctx context.Context, in *NetworkUpdate, opts *RequestOptions) error {
+	var b NetworkUpdate
+	if in != nil {
+		b = *in
+	}
+	got, err := s.c.Update(ctx, s.Info.ID, b, opts)
+	if err != nil {
+		return err
+	}
+	s.Info = got
+	return nil
+}
+
+// Delete Deletes a private network: its members reach each other through it no more. Each keeps its address.
+func (s *Network) Delete(ctx context.Context, opts *RequestOptions) (*NetworkInfo, error) {
+	return s.c.Delete(ctx, s.Info.ID, opts)
 }

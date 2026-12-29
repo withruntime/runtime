@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, named, alike, text, Transport } from "./runtime.js";
+import { One, EventStream, ONE, named, alike, text, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -117,6 +117,12 @@ export interface Browser {
   pageHtml(...args: any[]): Promise<any>;
   source(...args: any[]): Promise<any>;
   pageSource(...args: any[]): Promise<any>;
+  cookies(...args: any[]): Promise<any>;
+  getCookies(...args: any[]): Promise<any>;
+  setCookies(...args: any[]): Promise<any>;
+  setCookie(...args: any[]): Promise<any>;
+  addCookies(...args: any[]): Promise<any>;
+  addCookie(...args: any[]): Promise<any>;
   currentUrl(...args: any[]): Promise<any>;
   pageUrl(...args: any[]): Promise<any>;
   extend(...args: any[]): Promise<any>;
@@ -132,6 +138,11 @@ export interface Browser {
 export class Browsers extends Machines {
   constructor(transport: Transport) {
     super(transport, "browsers");
+  }
+
+  /** @internal */
+  override [ONE](id: string): Browser {
+    return new Browser(this, { id } as never);
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
@@ -211,6 +222,12 @@ export interface Browsers {
   pageHtml(id: string, ...args: any[]): Promise<any>;
   source(id: string, ...args: any[]): Promise<any>;
   pageSource(id: string, ...args: any[]): Promise<any>;
+  cookies(id: string, ...args: any[]): Promise<any>;
+  getCookies(id: string, ...args: any[]): Promise<any>;
+  setCookies(id: string, ...args: any[]): Promise<any>;
+  setCookie(id: string, ...args: any[]): Promise<any>;
+  addCookies(id: string, ...args: any[]): Promise<any>;
+  addCookie(id: string, ...args: any[]): Promise<any>;
   currentUrl(id: string, ...args: any[]): Promise<any>;
   pageUrl(id: string, ...args: any[]): Promise<any>;
 }

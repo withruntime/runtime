@@ -58,6 +58,8 @@ type CronJobListQuery struct {
 	State *string
 	// Name Only the one of this name.
 	Name *string
+	// CreatedAfter Only those made since.
+	CreatedAfter *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
 	// Cursor Where the page starts: a page's `next`.
@@ -73,6 +75,9 @@ func (q CronJobListQuery) values() url.Values {
 	}
 	if q.Name != nil {
 		v.Set("name", *q.Name)
+	}
+	if q.CreatedAfter != nil {
+		v.Set("createdAfter", *q.CreatedAfter)
 	}
 	for _, x := range q.Label {
 		v.Add("label", x)
@@ -137,6 +142,8 @@ type CronJobProcessOutputQuery struct {
 	Until *string
 	// Level Only lines this bad or worse.
 	Level *string
+	// Search Only lines that hold this text, in capitals or not.
+	Search *string
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
@@ -161,6 +168,9 @@ func (q CronJobProcessOutputQuery) values() url.Values {
 	}
 	if q.Level != nil {
 		v.Set("level", *q.Level)
+	}
+	if q.Search != nil {
+		v.Set("search", *q.Search)
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))
@@ -409,6 +419,8 @@ type CronJobGetJobRunOutputQuery struct {
 	Tail *int64
 	// Level Only lines this bad or worse.
 	Level *string
+	// Search Only lines that hold this text, in capitals or not.
+	Search *string
 	// MaxBytes At most this many bytes. At least 1. At most 262144. Default: 65536.
 	MaxBytes *int64
 }
@@ -423,6 +435,9 @@ func (q CronJobGetJobRunOutputQuery) values() url.Values {
 	}
 	if q.Level != nil {
 		v.Set("level", *q.Level)
+	}
+	if q.Search != nil {
+		v.Set("search", *q.Search)
 	}
 	if q.MaxBytes != nil {
 		v.Set("maxBytes", strconv.FormatInt(*q.MaxBytes, 10))

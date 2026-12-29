@@ -98,6 +98,114 @@ public final class DocumentDatabases {
     this.t = t;
   }
 
+  /** A command to run. */
+  public static final class DocumentCommand {
+    /** One MongoDB command as `runCommand` takes it, its own key first: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. An ID, a date or another type JSON lacks is in extended JSON: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`. */
+    public Object command;
+
+    /** The database its collection is in, `test` when omitted, as in a driver. */
+    public String database;
+
+    /** Seconds it may take, 45 when omitted. At least 1. At most 50. */
+    public Long timeoutSeconds;
+
+    public DocumentCommand command(Object v) {
+      this.command = v;
+      return this;
+    }
+
+    public DocumentCommand database(String v) {
+      this.database = v;
+      return this;
+    }
+
+    public DocumentCommand timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
+    static DocumentCommand of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      DocumentCommand o = new DocumentCommand();
+      o.command = m.get("command");
+      o.database = KitJson.asString(m.get("database"));
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (command != null) m.put("command", command);
+      if (database != null) m.put("database", database);
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      return m;
+    }
+  }
+
+  /** What a command answered. */
+  public static final class DocumentAnswer {
+    /** The documents it found or changed, or the values it told apart; types JSON lacks in extended JSON, a whole number past 2^53 too. */
+    public List<Object> documents;
+
+    /** How many it counted, inserted, matched or deleted. */
+    public Long n;
+
+    /** How many an update changed. */
+    public Long modified;
+
+    /** The `_id` of each document inserted, or made by an update, in order. */
+    public List<Object> insertedIds;
+
+    /** Whether documents past 1 MiB were left out: read on with `skip`, or by a driver. */
+    public Boolean truncated;
+
+    public DocumentAnswer documents(List<Object> v) {
+      this.documents = v;
+      return this;
+    }
+
+    public DocumentAnswer n(Long v) {
+      this.n = v;
+      return this;
+    }
+
+    public DocumentAnswer modified(Long v) {
+      this.modified = v;
+      return this;
+    }
+
+    public DocumentAnswer insertedIds(List<Object> v) {
+      this.insertedIds = v;
+      return this;
+    }
+
+    public DocumentAnswer truncated(Boolean v) {
+      this.truncated = v;
+      return this;
+    }
+
+    static DocumentAnswer of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      DocumentAnswer o = new DocumentAnswer();
+      o.documents = (m.get("documents") == null ? null : KitJson.array(m.get("documents")).stream().map(i0 -> i0).toList());
+      o.n = KitJson.asLong(m.get("n"));
+      o.modified = KitJson.asLong(m.get("modified"));
+      o.insertedIds = (m.get("insertedIds") == null ? null : KitJson.array(m.get("insertedIds")).stream().map(i0 -> i0).toList());
+      o.truncated = (m.get("truncated") instanceof Boolean b ? b : null);
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (documents != null) m.put("documents", documents);
+      if (n != null) m.put("n", n);
+      if (modified != null) m.put("modified", modified);
+      if (insertedIds != null) m.put("insertedIds", insertedIds);
+      if (truncated != null) m.put("truncated", truncated);
+      return m;
+    }
+  }
+
   /** What getRun takes in its query. */
   public static final class DocumentDatabaseGetRunQuery {
     /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
@@ -149,6 +257,9 @@ public final class DocumentDatabases {
     /** Only the one of this name. */
     public String name;
 
+    /** Only those made since. */
+    public String createdAfter;
+
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
     public List<String> label;
 
@@ -165,6 +276,11 @@ public final class DocumentDatabases {
 
     public DocumentDatabaseListQuery name(String v) {
       this.name = v;
+      return this;
+    }
+
+    public DocumentDatabaseListQuery createdAfter(String v) {
+      this.createdAfter = v;
       return this;
     }
 
@@ -187,6 +303,7 @@ public final class DocumentDatabases {
       Map<String, Object> q = new LinkedHashMap<>();
       if (state != null) q.put("state", String.valueOf(state));
       if (name != null) q.put("name", String.valueOf(name));
+      if (createdAfter != null) q.put("createdAfter", String.valueOf(createdAfter));
       if (label != null) q.put("label", label);
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
@@ -272,6 +389,9 @@ public final class DocumentDatabases {
     /** Only lines this bad or worse. */
     public String level;
 
+    /** Only lines that hold this text, in capitals or not. */
+    public String search;
+
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
@@ -306,6 +426,11 @@ public final class DocumentDatabases {
       return this;
     }
 
+    public DocumentDatabaseProcessOutputQuery search(String v) {
+      this.search = v;
+      return this;
+    }
+
     public DocumentDatabaseProcessOutputQuery waitSeconds(Double v) {
       this.waitSeconds = v;
       return this;
@@ -328,6 +453,7 @@ public final class DocumentDatabases {
       if (since != null) q.put("since", String.valueOf(since));
       if (until != null) q.put("until", String.valueOf(until));
       if (level != null) q.put("level", String.valueOf(level));
+      if (search != null) q.put("search", String.valueOf(search));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));
@@ -801,6 +927,11 @@ public final class DocumentDatabases {
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/document-databases/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), new Transport.RequestOptions().idempotencyKey(key), input != null ? input.timeoutSeconds : null),
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
+  }
+
+  /** Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission. */
+  public DocumentAnswer query(String id, DocumentCommand input, Transport.RequestOptions opts) {
+    return DocumentAnswer.of(t.request("POST", "/v2/document-databases/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */

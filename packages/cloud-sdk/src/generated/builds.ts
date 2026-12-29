@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, named, alike, Transport } from "./runtime.js";
+import { One, EventStream, ONE, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -64,6 +64,11 @@ export class Build extends Machine {
 export class Builds extends Machines {
   constructor(transport: Transport) {
     super(transport, "builds");
+  }
+
+  /** @internal */
+  override [ONE](id: string): Build {
+    return new Build(this, { id } as never);
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */

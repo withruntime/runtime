@@ -72,7 +72,7 @@ class NetworkSettings:
 
 @told
 @dataclass(init=False, repr=False, eq=False)
-class Network:
+class NetworkInfo(Answer):
     """A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP."""
 
     #: Its ID.
@@ -103,7 +103,7 @@ class Network:
         self.deleted_at = deleted_at
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "Network":
+    def from_dict(cls, d: Dict[str, Any]) -> "NetworkInfo":
         return cls(
             id=d["id"] if "id" in d else unsaid(),
             object=open_enum(d["object"], ("network",)) if "object" in d else unsaid(),
@@ -135,26 +135,112 @@ class NetworkUpdate:
     name: Optional[str] = None
     #: What is in it, by name or ID, a name being one in the project it acts in, in place of what was.
     members: Optional[List[str]] = None
+    #: What joins it, beside what is in it, by name or ID.
+    add_members: Optional[List[str]] = None
+    #: What leaves it, by name or ID.
+    remove_members: Optional[List[str]] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, name: Optional[str] = None, members: Optional[List[str]] = None) -> None:
+    def __init__(self, name: Optional[str] = None, members: Optional[List[str]] = None, add_members: Optional[List[str]] = None, remove_members: Optional[List[str]] = None) -> None:
         self.name = name
         self.members = members
+        self.add_members = add_members
+        self.remove_members = remove_members
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "NetworkUpdate":
         return cls(
             name=d.get("name"),
             members=d["members"] if d.get("members") is not None else None,
+            add_members=d["addMembers"] if d.get("addMembers") is not None else None,
+            remove_members=d["removeMembers"] if d.get("removeMembers") is not None else None,
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return compact({
             "name": self.name,
             "members": self.members,
+            "addMembers": self.add_members,
+            "removeMembers": self.remove_members,
         })
+
+
+
+@told
+class Network:
+    """One of networks: A private network: its members reach each other by name, over TCP."""
+
+    def __init__(self, client: "Networks", info: NetworkInfo) -> None:
+        self._c = client
+        #: What it was when last read.
+        self.info = owned(self, info)
+
+    @property
+    def id(self) -> str:
+        """Its id."""
+        return read(self, "id")
+
+    @property
+    def members(self) -> Optional[List[str]]:
+        """What is in it, by ID."""
+        return read(self, "members")
+
+    @property
+    def object(self) -> Literal["network", "unknown"]:
+        """Always `network`."""
+        return read(self, "object")
+
+    @property
+    def name(self) -> str:
+        """Its name."""
+        return read(self, "name")
+
+    @property
+    def state(self) -> Literal["making", "ready", "deleted", "unknown"]:
+        """Its state: `ready` once every member's host serves it."""
+        return read(self, "state")
+
+    @property
+    def created_at(self) -> str:
+        """When it was made."""
+        return read(self, "created_at")
+
+    @property
+    def deleted_at(self) -> Optional[str]:
+        """When it was deleted: a delete's answer, its state `deleted`."""
+        return read(self, "deleted_at")
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.info!r})"
+
+    @classmethod
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Network":
+        """Makes one and returns it, as ``Runtime().networks.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
+        or ``api_key``. The other arguments are the create's."""
+        return Networks(Transport(api_key=api_key, base_url=base_url, project=project)).create(name=name, members=members, idempotency_key=idempotency_key, **given)
+
+    def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Network":
+        """Returns a private network and what is in it."""
+        keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
+        return self
+
+    def update(self, *, name: Optional[str] = None, members: Optional[List[str]] = None, add_members: Optional[List[str]] = None, remove_members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Network":
+        """Renames a private network or replaces its members; one taken out reaches none of it from its next connection."""
+        keep(self, self._c.update(self.id, name=name, members=members, add_members=add_members, remove_members=remove_members, idempotency_key=idempotency_key, **given))
+        return self
+
+    def delete(self, *, idempotency_key: Optional[str] = None) -> NetworkItem:
+        """Deletes a private network: its members reach each other through it no more. Each keeps its address."""
+        return self._c.delete(self.id, idempotency_key=idempotency_key)
+
+    def __enter__(self) -> "Network":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        """Deletes it when the ``with`` block that holds it ends."""
+        self.delete()
 
 
 @told
@@ -166,19 +252,99 @@ class Networks:
 
     def create(self, *, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Network:
         """Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network."""
-        return Network.from_dict(self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}, given), idempotency_key=idempotency_key, idempotent=True))
+        return Network(self, NetworkInfo.from_dict(self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[Network]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[NetworkItem]:
         """Lists the org's private networks the key reaches every member of, by name."""
-        return page(self._transport.request("GET", f"/v2/networks", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Network.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
+        return page(self._transport.request("GET", f"/v2/networks", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(NetworkInfo.from_dict(d), (Network, self)), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Network:
+    def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Network:
+        """Returns a private network and what is in it."""
+        return Network(self, NetworkInfo.from_dict(self._transport.request("GET", f"/v2/networks/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
+
+    def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, add_members: Optional[List[str]] = None, remove_members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> NetworkItem:
         """Renames a private network or replaces its members; one taken out reaches none of it from its next connection."""
-        return Network.from_dict(self._transport.request("POST", f"/v2/networks/{quoted(id)}:update", body=compact({"name": name, "members": members}, given), idempotency_key=idempotency_key, idempotent=True))
+        return made(NetworkInfo.from_dict(self._transport.request("POST", f"/v2/networks/{quoted(id)}:update", body=compact({"name": name, "members": members, "addMembers": add_members, "removeMembers": remove_members}, given), idempotency_key=idempotency_key, idempotent=True)), (Network, self))
 
-    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Network:
+    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> NetworkItem:
         """Deletes a private network: its members reach each other through it no more. Each keeps its address."""
-        return Network.from_dict(self._transport.request("DELETE", f"/v2/networks/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
+        return made(NetworkInfo.from_dict(self._transport.request("DELETE", f"/v2/networks/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Network, self))
+
+
+
+@told
+class AsyncNetwork:
+    """One of networks: A private network: its members reach each other by name, over TCP."""
+
+    def __init__(self, client: "AsyncNetworks", info: NetworkInfo) -> None:
+        self._c = client
+        #: What it was when last read.
+        self.info = owned(self, info)
+
+    @property
+    def id(self) -> str:
+        """Its id."""
+        return read(self, "id")
+
+    @property
+    def members(self) -> Optional[List[str]]:
+        """What is in it, by ID."""
+        return read(self, "members")
+
+    @property
+    def object(self) -> Literal["network", "unknown"]:
+        """Always `network`."""
+        return read(self, "object")
+
+    @property
+    def name(self) -> str:
+        """Its name."""
+        return read(self, "name")
+
+    @property
+    def state(self) -> Literal["making", "ready", "deleted", "unknown"]:
+        """Its state: `ready` once every member's host serves it."""
+        return read(self, "state")
+
+    @property
+    def created_at(self) -> str:
+        """When it was made."""
+        return read(self, "created_at")
+
+    @property
+    def deleted_at(self) -> Optional[str]:
+        """When it was deleted: a delete's answer, its state `deleted`."""
+        return read(self, "deleted_at")
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.info!r})"
+
+    @classmethod
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncNetwork":
+        """Makes one and returns it, as ``Runtime().networks.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
+        or ``api_key``. The other arguments are the create's."""
+        return await AsyncNetworks(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(name=name, members=members, idempotency_key=idempotency_key, **given)
+
+    async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncNetwork":
+        """Returns a private network and what is in it."""
+        keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
+        return self
+
+    async def update(self, *, name: Optional[str] = None, members: Optional[List[str]] = None, add_members: Optional[List[str]] = None, remove_members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncNetwork":
+        """Renames a private network or replaces its members; one taken out reaches none of it from its next connection."""
+        keep(self, await self._c.update(self.id, name=name, members=members, add_members=add_members, remove_members=remove_members, idempotency_key=idempotency_key, **given))
+        return self
+
+    async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncNetworkItem:
+        """Deletes a private network: its members reach each other through it no more. Each keeps its address."""
+        return await self._c.delete(self.id, idempotency_key=idempotency_key)
+
+    async def __aenter__(self) -> "AsyncNetwork":
+        return self
+
+    async def __aexit__(self, *exc: Any) -> None:
+        """Deletes it when the ``async with`` block that holds it ends."""
+        await self.delete()
 
 
 @told
@@ -188,21 +354,32 @@ class AsyncNetworks:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Network:
+    async def create(self, *, name: str, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncNetwork:
         """Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network."""
-        return Network.from_dict(await self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}, given), idempotency_key=idempotency_key, idempotent=True))
+        return AsyncNetwork(self, NetworkInfo.from_dict(await self._transport.request("POST", f"/v2/networks", body=compact({"name": name, "members": members}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[Network]:
+    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncNetworkItem]:
         """Lists the org's private networks the key reaches every member of, by name."""
-        return async_page(self._transport.request("GET", f"/v2/networks", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Network.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
+        return async_page(self._transport.request("GET", f"/v2/networks", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(NetworkInfo.from_dict(d), (AsyncNetwork, self)), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    async def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Network:
+    async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncNetwork:
+        """Returns a private network and what is in it."""
+        return AsyncNetwork(self, NetworkInfo.from_dict(await self._transport.request("GET", f"/v2/networks/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
+
+    async def update(self, id: str, *, name: Optional[str] = None, members: Optional[List[str]] = None, add_members: Optional[List[str]] = None, remove_members: Optional[List[str]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncNetworkItem:
         """Renames a private network or replaces its members; one taken out reaches none of it from its next connection."""
-        return Network.from_dict(await self._transport.request("POST", f"/v2/networks/{quoted(id)}:update", body=compact({"name": name, "members": members}, given), idempotency_key=idempotency_key, idempotent=True))
+        return made(NetworkInfo.from_dict(await self._transport.request("POST", f"/v2/networks/{quoted(id)}:update", body=compact({"name": name, "members": members, "addMembers": add_members, "removeMembers": remove_members}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncNetwork, self))
 
-    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Network:
+    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncNetworkItem:
         """Deletes a private network: its members reach each other through it no more. Each keeps its address."""
-        return Network.from_dict(await self._transport.request("DELETE", f"/v2/networks/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
+        return made(NetworkInfo.from_dict(await self._transport.request("DELETE", f"/v2/networks/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncNetwork, self))
 
 
-__all__ = ["NetworkCreate", "NetworkSettings", "Network", "NetworkUpdate", "Networks", "AsyncNetworks"]
+if TYPE_CHECKING:
+    class NetworkItem(NetworkInfo, Network): ...  # type: ignore
+    class AsyncNetworkItem(NetworkInfo, AsyncNetwork): ...  # type: ignore
+else:
+    NetworkItem = NetworkInfo
+    AsyncNetworkItem = NetworkInfo
+
+__all__ = ["NetworkCreate", "NetworkSettings", "NetworkInfo", "NetworkUpdate", "Networks", "Network", "AsyncNetworks", "AsyncNetwork"]

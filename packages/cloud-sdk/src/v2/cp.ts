@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, openAsBlob, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, openAsBlob, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
-import { basename, dirname, posix, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import { type Live, type Route, type Transport, callRoute, chunks } from "../generated/runtime.js";
 
 /** `dir`'s files `names` as a tar, gzipped, and nothing beneath one that is a folder; all `dir` holds when none are given. */
@@ -24,9 +25,18 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
   // A folder is copied whole with no word for it, which `scp` and `cp` want one for.
   args = args.filter((a) => !/^(-[rRap]+|--recursive|--archive)$/.test(a));
   const [from, to] = args.map((a) => /^([^/:\\]{2,}):(.*)$/s.exec(a));
-  if (args.length !== 2 || !from === !to) {
-    process.stderr.write(`Usage: runtime ${of === "volume" ? "volume " : ""}cp <from> <to>, one of the two <${of}>:<path>\n`);
+  if (args.length !== 2 || (!from && !to)) {
+    process.stderr.write(`Usage: runtime ${of === "volume" ? "volume " : ""}cp <from> <to>, one of the two <${of}>:<path>, or both\n`);
     return 2;
+  }
+  // From one to another: by a folder of this computer's, gone after.
+  if (from && to) {
+    const here = mkdtempSync(join(tmpdir(), "runtime-cp-")), one = join(here, posix.basename(from[2]!).replace(/^\.\.?$/, "") || "all");
+    try {
+      return (await cp(t, routes, [args[0]!, one], of)) || (await cp(t, routes, [one, args[1]!], of));
+    } finally {
+      rmSync(here, { recursive: true, force: true });
+    }
   }
   const id = (from ?? to)![1]!;
   const route = (verb: string) => { const its = routes[`sandboxes.${verb}`]!; return of === "volume" ? { ...its, path: its.path.replace("/v2/sandboxes/", "/v2/volumes/") } : its; };

@@ -6,18 +6,128 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
+  # A call of a function that nobody waits for.
+  # - +data+: What the function is given, any JSON: its request's body.
+  # - +timeout_seconds+: Seconds it may take, 300 when omitted, at most 3600; past them it is `failed`. At least 1. At most 3600.
+  Invocation = Struct.new(:data, :timeout_seconds, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        data: h["data"],
+        timeout_seconds: h["timeoutSeconds"],
+      )
+    end
+
+    def to_wire
+      {
+        "data" => self.data,
+        "timeoutSeconds" => self.timeout_seconds,
+      }.compact
+    end
+  end
+
+  # A call of a function that nobody waited for, and its answer once there is one.
+  # - +id+: Its ID, to read its answer by.
+  # - +object+: Always `invocation`.
+  # - +status+: `running`; `succeeded`, answered with a status under 400; or `failed`, as its status or `error` says.
+  # - +created_at+: When it was asked.
+  # - +ended_at+: When it ended.
+  # - +status_code+: The HTTP status the function answered.
+  # - +content_type+: The type of what it answered.
+  # - +body+: What it answered, as text.
+  # - +body_base64+: What it answered, as base64, where that is no text.
+  # - +result+: What it answered, read as JSON, where that is some.
+  # - +error+: Why it failed with no answer of its own.
+  Invoked = Struct.new(:id, :object, :status, :created_at, :ended_at, :status_code, :content_type, :body, :body_base64, :result, :error, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        id: h["id"],
+        object: h["object"],
+        status: h["status"],
+        created_at: h["createdAt"],
+        ended_at: h["endedAt"],
+        status_code: h["statusCode"],
+        content_type: h["contentType"],
+        body: h["body"],
+        body_base64: h["bodyBase64"],
+        result: h["result"],
+        error: h["error"],
+      )
+    end
+
+    def to_wire
+      {
+        "id" => self.id,
+        "object" => self.object,
+        "status" => self.status,
+        "createdAt" => self.created_at,
+        "endedAt" => self.ended_at,
+        "statusCode" => self.status_code,
+        "contentType" => self.content_type,
+        "body" => self.body,
+        "bodyBase64" => self.body_base64,
+        "result" => self.result,
+        "error" => self.error,
+      }.compact
+    end
+  end
+
   FunctionMachineRun = MachineRun
   FunctionMachineFiles = MachineFiles
   FunctionMachineProcesses = MachineProcesses
   FunctionMachineNetwork = MachineNetwork
 
+  # A functionmachine's invocations.
+  class FunctionMachineInvocations
+    include Told
+
+    def initialize(client, id)
+      @c = client
+      @id = id
+    end
+
+    # Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is.
+    def create(data: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      @c.create_invocation(@id, data: data, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
+    end
+
+    # Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends.
+    def get(invocation, wait_seconds: nil, **given)
+      @c.get_invocation(@id, invocation, wait_seconds: wait_seconds, **given)
+    end
+  end
+
   # One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
   class FunctionMachine < Machine
+    # What it was when last read, and what is under it.
+    attr_reader :invocations
+
+    def initialize(client, info)
+      super
+      @invocations = FunctionMachineInvocations.new(client, info.id)
+    end
   end
 
   # A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
   class Functions < Machines
     AT = "functions"
     ONE = FunctionMachine
+
+    # Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is.
+    def create_invocation(id, data: nil, timeout_seconds: nil, idempotency_key: nil, **given)
+      Invoked.from(@transport.request("POST", "/v2/functions/#{Withruntime.quoted(id)}/invocations", body: Withruntime.fields({ "data" => data, "timeoutSeconds" => timeout_seconds }, given), idempotency_key: idempotency_key, idempotent: true))
+    end
+
+    # Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends.
+    def get_invocation(id, invocation, wait_seconds: nil, **given)
+      Invoked.from(@transport.request("GET", "/v2/functions/#{Withruntime.quoted(id)}/invocations/#{Withruntime.quoted(invocation)}", query: Withruntime.fields({ "waitSeconds" => wait_seconds }, given), idempotent: true))
+    end
   end
 end

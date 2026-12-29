@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, named, alike, Transport } from "./runtime.js";
+import { One, EventStream, ONE, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -116,6 +116,21 @@ export interface Queue {
   messageCount(...args: any[]): Promise<any>;
   pending(...args: any[]): Promise<any>;
   waiting(...args: any[]): Promise<any>;
+  nack(...args: any[]): Promise<any>;
+  release(...args: any[]): Promise<any>;
+  giveBack(...args: any[]): Promise<any>;
+  returnMessage(...args: any[]): Promise<any>;
+  requeue(...args: any[]): Promise<any>;
+  reject(...args: any[]): Promise<any>;
+  unack(...args: any[]): Promise<any>;
+  retryMessage(...args: any[]): Promise<any>;
+  extendMessage(...args: any[]): Promise<any>;
+  extendVisibility(...args: any[]): Promise<any>;
+  changeVisibility(...args: any[]): Promise<any>;
+  changeMessageVisibility(...args: any[]): Promise<any>;
+  extendLease(...args: any[]): Promise<any>;
+  touch(...args: any[]): Promise<any>;
+  heartbeat(...args: any[]): Promise<any>;
   ack(...args: any[]): Promise<any>;
   acknowledge(...args: any[]): Promise<any>;
   done(...args: any[]): Promise<any>;
@@ -127,6 +142,11 @@ export interface Queue {
 export class Queues extends Machines {
   constructor(transport: Transport) {
     super(transport, "queues");
+  }
+
+  /** @internal */
+  override [ONE](id: string): Queue {
+    return new Queue(this, { id } as never);
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */
@@ -158,7 +178,6 @@ export interface Queues {
   send(id: string, ...args: any[]): Promise<any>;
   add(id: string, ...args: any[]): Promise<any>;
   publish(id: string, ...args: any[]): Promise<any>;
-  enqueue(id: string, ...args: any[]): Promise<any>;
   sendMessage(id: string, ...args: any[]): Promise<any>;
   addMessage(id: string, ...args: any[]): Promise<any>;
   sendMany(id: string, ...args: any[]): Promise<any>;
@@ -201,6 +220,21 @@ export interface Queues {
   messageCount(id: string, ...args: any[]): Promise<any>;
   pending(id: string, ...args: any[]): Promise<any>;
   waiting(id: string, ...args: any[]): Promise<any>;
+  nack(id: string, ...args: any[]): Promise<any>;
+  release(id: string, ...args: any[]): Promise<any>;
+  giveBack(id: string, ...args: any[]): Promise<any>;
+  returnMessage(id: string, ...args: any[]): Promise<any>;
+  requeue(id: string, ...args: any[]): Promise<any>;
+  reject(id: string, ...args: any[]): Promise<any>;
+  unack(id: string, ...args: any[]): Promise<any>;
+  retryMessage(id: string, ...args: any[]): Promise<any>;
+  extendMessage(id: string, ...args: any[]): Promise<any>;
+  extendVisibility(id: string, ...args: any[]): Promise<any>;
+  changeVisibility(id: string, ...args: any[]): Promise<any>;
+  changeMessageVisibility(id: string, ...args: any[]): Promise<any>;
+  extendLease(id: string, ...args: any[]): Promise<any>;
+  touch(id: string, ...args: any[]): Promise<any>;
+  heartbeat(id: string, ...args: any[]): Promise<any>;
   ack(id: string, ...args: any[]): Promise<any>;
   acknowledge(id: string, ...args: any[]): Promise<any>;
   done(id: string, ...args: any[]): Promise<any>;

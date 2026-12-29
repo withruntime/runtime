@@ -148,6 +148,9 @@ public final class Auth {
     /** Only the one of this name. */
     public String name;
 
+    /** Only those made since. */
+    public String createdAfter;
+
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
     public List<String> label;
 
@@ -164,6 +167,11 @@ public final class Auth {
 
     public AuthListQuery name(String v) {
       this.name = v;
+      return this;
+    }
+
+    public AuthListQuery createdAfter(String v) {
+      this.createdAfter = v;
       return this;
     }
 
@@ -186,6 +194,7 @@ public final class Auth {
       Map<String, Object> q = new LinkedHashMap<>();
       if (state != null) q.put("state", String.valueOf(state));
       if (name != null) q.put("name", String.valueOf(name));
+      if (createdAfter != null) q.put("createdAfter", String.valueOf(createdAfter));
       if (label != null) q.put("label", label);
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
@@ -271,6 +280,9 @@ public final class Auth {
     /** Only lines this bad or worse. */
     public String level;
 
+    /** Only lines that hold this text, in capitals or not. */
+    public String search;
+
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
@@ -305,6 +317,11 @@ public final class Auth {
       return this;
     }
 
+    public AuthProcessOutputQuery search(String v) {
+      this.search = v;
+      return this;
+    }
+
     public AuthProcessOutputQuery waitSeconds(Double v) {
       this.waitSeconds = v;
       return this;
@@ -327,6 +344,7 @@ public final class Auth {
       if (since != null) q.put("since", String.valueOf(since));
       if (until != null) q.put("until", String.valueOf(until));
       if (level != null) q.put("level", String.valueOf(level));
+      if (search != null) q.put("search", String.valueOf(search));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));

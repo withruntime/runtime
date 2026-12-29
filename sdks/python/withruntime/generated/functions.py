@@ -25,15 +25,142 @@ from .sandboxes import Forked
 from .sandboxes import AsyncMachine, Machine, AsyncMachines, Machines, AsyncMachineRun, MachineRun, AsyncMachineFiles, MachineFiles, AsyncMachineProcesses, MachineProcesses, AsyncMachineNetwork, MachineNetwork
 
 
+@told
+@dataclass(init=False, repr=False, eq=False)
+class Invocation:
+    """A call of a function that nobody waits for."""
+
+    #: What the function is given, any JSON: its request's body.
+    data: Optional[Any] = None
+    #: Seconds it may take, 300 when omitted, at most 3600; past them it is `failed`. At least 1. At most 3600.
+    timeout_seconds: Optional[int] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, data: Optional[Any] = None, timeout_seconds: Optional[int] = None) -> None:
+        self.data = data
+        self.timeout_seconds = timeout_seconds
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Invocation":
+        return cls(
+            data=d.get("data"),
+            timeout_seconds=d.get("timeoutSeconds"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "data": self.data,
+            "timeoutSeconds": self.timeout_seconds,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
+class Invoked:
+    """A call of a function that nobody waited for, and its answer once there is one."""
+
+    #: Its ID, to read its answer by.
+    id: str
+    #: Always `invocation`.
+    object: Literal["invocation", "unknown"]
+    #: `running`; `succeeded`, answered with a status under 400; or `failed`, as its status or `error` says.
+    status: Literal["running", "succeeded", "failed", "unknown"]
+    #: When it was asked.
+    created_at: str
+    #: When it ended.
+    ended_at: Optional[str] = None
+    #: The HTTP status the function answered.
+    status_code: Optional[int] = None
+    #: The type of what it answered.
+    content_type: Optional[str] = None
+    #: What it answered, as text.
+    body: Optional[str] = None
+    #: What it answered, as base64, where that is no text.
+    body_base64: Optional[str] = None
+    #: What it answered, read as JSON, where that is some.
+    result: Optional[Any] = None
+    #: Why it failed with no answer of its own.
+    error: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, id: str, object: Literal["invocation", "unknown"], status: Literal["running", "succeeded", "failed", "unknown"], created_at: str, ended_at: Optional[str] = None, status_code: Optional[int] = None, content_type: Optional[str] = None, body: Optional[str] = None, body_base64: Optional[str] = None, result: Optional[Any] = None, error: Optional[str] = None) -> None:
+        self.id = id
+        self.object = object
+        self.status = status
+        self.created_at = created_at
+        self.ended_at = ended_at
+        self.status_code = status_code
+        self.content_type = content_type
+        self.body = body
+        self.body_base64 = body_base64
+        self.result = result
+        self.error = error
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Invoked":
+        return cls(
+            id=d["id"] if "id" in d else unsaid(),
+            object=open_enum(d["object"], ("invocation",)) if "object" in d else unsaid(),
+            status=open_enum(d["status"], ("running", "succeeded", "failed",)) if "status" in d else unsaid(),
+            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            ended_at=d.get("endedAt"),
+            status_code=d.get("statusCode"),
+            content_type=d.get("contentType"),
+            body=d.get("body"),
+            body_base64=d.get("bodyBase64"),
+            result=d.get("result"),
+            error=d.get("error"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "id": self.id,
+            "object": self.object,
+            "status": self.status,
+            "createdAt": self.created_at,
+            "endedAt": self.ended_at,
+            "statusCode": self.status_code,
+            "contentType": self.content_type,
+            "body": self.body,
+            "bodyBase64": self.body_base64,
+            "result": self.result,
+            "error": self.error,
+        })
+
+
 FunctionMachineRun = MachineRun
 FunctionMachineFiles = MachineFiles
 FunctionMachineProcesses = MachineProcesses
 FunctionMachineNetwork = MachineNetwork
 
 @told
+class FunctionMachineInvocations:
+    """A functionmachine's invocations."""
+
+    def __init__(self, client: "Functions", id: str) -> None:
+        self._c = client
+        self._id = id
+
+    def create(self, *, data: Optional[Any] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Invoked:
+        """Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is."""
+        return self._c.create_invocation(self._id, data=data, timeout_seconds=timeout_seconds, idempotency_key=idempotency_key, **given)
+
+    def get(self, invocation: str, *, wait_seconds: Optional[int] = None, **given: NoReturn) -> Invoked:
+        """Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends."""
+        return self._c.get_invocation(self._id, invocation, wait_seconds=wait_seconds, **given)
+
+
+@told
 class FunctionMachine(Machine):
     """One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off."""
 
+    def __init__(self, client: "Functions", info: SandboxInfo) -> None:
+        super().__init__(client, info)
+        self.invocations = FunctionMachineInvocations(client, info.id)
     def delete(self, *, idempotency_key: Optional[str] = None) -> FunctionMachineItem:
         """Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
@@ -56,9 +183,9 @@ class FunctionMachine(Machine):
         """Restores a function's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return kept_or_new(self, self._c.restore(self.id, at=at, idempotency_key=idempotency_key, **given))
 
-    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "FunctionMachine":
+    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "FunctionMachine":
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
+        keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, make_password=make_password, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
 
@@ -69,9 +196,9 @@ class Functions(Machines["FunctionMachine"]):
     _at = "functions"
     _one = FunctionMachine
 
-    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[FunctionMachineItem]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, created_after: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[FunctionMachineItem]:
         """Lists the project's functions, newest first."""
-        return page(self._transport.request("GET", f"/v2/functions", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (FunctionMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
+        return page(self._transport.request("GET", f"/v2/functions", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (FunctionMachine, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> FunctionMachineItem:
         """Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
@@ -93,9 +220,17 @@ class Functions(Machines["FunctionMachine"]):
         """Restores a function's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/functions/{quoted(id)}:restore", body=compact({"at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (FunctionMachine, self))
 
-    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FunctionMachineItem:
+    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FunctionMachineItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/functions/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (FunctionMachine, self))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/functions/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "makePassword": make_password, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (FunctionMachine, self))
+
+    def create_invocation(self, id: str, *, data: Optional[Any] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Invoked:
+        """Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is."""
+        return Invoked.from_dict(self._transport.request("POST", f"/v2/functions/{quoted(id)}/invocations", body=compact({"data": data, "timeoutSeconds": timeout_seconds}, given), idempotency_key=idempotency_key, idempotent=True))
+
+    def get_invocation(self, id: str, invocation: str, *, wait_seconds: Optional[int] = None, **given: NoReturn) -> Invoked:
+        """Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends."""
+        return Invoked.from_dict(self._transport.request("GET", f"/v2/functions/{quoted(id)}/invocations/{quoted(invocation)}", query=compact({"waitSeconds": wait_seconds}, given), idempotent=True))
 
 
 FunctionMachine._client = Functions
@@ -107,9 +242,29 @@ AsyncFunctionMachineProcesses = AsyncMachineProcesses
 AsyncFunctionMachineNetwork = AsyncMachineNetwork
 
 @told
+class AsyncFunctionMachineInvocations:
+    """A functionmachine's invocations."""
+
+    def __init__(self, client: "AsyncFunctions", id: str) -> None:
+        self._c = client
+        self._id = id
+
+    async def create(self, *, data: Optional[Any] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Invoked:
+        """Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is."""
+        return await self._c.create_invocation(self._id, data=data, timeout_seconds=timeout_seconds, idempotency_key=idempotency_key, **given)
+
+    async def get(self, invocation: str, *, wait_seconds: Optional[int] = None, **given: NoReturn) -> Invoked:
+        """Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends."""
+        return await self._c.get_invocation(self._id, invocation, wait_seconds=wait_seconds, **given)
+
+
+@told
 class AsyncFunctionMachine(AsyncMachine):
     """One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off."""
 
+    def __init__(self, client: "AsyncFunctions", info: SandboxInfo) -> None:
+        super().__init__(client, info)
+        self.invocations = AsyncFunctionMachineInvocations(client, info.id)
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncFunctionMachineItem:
         """Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
@@ -132,9 +287,9 @@ class AsyncFunctionMachine(AsyncMachine):
         """Restores a function's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return kept_or_new(self, await self._c.restore(self.id, at=at, idempotency_key=idempotency_key, **given))
 
-    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncFunctionMachine":
+    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncFunctionMachine":
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
+        keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, make_password=make_password, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
 
@@ -145,9 +300,9 @@ class AsyncFunctions(AsyncMachines["AsyncFunctionMachine"]):
     _at = "functions"
     _one = AsyncFunctionMachine
 
-    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncFunctionMachineItem]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, created_after: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncFunctionMachineItem]:
         """Lists the project's functions, newest first."""
-        return async_page(self._transport.request("GET", f"/v2/functions", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncFunctionMachine, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
+        return async_page(self._transport.request("GET", f"/v2/functions", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncFunctionMachine, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncFunctionMachineItem:
         """Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
@@ -169,9 +324,17 @@ class AsyncFunctions(AsyncMachines["AsyncFunctionMachine"]):
         """Restores a function's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/functions/{quoted(id)}:restore", body=compact({"at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncFunctionMachine, self))
 
-    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncFunctionMachineItem:
+    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncFunctionMachineItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/functions/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncFunctionMachine, self))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/functions/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "makePassword": make_password, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncFunctionMachine, self))
+
+    async def create_invocation(self, id: str, *, data: Optional[Any] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Invoked:
+        """Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is."""
+        return Invoked.from_dict(await self._transport.request("POST", f"/v2/functions/{quoted(id)}/invocations", body=compact({"data": data, "timeoutSeconds": timeout_seconds}, given), idempotency_key=idempotency_key, idempotent=True))
+
+    async def get_invocation(self, id: str, invocation: str, *, wait_seconds: Optional[int] = None, **given: NoReturn) -> Invoked:
+        """Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends."""
+        return Invoked.from_dict(await self._transport.request("GET", f"/v2/functions/{quoted(id)}/invocations/{quoted(invocation)}", query=compact({"waitSeconds": wait_seconds}, given), idempotent=True))
 
 
 AsyncFunctionMachine._client = AsyncFunctions
@@ -190,4 +353,4 @@ else:
     AsyncFunctionMachineItem = SandboxInfo
     AsyncForkedItem = Forked
 
-__all__ = ["Functions", "FunctionMachine", "FunctionMachineRun", "FunctionMachineFiles", "FunctionMachineProcesses", "FunctionMachineNetwork", "AsyncFunctions", "AsyncFunctionMachine", "AsyncFunctionMachineRun", "AsyncFunctionMachineFiles", "AsyncFunctionMachineProcesses", "AsyncFunctionMachineNetwork"]
+__all__ = ["Invocation", "Invoked", "Functions", "FunctionMachine", "FunctionMachineRun", "FunctionMachineFiles", "FunctionMachineProcesses", "FunctionMachineNetwork", "FunctionMachineInvocations", "AsyncFunctions", "AsyncFunctionMachine", "AsyncFunctionMachineRun", "AsyncFunctionMachineFiles", "AsyncFunctionMachineProcesses", "AsyncFunctionMachineNetwork", "AsyncFunctionMachineInvocations"]

@@ -11,6 +11,30 @@ import (
 	"strconv"
 )
 
+// DocumentCommand A command to run.
+type DocumentCommand struct {
+	// Command One MongoDB command as `runCommand` takes it, its own key first: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. An ID, a date or another type JSON lacks is in extended JSON: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`.
+	Command any `json:"command"`
+	// Database The database its collection is in, `test` when omitted, as in a driver.
+	Database *string `json:"database,omitzero"`
+	// TimeoutSeconds Seconds it may take, 45 when omitted. At least 1. At most 50.
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
+}
+
+// DocumentAnswer What a command answered.
+type DocumentAnswer struct {
+	// Documents The documents it found or changed, or the values it told apart; types JSON lacks in extended JSON, a whole number past 2^53 too.
+	Documents []any `json:"documents"`
+	// N How many it counted, inserted, matched or deleted.
+	N *int64 `json:"n,omitzero"`
+	// Modified How many an update changed.
+	Modified *int64 `json:"modified,omitzero"`
+	// InsertedIds The `_id` of each document inserted, or made by an update, in order.
+	InsertedIds []any `json:"insertedIds,omitzero"`
+	// Truncated Whether documents past 1 MiB were left out: read on with `skip`, or by a driver.
+	Truncated bool `json:"truncated"`
+}
+
 // DocumentDatabaseGetRunQuery is what GetRun takes in its query.
 type DocumentDatabaseGetRunQuery struct {
 	// Wait Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60.
@@ -50,6 +74,8 @@ type DocumentDatabaseListQuery struct {
 	State *string
 	// Name Only the one of this name.
 	Name *string
+	// CreatedAfter Only those made since.
+	CreatedAfter *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
 	// Cursor Where the page starts: a page's `next`.
@@ -65,6 +91,9 @@ func (q DocumentDatabaseListQuery) values() url.Values {
 	}
 	if q.Name != nil {
 		v.Set("name", *q.Name)
+	}
+	if q.CreatedAfter != nil {
+		v.Set("createdAfter", *q.CreatedAfter)
 	}
 	for _, x := range q.Label {
 		v.Add("label", x)
@@ -129,6 +158,8 @@ type DocumentDatabaseProcessOutputQuery struct {
 	Until *string
 	// Level Only lines this bad or worse.
 	Level *string
+	// Search Only lines that hold this text, in capitals or not.
+	Search *string
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
@@ -153,6 +184,9 @@ func (q DocumentDatabaseProcessOutputQuery) values() url.Values {
 	}
 	if q.Level != nil {
 		v.Set("level", *q.Level)
+	}
+	if q.Search != nil {
+		v.Set("search", *q.Search)
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))
@@ -729,6 +763,15 @@ func (c *DocumentDatabases) RunCodeStream(id string, in RunCode, opts *RequestOp
 	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
 }
 
+// Query Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission.
+func (c *DocumentDatabases) Query(ctx context.Context, id string, in DocumentCommand, opts *RequestOptions) (*DocumentAnswer, error) {
+	out := new(DocumentAnswer)
+	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":query", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Connection Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
 func (c *DocumentDatabases) Connection(ctx context.Context, id string, opts *RequestOptions) (*Connection, error) {
 	out := new(Connection)
@@ -1170,6 +1213,16 @@ func (s *DocumentDatabase) RunCode(ctx context.Context, code string, in *RunCode
 	}
 	b.Code = code
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
+}
+
+// Query Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission.
+func (s *DocumentDatabase) Query(ctx context.Context, command any, in *DocumentCommand, opts *RequestOptions) (*DocumentAnswer, error) {
+	var b DocumentCommand
+	if in != nil {
+		b = *in
+	}
+	b.Command = command
+	return s.c.Query(ctx, s.Info.ID, b, opts)
 }
 
 // Connection Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.

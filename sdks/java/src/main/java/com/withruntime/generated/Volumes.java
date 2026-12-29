@@ -228,13 +228,13 @@ public final class Volumes {
     /** Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off. */
     public SnapshotSchedule snapshotSchedule;
 
-    /** What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. It starts again from its disk with the volume mounted, its files kept and its programs begun anew. A cron job's runs each attach it. */
+    /** What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. That runs on, or starts again from its disk with the volume mounted where a file under `path` is open. A cron job's runs each attach it. */
     public String attachedTo;
 
     /** Where `attachedTo` mounts it, such as `/data`. */
     public String path;
 
-    /** What to detach it from, by ID or name; empty (`""`) for whatever has it. That starts again from its disk without it. Refused where something else has it. */
+    /** What to detach it from, by ID or name; empty (`""`) for whatever has it. That runs on, or starts again from its disk without it where a file of the volume is open; a paused one is woken to let go of it, then pauses again. Refused where something else has it. */
     public String detachFrom;
 
     public VolumeUpdate deleteAfterSeconds(Long v) {
@@ -402,7 +402,7 @@ public final class Volumes {
     return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through an attach; it starts again, on its disk as it was, where something of it is open under `path`, and at a detach. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
+  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
   public Stored update(String id, VolumeUpdate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

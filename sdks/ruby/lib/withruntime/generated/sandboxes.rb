@@ -1046,8 +1046,8 @@ module Withruntime
   end
 
   # One step: the mouse, typed text, a key chord, a wait, or a page to open.
-  # - +type+: `move` to `x`,`y`; `click` there, or on what `selector`, `text` or `role` names in a page; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded, and `evaluate` answers `expression` in its page as `value`; `viewport` sizes its page `width` by `height` in this call and each after.
-  # - +x+: From the left, in pixels. At least 0. At most 16384.
+  # - +type+: `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page `width` by `height` from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets `cookies`.
+  # - +x+: Pixels from the left. At least 0. At most 16384.
   # - +y+: From the top. At least 0. At most 16384.
   # - +to_x+: A drag's end. At least 0. At most 16384.
   # - +to_y+: A drag's end. At least 0. At most 16384.
@@ -1055,20 +1055,21 @@ module Withruntime
   # - +count+: 2 a double click. At least 1. At most 3. Default: 1.
   # - +dx+: Clicks right (negative: left). At least -100. At most 100.
   # - +dy+: Clicks down (negative: up). At least -100. At most 100.
-  # - +selector+: What in a browser's page it acts on, by CSS (`#email`), waited for up to 10 s.
-  # - +role+: The same by its role (`button`), with `name`.
+  # - +selector+: What on its page, by CSS (`#email`), waited for 10 s.
+  # - +role+: Or by role (`button`), with `name`.
   # - +name+: What `role`'s says.
   # - +clear+: Replace what is there.
-  # - +text+: What a `type` types, or the words on what a `click` presses (`Save`). At most 8192 characters.
-  # - +keys+: For `key`, chords in turn (`ctrl+l Enter`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`). At most 1000 characters.
-  # - +ms+: Milliseconds to wait. At least 0. At most 10000.
-  # - +url+: The page a `goto` opens. At most 8192 characters.
-  # - +width+: A `viewport`'s, as a phone's 390 by 844; 0 for the browser's own. At least 0. At most 4096.
+  # - +text+: What `type` types, or the words a `click` presses (`Save`). At most 8192 characters.
+  # - +keys+: A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters.
+  # - +ms+: How long to wait. At least 0. At most 10000.
+  # - +url+: A page's address. At most 8192 characters.
+  # - +width+: A `viewport`'s (a phone's 390 by 844); 0: its own. At least 0. At most 4096.
   # - +height+: Its height. At least 0. At most 4096.
-  # - +mobile+: As a phone: touch, and its browser's name.
-  # - +scale+: Its picture's pixels to one of its own. At least 1. At most 4.
-  # - +expression+: An `evaluate`'s JavaScript (`document.title`); a promise is awaited. At most 65536 characters.
-  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :selector, :role, :name, :clear, :text, :keys, :ms, :url, :width, :height, :mobile, :scale, :expression, keyword_init: true) do
+  # - +mobile+: As a phone: touch, its name.
+  # - +scale+: Its picture's scale. At least 1. At most 4.
+  # - +cookies+: `[{ name, value, domain }]`.
+  # - +expression+: JavaScript; a promise is awaited. At most 65536 characters.
+  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :selector, :role, :name, :clear, :text, :keys, :ms, :url, :width, :height, :mobile, :scale, :cookies, :expression, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -1096,6 +1097,7 @@ module Withruntime
         height: h["height"],
         mobile: h["mobile"],
         scale: h["scale"],
+        cookies: h["cookies"],
         expression: h["expression"],
       )
     end
@@ -1123,6 +1125,7 @@ module Withruntime
         "height" => self.height,
         "mobile" => self.mobile,
         "scale" => self.scale,
+        "cookies" => self.cookies,
         "expression" => self.expression,
       }.compact
     end
@@ -1703,7 +1706,7 @@ module Withruntime
   # - +screen+: The screen's size.
   # - +url+: The address a browser's page is at.
   # - +title+: Its title.
-  # - +value+: What its last `evaluate` gave, as JSON; none when it gave nothing.
+  # - +value+: What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing.
   Acted = Struct.new(:cursor, :screen, :url, :title, :value, keyword_init: true) do
     include Told
 
@@ -3050,6 +3053,7 @@ module Withruntime
   # - +extend_seconds+: Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400.
   # - +files+: Text files to write in it before it answers, over what is there, each path to its text, as a create's `files`. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. At most 256.
   # - +restart+: true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site.
+  # - +make_password+: true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on.
   # - +health_check+: As its create's `healthCheck`, from its next version on.
   # - +copies+: As its create's `copies`. At least 1. At most 16.
   # - +max_copies+: As its create's `maxCopies`; the same as `copies` keeps their number fixed. At least 1. At most 16.
@@ -3064,8 +3068,8 @@ module Withruntime
   # - +image+: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. It is billed at the normal disk price for the bytes it holds until then, or until you delete it as an image. A cron job's: what each of its runs boots from then on. Refused on anything else.
   # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +registry_auth+: As its create's `registryAuth`.
-  # - +volumes+: Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
-  MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :delete_paused_after_seconds, :timeout_seconds, :extend_seconds, :files, :restart, :health_check, :copies, :max_copies, :rollback, :delete_protection, :start, :secrets, :doors, :restore_history_days, :schedule, :run, :image, :pull_secret, :registry_auth, :volumes, keyword_init: true) do
+  # - +volumes+: Its volumes in place of its own, as a create names them; [] detaches them all. A running one runs on, or starts again from its disk with them where a file under their paths is open. A paused one has the new ones as it wakes, and is refused 409 for one it is to let go of until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
+  MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :delete_paused_after_seconds, :timeout_seconds, :extend_seconds, :files, :restart, :make_password, :health_check, :copies, :max_copies, :rollback, :delete_protection, :start, :secrets, :doors, :restore_history_days, :schedule, :run, :image, :pull_secret, :registry_auth, :volumes, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -3089,6 +3093,7 @@ module Withruntime
         extend_seconds: h["extendSeconds"],
         files: h["files"],
         restart: h["restart"],
+        make_password: h["makePassword"],
         health_check: HealthCheck.from(h["healthCheck"]),
         copies: h["copies"],
         max_copies: h["maxCopies"],
@@ -3126,6 +3131,7 @@ module Withruntime
         "extendSeconds" => self.extend_seconds,
         "files" => self.files,
         "restart" => self.restart,
+        "makePassword" => self.make_password,
         "healthCheck" => self.health_check,
         "copies" => self.copies,
         "maxCopies" => self.max_copies,
@@ -3333,8 +3339,8 @@ module Withruntime
     end
 
     # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
-    def output(process, cursor: nil, tail: nil, since: nil, until: nil, level: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
-      @c.process_output(@id, process, cursor: cursor, tail: tail, since: since, until: binding.local_variable_get(:until), level: level, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
+    def output(process, cursor: nil, tail: nil, since: nil, until: nil, level: nil, search: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+      @c.process_output(@id, process, cursor: cursor, tail: tail, since: since, until: binding.local_variable_get(:until), level: level, search: search, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
@@ -3688,8 +3694,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, timeout_seconds: nil, extend_seconds: nil, files: nil, restart: nil, health_check: nil, copies: nil, max_copies: nil, rollback: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, registry_auth: nil, volumes: nil, idempotency_key: nil, **given)
-      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, delete_paused_after_seconds: delete_paused_after_seconds, timeout_seconds: timeout_seconds, extend_seconds: extend_seconds, files: files, restart: restart, health_check: health_check, copies: copies, max_copies: max_copies, rollback: rollback, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, restore_history_days: restore_history_days, schedule: schedule, run: run, image: image, pull_secret: pull_secret, registry_auth: registry_auth, volumes: volumes, idempotency_key: idempotency_key, **given)
+    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, timeout_seconds: nil, extend_seconds: nil, files: nil, restart: nil, make_password: nil, health_check: nil, copies: nil, max_copies: nil, rollback: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, registry_auth: nil, volumes: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, delete_paused_after_seconds: delete_paused_after_seconds, timeout_seconds: timeout_seconds, extend_seconds: extend_seconds, files: files, restart: restart, make_password: make_password, health_check: health_check, copies: copies, max_copies: max_copies, rollback: rollback, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, restore_history_days: restore_history_days, schedule: schedule, run: run, image: image, pull_secret: pull_secret, registry_auth: registry_auth, volumes: volumes, idempotency_key: idempotency_key, **given)
       self
     end
 
@@ -3758,8 +3764,8 @@ module Withruntime
     end
 
     # Lists the project's machines, newest first.
-    def list(state: nil, name: nil, label: nil, cursor: nil, limit: nil, **given)
-      Withruntime.page(@transport.request("GET", "/v2/#{self.class::AT}", query: Withruntime.fields({ "state" => state, "name" => name, "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(state: state, name: name, label: label, cursor: c, limit: limit, **given) }) { |i| SandboxInfo.from(i) }
+    def list(state: nil, name: nil, created_after: nil, label: nil, cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/#{self.class::AT}", query: Withruntime.fields({ "state" => state, "name" => name, "createdAfter" => created_after, "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(state: state, name: name, created_after: created_after, label: label, cursor: c, limit: limit, **given) }) { |i| SandboxInfo.from(i) }
     end
 
     # Deletes a machine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
@@ -3797,9 +3803,9 @@ module Withruntime
     end
 
     # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
-    def process_output(id, process, cursor: nil, tail: nil, since: nil, until: nil, level: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+    def process_output(id, process, cursor: nil, tail: nil, since: nil, until: nil, level: nil, search: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
       raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
-      ProcessOutput.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "since" => since, "until" => binding.local_variable_get(:until), "level" => level, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "since" => since, "until" => binding.local_variable_get(:until), "level" => level, "search" => search, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
@@ -3934,8 +3940,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, timeout_seconds: nil, extend_seconds: nil, files: nil, restart: nil, health_check: nil, copies: nil, max_copies: nil, rollback: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, registry_auth: nil, volumes: nil, idempotency_key: nil, **given)
-      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "timeoutSeconds" => timeout_seconds, "extendSeconds" => extend_seconds, "files" => files, "restart" => restart, "healthCheck" => health_check, "copies" => copies, "maxCopies" => max_copies, "rollback" => rollback, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "volumes" => volumes }, given), idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, timeout_seconds: nil, extend_seconds: nil, files: nil, restart: nil, make_password: nil, health_check: nil, copies: nil, max_copies: nil, rollback: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, registry_auth: nil, volumes: nil, idempotency_key: nil, **given)
+      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "timeoutSeconds" => timeout_seconds, "extendSeconds" => extend_seconds, "files" => files, "restart" => restart, "makePassword" => make_password, "healthCheck" => health_check, "copies" => copies, "maxCopies" => max_copies, "rollback" => rollback, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "volumes" => volumes }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.

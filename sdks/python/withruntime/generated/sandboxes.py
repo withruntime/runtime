@@ -1542,9 +1542,9 @@ class RunScreenshot:
 class Action:
     """One step: the mouse, typed text, a key chord, a wait, or a page to open."""
 
-    #: `move` to `x`,`y`; `click` there, or on what `selector`, `text` or `role` names in a page; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded, and `evaluate` answers `expression` in its page as `value`; `viewport` sizes its page `width` by `height` in this call and each after.
-    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport", "unknown"]
-    #: From the left, in pixels. At least 0. At most 16384.
+    #: `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page `width` by `height` from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets `cookies`.
+    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies", "unknown"]
+    #: Pixels from the left. At least 0. At most 16384.
     x: Optional[int] = None
     #: From the top. At least 0. At most 16384.
     y: Optional[int] = None
@@ -1560,37 +1560,39 @@ class Action:
     dx: Optional[int] = None
     #: Clicks down (negative: up). At least -100. At most 100.
     dy: Optional[int] = None
-    #: What in a browser's page it acts on, by CSS (`#email`), waited for up to 10 s.
+    #: What on its page, by CSS (`#email`), waited for 10 s.
     selector: Optional[str] = None
-    #: The same by its role (`button`), with `name`.
+    #: Or by role (`button`), with `name`.
     role: Optional[str] = None
     #: What `role`'s says.
     name: Optional[str] = None
     #: Replace what is there.
     clear: Optional[bool] = None
-    #: What a `type` types, or the words on what a `click` presses (`Save`). At most 8192 characters.
+    #: What `type` types, or the words a `click` presses (`Save`). At most 8192 characters.
     text: Optional[str] = None
-    #: For `key`, chords in turn (`ctrl+l Enter`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`). At most 1000 characters.
+    #: A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters.
     keys: Optional[str] = None
-    #: Milliseconds to wait. At least 0. At most 10000.
+    #: How long to wait. At least 0. At most 10000.
     ms: Optional[int] = None
-    #: The page a `goto` opens. At most 8192 characters.
+    #: A page's address. At most 8192 characters.
     url: Optional[str] = None
-    #: A `viewport`'s, as a phone's 390 by 844; 0 for the browser's own. At least 0. At most 4096.
+    #: A `viewport`'s (a phone's 390 by 844); 0: its own. At least 0. At most 4096.
     width: Optional[int] = None
     #: Its height. At least 0. At most 4096.
     height: Optional[int] = None
-    #: As a phone: touch, and its browser's name.
+    #: As a phone: touch, its name.
     mobile: Optional[bool] = None
-    #: Its picture's pixels to one of its own. At least 1. At most 4.
+    #: Its picture's scale. At least 1. At most 4.
     scale: Optional[int] = None
-    #: An `evaluate`'s JavaScript (`document.title`); a promise is awaited. At most 65536 characters.
+    #: `[{ name, value, domain }]`.
+    cookies: Optional[Any] = None
+    #: JavaScript; a promise is awaited. At most 65536 characters.
     expression: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport", "unknown"], x: Optional[int] = None, y: Optional[int] = None, to_x: Optional[int] = None, to_y: Optional[int] = None, button: Optional[Literal["left", "middle", "right", "unknown"]] = None, count: Optional[int] = None, dx: Optional[int] = None, dy: Optional[int] = None, selector: Optional[str] = None, role: Optional[str] = None, name: Optional[str] = None, clear: Optional[bool] = None, text: Optional[str] = None, keys: Optional[str] = None, ms: Optional[int] = None, url: Optional[str] = None, width: Optional[int] = None, height: Optional[int] = None, mobile: Optional[bool] = None, scale: Optional[int] = None, expression: Optional[str] = None) -> None:
+    def __init__(self, type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies", "unknown"], x: Optional[int] = None, y: Optional[int] = None, to_x: Optional[int] = None, to_y: Optional[int] = None, button: Optional[Literal["left", "middle", "right", "unknown"]] = None, count: Optional[int] = None, dx: Optional[int] = None, dy: Optional[int] = None, selector: Optional[str] = None, role: Optional[str] = None, name: Optional[str] = None, clear: Optional[bool] = None, text: Optional[str] = None, keys: Optional[str] = None, ms: Optional[int] = None, url: Optional[str] = None, width: Optional[int] = None, height: Optional[int] = None, mobile: Optional[bool] = None, scale: Optional[int] = None, cookies: Optional[Any] = None, expression: Optional[str] = None) -> None:
         self.type = type
         self.x = x
         self.y = y
@@ -1612,12 +1614,13 @@ class Action:
         self.height = height
         self.mobile = mobile
         self.scale = scale
+        self.cookies = cookies
         self.expression = expression
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Action":
         return cls(
-            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport",)) if "type" in d else unsaid(),
+            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies",)) if "type" in d else unsaid(),
             x=d.get("x"),
             y=d.get("y"),
             to_x=d.get("toX"),
@@ -1638,6 +1641,7 @@ class Action:
             height=d.get("height"),
             mobile=d.get("mobile"),
             scale=d.get("scale"),
+            cookies=d.get("cookies"),
             expression=d.get("expression"),
         )
 
@@ -1664,6 +1668,7 @@ class Action:
             "height": self.height,
             "mobile": self.mobile,
             "scale": self.scale,
+            "cookies": self.cookies,
             "expression": self.expression,
         })
 
@@ -2529,7 +2534,7 @@ class Acted:
     url: Optional[str] = None
     #: Its title.
     title: Optional[str] = None
-    #: What its last `evaluate` gave, as JSON; none when it gave nothing.
+    #: What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing.
     value: Optional[Any] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -4475,6 +4480,8 @@ class MachineUpdate:
     files: Optional[Dict[str, str]] = None
     #: true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site.
     restart: Optional[bool] = None
+    #: true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on.
+    make_password: Optional[bool] = None
     #: As its create's `healthCheck`, from its next version on.
     health_check: Optional[Union["HealthCheck", str]] = None
     #: As its create's `copies`. At least 1. At most 16.
@@ -4503,13 +4510,13 @@ class MachineUpdate:
     pull_secret: Optional[str] = None
     #: As its create's `registryAuth`.
     registry_auth: Optional["RegistryAuth"] = None
-    #: Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
+    #: Its volumes in place of its own, as a create names them; [] detaches them all. A running one runs on, or starts again from its disk with them where a file under their paths is open. A paused one has the new ones as it wakes, and is refused 409 for one it is to let go of until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
     volumes: Optional[List["VolumeMount"]] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None) -> None:
+    def __init__(self, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None) -> None:
         self.name = name
         self.labels = labels
         self.idle_pause_seconds = idle_pause_seconds
@@ -4527,6 +4534,7 @@ class MachineUpdate:
         self.extend_seconds = extend_seconds
         self.files = files
         self.restart = restart
+        self.make_password = make_password
         self.health_check = health_check
         self.copies = copies
         self.max_copies = max_copies
@@ -4563,6 +4571,7 @@ class MachineUpdate:
             extend_seconds=d.get("extendSeconds"),
             files=d.get("files"),
             restart=d.get("restart"),
+            make_password=d.get("makePassword"),
             health_check=HealthCheck.from_dict(d["healthCheck"]) if d.get("healthCheck") is not None else None,
             copies=d.get("copies"),
             max_copies=d.get("maxCopies"),
@@ -4599,6 +4608,7 @@ class MachineUpdate:
             "extendSeconds": self.extend_seconds,
             "files": self.files,
             "restart": self.restart,
+            "makePassword": self.make_password,
             "healthCheck": self.health_check,
             "copies": self.copies,
             "maxCopies": self.max_copies,
@@ -4840,9 +4850,9 @@ class MachineProcesses:
         self._c = client
         self._id = id
 
-    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, level=level, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, level=level, search=search, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     def write(self, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5256,11 +5266,11 @@ class Machines(Generic[M_]):
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
-    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return made(ProcessOutput.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "level": level, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (ProcessCalls, self, id), "process")
+        return made(ProcessOutput.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "level": level, "search": search, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (ProcessCalls, self, id), "process")
 
     def write_process(self, id: str, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5442,9 +5452,9 @@ class Sandbox(Machine):
         """Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return kept_or_new(self, self._c.restore(self.id, at=at, idempotency_key=idempotency_key, **given))
 
-    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Sandbox":
+    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Sandbox":
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
+        keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, make_password=make_password, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
 
@@ -5452,9 +5462,9 @@ class Sandbox(Machine):
 class ProcessCalls(OfProcess):
     """What a process that a call answered does."""
 
-    def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._now(self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, since=since, until=until, level=level, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
+        return self._now(self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, since=since, until=until, level=level, search=search, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
 
     def write(self, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5485,9 +5495,9 @@ class Sandboxes(Machines["Sandbox"]):
     _at = "sandboxes"
     _one = Sandbox
 
-    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[SandboxItem]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, created_after: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[SandboxItem]:
         """Lists the project's sandboxes, newest first."""
-        return page(self._transport.request("GET", f"/v2/sandboxes", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (Sandbox, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
+        return page(self._transport.request("GET", f"/v2/sandboxes", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (Sandbox, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
         """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
@@ -5509,9 +5519,9 @@ class Sandboxes(Machines["Sandbox"]):
         """Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:restore", body=compact({"at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
 
-    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
+    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "makePassword": make_password, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
 
 
 Sandbox._client = Sandboxes
@@ -5619,9 +5629,9 @@ class AsyncMachineProcesses:
         self._c = client
         self._id = id
 
-    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, level=level, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, level=level, search=search, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     async def write(self, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -6035,11 +6045,11 @@ class AsyncMachines(Generic[AsyncM_]):
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
-    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return made(ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "level": level, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (AsyncProcessCalls, self, id), "process")
+        return made(ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "level": level, "search": search, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (AsyncProcessCalls, self, id), "process")
 
     async def write_process(self, id: str, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -6221,9 +6231,9 @@ class AsyncSandbox(AsyncMachine):
         """Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return kept_or_new(self, await self._c.restore(self.id, at=at, idempotency_key=idempotency_key, **given))
 
-    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSandbox":
+    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSandbox":
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
+        keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, make_password=make_password, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
 
@@ -6231,9 +6241,9 @@ class AsyncSandbox(AsyncMachine):
 class AsyncProcessCalls(OfProcess):
     """What a process that a call answered does."""
 
-    async def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._now(await self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, since=since, until=until, level=level, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
+        return self._now(await self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, since=since, until=until, level=level, search=search, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
 
     async def write(self, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -6264,9 +6274,9 @@ class AsyncSandboxes(AsyncMachines["AsyncSandbox"]):
     _at = "sandboxes"
     _one = AsyncSandbox
 
-    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncSandboxItem]:
+    def list(self, *, state: Optional[str] = None, name: Optional[str] = None, created_after: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncSandboxItem]:
         """Lists the project's sandboxes, newest first."""
-        return async_page(self._transport.request("GET", f"/v2/sandboxes", query=compact({"state": state, "name": name, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncSandbox, self)), lambda c: self.list(state=state, name=name, label=label, cursor=c, limit=limit, **given), limit)
+        return async_page(self._transport.request("GET", f"/v2/sandboxes", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncSandbox, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
         """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
@@ -6288,9 +6298,9 @@ class AsyncSandboxes(AsyncMachines["AsyncSandbox"]):
         """Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:restore", body=compact({"at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
 
-    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
+    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "makePassword": make_password, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
 
 
 AsyncSandbox._client = AsyncSandboxes

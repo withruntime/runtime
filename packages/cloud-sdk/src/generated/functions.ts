@@ -2,13 +2,47 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, ShellSessions, ShellSession, Got } from "./runtime.js";
-import { One, EventStream, named, alike, Transport } from "./runtime.js";
+import { One, told, EventStream, ONE, named, running, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
+
+/** A call of a function that nobody waits for. */
+export interface Invocation {
+  /** What the function is given, any JSON: its request's body. */
+  data?: any;
+  /** Seconds it may take, 300 when omitted, at most 3600; past them it is `failed`. At least 1. At most 3600. */
+  timeoutSeconds?: number;
+}
+
+/** A call of a function that nobody waited for, and its answer once there is one. */
+export interface Invoked {
+  /** Its ID, to read its answer by. */
+  id: string;
+  /** Always `invocation`. */
+  object: "invocation" | (string & {});
+  /** `running`; `succeeded`, answered with a status under 400; or `failed`, as its status or `error` says. */
+  status: "running" | "succeeded" | "failed" | (string & {});
+  /** When it was asked. */
+  createdAt: string;
+  /** When it ended. */
+  endedAt?: string;
+  /** The HTTP status the function answered. */
+  statusCode?: number;
+  /** The type of what it answered. */
+  contentType?: string;
+  /** What it answered, as text. */
+  body?: string;
+  /** What it answered, as base64, where that is no text. */
+  bodyBase64?: string;
+  /** What it answered, read as JSON, where that is some. */
+  result?: any;
+  /** Why it failed with no answer of its own. */
+  error?: string;
+}
 
 export type { MachineGetRunQuery as FunctionGetRunQuery } from "./machines.js";
 /** What get takes in its query. */
@@ -31,16 +65,47 @@ export type { MachineUploadFolderQuery as FunctionUploadFolderQuery } from "./ma
 export type { MachineWriteFolderUploadQuery as FunctionWriteFolderUploadQuery } from "./machines.js";
 export type { MachineMetricsQuery as FunctionMetricsQuery } from "./machines.js";
 export type { MachineScreenshotQuery as FunctionScreenshotQuery } from "./machines.js";
+/** What getInvocation takes in its query. */
+export type FunctionGetInvocationQuery = {
+  /** Wait for its end, 0 to 50 seconds. At least 0. At most 50. */
+  waitSeconds?: number;
+};
+
 export { MachineRun as FunctionMachineRun } from "./machines.js";
 export { MachineFiles as FunctionMachineFiles } from "./machines.js";
 export { MachineProcesses as FunctionMachineProcesses } from "./machines.js";
 export { MachineNetwork as FunctionMachineNetwork } from "./machines.js";
 
+/** A functionmachine's invocations. */
+export class FunctionMachineInvocations {
+  static {
+    told(this);
+  }
+  readonly #c: Functions;
+  readonly #id: string;
+  constructor(client: Functions, id: string) {
+    this.#c = client;
+    this.#id = id;
+  }
+
+  /** Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is. */
+  create(input: Invocation = {}, options?: RequestOptions): Promise<Invoked> {
+    return this.#c.createInvocation(this.#id, input, options);
+  }
+
+  /** Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends. */
+  get(invocation: string, query: FunctionGetInvocationQuery & RequestOptions = {}, options?: RequestOptions): Promise<Invoked> {
+    return this.#c.getInvocation(this.#id, invocation, query, options);
+  }
+}
+
 /** One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off. */
 export class FunctionMachine extends Machine {
+  readonly invocations: FunctionMachineInvocations;
 
   constructor(client: Functions, info: SandboxInfo) {
     super(client, info);
+    this.invocations = new FunctionMachineInvocations(client, info.id);
   }
 
   /** Makes one and returns it, as `new Runtime().functions.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
@@ -75,6 +140,15 @@ export interface FunctionMachine {
   variables(...args: any[]): Promise<any>;
   invoke(...args: any[]): Promise<any>;
   call(...args: any[]): Promise<any>;
+  spawn(...args: any[]): Promise<any>;
+  invokeAsync(...args: any[]): Promise<any>;
+  callAsync(...args: any[]): Promise<any>;
+  enqueue(...args: any[]): Promise<any>;
+  invokeLater(...args: any[]): Promise<any>;
+  submit(...args: any[]): Promise<any>;
+  invocation(...args: any[]): Promise<any>;
+  getInvocation(...args: any[]): Promise<any>;
+  getCall(...args: any[]): Promise<any>;
   readonly sessions: ShellSessions;
   readonly shells: ShellSessions;
   shell(name?: string | { name?: string }): Promise<ShellSession>;
@@ -89,6 +163,11 @@ export class Functions extends Machines {
     super(transport, "functions");
   }
 
+  /** @internal */
+  override [ONE](id: string): FunctionMachine {
+    return new FunctionMachine(this, { id } as never);
+  }
+
   /** As many alike as `count` says, made at once: every one, or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<FunctionMachine[]>;
   /** Creates a function, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
@@ -99,11 +178,21 @@ export class Functions extends Machines {
   }
 
   /** Returns a function. */
-  get(id: string): Got<FunctionMachine, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "run" | "files" | "processes" | "network">>;
+  get(id: string): Got<FunctionMachine, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "invocations" | "run" | "files" | "processes" | "network">>;
   get(id: string, query?: FunctionGetQuery & RequestOptions, options?: RequestOptions): Promise<FunctionMachine>;
   get(id: string, query: FunctionGetQuery & RequestOptions = {}, options?: RequestOptions): any {
     const read = async () => new FunctionMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/functions/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new FunctionMachine(this, info as never), { id: id });
+  }
+
+  /** Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is. */
+  createInvocation(id: string, input: Invocation = {}, options?: RequestOptions): Promise<Invoked> {
+    return this.transport.request<Invoked>("POST", `/v2/functions/${encodeURIComponent(id)}/invocations`, { body: input, options, idempotent: true });
+  }
+
+  /** Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends. */
+  getInvocation(id: string, invocation: string, query: FunctionGetInvocationQuery & RequestOptions = {}, options?: RequestOptions): Promise<Invoked> {
+    return this.transport.request<Invoked>("GET", `/v2/functions/${encodeURIComponent(id)}/invocations/${encodeURIComponent(invocation)}`, { query: { ...query }, options, idempotent: true });
   }
 }
 

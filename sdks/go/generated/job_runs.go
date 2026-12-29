@@ -114,6 +114,8 @@ type JobRunOutputQuery struct {
 	Tail *int64
 	// Level Only lines this bad or worse.
 	Level *string
+	// Search Only lines that hold this text, in capitals or not.
+	Search *string
 	// MaxBytes At most this many bytes. At least 1. At most 262144. Default: 65536.
 	MaxBytes *int64
 }
@@ -128,6 +130,9 @@ func (q JobRunOutputQuery) values() url.Values {
 	}
 	if q.Level != nil {
 		v.Set("level", *q.Level)
+	}
+	if q.Search != nil {
+		v.Set("search", *q.Search)
 	}
 	if q.MaxBytes != nil {
 		v.Set("maxBytes", strconv.FormatInt(*q.MaxBytes, 10))

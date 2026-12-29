@@ -56,7 +56,7 @@ module Withruntime
   # - +state+: Its state: `ready` once every member's host serves it.
   # - +created_at+: When it was made.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
-  Network = Struct.new(:members, :id, :object, :name, :state, :created_at, :deleted_at, keyword_init: true) do
+  NetworkInfo = Struct.new(:members, :id, :object, :name, :state, :created_at, :deleted_at, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -89,7 +89,9 @@ module Withruntime
   # A change to a private network: each field left out stays as it is.
   # - +name+: Its name, unique among the org's networks. At most 256 characters.
   # - +members+: What is in it, by name or ID, a name being one in the project it acts in, in place of what was.
-  NetworkUpdate = Struct.new(:name, :members, keyword_init: true) do
+  # - +add_members+: What joins it, beside what is in it, by name or ID.
+  # - +remove_members+: What leaves it, by name or ID.
+  NetworkUpdate = Struct.new(:name, :members, :add_members, :remove_members, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -98,6 +100,8 @@ module Withruntime
       new(
         name: h["name"],
         members: h["members"],
+        add_members: h["addMembers"],
+        remove_members: h["removeMembers"],
       )
     end
 
@@ -105,7 +109,79 @@ module Withruntime
       {
         "name" => self.name,
         "members" => self.members,
+        "addMembers" => self.add_members,
+        "removeMembers" => self.remove_members,
       }.compact
+    end
+  end
+
+
+  # One of networks: A private network: its members reach each other by name, over TCP.
+  class Network
+    include Told
+
+    # What it was when last read, and what is under it.
+    attr_reader :info
+
+    def initialize(client, info)
+      @c = client
+      @info = info
+    end
+
+    # Its id.
+    def id
+      @info.id
+    end
+
+    # What is in it, by ID.
+    def members
+      @info.members
+    end
+
+    # Always `network`.
+    def object
+      @info.object
+    end
+
+    # Its name.
+    def name
+      @info.name
+    end
+
+    # Its state: `ready` once every member's host serves it.
+    def state
+      @info.state
+    end
+
+    # When it was made.
+    def created_at
+      @info.created_at
+    end
+
+    # When it was deleted: a delete's answer, its state `deleted`.
+    def deleted_at
+      @info.deleted_at
+    end
+
+    def inspect
+      "#<#{self.class.name.split("::").last} #{@info.inspect}>"
+    end
+
+    # Returns a private network and what is in it.
+    def refresh(wait: nil, if_state: nil, **given)
+      @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
+      self
+    end
+
+    # Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
+    def update(name: nil, members: nil, add_members: nil, remove_members: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, name: name, members: members, add_members: add_members, remove_members: remove_members, idempotency_key: idempotency_key, **given)
+      self
+    end
+
+    # Deletes a private network: its members reach each other through it no more. Each keeps its address.
+    def delete(idempotency_key: nil)
+      @c.delete(@info.id, idempotency_key: idempotency_key)
     end
   end
 
@@ -122,22 +198,27 @@ module Withruntime
     # Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network.
     def create(name: nil, members: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, name: name)
-      Network.from(@transport.request("POST", "/v2/networks", body: Withruntime.fields({ "name" => name, "members" => members }, given), idempotency_key: idempotency_key, idempotent: true))
+      Network.new(self, NetworkInfo.from(@transport.request("POST", "/v2/networks", body: Withruntime.fields({ "name" => name, "members" => members }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists the org's private networks the key reaches every member of, by name.
     def list(cursor: nil, limit: nil, **given)
-      Withruntime.page(@transport.request("GET", "/v2/networks", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Network.from(i) }
+      Withruntime.page(@transport.request("GET", "/v2/networks", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| NetworkInfo.from(i) }
+    end
+
+    # Returns a private network and what is in it.
+    def get(id, wait: nil, if_state: nil, **given)
+      Network.new(self, NetworkInfo.from(@transport.request("GET", "/v2/networks/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
     # Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
-    def update(id, name: nil, members: nil, idempotency_key: nil, **given)
-      Network.from(@transport.request("POST", "/v2/networks/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "members" => members }, given), idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, members: nil, add_members: nil, remove_members: nil, idempotency_key: nil, **given)
+      NetworkInfo.from(@transport.request("POST", "/v2/networks/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "members" => members, "addMembers" => add_members, "removeMembers" => remove_members }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Deletes a private network: its members reach each other through it no more. Each keeps its address.
     def delete(id, idempotency_key: nil)
-      Network.from(@transport.request("DELETE", "/v2/networks/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
+      NetworkInfo.from(@transport.request("DELETE", "/v2/networks/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
   end
 end

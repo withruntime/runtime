@@ -60,11 +60,11 @@ type VolumeUpdate struct {
 	SizeMib *int64 `json:"sizeMiB,omitzero"`
 	// SnapshotSchedule Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
 	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
-	// AttachedTo What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. It starts again from its disk with the volume mounted, its files kept and its programs begun anew. A cron job's runs each attach it.
+	// AttachedTo What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. That runs on, or starts again from its disk with the volume mounted where a file under `path` is open. A cron job's runs each attach it.
 	AttachedTo *string `json:"attachedTo,omitzero"`
 	// Path Where `attachedTo` mounts it, such as `/data`.
 	Path *string `json:"path,omitzero"`
-	// DetachFrom What to detach it from, by ID or name; empty (`""`) for whatever has it. That starts again from its disk without it. Refused where something else has it.
+	// DetachFrom What to detach it from, by ID or name; empty (`""`) for whatever has it. That runs on, or starts again from its disk without it where a file of the volume is open; a paused one is woken to let go of it, then pauses again. Refused where something else has it.
 	DetachFrom *string `json:"detachFrom,omitzero"`
 }
 
@@ -179,7 +179,7 @@ func (c *Volumes) Snapshot(ctx context.Context, id string, in VolumeSnapshot, op
 	return out, nil
 }
 
-// Update Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through an attach; it starts again, on its disk as it was, where something of it is open under `path`, and at a detach. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
+// Update Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
 func (c *Volumes) Update(ctx context.Context, id string, in VolumeUpdate, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -230,7 +230,7 @@ func (s *Volume) Snapshot(ctx context.Context, in *VolumeSnapshot, opts *Request
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through an attach; it starts again, on its disk as it was, where something of it is open under `path`, and at a detach. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
+// Update Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
 func (s *Volume) Update(ctx context.Context, in *VolumeUpdate, opts *RequestOptions) error {
 	var b VolumeUpdate
 	if in != nil {

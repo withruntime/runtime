@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, byOne, named, alike, Transport } from "./runtime.js";
+import { One, EventStream, ONE, byOne, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -168,6 +168,11 @@ export interface KeyValueStore {
 export class KeyValueStores extends Machines {
   constructor(transport: Transport) {
     super(transport, "key-value-stores");
+  }
+
+  /** @internal */
+  override [ONE](id: string): KeyValueStore {
+    return new KeyValueStore(this, { id } as never);
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */

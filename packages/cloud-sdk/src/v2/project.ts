@@ -44,7 +44,7 @@ const lacking = (lock: string): string[] => {
 /** What writes a `lock` too old for bun again, its versions kept, by its own manager: pnpm's 5 (by way of 8) and 6, and npm's 1. bun
  * passes each over for the newest of everything. pnpm stops at a project that names another version of it, so that is put aside. */
 const upgraded = (lock: string): string | undefined => {
-  if (/"lockfileVersion": 1\b/.test(lock)) return "{ npm install --package-lock-only --ignore-scripts --legacy-peer-deps || true; }";
+  if (/"lockfileVersion": 1\b/.test(lock)) return "{ npm install --package-lock-only --ignore-scripts --legacy-peer-deps --no-audit || true; }";
   const by = { "5": [8, 9], "6": [9] }[/^lockfileVersion: ['"]?([56])/m.exec(lock)?.[1] ?? ""];
   return by && `{ cp package.json /tmp/package.json && npm pkg delete engines packageManager${by.map((v) => ` && npx -y pnpm@${v} install --lockfile-only --ignore-scripts`).join("")}; mv /tmp/package.json package.json; }`;
 };
@@ -242,7 +242,7 @@ const OTHERS: [string, string[], string | undefined, string][] = [
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "CARGO"], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile > /tmp/said 2>&1 || { cat /tmp/said; grep -q 'Unrecognized command' /tmp/said; }; fi"], "if [ -f bin/rails ] && { [ -n \"$DATABASE_URL\" ] || grep -qsE '^ *adapter: *sqlite3' config/database.yml; }; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
   // What it installs comes before its code, so that a change installs nothing again; asked again after, for what its own files add.
-  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${PHP} && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}PHP_CLI_SERVER_WORKERS=8 php -d auto_prepend_file=/https.php -S 0.0.0.0:\$PORT -t \$(for d in public web .; do [ ! -f \$d/index.php ] || break; done; echo \$d) /router.php`],
+  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install --no-audit || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${PHP} && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install --no-audit && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}PHP_CLI_SERVER_WORKERS=8 php -d auto_prepend_file=/https.php -S 0.0.0.0:\$PORT -t \$(for d in public web .; do [ ! -f \$d/index.php ] || break; done; echo \$d) /router.php`],
   ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/root/.m2")}` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
   ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}` + "if [ -f gradlew ]; then sh gradlew assemble; else gradle assemble; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
@@ -295,7 +295,7 @@ export function firstOf(files: string[], read: (file: string) => string): { at: 
       if (made === "target") steps.set(at, by(`maven:3-eclipse-temurin-${jdkOf(under, its)}`, "mvn -q -B package -DskipTests"));
       else if (made === "build/libs") steps.set(at, by(`gradle:jdk${jdkOf(under, its)}`, "if [ -f gradlew ]; then sh gradlew assemble; else gradle assemble; fi"));
       // A lock may name a registry that only its author's company reaches.
-      else if ((JSON.parse(its("package.json")) as { scripts?: Record<string, string> }).scripts?.["build"]) steps.set(at, by("node:22", `${under.includes("pnpm-lock.yaml") ? "npx -y pnpm@10 install" : under.includes("yarn.lock") ? "npx -y yarn@1 install" : "{ npm install || npm install --no-package-lock; }"} && npm run build`));
+      else if ((JSON.parse(its("package.json")) as { scripts?: Record<string, string> }).scripts?.["build"]) steps.set(at, by("node:22", `${under.includes("pnpm-lock.yaml") ? "npx -y pnpm@10 install" : under.includes("yarn.lock") ? "npx -y yarn@1 install" : "{ npm install --no-audit || npm install --no-audit --no-package-lock; }"} && npm run build`));
     }
   }
   return [...steps].map(([at, run]) => ({ at: at.replace(/\/$/, ""), run }));
@@ -321,14 +321,52 @@ export function rubyOf(files: string[], read: (file: string) => string): string 
 }
 
 /** What `up` puts beside a Django project (`module`, its settings) whose host it is to allow: its own settings, and the one address
- * it has here. An empty list under DEBUG lets the machine itself in, and still does. DEBUG stays as it is, since a project may serve its uploads by it. */
+ * it has here. An empty list under DEBUG lets the machine itself in, and still does. Its styles and scripts it serves
+ * itself, where nothing of its own does (29 Dec: two of four unseen projects came online without them). DEBUG stays as it is, since a project may serve its uploads by it. */
 export const DJANGO = (module: string, host: string) => `# Put here by \`npx withruntime up\`: this project's own settings, and the address it has on Runtime.
 import importlib, os
 _its = vars(importlib.import_module(os.environ.get("RUNTIME_DJANGO_SETTINGS") or "${module}"))
 globals().update({k: v for k, v in _its.items() if k.isupper()})
 ALLOWED_HOSTS = [*(_its.get("ALLOWED_HOSTS") or (_its.get("DEBUG") and [".localhost", "127.0.0.1", "[::1]"]) or []), "${host}"]
 DEFAULT_EXCEPTION_REPORTER = _its.get("DEFAULT_EXCEPTION_REPORTER") or "runtime_settings.ErrorPage"
+_url, _between = _its.get("STATIC_URL") or "/", [*(_its.get("MIDDLEWARE") or [])]
+if _url != "/" and "//" not in str(_url) and any(a.startswith("django.contrib.staticfiles") for a in _its.get("INSTALLED_APPS") or []) and not any("whitenoise" in m.lower() for m in _between):
+    _first = "django.middleware.security.SecurityMiddleware"
+    _at = _between.index(_first) + 1 if _first in _between else 0
+    MIDDLEWARE = [*_between[:_at], "runtime_settings.statics", *_between[_at:]]
+def _statics():
+    # Its styles and scripts, which its author's runserver serves and gunicorn does not.
+    from inspect import iscoroutinefunction
+    from django.conf import settings
+    from django.contrib.staticfiles import finders
+    from django.views.static import serve
+    url, top = settings.STATIC_URL, os.getcwd()
+    gathered, uploads = (os.path.abspath(p) if p else None for p in (settings.STATIC_ROOT, settings.MEDIA_ROOT))
+    within = lambda it, of: (it + "/").startswith(of.rstrip("/") + "/")
+    def file(request):
+        path = request.path[len(url):]
+        parts = path.split("/")
+        if request.method not in ("GET", "HEAD") or not request.path.startswith(url) or any(not p or (p[0] == "." and p != ".well-known") for p in parts): return None
+        for find in (lambda: gathered and os.path.join(gathered, path), lambda: finders.find(path)):
+            at = find()
+            if not at or not os.path.isfile(at): continue
+            of = os.path.abspath(at)
+            for p in reversed(parts):
+                if os.path.basename(of) != p: break
+                of = os.path.dirname(of)
+            # A project that names its whole folder shows what a page is made of, never its code or its database; uploads kept in there are its own to show.
+            if (within(top, of) or os.path.exists(os.path.join(of, "manage.py"))) and not at.lower().endswith((".css", ".js", ".mjs", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".eot")): continue
+            if uploads and uploads != of and within(uploads, of) and within(os.path.abspath(at), uploads): continue
+            return serve(request, os.path.basename(at), document_root=os.path.dirname(at))
+    def statics(get_response):
+        if not iscoroutinefunction(get_response): return lambda request: file(request) or get_response(request)
+        from asgiref.sync import sync_to_async
+        async def answer(request): return (request.path.startswith(url) and await sync_to_async(file)(request)) or await get_response(request)
+        return answer
+    statics.sync_capable = statics.async_capable = True
+    return statics
 def __getattr__(name):
+    if name == "statics": return _statics()
     # With DEBUG on, Django's error page shows every visitor these settings and the values in hand. Here it is its plain one, and the log says why.
     if name != "ErrorPage": raise AttributeError(name)
     from django.views import debug, defaults
@@ -397,7 +435,7 @@ export function projectOf(files: string[], read: (file: string) => string, share
   const other = OTHERS.find(([file]) => has(file) && !(web === undefined && library[file]?.()));
   const scripts = other && has("package.json") ? ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {}) : {};
   // Its pages' assets are built before it, by a Node beside its own language.
-  const assets = !other || !has("package.json") || other[0] === "composer.json" ? [] : [other[1][0]!.includes("alpine") ? "RUN apk add --no-cache nodejs npm" : "COPY --from=node:22-slim /usr/local/ /usr/local/", `RUN npm install -g yarn --force && npm install${scripts["build"] && other[0] !== "Gemfile" ? " && npm run build" : ""}`];
+  const assets = !other || !has("package.json") || other[0] === "composer.json" ? [] : [other[1][0]!.includes("alpine") ? "RUN apk add --no-cache nodejs npm" : "COPY --from=node:22-slim /usr/local/ /usr/local/", `RUN npm install -g yarn --force && npm install --no-audit${scripts["build"] && other[0] !== "Gemfile" ? " && npm run build" : ""}`];
   if (other && (!has("package.json") || (other[0] === "composer.json" && has("artisan")) || (!scripts["start"] && SERVES[other[0]]!(files, read)))) {
     const module = /^build\.gradle/.test(other[0]) ? gradleOf(files, read) : undefined;
     const held = /^(go\.mod|Cargo\.toml)$/.test(other[0]) ? heldOf(files, read) : undefined, install = held && (files.includes(`${held}/pnpm-lock.yaml`) ? "pnpm install" : files.includes(`${held}/yarn.lock`) ? "npx -y yarn@1 install" : "bun install");
@@ -678,14 +716,19 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const lent = Object.keys(p.devDependencies ?? {}).filter((d) => /^(@[\w.-]+\/)?[\w.-]+$/.test(d) && !(d in (p.dependencies ?? {})) && (worker || new RegExp(`(^|[\\s/;&|(])${(({ "@nestjs/cli": "nest", "npm-run-all": "(npm-run-all|run-[sp])", "dotenv-cli": "dotenv", "env-cmd": "env-cmd" }) as Record<string, string>)[d] ?? d.replace(/[^\w/@-]/g, "\\$&")}(?=$|[\\s/;&|)])`).test(runs)));
   const named = lent.length && !shares ? `node -e 'const f = require("fs"), p = JSON.parse(f.readFileSync("package.json")); for (const d of process.argv.slice(1)) { (p.dependencies ??= {})[d] = p.devDependencies[d]; delete p.devDependencies[d]; } f.writeFileSync("package.json", JSON.stringify(p, null, 2));' ${lent.join(" ")}` : "";
   // Astro writes the types of what it holds at its first start: a build that checks types before it has none in a folder just cloned.
-  const types = uses("astro") && /\btsc\b(?=.*\bastro build\b)/.test(p.scripts?.["build"] ?? "") ? "npx astro sync && " : "";
+  const synced = uses("astro") && /\btsc\b(?=.*\bastro build\b)/.test(p.scripts?.["build"] ?? "") ? "npx astro sync && " : "";
+  // Prisma writes its client by its own command, and from its seventh version no install of it does: a project whose scripts leave that to its reader has none in a
+  // folder just cloned ("Can't resolve '../generated/prisma/client'").
+  const written = ["preinstall", "install", "postinstall", "prepare", "prebuild", "build"].map((k) => runsOf(p.scripts?.[k] ?? "", p.scripts ?? {}, [], read)).join("\n");
+  const client = uses("prisma") && !/\bprisma generate\b/.test(written) && files.some((f) => /\.prisma$/.test(f) && !ASIDE.test(f) && /^\s*generator\s+\w+\s*\{/m.test(read(f))) ? 'DATABASE_URL="${DATABASE_URL:-postgresql://localhost/none}" npx prisma generate' : "";
+  const types = `${client && `{ ${client} || true; } && `}${synced}`;
   // A Worker is built of its source as it starts, by packages it names for its author: each is there, and Cloudflare's own command line.
   if (!worker && bound && p.scripts?.["build"]) {
     const dirs = [...new Set(files.filter((f) => WRANGLER.test(f)).flatMap((f) => [...read(f).matchAll(/"?database_name"?\s*[:=]\s*["']([\w-]+)["']/g)].map(([, d]) => d!)))], tables = files.some((f) => /^migrations\/.*\.sql$/.test(f)) ? dirs.map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
     return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}npm run build`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${WRANGLED}` };
   }
   if (worker) return { kind: "app", build: [named, !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : p.scripts?.["build"] && "npm run build"].filter(Boolean).join(" && "), web: worker };
-  const build = !p.scripts?.["build"] ? [named, newer, lacks.length && install].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${install} && ${OLD} && ${swap}${types}${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
+  const build = !p.scripts?.["build"] ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${install} && ${OLD} && ${swap}${types}${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
   // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
   const dev = DEV.test(start ?? "") || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   // One that applies what is written, never one that writes, resets or asks (`prisma migrate dev`).

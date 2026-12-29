@@ -81,6 +81,8 @@ export type JobRunOutputQuery = {
   tail?: number;
   /** Only lines this bad or worse. */
   level?: "error" | "warn" | "info" | "debug" | (string & {});
+  /** Only lines that hold this text, in capitals or not. */
+  search?: string;
   /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
   maxBytes?: number;
 };

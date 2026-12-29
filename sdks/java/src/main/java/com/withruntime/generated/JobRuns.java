@@ -335,6 +335,9 @@ public final class JobRuns {
     /** Only lines this bad or worse. */
     public String level;
 
+    /** Only lines that hold this text, in capitals or not. */
+    public String search;
+
     /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
     public Long maxBytes;
 
@@ -353,6 +356,11 @@ public final class JobRuns {
       return this;
     }
 
+    public JobRunOutputQuery search(String v) {
+      this.search = v;
+      return this;
+    }
+
     public JobRunOutputQuery maxBytes(Long v) {
       this.maxBytes = v;
       return this;
@@ -363,6 +371,7 @@ public final class JobRuns {
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (tail != null) q.put("tail", String.valueOf(tail));
       if (level != null) q.put("level", String.valueOf(level));
+      if (search != null) q.put("search", String.valueOf(search));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       return q;
     }

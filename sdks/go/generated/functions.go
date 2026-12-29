@@ -11,6 +11,40 @@ import (
 	"strconv"
 )
 
+// Invocation A call of a function that nobody waits for.
+type Invocation struct {
+	// Data What the function is given, any JSON: its request's body.
+	Data *any `json:"data,omitzero"`
+	// TimeoutSeconds Seconds it may take, 300 when omitted, at most 3600; past them it is `failed`. At least 1. At most 3600.
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
+}
+
+// Invoked A call of a function that nobody waited for, and its answer once there is one.
+type Invoked struct {
+	// ID Its ID, to read its answer by.
+	ID string `json:"id"`
+	// Object Always `invocation`.
+	Object string `json:"object"`
+	// Status `running`; `succeeded`, answered with a status under 400; or `failed`, as its status or `error` says.
+	Status string `json:"status"`
+	// CreatedAt When it was asked.
+	CreatedAt string `json:"createdAt"`
+	// EndedAt When it ended.
+	EndedAt *string `json:"endedAt,omitzero"`
+	// StatusCode The HTTP status the function answered.
+	StatusCode *int64 `json:"statusCode,omitzero"`
+	// ContentType The type of what it answered.
+	ContentType *string `json:"contentType,omitzero"`
+	// Body What it answered, as text.
+	Body *string `json:"body,omitzero"`
+	// BodyBase64 What it answered, as base64, where that is no text.
+	BodyBase64 *string `json:"bodyBase64,omitzero"`
+	// Result What it answered, read as JSON, where that is some.
+	Result *any `json:"result,omitzero"`
+	// Error Why it failed with no answer of its own.
+	Error *string `json:"error,omitzero"`
+}
+
 // FunctionGetRunQuery is what GetRun takes in its query.
 type FunctionGetRunQuery struct {
 	// Wait Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60.
@@ -50,6 +84,8 @@ type FunctionListQuery struct {
 	State *string
 	// Name Only the one of this name.
 	Name *string
+	// CreatedAfter Only those made since.
+	CreatedAfter *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
 	// Cursor Where the page starts: a page's `next`.
@@ -65,6 +101,9 @@ func (q FunctionListQuery) values() url.Values {
 	}
 	if q.Name != nil {
 		v.Set("name", *q.Name)
+	}
+	if q.CreatedAfter != nil {
+		v.Set("createdAfter", *q.CreatedAfter)
 	}
 	for _, x := range q.Label {
 		v.Add("label", x)
@@ -129,6 +168,8 @@ type FunctionProcessOutputQuery struct {
 	Until *string
 	// Level Only lines this bad or worse.
 	Level *string
+	// Search Only lines that hold this text, in capitals or not.
+	Search *string
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
@@ -153,6 +194,9 @@ func (q FunctionProcessOutputQuery) values() url.Values {
 	}
 	if q.Level != nil {
 		v.Set("level", *q.Level)
+	}
+	if q.Search != nil {
+		v.Set("search", *q.Search)
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))
@@ -331,6 +375,20 @@ func (q FunctionScreenshotQuery) values() url.Values {
 	}
 	if q.FullPage != nil {
 		v.Set("fullPage", strconv.FormatBool(*q.FullPage))
+	}
+	return v
+}
+
+// FunctionGetInvocationQuery is what GetInvocation takes in its query.
+type FunctionGetInvocationQuery struct {
+	// WaitSeconds Wait for its end, 0 to 50 seconds. At least 0. At most 50.
+	WaitSeconds *int64
+}
+
+func (q FunctionGetInvocationQuery) values() url.Values {
+	v := url.Values{}
+	if q.WaitSeconds != nil {
+		v.Set("waitSeconds", strconv.FormatInt(*q.WaitSeconds, 10))
 	}
 	return v
 }
@@ -729,6 +787,24 @@ func (c *Functions) RunCodeStream(id string, in RunCode, opts *RequestOptions) *
 	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
 }
 
+// CreateInvocation Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is.
+func (c *Functions) CreateInvocation(ctx context.Context, id string, in Invocation, opts *RequestOptions) (*Invoked, error) {
+	out := new(Invoked)
+	if err := c.t.Do(ctx, "POST", "/v2/functions/"+url.PathEscape(id)+"/invocations", nil, in, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GetInvocation Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends.
+func (c *Functions) GetInvocation(ctx context.Context, id string, invocation string, q FunctionGetInvocationQuery, opts *RequestOptions) (*Invoked, error) {
+	out := new(Invoked)
+	if err := c.t.Do(ctx, "GET", "/v2/functions/"+url.PathEscape(id)+"/invocations/"+url.PathEscape(invocation), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
 func (c *Functions) ExecStream(id string, in ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	in.Wait = Ptr(false)
@@ -989,19 +1065,44 @@ func (g *FunctionMachineNetwork) Set(ctx context.Context, in *NetworkRules, opts
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
+// FunctionMachineInvocations is a functionmachine's invocations.
+type FunctionMachineInvocations struct {
+	c  *Functions
+	id string
+}
+
+// Create Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is.
+func (g *FunctionMachineInvocations) Create(ctx context.Context, in *Invocation, opts *RequestOptions) (*Invoked, error) {
+	var b Invocation
+	if in != nil {
+		b = *in
+	}
+	return g.c.CreateInvocation(ctx, g.id, b, opts)
+}
+
+// Get Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends.
+func (g *FunctionMachineInvocations) Get(ctx context.Context, invocation string, q *FunctionGetInvocationQuery, opts *RequestOptions) (*Invoked, error) {
+	var qb FunctionGetInvocationQuery
+	if q != nil {
+		qb = *q
+	}
+	return g.c.GetInvocation(ctx, g.id, invocation, qb, opts)
+}
+
 // FunctionMachine is one of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
 type FunctionMachine struct {
 	c *Functions
 	// Info is what it was when last read.
-	Info      *SandboxInfo
-	Run       *FunctionMachineRun
-	Files     *FunctionMachineFiles
-	Processes *FunctionMachineProcesses
-	Network   *FunctionMachineNetwork
+	Info        *SandboxInfo
+	Run         *FunctionMachineRun
+	Files       *FunctionMachineFiles
+	Processes   *FunctionMachineProcesses
+	Network     *FunctionMachineNetwork
+	Invocations *FunctionMachineInvocations
 }
 
 func newFunctionMachine(c *Functions, info *SandboxInfo) *FunctionMachine {
-	return &FunctionMachine{c: c, Info: info, Run: &FunctionMachineRun{c: c, id: info.ID}, Files: &FunctionMachineFiles{c: c, id: info.ID}, Processes: &FunctionMachineProcesses{c: c, id: info.ID}, Network: &FunctionMachineNetwork{c: c, id: info.ID}}
+	return &FunctionMachine{c: c, Info: info, Run: &FunctionMachineRun{c: c, id: info.ID}, Files: &FunctionMachineFiles{c: c, id: info.ID}, Processes: &FunctionMachineProcesses{c: c, id: info.ID}, Network: &FunctionMachineNetwork{c: c, id: info.ID}, Invocations: &FunctionMachineInvocations{c: c, id: info.ID}}
 }
 
 // ID is its id.

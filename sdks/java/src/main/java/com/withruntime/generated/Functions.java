@@ -97,6 +97,164 @@ public final class Functions {
     this.t = t;
   }
 
+  /** A call of a function that nobody waits for. */
+  public static final class Invocation {
+    /** What the function is given, any JSON: its request's body. */
+    public Object data;
+
+    /** Seconds it may take, 300 when omitted, at most 3600; past them it is `failed`. At least 1. At most 3600. */
+    public Long timeoutSeconds;
+
+    public Invocation data(Object v) {
+      this.data = v;
+      return this;
+    }
+
+    public Invocation timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
+    static Invocation of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Invocation o = new Invocation();
+      o.data = m.get("data");
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (data != null) m.put("data", data);
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      return m;
+    }
+  }
+
+  /** A call of a function that nobody waited for, and its answer once there is one. */
+  public static final class Invoked {
+    /** Its ID, to read its answer by. */
+    public String id;
+
+    /** Always `invocation`. */
+    public String object;
+
+    /** `running`; `succeeded`, answered with a status under 400; or `failed`, as its status or `error` says. */
+    public String status;
+
+    /** When it was asked. */
+    public String createdAt;
+
+    /** When it ended. */
+    public String endedAt;
+
+    /** The HTTP status the function answered. */
+    public Long statusCode;
+
+    /** The type of what it answered. */
+    public String contentType;
+
+    /** What it answered, as text. */
+    public String body;
+
+    /** What it answered, as base64, where that is no text. */
+    public String bodyBase64;
+
+    /** What it answered, read as JSON, where that is some. */
+    public Object result;
+
+    /** Why it failed with no answer of its own. */
+    public String error;
+
+    public Invoked id(String v) {
+      this.id = v;
+      return this;
+    }
+
+    public Invoked object(String v) {
+      this.object = v;
+      return this;
+    }
+
+    public Invoked status(String v) {
+      this.status = v;
+      return this;
+    }
+
+    public Invoked createdAt(String v) {
+      this.createdAt = v;
+      return this;
+    }
+
+    public Invoked endedAt(String v) {
+      this.endedAt = v;
+      return this;
+    }
+
+    public Invoked statusCode(Long v) {
+      this.statusCode = v;
+      return this;
+    }
+
+    public Invoked contentType(String v) {
+      this.contentType = v;
+      return this;
+    }
+
+    public Invoked body(String v) {
+      this.body = v;
+      return this;
+    }
+
+    public Invoked bodyBase64(String v) {
+      this.bodyBase64 = v;
+      return this;
+    }
+
+    public Invoked result(Object v) {
+      this.result = v;
+      return this;
+    }
+
+    public Invoked error(String v) {
+      this.error = v;
+      return this;
+    }
+
+    static Invoked of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Invoked o = new Invoked();
+      o.id = KitJson.asString(m.get("id"));
+      o.object = KitJson.asString(m.get("object"));
+      o.status = KitJson.asString(m.get("status"));
+      o.createdAt = KitJson.asString(m.get("createdAt"));
+      o.endedAt = KitJson.asString(m.get("endedAt"));
+      o.statusCode = KitJson.asLong(m.get("statusCode"));
+      o.contentType = KitJson.asString(m.get("contentType"));
+      o.body = KitJson.asString(m.get("body"));
+      o.bodyBase64 = KitJson.asString(m.get("bodyBase64"));
+      o.result = m.get("result");
+      o.error = KitJson.asString(m.get("error"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (id != null) m.put("id", id);
+      if (object != null) m.put("object", object);
+      if (status != null) m.put("status", status);
+      if (createdAt != null) m.put("createdAt", createdAt);
+      if (endedAt != null) m.put("endedAt", endedAt);
+      if (statusCode != null) m.put("statusCode", statusCode);
+      if (contentType != null) m.put("contentType", contentType);
+      if (body != null) m.put("body", body);
+      if (bodyBase64 != null) m.put("bodyBase64", bodyBase64);
+      if (result != null) m.put("result", result);
+      if (error != null) m.put("error", error);
+      return m;
+    }
+  }
+
   /** What getRun takes in its query. */
   public static final class FunctionGetRunQuery {
     /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
@@ -148,6 +306,9 @@ public final class Functions {
     /** Only the one of this name. */
     public String name;
 
+    /** Only those made since. */
+    public String createdAfter;
+
     /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
     public List<String> label;
 
@@ -164,6 +325,11 @@ public final class Functions {
 
     public FunctionListQuery name(String v) {
       this.name = v;
+      return this;
+    }
+
+    public FunctionListQuery createdAfter(String v) {
+      this.createdAfter = v;
       return this;
     }
 
@@ -186,6 +352,7 @@ public final class Functions {
       Map<String, Object> q = new LinkedHashMap<>();
       if (state != null) q.put("state", String.valueOf(state));
       if (name != null) q.put("name", String.valueOf(name));
+      if (createdAfter != null) q.put("createdAfter", String.valueOf(createdAfter));
       if (label != null) q.put("label", label);
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
@@ -271,6 +438,9 @@ public final class Functions {
     /** Only lines this bad or worse. */
     public String level;
 
+    /** Only lines that hold this text, in capitals or not. */
+    public String search;
+
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
@@ -305,6 +475,11 @@ public final class Functions {
       return this;
     }
 
+    public FunctionProcessOutputQuery search(String v) {
+      this.search = v;
+      return this;
+    }
+
     public FunctionProcessOutputQuery waitSeconds(Double v) {
       this.waitSeconds = v;
       return this;
@@ -327,6 +502,7 @@ public final class Functions {
       if (since != null) q.put("since", String.valueOf(since));
       if (until != null) q.put("until", String.valueOf(until));
       if (level != null) q.put("level", String.valueOf(level));
+      if (search != null) q.put("search", String.valueOf(search));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));
@@ -587,6 +763,23 @@ public final class Functions {
     }
   }
 
+  /** What getInvocation takes in its query. */
+  public static final class FunctionGetInvocationQuery {
+    /** Wait for its end, 0 to 50 seconds. At least 0. At most 50. */
+    public Long waitSeconds;
+
+    public FunctionGetInvocationQuery waitSeconds(Long v) {
+      this.waitSeconds = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
+      return q;
+    }
+  }
+
   /** Creates a function, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/functions", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
@@ -800,6 +993,16 @@ public final class Functions {
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/functions/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), new Transport.RequestOptions().idempotencyKey(key), input != null ? input.timeoutSeconds : null),
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
+  }
+
+  /** Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is. */
+  public Invoked createInvocation(String id, Invocation input, Transport.RequestOptions opts) {
+    return Invoked.of(t.request("POST", "/v2/functions/" + Transport.path(id) + "/invocations", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends. */
+  public Invoked getInvocation(String id, String invocation, FunctionGetInvocationQuery query, Transport.RequestOptions opts) {
+    return Invoked.of(t.request("GET", "/v2/functions/" + Transport.path(id) + "/invocations/" + Transport.path(invocation), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
 }

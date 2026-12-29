@@ -3,6 +3,8 @@
    strangers' Python projects 36 bring it, and 7 of those ask for that build themselves). pip asks an index it is given of every package, which
    costs a plain install half its time again: so it is given to a project that brings PyTorch, and to no other. */
 
+import type { Setting } from "./images.js";
+
 type Read = (file: string) => string;
 /** PyTorch, and the well-known packages that bring it. */
 const BRINGS = "torch|torchvision|torchaudio|sentence[-_]transformers|ultralytics|openai-whisper|whisperx|easyocr|docling|accelerate|timm|(?:pytorch-)?lightning|unstructured-inference|marker-pdf|stable-baselines3|silero-vad|peft|open[-_]clip[-_]torch|speechbrain|kokoro|demucs|flair|bertopic|spacy-transformers|langchain-huggingface|llama-index-embeddings-huggingface|flagembedding|pyannote\\.audio|torchmetrics|rfdetr|kornia|segment-anything";
@@ -26,20 +28,8 @@ export function leavesOpen(files: string[], read: Read): boolean {
   return !code.some((t) => TAKES.test(t)) || code.some((t) => ASKS.test(t));
 }
 
-/** `text`, the Dockerfile `file` of such a project, with PyTorch's build for CPUs in each image it installs Python's packages in; undefined where it has none. */
-export function forCpus(file: string, text: string): string | undefined {
-  // What a heredoc holds may begin a line as an image's does.
-  if (!/(^|\/)([\w.-]*dockerfile[\w.-]*|containerfile)$/i.test(file) || /<<-?\s*["']?\w/.test(text)) return undefined;
-  const lines = text.split("\n"), stages: { at: number; from: string; as?: string; installs: boolean }[] = [];
-  for (const [at, line] of lines.entries()) {
-    const [, from, as] = (at && /\\\s*$/.test(lines[at - 1]!) ? null : /^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(line)) ?? [];
-    if (from) stages.push({ at, from: from.toLowerCase(), ...(as && { as: as.toLowerCase() }), installs: false });
-    else if (stages.length && installs(line)) stages.at(-1)!.installs = true;
-  }
-  // One made from an image above has what that has.
-  const above = (n: number) => stages.slice(0, n).map((s) => s.as).lastIndexOf(stages[n]!.from), roots = new Set(stages.flatMap((s, n) => { if (!s.installs) return []; while (above(n) >= 0) n = above(n); return [stages[n]!.at]; }));
-  return roots.size ? lines.flatMap((l, at) => (roots.has(at) ? [l, `ENV PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu UV_TORCH_BACKEND=cpu${l.endsWith("\r") ? "\r" : ""}`] : [l])).join("\n") : undefined;
-}
+/** PyTorch's build for CPUs, in each image such a project installs Python's packages in. */
+export const FOR_CPUS: Setting = { key: "torch", env: "PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu UV_TORCH_BACKEND=cpu", where: installs };
 
 /** What a build or a program says that needs the other build after all. */
 export const NEEDS_CARD = /not compiled with CUDA|lib(torch_cuda|cu\w+|nv\w+|nccl)\.so|CUDA_HOME|download(-r2)?\.pytorch\.org|no matching distribution found for|could not find a version that satisfies|conflicting dependencies|ResolutionImpossible|do not match the hashes/i;

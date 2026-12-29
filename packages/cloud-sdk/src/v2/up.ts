@@ -19,8 +19,9 @@ import { MAKE_TABLES, TABLELESS } from "./tables.js";
 import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
-import { forCpus, leavesOpen } from "./torch.js";
-import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED, warningPnpm } from "./mends.js";
+import { AUDIT, PNPM, saysAudit, type Setting, withSettings } from "./images.js";
+import { FOR_CPUS, leavesOpen } from "./torch.js";
+import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
@@ -1096,15 +1097,16 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (to !== is) sentAs.set(f, Buffer.from(to, "latin1"));
   }
   // Its packages come from where the mirrors its files name have them, but where a build of it went well by the mirrors alone.
-  const mirrored = new Set<string>(), near = (f: string, text: string) => { const its = keys.includes("mirrors") ? undefined : nearer(f, text, (x) => sent.includes(x)); for (const m of its?.mirrors ?? []) mirrored.add(m); return its?.text ?? text; };
+  const inImages: Setting[] = kind !== "compose" || keys.includes("source") ? [] : [...(keys.includes("pnpm") ? [PNPM] : []), ...(keys.includes("torch") || !leavesOpen(own, read) ? [] : [FOR_CPUS]), ...(saysAudit(own, read) ? [] : [AUDIT])];
+  const mirrored = new Set<string>(), put_ = new Set<string>(), near = (f: string, text: string) => {
+    const its = keys.includes("mirrors") ? undefined : nearer(f, text, (x) => sent.includes(x)); for (const m of its?.mirrors ?? []) mirrored.add(m);
+    const set = withSettings(f, its?.text ?? text, inImages);
+    for (const k of set?.keys ?? []) put_.add(k);
+    return set?.text ?? its?.text ?? text;
+  };
   for (const f of sent) if (holdsSources(f) && lstatSync(join(dir, f)).isFile()) {
     const is = (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"), to = near(f, is);
     if (to !== is) sentAs.set(f, Buffer.from(to, "latin1"));
-  }
-  let light = false;
-  if (kind === "compose" && !keys.includes("torch") && leavesOpen(own, read)) for (const f of sent) if (/(docker|container)file/i.test(f) && lstatSync(join(dir, f)).isFile()) {
-    const to = forCpus(f, (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"));
-    if (to !== undefined) sentAs.set(f, Buffer.from(to, "latin1")), (light = true);
   }
   /** Each hidden key with its placeholder, read of the machine's own environment, which holds a change within 5 seconds. */
   async function placeholders(): Promise<{ name: string; value: string; placeholder: string }[]> {
@@ -1272,7 +1274,6 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[to] = text;
     say(`${to} is not in your folder: made there of ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
-  if (keys.includes("pnpm")) Object.assign(aside, warningPnpm(own, read));
   // An image made here of its source takes all of it: what its author's own Dockerfile was to be spared is said for that one.
   if (kind === "compose" && project.text && keys.includes("source") && all.includes(".dockerignore")) aside[".dockerignore"] = "**/node_modules\n**/.git\n**/.venv\n**/__pycache__\n";
   // Its program's configuration that a service mounts, in the same way: as its example is, or as it was changed there.
@@ -1318,10 +1319,14 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // hidden secret is never filled in and a network that allows the API alone does not reach.
   await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(aside), ...(kind === "app" ? ["Procfile"] : [])])].join("\n")}\n`) });
   await put(sent.filter((f) => !later.includes(f)));
+  // What up says there of how the project runs is no part of its image: a setting changed in it would build again all that follows the image's copy of its folder.
+  const ours = ["compose.yaml", "compose.override.yaml"].filter((f) => f in aside && !all.includes(f));
+  if (ours.length) aside[".dockerignore"] = `${aside[".dockerignore"] ?? (all.includes(".dockerignore") ? read(".dockerignore") : "")}\n${ours.join("\n")}\n`;
   for (const [f, text] of Object.entries(aside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(near(f, text)) });
   if (mirrored.size) say(`Its files fetch packages from ${[...mirrored].sort().join(", ")}, near their author and far from here: fetched from where those have them. Your folder stays as it is.`);
-  if (light) say("Its PyTorch is installed as the build for CPUs: the usual one brings 5 GB for a graphics card, which this machine has none of. Your folder stays as it is.");
-  kept.changed = [...(mirrored.size ? ["mirrors"] : []), ...(light ? ["torch"] : [])];
+  if (put_.has("torch")) say("Its PyTorch is installed as the build for CPUs: the usual one brings 5 GB for a graphics card, which this machine has none of. Your folder stays as it is.");
+  if (put_.has("audit")) say("npm's report of known weaknesses is left out of its image's build, which would wait up to a minute for it: npm audit gives it.");
+  kept.changed = [...(mirrored.size ? ["mirrors"] : []), ...(put_.has("torch") ? ["torch"] : [])];
   // A web app's own build is always given its commit; an image's only where it asks, since each new commit makes such an image anew.
   const commits = stamped.flatMap((r, n) => { const its = commitOf(join(dir, r)); return its ? [{ ...its, to: quoted(posix.join(srv, r)), from: `${at}.git${n || ""}` }] : []; }), [commit] = commits;
   for (const c of commits) await call("write", { id: name, path: c.from, data: c.pack });

@@ -56,6 +56,8 @@ export type NotebookListQuery = {
   state?: string;
   /** Only the one of this name. */
   name?: string;
+  /** Only those made since. */
+  createdAfter?: string;
   /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
   label?: string[];
   /** The most items the page holds. At least 1. At most 200. Default: 50. */
@@ -92,6 +94,8 @@ export type NotebookProcessOutputQuery = {
   until?: string;
   /** Only lines this bad or worse. */
   level?: "error" | "warn" | "info" | "debug" | (string & {});
+  /** Only lines that hold this text, in capitals or not. */
+  search?: string;
   /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */

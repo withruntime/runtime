@@ -464,9 +464,9 @@ type RunScreenshot struct {
 
 // Action One step: the mouse, typed text, a key chord, a wait, or a page to open.
 type Action struct {
-	// Type `move` to `x`,`y`; `click` there, or on what `selector`, `text` or `role` names in a page; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded, and `evaluate` answers `expression` in its page as `value`; `viewport` sizes its page `width` by `height` in this call and each after.
+	// Type `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page `width` by `height` from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets `cookies`.
 	Type string `json:"type"`
-	// X From the left, in pixels. At least 0. At most 16384.
+	// X Pixels from the left. At least 0. At most 16384.
 	X *int64 `json:"x,omitzero"`
 	// Y From the top. At least 0. At most 16384.
 	Y *int64 `json:"y,omitzero"`
@@ -482,31 +482,33 @@ type Action struct {
 	Dx *int64 `json:"dx,omitzero"`
 	// Dy Clicks down (negative: up). At least -100. At most 100.
 	Dy *int64 `json:"dy,omitzero"`
-	// Selector What in a browser's page it acts on, by CSS (`#email`), waited for up to 10 s.
+	// Selector What on its page, by CSS (`#email`), waited for 10 s.
 	Selector *string `json:"selector,omitzero"`
-	// Role The same by its role (`button`), with `name`.
+	// Role Or by role (`button`), with `name`.
 	Role *string `json:"role,omitzero"`
 	// Name What `role`'s says.
 	Name *string `json:"name,omitzero"`
 	// Clear Replace what is there.
 	Clear *bool `json:"clear,omitzero"`
-	// Text What a `type` types, or the words on what a `click` presses (`Save`). At most 8192 characters.
+	// Text What `type` types, or the words a `click` presses (`Save`). At most 8192 characters.
 	Text *string `json:"text,omitzero"`
-	// Keys For `key`, chords in turn (`ctrl+l Enter`), by X's names too; for `click` and `scroll`, the modifiers held (`shift`). At most 1000 characters.
+	// Keys A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters.
 	Keys *string `json:"keys,omitzero"`
-	// Ms Milliseconds to wait. At least 0. At most 10000.
+	// Ms How long to wait. At least 0. At most 10000.
 	Ms *int64 `json:"ms,omitzero"`
-	// Url The page a `goto` opens. At most 8192 characters.
+	// Url A page's address. At most 8192 characters.
 	Url *string `json:"url,omitzero"`
-	// Width A `viewport`'s, as a phone's 390 by 844; 0 for the browser's own. At least 0. At most 4096.
+	// Width A `viewport`'s (a phone's 390 by 844); 0: its own. At least 0. At most 4096.
 	Width *int64 `json:"width,omitzero"`
 	// Height Its height. At least 0. At most 4096.
 	Height *int64 `json:"height,omitzero"`
-	// Mobile As a phone: touch, and its browser's name.
+	// Mobile As a phone: touch, its name.
 	Mobile *bool `json:"mobile,omitzero"`
-	// Scale Its picture's pixels to one of its own. At least 1. At most 4.
+	// Scale Its picture's scale. At least 1. At most 4.
 	Scale *int64 `json:"scale,omitzero"`
-	// Expression An `evaluate`'s JavaScript (`document.title`); a promise is awaited. At most 65536 characters.
+	// Cookies `[{ name, value, domain }]`.
+	Cookies *any `json:"cookies,omitzero"`
+	// Expression JavaScript; a promise is awaited. At most 65536 characters.
 	Expression *string `json:"expression,omitzero"`
 }
 
@@ -712,7 +714,7 @@ type Acted struct {
 	Url *string `json:"url,omitzero"`
 	// Title Its title.
 	Title *string `json:"title,omitzero"`
-	// Value What its last `evaluate` gave, as JSON; none when it gave nothing.
+	// Value What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing.
 	Value *any `json:"value,omitzero"`
 }
 
@@ -1302,6 +1304,8 @@ type MachineUpdate struct {
 	Files map[string]string `json:"files,omitzero"`
 	// Restart true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site.
 	Restart *bool `json:"restart,omitzero"`
+	// MakePassword true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on.
+	MakePassword *bool `json:"makePassword,omitzero"`
 	// HealthCheck As its create's `healthCheck`, from its next version on.
 	HealthCheck *HealthCheck `json:"healthCheck,omitzero"`
 	// Copies As its create's `copies`. At least 1. At most 16.
@@ -1330,7 +1334,7 @@ type MachineUpdate struct {
 	PullSecret *string `json:"pullSecret,omitzero"`
 	// RegistryAuth As its create's `registryAuth`.
 	RegistryAuth *RegistryAuth `json:"registryAuth,omitzero"`
-	// Volumes Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
+	// Volumes Its volumes in place of its own, as a create names them; [] detaches them all. A running one runs on, or starts again from its disk with them where a file under their paths is open. A paused one has the new ones as it wakes, and is refused 409 for one it is to let go of until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitzero"`
 }
 
@@ -1402,6 +1406,8 @@ type SandboxListQuery struct {
 	State *string
 	// Name Only the one of this name.
 	Name *string
+	// CreatedAfter Only those made since.
+	CreatedAfter *string
 	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
 	Label []string
 	// Cursor Where the page starts: a page's `next`.
@@ -1417,6 +1423,9 @@ func (q SandboxListQuery) values() url.Values {
 	}
 	if q.Name != nil {
 		v.Set("name", *q.Name)
+	}
+	if q.CreatedAfter != nil {
+		v.Set("createdAfter", *q.CreatedAfter)
 	}
 	for _, x := range q.Label {
 		v.Add("label", x)
@@ -1481,6 +1490,8 @@ type SandboxProcessOutputQuery struct {
 	Until *string
 	// Level Only lines this bad or worse.
 	Level *string
+	// Search Only lines that hold this text, in capitals or not.
+	Search *string
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
@@ -1505,6 +1516,9 @@ func (q SandboxProcessOutputQuery) values() url.Values {
 	}
 	if q.Level != nil {
 		v.Set("level", *q.Level)
+	}
+	if q.Search != nil {
+		v.Set("search", *q.Search)
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))

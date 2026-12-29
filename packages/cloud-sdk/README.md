@@ -109,15 +109,17 @@ const sbx = await runtime.sandboxes.create({ vcpu: 4, memoryGB: 8 });
 | `Volume` | `await Volume.create()` | A disk that outlives what it is attached to. |
 | `Project` | `await Project.create()` | A project: where everything you run, its storage, addresses and keys sit, each in one. |
 | `Domain` | `await Domain.create()` | Your own hostname serving a port of anything you run, with HTTPS. |
+| `Network` | `await Network.create()` | A private network: its members reach each other by name, over TCP. |
 
 Every class above with `files` has `refresh`, `delete`, `pause`, `resume`, `exec`, `watchFiles`, `metrics`, `fork`, `restore`, `snapshot`, `update`, `screenshot`, `act`, `runCode`, `spawn`, `execStream`, `run.get`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.downloadFolder`, `files.uploadFolder`, `files.beginFolderUpload`, `files.writeFolderUpload`, `files.commitFolderUpload`, `files.abortFolderUpload`, `files.mkdir`, `files.rename`, `files.link`, `files.revokeLinks`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `processes.follow`, `network.get`, `network.set`.
 
 - `Sandbox` also has `previews.create`.
+- `FunctionMachine` also has `invocations.create`, `invocations.get`.
 - `Job` also has `run`.
-- `PostgresMachine` also has `query`, `dump`, `connection`.
+- `PostgresMachine` also has `query`, `dump`, `load`, `connection`.
 - `MySQL` also has `query`, `dump`, `connection`.
 - `KeyValueStore` also has `connection`.
-- `DocumentDatabase` also has `connection`.
+- `DocumentDatabase` also has `query`, `connection`.
 - `SearchMachine` also has `connection`.
 - `Queue` also has `connection`.
 - `StreamMachine` also has `connection`.

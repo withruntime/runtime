@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, SearchIndex, Got } from "./runtime.js";
-import { One, EventStream, named, alike, Transport } from "./runtime.js";
+import { One, EventStream, ONE, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -86,6 +86,11 @@ export interface SearchMachine {
 export class Search extends Machines {
   constructor(transport: Transport) {
     super(transport, "search");
+  }
+
+  /** @internal */
+  override [ONE](id: string): SearchMachine {
+    return new SearchMachine(this, { id } as never);
   }
 
   /** As many alike as `count` says, made at once: every one, or none. */

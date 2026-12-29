@@ -78,9 +78,6 @@ export function builtWith(text: string, names: string[], asked = false): string 
   return /^ {6}args:\n/m.test(more) ? more.replace(/^ {6}args:\n/m, (l) => l + lines) : more.replace(/^ {6}dockerfile_inline: \|\n/m, (l) => `      args:\n${lines}${l}`);
 }
 const OWN_IMAGE = /(^|\/)(Dockerfile[\w.-]*|[\w.-]+\.Dockerfile)$/;
-/** Its project's own Dockerfiles that install by pnpm, as put on its machine: each told to warn, as the pnpm it was written for did, where today's ends. */
-export const warningPnpm = (files: string[], read: (file: string) => string): Record<string, string> =>
-  Object.fromEntries(files.filter((f) => OWN_IMAGE.test(f) && /\bpnpm\b/.test(read(f))).map((f) => [f, read(f).replace(/^[ \t]*FROM[ \t].*[^\\\r\n](?=\r?$)/gim, "$&\nENV pnpm_config_strict_dep_builds=false")]));
 /** The settings that the build of an image, by what it `said`, does not find. */
 const unbuiltFor = (said: string): string[] => (/failed to solve|did not complete successfully/.test(said) ? [...new Set(said.split("\n").flatMap((l) => LACKS.flatMap((how) => [...l.matchAll(how)].map(([, one, other]) => one ?? other!))))].filter((k) => !k.startsWith("RUNTIME_")).sort() : []);
 

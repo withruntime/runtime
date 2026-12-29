@@ -165,6 +165,12 @@ public final class Networks {
     /** What is in it, by name or ID, a name being one in the project it acts in, in place of what was. */
     public List<String> members;
 
+    /** What joins it, beside what is in it, by name or ID. */
+    public List<String> addMembers;
+
+    /** What leaves it, by name or ID. */
+    public List<String> removeMembers;
+
     public NetworkUpdate name(String v) {
       this.name = v;
       return this;
@@ -175,11 +181,23 @@ public final class Networks {
       return this;
     }
 
+    public NetworkUpdate addMembers(List<String> v) {
+      this.addMembers = v;
+      return this;
+    }
+
+    public NetworkUpdate removeMembers(List<String> v) {
+      this.removeMembers = v;
+      return this;
+    }
+
     static NetworkUpdate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       NetworkUpdate o = new NetworkUpdate();
       o.name = KitJson.asString(m.get("name"));
       o.members = KitJson.asStringList(m.get("members"));
+      o.addMembers = KitJson.asStringList(m.get("addMembers"));
+      o.removeMembers = KitJson.asStringList(m.get("removeMembers"));
       return o;
     }
 
@@ -187,6 +205,8 @@ public final class Networks {
       Map<String, Object> m = new LinkedHashMap<>();
       if (name != null) m.put("name", name);
       if (members != null) m.put("members", members);
+      if (addMembers != null) m.put("addMembers", addMembers);
+      if (removeMembers != null) m.put("removeMembers", removeMembers);
       return m;
     }
   }
@@ -217,6 +237,32 @@ public final class Networks {
     }
   }
 
+  /** What get takes in its query. */
+  public static final class NetworkGetQuery {
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    public Double wait;
+
+    /** The state the caller last read, which `wait` waits for it to leave. */
+    public String ifState;
+
+    public NetworkGetQuery wait(Double v) {
+      this.wait = v;
+      return this;
+    }
+
+    public NetworkGetQuery ifState(String v) {
+      this.ifState = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (wait != null) q.put("wait", String.valueOf(wait));
+      if (ifState != null) q.put("ifState", String.valueOf(ifState));
+      return q;
+    }
+  }
+
   /** Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `&lt;id&gt;.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network. */
   public Network create(NetworkCreate input, Transport.RequestOptions opts) {
     return Network.of(t.request("POST", "/v2/networks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
@@ -225,6 +271,11 @@ public final class Networks {
   /** Lists the org's private networks the key reaches every member of, by name. */
   public Page<Network> list(NetworkListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/networks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Network::of);
+  }
+
+  /** Returns a private network and what is in it. */
+  public Network get(String id, NetworkGetQuery query, Transport.RequestOptions opts) {
+    return Network.of(t.request("GET", "/v2/networks/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */

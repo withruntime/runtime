@@ -1176,6 +1176,15 @@ function worded(commands: Command[], argv: string[]): string[] {
     const engine = productOf(commands, inline ?? rest[at + 1] ?? "");
     if (engine && [said[1], ...(said[2].match(/\w+/g) ?? [])].includes(engine)) return [kebab(engine), "create", ...rest.slice(0, at), ...rest.slice(at + (inline === undefined ? 2 : 1))];
   }
+  const its = productOf(commands, first);
+  // What joins a network and leaves it (`network attach net1 web1 dev1`).
+  const joins = /^(attach|join|add|connect)$/.test(verb), leaves = /^(detach|leave|remove|disconnect)$/.test(verb);
+  if (its === "networks" && (joins || leaves) && rest.length > 1 && bareWords(rest, rest.length)) return ["networks", "update", rest[0]!, ...rest.slice(1).flatMap((one) => [joins ? "--add-members" : "--remove-members", one])];
+  if (its === "networks" && verb === "members") return ["networks", "get", ...rest];
+  // A function called and not waited for, and what it answered.
+  const later = /^--(async|no-wait|background|detach)$/;
+  if (its === "functions" && (meaning("machine", verb) === "spawn" || (meaning("machine", verb) === "invoke" && rest.some((a) => later.test(a))))) return [first, "create-invocation", ...rest.filter((a) => !later.test(a)).map((a) => a.replace(/^--(payload|input|json|body)(?==|$)/, "--data").replace(/^-d$/, "--data"))];
+  if (its === "functions" && /^(result|results|invocation|get-result)$/.test(verb)) return [first, "get-invocation", ...rest.filter((a) => a !== "--wait"), ...(rest.some((a) => /^--wait-/.test(a)) ? [] : ["--wait-seconds", "50"])];
   // What is on a volume, by its name first (`volume ls data /in`, `volume cat data /in/a.csv`).
   if (productOf(commands, first) === "volumes" && bareWords(rest, 1) && (/^(cat|read|write|mkdir|stat)$/.test(verb) || (verb === "ls" && rest.length > 1))) return filed("volumes", verb, rest) ?? argv;
   // Removed by its path, as a shell says it (`sandbox rm -r box:/srv/tmp`).
@@ -1202,6 +1211,13 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (sql > 0 && bareWords(rest, 1)) {
     const inline = rest[sql]!.split(/=(.*)/s)[1], file = inline ?? rest[sql + 1];
     if (file) return ["postgres", "query", ...rest.slice(0, sql), `--sql=${readFileSync(file === "-" ? 0 : file, "utf8")}`, ...rest.slice(sql + (inline === undefined ? 2 : 1))];
+  }
+  // A CSV of this computer into a table: its file and its table said bare, in either order.
+  if (/^(db|databases?|postgres|postgresql|pg)$/.test(first) && /^(import|import-?csv|load|load-?csv|load-data)$/.test(verb)) {
+    const file = rest.findIndex((a, i) => i > 0 && !a.startsWith("-") && !/^--(table|delimiter|database|project)$/.test(rest[i - 1]!) && (/[/\\]|\.(csv|tsv|tab|txt)$/i.test(a) || existsSync(a)));
+    const says = rest.map((a, i) => (i === file && !/^--(from-file|from|file|input-file)$/.test(rest[i - 1]!) ? `--from=${a}` : a)).filter((a) => !/^--(format=)?csv$/.test(a));
+    const table = says.findIndex((a, i) => i > 0 && !a.startsWith("-") && !/^--(table|delimiter|database|project|from-file|from|file|input-file)$/.test(says[i - 1]!));
+    return ["postgres", "load", ...says.map((a, i) => (i === table && !says.some((s) => /^--table(=|$)/.test(s)) ? `--table=${a}` : a))];
   }
   // SQL run in a database: its own client's words, and those of a cloud with one kind of database.
   if (first === "psql" && second && !second.startsWith("-")) return ["postgres", "query", second, ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
@@ -1389,6 +1405,8 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (/^(label|tag)$/.test(verb) && more.length && more.every((a) => /^[^-=][^=]*=/.test(a))) return [first, "update", id, ...more.flatMap((a) => ["--label", a])];
     if (/^(command|cmd|cli)$/.test(verb) && product === "keyValueStores" && more.length) return [first, "exec", id, "--", ...VALKEY, ...(more[0] === "--" ? more.slice(1) : more)];
     if (meaning("machine", verb) === "restart" && id) return [first, "update", id, "--restart", ...more];
+    if (/^(password|credentials)$/.test(verb) && /^(rotate|reset|new|regenerate)$/.test(id ?? "") && more[0]) return [first, "update", more[0], "--make-password", ...more.slice(1)];
+    if (meaning("machine", verb) === "repassword" && id) return [first, "update", id, "--make-password", ...more];
     const at = meaning("ports", id);
     if (what === "open" && verb !== "port") return ["previews", "create", ...ported(rest)];
     // A port shared no more: its one link, by the port and what has it.
@@ -1418,7 +1436,7 @@ function worded(commands: Command[], argv: string[]): string[] {
   }
   // Its row's verb of ours, with what that is always given and the word's arguments by their fields.
   // What a page says is read once that page is open.
-  const steps = (its: Record<string, unknown>) => { const { url, ...read } = its; return JSON.stringify(its["type"] !== "goto" && url !== undefined ? [{ type: "goto", url }, read] : [its]); };
+  const steps = (its: Record<string, unknown>) => { const { url, ...read } = its; return JSON.stringify(!["goto", "cookies"].includes(String(its["type"])) && url !== undefined ? [{ type: "goto", url }, read] : [its]); };
   if (path.startsWith(":")) {
     const [id = "", ...more] = rest, flags = more.findIndex((a) => a.startsWith("-")), said = flags < 0 ? more : more.slice(0, flags);
     // A place on the page by its text or its selector, where a mouse's word takes two numbers (`click br "text=Sign in"`).
@@ -1497,17 +1515,49 @@ function built(rest: string[]): string[] {
 
 const EACH = "deleteAll";
 
+/** A document database's collection asked by its shell's words (`db find docs1 users '{"name": "Ada"}'`, `db query docs1 'db.users.findOne({name: "Ada"})'`). */
+function ofShell([first = "", verb = "", id = "", ...rest]: string[]): { c: Command; rest: string[] } | undefined {
+  if (!/^(db|databases?|mongo|mongodb|docdb|docs?|documents?|document-?databases?)$/i.test(first) || !id || id.startsWith("-")) return undefined;
+  const line = /^(query|run|exec|eval|command|shell)$/.test(verb) ? /^\s*db\.(?:getCollection\(["'](.+?)["']\)|([\w-]+))\.(\w+)\(([\s\S]*)\)\s*;?\s*$/.exec(rest.filter((a) => a !== "--")[0] ?? "") : null;
+  // The shell's own way of writing JSON: names bare, text in single quotes.
+  const read = (text: string): unknown => { try { return JSON.parse(text); } catch { return JSON.parse(text.replace(/'([^'"]*)'/g, '"$1"').replace(/([{,]\s*)([\w$]+)\s*:/g, '$1"$2":')); } };
+  const word = (line?.[3] ?? verb).replace(/-/g, "").toLowerCase();
+  if (!/^(find|findone|insert|insertone|insertmany|updateone|updatemany|replaceone|deleteone|deletemany|count|countdocuments|aggregate|distinct|findoneandupdate|findoneanddelete|findoneandreplace|collections)$/.test(word)) return undefined;
+  const flags = Object.entries({ filter: "json", update: "json", document: "json", documents: "json", pipeline: "json", projection: "json", sort: "json", key: "string", limit: "integer", skip: "integer", upsert: "boolean", database: "string" }).map(([field, type]): Flag => ({ flag: field, field, type, list: false, required: false, doc: "" }));
+  const at = (path: string, method = "POST"): Route => ({ method, path: `/v2/databases/{id}/collections${path}`, params: path ? ["id", "collection"] : ["id"], query: [], body: method === "GET" ? "none" : "json", raw: false, idempotent: /^(find|findone|count|countdocuments|distinct|collections)$/.test(word), runs: null });
+  const c = (path: string, args: string[], method?: string): Command => ({ name: `documentDatabases.${verb}`, product: "documentDatabases", verb, doc: "A command of its shell's.", args, flags, stdin: false, at: at(path, method) });
+  if (word === "collections") return { c: c("", ["id"], "GET"), rest: [id, ...rest] };
+  const names = /^insert/.test(word) ? ["document"] : word === "aggregate" ? ["pipeline"] : word === "distinct" ? ["key", "filter"] : /^(update|replace|findoneand)/.test(word) ? ["filter", "update"] : ["filter", "projection"];
+  let given: unknown[], collection: string, more: string[] = [];
+  try {
+    if (line) [collection, given] = [line[1] ?? line[2]!, read(`[${line[4]}]`) as unknown[]];
+    else {
+      const end = rest.findIndex((a) => a.startsWith("--")), said = end < 0 ? rest : rest.slice(0, end);
+      more = end < 0 ? [] : rest.slice(end);
+      if (!said[0]) throw new Error(`${first} ${verb} ID COLLECTION '{"name": "Ada"}'`);
+      [collection, given] = [said[0], said.slice(1).map((a, i) => (names[i] === "key" ? a : read(a)))];
+    }
+  } catch (e) {
+    throw new Error(`${first} ${verb}: ${e instanceof SyntaxError ? "what it takes is JSON" : "it takes"} (${first} find ${id} users '{"name": "Ada"}'): ${(e as Error).message}`);
+  }
+  return { c: c(`/{collection}/${word}`, ["id", "collection"]), rest: [id, collection, ...given.slice(0, names.length).map((v, i) => `--${names[i] === "document" && Array.isArray(v) ? "documents" : names[i]}=${typeof v === "string" ? v : JSON.stringify(v)}`), ...more] };
+}
+
 /** The API's command argv names (a shortcut by its name, a verb by its product and verb), and what follows it; an
  * argv that names none is refused, with the verbs its product has. */
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
   // Everything that runs, whatever product each is of: `ps`, `ps -a`, `resources list`, `list --status running`.
   const all = argv[0] === "ps" ? argv.slice(1) : /^resources?$/.test(argv[0] ?? "") && /^(list|ls)$/.test(argv[1] ?? "list") ? argv.slice(2) : argv[0] === "list" && (argv[1] ?? "-").startsWith("-") ? argv.slice(1) : undefined;
-  const lists = all && commands.find((x) => x.name === "sandboxes.list");
+  const lists = commands.find((x) => x.name === "sandboxes.list");
   if (all && lists) {
     const rest = all.filter((a) => !/^(-a|--all)$/.test(a)), whole = argv[0] !== "ps" || rest.length < all.length || rest.some((a) => /^--(state|status)(=|$)/.test(a));
     return { c: { ...lists, product: "resources", at: { path: "/v2/resources" } }, rest: whole ? rest : ["--state", "running", ...rest] };
   }
+  // What one project runs (`project resources staging`, `project ls staging`).
+  if (lists && /^projects?$/.test(argv[0] ?? "") && /^(resources?|items|ls)$/.test(argv[1] ?? "") && argv[2] !== undefined && !argv[2].startsWith("-")) return { c: { ...lists, product: "resources", args: ["id"], at: { path: "/v2/projects/{id}/resources", params: ["id"] } }, rest: argv.slice(2) };
   if (argv[0] === "ls") argv = ["sandboxes", ...argv];
+  const shell = ofShell(argv);
+  if (shell) return shell;
   argv = worded(commands, argv);
   const [first, second] = argv;
   const product = first === undefined ? undefined : productOf(commands, first);
@@ -1569,7 +1619,7 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
  * them or says its engine is read by its words. */
 async function engined(baseUrl: string, commands: Command[], argv: string[]): Promise<string[]> {
   const flag = argv.findIndex((a) => a.startsWith("-")), [first = "", verb = "", ...names] = argv.slice(0, flag < 0 ? undefined : flag);
-  if (!/^(db|databases?)$/.test(first) || !verb || /^(create|new|list|ls|help|psql)$/.test(verb) || productOf(commands, verb) || argv.some((a) => /^--(engine|type|help)(=|$)/.test(a))) return argv;
+  if (!/^(db|databases?)$/.test(first) || !verb || ofShell(argv) || /^(create|new|list|ls|help|psql)$/.test(verb) || productOf(commands, verb) || argv.some((a) => /^--(engine|type|help)(=|$)/.test(a))) return argv;
   const name = /^(backups?|snapshots?|connections?|tables?|branch|branches)$/.test(verb) && names.length > 1 ? names[1] : names[0];
   if (name === undefined) return argv;
   const it = obj(await new Transport({ baseUrl }).request("GET", `/v2/databases/${encodeURIComponent(name)}`));
@@ -1603,7 +1653,8 @@ export async function main(argv: string[]): Promise<number> {
   const [heard, most] = heardFor(argv);
   if (most !== undefined) [argv] = [heard, setTimeout(() => process.exit(0), most).unref()];
   try {
-    argv = worded(commands, await engined(baseUrl, commands, argv));
+    argv = await engined(baseUrl, commands, argv);
+    if (!ofShell(argv)) argv = worded(commands, argv);
   } catch (e) {
     return failed(e);
   }
