@@ -115,6 +115,9 @@ export class PostgresMachine extends Machine {
 
 /** What another cloud's words for its calls do here: each is one of its own. */
 export interface PostgresMachine {
+  clone(...args: any[]): Promise<any>;
+  duplicate(...args: any[]): Promise<any>;
+  copy(...args: any[]): Promise<any>;
   tables(...args: any[]): Promise<any>;
   listTables(...args: any[]): Promise<any>;
   getTables(...args: any[]): Promise<any>;

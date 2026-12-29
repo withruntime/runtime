@@ -61,6 +61,12 @@ export class WebService extends Machine {
 
 /** What another cloud's words for its calls do here: each is one of its own. */
 export interface WebService {
+  waitForPort(...args: any[]): Promise<any>;
+  waitPort(...args: any[]): Promise<any>;
+  waitUntilPort(...args: any[]): Promise<any>;
+  killPort(...args: any[]): Promise<any>;
+  stopPort(...args: any[]): Promise<any>;
+  freePort(...args: any[]): Promise<any>;
   env(...args: any[]): Promise<any>;
   envVars(...args: any[]): Promise<any>;
   environment(...args: any[]): Promise<any>;

@@ -203,7 +203,7 @@ export class Previews {
 
   /** Lists the previews of one thing you run, lowest port first. */
   list(query: PreviewListQuery & RequestOptions, options?: RequestOptions): Paginated<Listed<PreviewInfo, Preview>> {
-    return new Paginated<Listed<PreviewInfo, Preview>>((cursor) => this.transport.request<Page<Listed<PreviewInfo, Preview>>>("GET", `/v2/previews`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"token":true}} }), (it) => new Preview(this, it));
+    return new Paginated<Listed<PreviewInfo, Preview>>((cursor) => this.transport.request<Page<Listed<PreviewInfo, Preview>>>("GET", `/v2/previews`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"token":true}} }), (it) => new Preview(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns a preview; `sign` returns one with a token. */

@@ -320,7 +320,7 @@ export class Images {
 
   /** Lists the project's images, newest first. */
   list(query: ImageListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<Stored, Image>> {
-    return new Paginated<Listed<Stored, Image>>((cursor) => this.transport.request<Page<Listed<Stored, Image>>>("GET", `/v2/images`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Image(this, it));
+    return new Paginated<Listed<Stored, Image>>((cursor) => this.transport.request<Page<Listed<Stored, Image>>>("GET", `/v2/images`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Image(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Deletes an image version, for good. Everything already started from it keeps running. */

@@ -168,7 +168,7 @@ export class Projects {
 
   /** Lists the organization's projects, oldest first. */
   list(query: ProjectListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<ProjectInfo, Project>> {
-    return new Paginated<Listed<ProjectInfo, Project>>((cursor) => this.transport.request<Page<Listed<ProjectInfo, Project>>>("GET", `/v2/projects`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Project(this, it));
+    return new Paginated<Listed<ProjectInfo, Project>>((cursor) => this.transport.request<Page<Listed<ProjectInfo, Project>>>("GET", `/v2/projects`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Project(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */

@@ -67,6 +67,12 @@ export class DocumentDatabase extends Machine {
   }
 }
 
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface DocumentDatabase {
+  clone(...args: any[]): Promise<any>;
+  duplicate(...args: any[]): Promise<any>;
+  copy(...args: any[]): Promise<any>;
+}
 
 /** A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
 export class DocumentDatabases extends Machines {

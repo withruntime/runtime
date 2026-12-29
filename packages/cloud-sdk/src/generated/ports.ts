@@ -69,7 +69,7 @@ export class Ports {
 
   /** Lists the org's public TCP ports, or those of one thing you run, oldest first. */
   list(query: PortListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Port> {
-    return new Paginated<Port>((cursor) => this.transport.request<Page<Port>>("GET", `/v2/ports`, { query: { ...query, cursor }, options, idempotent: true }));
+    return new Paginated<Port>((cursor) => this.transport.request<Page<Port>>("GET", `/v2/ports`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Closes a public TCP port and the connections through it. */

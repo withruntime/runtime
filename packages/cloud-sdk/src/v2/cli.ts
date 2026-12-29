@@ -1000,6 +1000,9 @@ const dockered = (rest: string[]): string[] => {
 
 /** `files VERB ID PATH ...` as the call of `of` that does it; none for a word that is no file's. */
 function filed(of: string, verb: string, given: string[]): string[] | undefined {
+  // A machine and a path in one word, as `cp` takes them (`files read box:/etc/hosts`).
+  const joined = /^([^:/]+):(\/.*)$/.exec(given[0] ?? "");
+  if (joined) given = [joined[1]!, joined[2]!, ...given.slice(1)];
   const [id = "", a, b, ...more] = given;
   const two = b !== undefined && !b.startsWith("-") && a !== undefined && !a.startsWith("-");
   const does = meaning("files", verb);
@@ -1072,6 +1075,8 @@ function worded(commands: Command[], argv: string[]): string[] {
   const of = /^process(es)?$/.test(first) ? processed("sandboxes", verb, rest) : /^process(es)?$/.test(verb) ? processed(first, kebab(rest[0] ?? ""), rest.slice(1)) : undefined;
   if (of) return of;
   if (first === "deploy") return ["up", ...argv.slice(1)];
+  // What one of any product printed, by its name alone.
+  if (first === "logs" && second && !second.startsWith("-")) return ["sandboxes", ...argv];
   // SQL run in a database: its own client's words, and those of a cloud with one kind of database.
   if (first === "psql" && second && !second.startsWith("-")) return ["postgres", "query", second, ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
   if (/^(db|databases?|postgres|postgresql|pg)$/.test(first) && /^(query|sql|psql)$/.test(verb)) return ["postgres", "query", ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
@@ -1210,6 +1215,9 @@ function worded(commands: Command[], argv: string[]): string[] {
     return ["cron-jobs", ...(rest.some((a) => /^--(logs?|output)$/.test(a)) ? ["logs"] : ["list-runs", "--limit", "1"]), ...rest.filter((a) => !/^--(latest|last|logs?|output)$/.test(a))];
   if (/^(jobs|cronJobs)$/.test(product) && verb === "runs") return ["cron-jobs", "list-runs", ...rest.slice(/^(list|ls)$/.test(rest[0] ?? "") ? 1 : 0)];
   if (/^backups?$/.test(verb) && rest[0] === "create") return [first, "snapshot", ...rest.slice(1)];
+  // What listens on a port of it, by the port.
+  const by = verb === "kill" ? rest.findIndex((a) => /^--port(=|$)/.test(a)) : -1;
+  if (by > 0 && bareWords(rest, 1)) return [first, "stopPort", rest[0]!, rest[by]!.split("=")[1] ?? rest[by + 1] ?? ""];
   // A process of it, named after it: a machine alone is deleted by that word, and is told so.
   if (verb === "kill" && bare) return [first, "signal-process", ...rest];
   // A copy of it, by its name.
@@ -1238,7 +1246,7 @@ function built(rest: string[]): string[] {
     const [name, inline] = rest[i]!.split(/=(.*)/s, 2) as [string, string | undefined];
     if (/^(-t|--tag)$/.test(name)) out.push("--name", (inline ?? rest[++i] ?? "").replace(/:latest$/, ""));
     else if (/^(-f|--file)$/.test(name)) file = inline ?? rest[++i];
-    else if (i === rest.length - 1 && !name.startsWith("-") && rest[i - 1] !== "--context" && folder(rest[i]!)) at = rest[i];
+    else if (at === undefined && (i === 0 || i === rest.length - 1) && !name.startsWith("-") && rest[i - 1] !== "--context" && folder(rest[i]!)) at = rest[i];
     else out.push(rest[i]!);
   }
   if (at !== undefined) out.push("--context", at);

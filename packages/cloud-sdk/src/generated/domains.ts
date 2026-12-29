@@ -194,7 +194,7 @@ export class Domains {
 
   /** Lists the org's custom domains, oldest first. */
   list(query: DomainListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<DomainInfo, Domain>> {
-    return new Paginated<Listed<DomainInfo, Domain>>((cursor) => this.transport.request<Page<Listed<DomainInfo, Domain>>>("GET", `/v2/domains`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Domain(this, it));
+    return new Paginated<Listed<DomainInfo, Domain>>((cursor) => this.transport.request<Page<Listed<DomainInfo, Domain>>>("GET", `/v2/domains`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Domain(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns a custom domain and the DNS records it needs. */

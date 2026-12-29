@@ -65,7 +65,7 @@ export class Networks {
 
   /** Lists the org's private networks the key reaches every member of, by name. */
   list(query: NetworkListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Network> {
-    return new Paginated<Network>((cursor) => this.transport.request<Page<Network>>("GET", `/v2/networks`, { query: { ...query, cursor }, options, idempotent: true }));
+    return new Paginated<Network>((cursor) => this.transport.request<Page<Network>>("GET", `/v2/networks`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */

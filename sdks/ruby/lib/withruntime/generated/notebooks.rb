@@ -151,8 +151,8 @@ module Withruntime
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     #
     # @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
-    def output(process, cursor: nil, tail: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
-      @c.process_output(@id, process, cursor: cursor, tail: tail, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
+    def output(process, cursor: nil, tail: nil, since: nil, until: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+      @c.process_output(@id, process, cursor: cursor, tail: tail, since: since, until: binding.local_variable_get(:until), wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
     end
 
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -262,7 +262,7 @@ module Withruntime
       @info.disk_gb
     end
 
-    # What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
+    # What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     def cpu
       @info.cpu
     end
@@ -277,7 +277,7 @@ module Withruntime
       @info.user
     end
 
-    # Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`.
+    # Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`.
     def doors
       @info.doors
     end
@@ -312,7 +312,7 @@ module Withruntime
       @info.name
     end
 
-    # Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
+    # Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
     def state
       @info.state
     end
@@ -347,7 +347,7 @@ module Withruntime
       @info.restore_history_days
     end
 
-    # The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored.
+    # The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored.
     def restored_to
       @info.restored_to
     end
@@ -402,7 +402,7 @@ module Withruntime
       @info.only_answers
     end
 
-    # After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image.
+    # After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image.
     def previous_image
       @info.previous_image
     end
@@ -422,7 +422,7 @@ module Withruntime
       @info.connection_string || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end
 
-    # For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
+    # For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
     def url
       @info.url
     end
@@ -677,10 +677,10 @@ module Withruntime
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     #
     # @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
-    def process_output(id, process, cursor: nil, tail: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+    def process_output(id, process, cursor: nil, tail: nil, since: nil, until: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
       Withruntime.deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
       raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
-      ProcessOutput.from(@transport.request("GET", "/v2/notebooks/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/notebooks/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "since" => since, "until" => binding.local_variable_get(:until), "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
     end
 
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.

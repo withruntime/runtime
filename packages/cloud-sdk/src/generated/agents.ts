@@ -311,7 +311,7 @@ export class Agents {
    * @deprecated Agents are not offered. Returns an empty page.
    */
   list(query: AgentListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<AgentInfo, Agent>> {
-    return new Paginated<Listed<AgentInfo, Agent>>((cursor) => this.transport.request<Page<Listed<AgentInfo, Agent>>>("GET", `/v2/agents`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Agent(this, it));
+    return new Paginated<Listed<AgentInfo, Agent>>((cursor) => this.transport.request<Page<Listed<AgentInfo, Agent>>>("GET", `/v2/agents`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Agent(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /**

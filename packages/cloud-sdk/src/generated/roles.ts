@@ -131,7 +131,7 @@ export class Roles {
 
   /** Lists the organization's own roles, by name. */
   list(query: RoleListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<RoleInfo, Role>> {
-    return new Paginated<Listed<RoleInfo, Role>>((cursor) => this.transport.request<Page<Listed<RoleInfo, Role>>>("GET", `/v2/roles`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Role(this, it));
+    return new Paginated<Listed<RoleInfo, Role>>((cursor) => this.transport.request<Page<Listed<RoleInfo, Role>>>("GET", `/v2/roles`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Role(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */

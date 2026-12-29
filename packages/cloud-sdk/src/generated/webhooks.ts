@@ -55,7 +55,7 @@ export class Webhooks {
 
   /** Lists the org's, oldest first. */
   list(query: WebhookListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Webhook> {
-    return new Paginated<Webhook>((cursor) => this.transport.request<Page<Webhook>>("GET", `/v2/webhooks`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"secret":true}} }));
+    return new Paginated<Webhook>((cursor) => this.transport.request<Page<Webhook>>("GET", `/v2/webhooks`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"secret":true}} }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Deletes it: nothing more is sent to it. */

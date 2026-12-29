@@ -83,6 +83,6 @@ export class Tunnels {
    * @deprecated Always answers an empty page, as WireGuard tunnels are no longer offered.
    */
   list(query: TunnelListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Tunnel> {
-    return new Paginated<Tunnel>((cursor) => this.transport.request<Page<Tunnel>>("GET", `/v2/tunnels`, { query: { ...query, cursor }, options, idempotent: true }));
+    return new Paginated<Tunnel>((cursor) => this.transport.request<Page<Tunnel>>("GET", `/v2/tunnels`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 }

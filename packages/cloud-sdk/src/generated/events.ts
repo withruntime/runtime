@@ -50,6 +50,6 @@ export class Events {
 
   /** Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. */
   list(query: EventListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Event> {
-    return new Paginated<Event>((cursor) => this.transport.request<Page<Event>>("GET", `/v2/events`, { query: { ...query, cursor }, options, idempotent: true }));
+    return new Paginated<Event>((cursor) => this.transport.request<Page<Event>>("GET", `/v2/events`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 }

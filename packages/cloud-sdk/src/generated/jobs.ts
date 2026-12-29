@@ -325,7 +325,7 @@ export class Jobs {
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   list(query: JobListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<JobInfo, Job>> {
-    return new Paginated<Listed<JobInfo, Job>>((cursor) => this.transport.request<Page<Listed<JobInfo, Job>>>("GET", `/v2/jobs`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Job(this, it));
+    return new Paginated<Listed<JobInfo, Job>>((cursor) => this.transport.request<Page<Listed<JobInfo, Job>>>("GET", `/v2/jobs`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Job(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /**

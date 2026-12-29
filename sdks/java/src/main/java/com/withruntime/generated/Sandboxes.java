@@ -694,7 +694,7 @@ public final class Sandboxes {
     /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
-    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. */
+    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
     public String cpu;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -709,7 +709,7 @@ public final class Sandboxes {
     /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap, and times missed make one run, as soon as one can start. A failed run is run again as its `retry` says. Never when omitted. */
@@ -828,7 +828,7 @@ public final class Sandboxes {
     /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
-    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. */
+    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
     public String cpu;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -843,7 +843,7 @@ public final class Sandboxes {
     /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap, and times missed make one run, as soon as one can start. A failed run is run again as its `retry` says. Never when omitted. */
@@ -906,7 +906,7 @@ public final class Sandboxes {
     /** Whether a call that reaches it paused resumes it. A preview's visitor's too; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
     public Boolean autoWake;
 
-    /** Seconds until Runtime deletes it. Final at once, and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
+    /** Seconds until Runtime deletes it. Final at once. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
     /** Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: a paused one is kept until deleted. At least 0. At most 315360000. */
@@ -927,10 +927,10 @@ public final class Sandboxes {
     /** Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
     public List<String> setup;
 
-    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
+    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead; only its organization's close deletes it. What is made from it sets its own. */
     public Boolean deleteProtection;
 
-    /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
+    /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
     public Long restoreHistoryDays;
 
     public SandboxCreate vcpu(Long v) {
@@ -1404,7 +1404,7 @@ public final class Sandboxes {
     /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
-    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. */
+    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
     public String cpu;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -1413,7 +1413,7 @@ public final class Sandboxes {
     /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
     /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
@@ -1431,7 +1431,7 @@ public final class Sandboxes {
     /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
     public Schedule schedule;
 
-    /** The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered. */
+    /** The command its create's `run` named: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone. */
     public SandboxRun run;
 
     /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
@@ -1440,7 +1440,7 @@ public final class Sandboxes {
     /** Its name, unique in its project. */
     public String name;
 
-    /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+    /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
     public String state;
 
     /** Its labels. */
@@ -1461,7 +1461,7 @@ public final class Sandboxes {
     /** Days of its disk's history kept off-site; 0 none. Default: 0. */
     public Long restoreHistoryDays;
 
-    /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored. */
+    /** The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored. */
     public String restoredTo;
 
     /** The most it may cost in all, in US dollars; none when it has no such cap. */
@@ -1494,7 +1494,7 @@ public final class Sandboxes {
     /** `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each. */
     public Boolean onlyAnswers;
 
-    /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image. */
+    /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image. */
     public String previousImage;
 
     /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
@@ -1506,7 +1506,7 @@ public final class Sandboxes {
     /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it. */
     public String connectionString;
 
-    /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
+    /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
     public String url;
 
     /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
@@ -2504,7 +2504,7 @@ public final class Sandboxes {
     /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
     public Double diskGB;
 
-    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. */
+    /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
     public String cpu;
 
     /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
@@ -2519,7 +2519,7 @@ public final class Sandboxes {
     /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
-    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+    /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
     /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap, and times missed make one run, as soon as one can start. A failed run is run again as its `retry` says. Never when omitted. */
@@ -2573,7 +2573,7 @@ public final class Sandboxes {
     /** Whether a call that reaches it paused resumes it. A preview's visitor's too; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
     public Boolean autoWake;
 
-    /** Seconds until Runtime deletes it. Final at once, and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
+    /** Seconds until Runtime deletes it. Final at once. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
     /** Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: a paused one is kept until deleted. At least 0. At most 315360000. */
@@ -2594,10 +2594,10 @@ public final class Sandboxes {
     /** Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
     public List<String> setup;
 
-    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own. */
+    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead; only its organization's close deletes it. What is made from it sets its own. */
     public Boolean deleteProtection;
 
-    /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
+    /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
     public Long restoreHistoryDays;
 
     /** The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items. */
@@ -4181,6 +4181,9 @@ public final class Sandboxes {
     /** `stdout` and `stderr`: where in the process's output these bytes start. */
     public Long offset;
 
+    /** `stdout` and `stderr`: when the first of it was written. */
+    public String at;
+
     /** `truncated`: how many bytes were dropped. */
     public Long droppedBytes;
 
@@ -4238,6 +4241,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public ExecEvent at(String v) {
+      this.at = v;
+      return this;
+    }
+
     public ExecEvent droppedBytes(Long v) {
       this.droppedBytes = v;
       return this;
@@ -4292,6 +4300,7 @@ public final class Sandboxes {
       o.data = KitJson.asString(m.get("data"));
       o.base64 = KitJson.asString(m.get("base64"));
       o.offset = KitJson.asLong(m.get("offset"));
+      o.at = KitJson.asString(m.get("at"));
       o.droppedBytes = KitJson.asLong(m.get("droppedBytes"));
       o.resumeAt = KitJson.asLong(m.get("resumeAt"));
       o.exitCode = KitJson.asLong(m.get("exitCode"));
@@ -4312,6 +4321,7 @@ public final class Sandboxes {
       if (data != null) m.put("data", data);
       if (base64 != null) m.put("base64", base64);
       if (offset != null) m.put("offset", offset);
+      if (at != null) m.put("at", at);
       if (droppedBytes != null) m.put("droppedBytes", droppedBytes);
       if (resumeAt != null) m.put("resumeAt", resumeAt);
       if (exitCode != null) m.put("exitCode", exitCode);
@@ -4330,6 +4340,9 @@ public final class Sandboxes {
     /** Where it starts in the process's output. */
     public Long offset;
 
+    /** When the first of it was written. */
+    public String at;
+
     /** The stream it was written to. */
     public String stream;
 
@@ -4341,6 +4354,11 @@ public final class Sandboxes {
 
     public OutputChunk offset(Long v) {
       this.offset = v;
+      return this;
+    }
+
+    public OutputChunk at(String v) {
+      this.at = v;
       return this;
     }
 
@@ -4363,6 +4381,7 @@ public final class Sandboxes {
       Map<String, Object> m = KitJson.object(raw);
       OutputChunk o = new OutputChunk();
       o.offset = KitJson.asLong(m.get("offset"));
+      o.at = KitJson.asString(m.get("at"));
       o.stream = KitJson.asString(m.get("stream"));
       o.text = KitJson.asString(m.get("text"));
       o.base64 = KitJson.asString(m.get("base64"));
@@ -4372,6 +4391,7 @@ public final class Sandboxes {
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
       if (offset != null) m.put("offset", offset);
+      if (at != null) m.put("at", at);
       if (stream != null) m.put("stream", stream);
       if (text != null) m.put("text", text);
       if (base64 != null) m.put("base64", base64);
@@ -4807,7 +4827,7 @@ public final class Sandboxes {
 
   /** One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more. */
   public static final class FileEvent {
-    /** `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here, its new name said as `create`; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last. */
+    /** `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last. */
     public String type;
 
     /** The path changed; `start`: the folder watched. */
@@ -5481,7 +5501,7 @@ public final class Sandboxes {
     }
   }
 
-  /** Its CPU and memory as its host measures them from its own cgroup, never by a call into it, so reading them does not wake it or keep it awake. Either the current reading (over the host's last 5 seconds, with disk and pressure) or one step of a window (averaged over the time it ran in it). */
+  /** Its CPU and memory as its host measures them, so reading them does not wake it or keep it awake. Either the current reading (over the host's last 5 seconds, with disk and pressure) or one step of a window (averaged over the time it ran in it). */
   public static final class MetricPoint {
     /** When it was read; for a step, where the step starts. */
     public String at;
@@ -5625,7 +5645,7 @@ public final class Sandboxes {
     }
   }
 
-  /** Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state, including paused and stopped. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`. */
+  /** Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`. */
   public static final class MetricsBase {
     /** Its state. */
     public String state;
@@ -5892,7 +5912,7 @@ public final class Sandboxes {
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`. */
     public Boolean deleteProtection;
 
-    /** A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh, with its own identity. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` with `details.earliest` and `details.latest`. When omitted, its memory and disk as they are now. */
+    /** A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` naming the earliest and latest. When omitted, its memory and disk as they are now. */
     public String at;
 
     /** Where each may connect out from its first moment; as its source when omitted. No `headers`: set them on the copy. */
@@ -7070,6 +7090,12 @@ public final class Sandboxes {
     /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
     public Long tail;
 
+    /** Only what was written from this time on: a time, or how long ago (`10m`). */
+    public String since;
+
+    /** Only what was written before it, said as `since` is. */
+    public String until;
+
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
@@ -7086,6 +7112,16 @@ public final class Sandboxes {
 
     public SandboxProcessOutputQuery tail(Long v) {
       this.tail = v;
+      return this;
+    }
+
+    public SandboxProcessOutputQuery since(String v) {
+      this.since = v;
+      return this;
+    }
+
+    public SandboxProcessOutputQuery until(String v) {
+      this.until = v;
       return this;
     }
 
@@ -7108,6 +7144,8 @@ public final class Sandboxes {
       Map<String, Object> q = new LinkedHashMap<>();
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (tail != null) q.put("tail", String.valueOf(tail));
+      if (since != null) q.put("since", String.valueOf(since));
+      if (until != null) q.put("until", String.valueOf(until));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));

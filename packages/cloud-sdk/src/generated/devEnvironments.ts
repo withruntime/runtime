@@ -85,6 +85,10 @@ export type DevEnvironmentProcessOutputQuery = {
   cursor?: number;
   /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
   tail?: number;
+  /** Only what was written from this time on: a time, or how long ago (`10m`). */
+  since?: string;
+  /** Only what was written before it, said as `since` is. */
+  until?: string;
   /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
@@ -467,7 +471,7 @@ export class DevEnvironment {
     return this.info.diskGB;
   }
 
-  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. */
+  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
   get cpu(): "standard" | "max" | (string & {}) | undefined {
     return this.info.cpu;
   }
@@ -482,7 +486,7 @@ export class DevEnvironment {
     return this.info.user;
   }
 
-  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
@@ -517,7 +521,7 @@ export class DevEnvironment {
     return this.info.name;
   }
 
-  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+  /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {}) {
     return this.info.state;
   }
@@ -552,7 +556,7 @@ export class DevEnvironment {
     return this.info.restoreHistoryDays;
   }
 
-  /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored. */
+  /** The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored. */
   get restoredTo(): string | undefined {
     return this.info.restoredTo;
   }
@@ -607,7 +611,7 @@ export class DevEnvironment {
     return this.info.onlyAnswers;
   }
 
-  /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image. */
+  /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image. */
   get previousImage(): string | undefined {
     return this.info.previousImage;
   }
@@ -627,7 +631,7 @@ export class DevEnvironment {
     return this.info.connectionString;
   }
 
-  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
+  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
   get url(): string | undefined {
     return this.info.url;
   }
@@ -868,7 +872,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns an empty page.
    */
   list(query: DevEnvironmentListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<SandboxInfo, DevEnvironment>> {
-    return new Paginated<Listed<SandboxInfo, DevEnvironment>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, DevEnvironment>>>("GET", `/v2/dev-environments`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new DevEnvironment(this, it));
+    return new Paginated<Listed<SandboxInfo, DevEnvironment>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, DevEnvironment>>>("GET", `/v2/dev-environments`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new DevEnvironment(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /**

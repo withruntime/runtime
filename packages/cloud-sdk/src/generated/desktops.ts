@@ -63,6 +63,13 @@ export class Desktop extends Machine {
 export interface Desktop {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
+  copy(...args: any[]): Promise<any>;
+  waitForPort(...args: any[]): Promise<any>;
+  waitPort(...args: any[]): Promise<any>;
+  waitUntilPort(...args: any[]): Promise<any>;
+  killPort(...args: any[]): Promise<any>;
+  stopPort(...args: any[]): Promise<any>;
+  freePort(...args: any[]): Promise<any>;
   type(...args: any[]): Promise<any>;
   typeText(...args: any[]): Promise<any>;
   press(...args: any[]): Promise<any>;

@@ -122,7 +122,7 @@ export class Identities {
 
   /** Lists the organization's agents and CI pipelines, by name. */
   list(query: IdentityListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<IdentityInfo, Identity>> {
-    return new Paginated<Listed<IdentityInfo, Identity>>((cursor) => this.transport.request<Page<Listed<IdentityInfo, Identity>>>("GET", `/v2/identities`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Identity(this, it));
+    return new Paginated<Listed<IdentityInfo, Identity>>((cursor) => this.transport.request<Page<Listed<IdentityInfo, Identity>>>("GET", `/v2/identities`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Identity(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */

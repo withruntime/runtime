@@ -81,6 +81,10 @@ export type AgentSessionProcessOutputQuery = {
   cursor?: number;
   /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
   tail?: number;
+  /** Only what was written from this time on: a time, or how long ago (`10m`). */
+  since?: string;
+  /** Only what was written before it, said as `since` is. */
+  until?: string;
   /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
@@ -218,7 +222,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns an empty page.
    */
   list(query: AgentSessionListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<SandboxInfo> {
-    return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/agent-sessions`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }));
+    return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/agent-sessions`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /**

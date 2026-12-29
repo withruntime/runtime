@@ -198,7 +198,7 @@ export class Snapshots {
 
   /** Lists the project's snapshots, newest first. */
   list(query: SnapshotListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<Stored, Snapshot>> {
-    return new Paginated<Listed<Stored, Snapshot>>((cursor) => this.transport.request<Page<Listed<Stored, Snapshot>>>("GET", `/v2/snapshots`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Snapshot(this, it));
+    return new Paginated<Listed<Stored, Snapshot>>((cursor) => this.transport.request<Page<Listed<Stored, Snapshot>>>("GET", `/v2/snapshots`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Snapshot(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns a snapshot. */

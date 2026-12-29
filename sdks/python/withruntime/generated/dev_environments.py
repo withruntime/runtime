@@ -187,12 +187,12 @@ class DevEnvironmentProcesses:
         self._c = client
         self._id = id
 
-    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     def write(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -302,7 +302,7 @@ class DevEnvironment:
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes."""
+        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes."""
         return read(self, "cpu")
 
     @property
@@ -317,7 +317,7 @@ class DevEnvironment:
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
+        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
         return read(self, "doors")
 
     @property
@@ -352,7 +352,7 @@ class DevEnvironment:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
-        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
+        """Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
         return read(self, "state")
 
     @property
@@ -387,7 +387,7 @@ class DevEnvironment:
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored."""
+        """The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored."""
         return read(self, "restored_to")
 
     @property
@@ -442,7 +442,7 @@ class DevEnvironment:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image."""
         return read(self, "previous_image")
 
     @property
@@ -462,7 +462,7 @@ class DevEnvironment:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
         return read(self, "url")
 
     @property
@@ -734,7 +734,7 @@ class DevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/dev-environments/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -742,7 +742,7 @@ class DevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
+        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
     def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1117,12 +1117,12 @@ class AsyncDevEnvironmentProcesses:
         self._c = client
         self._id = id
 
-    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     async def write(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1232,7 +1232,7 @@ class AsyncDevEnvironment:
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes."""
+        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes."""
         return read(self, "cpu")
 
     @property
@@ -1247,7 +1247,7 @@ class AsyncDevEnvironment:
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
+        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
         return read(self, "doors")
 
     @property
@@ -1282,7 +1282,7 @@ class AsyncDevEnvironment:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
-        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
+        """Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
         return read(self, "state")
 
     @property
@@ -1317,7 +1317,7 @@ class AsyncDevEnvironment:
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored."""
+        """The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored."""
         return read(self, "restored_to")
 
     @property
@@ -1372,7 +1372,7 @@ class AsyncDevEnvironment:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image."""
         return read(self, "previous_image")
 
     @property
@@ -1392,7 +1392,7 @@ class AsyncDevEnvironment:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
         return read(self, "url")
 
     @property
@@ -1664,7 +1664,7 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/dev-environments/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1672,7 +1672,7 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
+        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
     async def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.

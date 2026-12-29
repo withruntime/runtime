@@ -529,7 +529,7 @@ class SandboxSettings:
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
-    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
+    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -539,7 +539,7 @@ class SandboxSettings:
     start: Optional[Union["MachineStart", str]] = None
     #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
-    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap, and times missed make one run, as soon as one can start. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional[Union["Schedule", str]] = None
@@ -610,7 +610,7 @@ class SandboxCreate:
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
-    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
+    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -620,7 +620,7 @@ class SandboxCreate:
     start: Optional[Union["MachineStart", str]] = None
     #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
-    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap, and times missed make one run, as soon as one can start. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional[Union["Schedule", str]] = None
@@ -662,7 +662,7 @@ class SandboxCreate:
     env: Optional[Dict[str, str]] = None
     #: Whether a call that reaches it paused resumes it. A preview's visitor's too; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
     auto_wake: Optional[bool] = None
-    #: Seconds until Runtime deletes it. Final at once, and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes it. Final at once. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: a paused one is kept until deleted. At least 0. At most 315360000.
     delete_paused_after_seconds: Optional[int] = None
@@ -676,9 +676,9 @@ class SandboxCreate:
     packages: Optional["Packages"] = None
     #: Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items.
     setup: Optional[List[str]] = None
-    #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
+    #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead; only its organization's close deletes it. What is made from it sets its own.
     delete_protection: Optional[bool] = None
-    #: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
+    #: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
     restore_history_days: Optional[int] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -952,7 +952,7 @@ class SandboxInfo(Answer):
     id: str
     #: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
     object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]
-    #: Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
+    #: Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
     state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]
     #: Its labels.
     labels: Dict[str, str]
@@ -962,13 +962,13 @@ class SandboxInfo(Answer):
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
-    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
+    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
     #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
-    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
     #: How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16.
     copies: Optional[int] = None
@@ -978,7 +978,7 @@ class SandboxInfo(Answer):
     secrets: Optional[List[str]] = None
     #: When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
     schedule: Optional["Schedule"] = None
-    #: The command its create's `run` named, in every state: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone, a value never answered.
+    #: The command its create's `run` named: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone.
     run: Optional["SandboxRun"] = None
     #: Its name, unique in its project.
     name: Optional[str] = None
@@ -992,7 +992,7 @@ class SandboxInfo(Answer):
     idle_pause_seconds: Optional[int] = None
     #: Days of its disk's history kept off-site; 0 none. Default: 0.
     restore_history_days: Optional[int] = None
-    #: The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored.
+    #: The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored.
     restored_to: Optional[str] = None
     #: The most it may cost in all, in US dollars; none when it has no such cap.
     max_cost: Optional[str] = None
@@ -1014,7 +1014,7 @@ class SandboxInfo(Answer):
     ready: Optional["MachineReady"] = None
     #: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
     only_answers: Optional[bool] = None
-    #: After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image.
+    #: After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image.
     previous_image: Optional[str] = None
     #: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
     refused: Optional[Dict[str, str]] = None
@@ -1022,7 +1022,7 @@ class SandboxInfo(Answer):
     password: Optional[str] = None
     #: Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
     connection_string: Optional[str] = None
-    #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
+    #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
     url: Optional[str] = None
     #: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
     cdp_url: Optional[str] = None
@@ -1646,7 +1646,7 @@ class RunRequest:
     memory_gb: Optional[float] = None
     #: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
     disk_gb: Optional[float] = None
-    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes.
+    #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
     #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
@@ -1656,7 +1656,7 @@ class RunRequest:
     start: Optional[Union["MachineStart", str]] = None
     #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
-    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+    #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
     #: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap, and times missed make one run, as soon as one can start. A failed run is run again as its `retry` says. Never when omitted.
     schedule: Optional[Union["Schedule", str]] = None
@@ -1692,7 +1692,7 @@ class RunRequest:
     env: Optional[Dict[str, str]] = None
     #: Whether a call that reaches it paused resumes it. A preview's visitor's too; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it.
     auto_wake: Optional[bool] = None
-    #: Seconds until Runtime deletes it. Final at once, and billed no more. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes it. Final at once. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: a paused one is kept until deleted. At least 0. At most 315360000.
     delete_paused_after_seconds: Optional[int] = None
@@ -1706,9 +1706,9 @@ class RunRequest:
     packages: Optional["Packages"] = None
     #: Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items.
     setup: Optional[List[str]] = None
-    #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead of deleting it; only its organization's close deletes it. A copy, snapshot or image made from it sets its own.
+    #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead; only its organization's close deletes it. What is made from it sets its own.
     delete_protection: Optional[bool] = None
-    #: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit; more is refused 403 `limit_exceeded`. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
+    #: Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0.
     restore_history_days: Optional[int] = None
     #: Keep it once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false.
     keep: Optional[bool] = None
@@ -2722,6 +2722,8 @@ class ExecEvent:
     base64: Optional[str] = None
     #: `stdout` and `stderr`: where in the process's output these bytes start.
     offset: Optional[int] = None
+    #: `stdout` and `stderr`: when the first of it was written.
+    at: Optional[str] = None
     #: `truncated`: how many bytes were dropped.
     dropped_bytes: Optional[int] = None
     #: `truncated`: where the output read on from.
@@ -2744,13 +2746,14 @@ class ExecEvent:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, type: Literal["start", "stdout", "stderr", "truncated", "exit", "continue", "error", "unknown"], process_id: Optional[str] = None, replayed: Optional[bool] = None, data: Optional[str] = None, base64: Optional[str] = None, offset: Optional[int] = None, dropped_bytes: Optional[int] = None, resume_at: Optional[int] = None, exit_code: Optional[int] = None, state: Optional[Literal["running", "exited", "killed", "timed_out", "unknown"]] = None, timed_out: Optional[bool] = None, duration_seconds: Optional[float] = None, reason: Optional[str] = None, cursor: Optional[int] = None, error: Optional["ExecEventError"] = None) -> None:
+    def __init__(self, type: Literal["start", "stdout", "stderr", "truncated", "exit", "continue", "error", "unknown"], process_id: Optional[str] = None, replayed: Optional[bool] = None, data: Optional[str] = None, base64: Optional[str] = None, offset: Optional[int] = None, at: Optional[str] = None, dropped_bytes: Optional[int] = None, resume_at: Optional[int] = None, exit_code: Optional[int] = None, state: Optional[Literal["running", "exited", "killed", "timed_out", "unknown"]] = None, timed_out: Optional[bool] = None, duration_seconds: Optional[float] = None, reason: Optional[str] = None, cursor: Optional[int] = None, error: Optional["ExecEventError"] = None) -> None:
         self.type = type
         self.process_id = process_id
         self.replayed = replayed
         self.data = data
         self.base64 = base64
         self.offset = offset
+        self.at = at
         self.dropped_bytes = dropped_bytes
         self.resume_at = resume_at
         self.exit_code = exit_code
@@ -2770,6 +2773,7 @@ class ExecEvent:
             data=d.get("data"),
             base64=d.get("base64"),
             offset=d.get("offset"),
+            at=d.get("at"),
             dropped_bytes=d.get("droppedBytes"),
             resume_at=d.get("resumeAt"),
             exit_code=d.get("exitCode"),
@@ -2789,6 +2793,7 @@ class ExecEvent:
             "data": self.data,
             "base64": self.base64,
             "offset": self.offset,
+            "at": self.at,
             "droppedBytes": self.dropped_bytes,
             "resumeAt": self.resume_at,
             "exitCode": self.exit_code,
@@ -2812,16 +2817,19 @@ class OutputChunk:
     stream: Literal["stdout", "stderr", "unknown"]
     #: It, as text.
     text: str
+    #: When the first of it was written.
+    at: Optional[str] = None
     #: It, as bytes, when the process answers base64.
     base64: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, offset: int, stream: Literal["stdout", "stderr", "unknown"], text: str, base64: Optional[str] = None) -> None:
+    def __init__(self, offset: int, stream: Literal["stdout", "stderr", "unknown"], text: str, at: Optional[str] = None, base64: Optional[str] = None) -> None:
         self.offset = offset
         self.stream = stream
         self.text = text
+        self.at = at
         self.base64 = base64
 
     @classmethod
@@ -2830,6 +2838,7 @@ class OutputChunk:
             offset=d["offset"] if "offset" in d else unsaid(),
             stream=open_enum(d["stream"], ("stdout", "stderr",)) if "stream" in d else unsaid(),
             text=d["text"] if "text" in d else unsaid(),
+            at=d.get("at"),
             base64=d.get("base64"),
         )
 
@@ -2838,6 +2847,7 @@ class OutputChunk:
             "offset": self.offset,
             "stream": self.stream,
             "text": self.text,
+            "at": self.at,
             "base64": self.base64,
         })
 
@@ -3186,7 +3196,7 @@ class FileList(Listed["FileInfo"]):
 class FileEvent:
     """One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more."""
 
-    #: `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here, its new name said as `create`; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last.
+    #: `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last.
     type: Literal["start", "create", "write", "remove", "rename", "chmod", "truncated", "error", "unknown"]
     #: The path changed; `start`: the folder watched.
     path: Optional[str] = None
@@ -3718,7 +3728,7 @@ class SandboxNetwork:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class MetricPoint:
-    """Its CPU and memory as its host measures them from its own cgroup, never by a call into it, so reading them does not wake it or keep it awake. Either the current reading (over the host's last 5 seconds, with disk and pressure) or one step of a window (averaged over the time it ran in it)."""
+    """Its CPU and memory as its host measures them, so reading them does not wake it or keep it awake. Either the current reading (over the host's last 5 seconds, with disk and pressure) or one step of a window (averaged over the time it ran in it)."""
 
     #: When it was read; for a step, where the step starts.
     at: str
@@ -3804,7 +3814,7 @@ class MetricPoint:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class MetricsBase:
-    """Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state, including paused and stopped. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`."""
+    """Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`."""
 
     #: Its state.
     state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]
@@ -3971,7 +3981,7 @@ class ForkRequest:
     delete_after_seconds: Optional[int] = None
     #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`.
     delete_protection: Optional[bool] = None
-    #: A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh, with its own identity. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` with `details.earliest` and `details.latest`. When omitted, its memory and disk as they are now.
+    #: A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` naming the earliest and latest. When omitted, its memory and disk as they are now.
     at: Optional[str] = None
     #: Where each may connect out from its first moment; as its source when omitted. No `headers`: set them on the copy.
     network: Optional["NetworkRules"] = None
@@ -4683,9 +4693,9 @@ class MachineProcesses:
         self._c = client
         self._id = id
 
-    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     def write(self, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -4767,7 +4777,7 @@ class Machine:
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes."""
+        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes."""
         return read(self, "cpu")
 
     @property
@@ -4782,7 +4792,7 @@ class Machine:
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
+        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
         return read(self, "doors")
 
     @property
@@ -4817,7 +4827,7 @@ class Machine:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
-        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
+        """Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
         return read(self, "state")
 
     @property
@@ -4852,7 +4862,7 @@ class Machine:
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored."""
+        """The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored."""
         return read(self, "restored_to")
 
     @property
@@ -4907,7 +4917,7 @@ class Machine:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image."""
         return read(self, "previous_image")
 
     @property
@@ -4927,7 +4937,7 @@ class Machine:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
         return read(self, "url")
 
     @property
@@ -5089,11 +5099,11 @@ class Machines(Generic[M_]):
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
-    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return made(ProcessOutput.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (ProcessCalls, self, id), "process")
+        return made(ProcessOutput.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (ProcessCalls, self, id), "process")
 
     def write_process(self, id: str, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5286,9 +5296,9 @@ class Sandbox(Machine):
 class ProcessCalls(OfProcess):
     """What a process that a call answered does."""
 
-    def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
+    def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._now(self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
+        return self._now(self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, since=since, until=until, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
 
     def write(self, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5453,9 +5463,9 @@ class AsyncMachineProcesses:
         self._c = client
         self._id = id
 
-    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     async def write(self, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -5537,7 +5547,7 @@ class AsyncMachine:
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes."""
+        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes."""
         return read(self, "cpu")
 
     @property
@@ -5552,7 +5562,7 @@ class AsyncMachine:
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
+        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
         return read(self, "doors")
 
     @property
@@ -5587,7 +5597,7 @@ class AsyncMachine:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
-        """Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
+        """Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
         return read(self, "state")
 
     @property
@@ -5622,7 +5632,7 @@ class AsyncMachine:
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored."""
+        """The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored."""
         return read(self, "restored_to")
 
     @property
@@ -5677,7 +5687,7 @@ class AsyncMachine:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image."""
         return read(self, "previous_image")
 
     @property
@@ -5697,7 +5707,7 @@ class AsyncMachine:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
         return read(self, "url")
 
     @property
@@ -5859,11 +5869,11 @@ class AsyncMachines(Generic[AsyncM_]):
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
-    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return made(ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (AsyncProcessCalls, self, id), "process")
+        return made(ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True)), (AsyncProcessCalls, self, id), "process")
 
     async def write_process(self, id: str, process: str, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""
@@ -6056,9 +6066,9 @@ class AsyncSandbox(AsyncMachine):
 class AsyncProcessCalls(OfProcess):
     """What a process that a call answered does."""
 
-    async def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
+    async def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
-        return self._now(await self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
+        return self._now(await self._c.process_output(self._id, self.info.id, cursor=cursor, tail=tail, since=since, until=until, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given), "process")
 
     async def write(self, *, data: Optional[str] = None, text: Optional[str] = None, offset: Optional[int] = None, eof: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessWrittenItem:
         """Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken."""

@@ -204,7 +204,7 @@ export class JobRuns {
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   list(query: JobRunListQuery & RequestOptions, options?: RequestOptions): Paginated<Listed<JobRunInfo, JobRun>> {
-    return new Paginated<Listed<JobRunInfo, JobRun>>((cursor) => this.transport.request<Page<Listed<JobRunInfo, JobRun>>>("GET", `/v2/job-runs`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new JobRun(this, it));
+    return new Paginated<Listed<JobRunInfo, JobRun>>((cursor) => this.transport.request<Page<Listed<JobRunInfo, JobRun>>>("GET", `/v2/job-runs`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new JobRun(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /**

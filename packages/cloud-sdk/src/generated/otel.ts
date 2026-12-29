@@ -57,7 +57,7 @@ export class Otel {
 
   /** Lists the org's, oldest first. */
   list(query: ExportListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Export> {
-    return new Paginated<Export>((cursor) => this.transport.request<Page<Export>>("GET", `/v2/otel`, { query: { ...query, cursor }, options, idempotent: true }));
+    return new Paginated<Export>((cursor) => this.transport.request<Page<Export>>("GET", `/v2/otel`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Deletes it: nothing more is sent to it. */

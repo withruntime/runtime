@@ -237,7 +237,7 @@ export class Secrets {
 
   /** Lists the organization's secrets by name, without their values. */
   list(query: SecretListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<SecretInfo, Secret>> {
-    return new Paginated<Listed<SecretInfo, Secret>>((cursor) => this.transport.request<Page<Listed<SecretInfo, Secret>>>("GET", `/v2/secrets`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Secret(this, it));
+    return new Paginated<Listed<SecretInfo, Secret>>((cursor) => this.transport.request<Page<Listed<SecretInfo, Secret>>>("GET", `/v2/secrets`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Secret(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns a secret, without its value. */
@@ -250,6 +250,7 @@ export class Secrets {
 
   /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; new requests from everything it reaches carry the new value within a second, and a visible secret's file holds it within a second. Processes already running keep the environment they started with; new commands get the new one. Asked again with the same Idempotency-Key and body, it returns the secret as that request left it. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names and keeps every other setting: hosts and rules only narrow, refused 409 when wider, since widening needs the value; a visible secret's scope only narrows, since everything it reaches holds its value, and its file is removed within a second from each one the scope leaves out. A secret not stored yet needs its value (404). */
   set(name: string, input: SecretSet = {}, options?: RequestOptions): Promise<SecretInfo> {
+    if (typeof input === "string") input = { value: input };
     return this.transport.request<SecretInfo>("PUT", `/v2/secrets/${encodeURIComponent(name)}`, { body: input, options, idempotent: true });
   }
 

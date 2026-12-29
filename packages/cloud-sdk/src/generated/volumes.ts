@@ -262,7 +262,7 @@ export class Volumes {
 
   /** Lists the project's volumes, newest first. */
   list(query: VolumeListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<Stored, Volume>> {
-    return new Paginated<Listed<Stored, Volume>>((cursor) => this.transport.request<Page<Listed<Stored, Volume>>>("GET", `/v2/volumes`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Volume(this, it));
+    return new Paginated<Listed<Stored, Volume>>((cursor) => this.transport.request<Page<Listed<Stored, Volume>>>("GET", `/v2/volumes`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Volume(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns a volume. */

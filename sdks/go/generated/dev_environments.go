@@ -123,6 +123,10 @@ type DevEnvironmentProcessOutputQuery struct {
 	Cursor *int64
 	// Tail Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0.
 	Tail *int64
+	// Since Only what was written from this time on: a time, or how long ago (`10m`).
+	Since *string
+	// Until Only what was written before it, said as `since` is.
+	Until *string
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
@@ -138,6 +142,12 @@ func (q DevEnvironmentProcessOutputQuery) values() url.Values {
 	}
 	if q.Tail != nil {
 		v.Set("tail", strconv.FormatInt(*q.Tail, 10))
+	}
+	if q.Since != nil {
+		v.Set("since", *q.Since)
+	}
+	if q.Until != nil {
+		v.Set("until", *q.Until)
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))

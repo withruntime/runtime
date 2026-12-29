@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, unpacked, doing, rulesOf, writeEach, appended, text } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, ran, unpacked, doing, rulesOf, writeEach, appended, text } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
@@ -105,6 +105,10 @@ export type MachineProcessOutputQuery = {
   cursor?: number;
   /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
   tail?: number;
+  /** Only what was written from this time on: a time, or how long ago (`10m`). */
+  since?: string;
+  /** Only what was written before it, said as `since` is. */
+  until?: string;
   /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
@@ -385,7 +389,7 @@ export class Machine {
   readonly #c: Machines & { get(id: string, query?: MachineGetQuery, options?: RequestOptions): Promise<{ info: SandboxInfo }> };
   /** What it was when last read. */
   info: SandboxInfo;
-  readonly run: MachineRun;
+  readonly run: MachineRun & Machine["exec"];
   readonly files: MachineFiles;
   readonly processes: MachineProcesses;
   readonly network: MachineNetwork;
@@ -393,7 +397,7 @@ export class Machine {
   constructor(client: Machines & { get(id: string, query?: MachineGetQuery, options?: RequestOptions): Promise<{ info: SandboxInfo }> }, info: SandboxInfo) {
     this.#c = client;
     this.info = info;
-    this.run = new MachineRun(client, info.id);
+    this.run = ran(new MachineRun(client, info.id), ((...args: Parameters<Machine["exec"]>) => this.exec(...args)) as Machine["exec"]);
     this.files = new MachineFiles(client, info.id);
     this.processes = new MachineProcesses(client, info.id);
     this.network = new MachineNetwork(client, info.id);
@@ -424,7 +428,7 @@ export class Machine {
     return this.info.diskGB;
   }
 
-  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, for CI runners and sandboxes. */
+  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
   get cpu(): "standard" | "max" | (string & {}) | undefined {
     return this.info.cpu;
   }
@@ -439,7 +443,7 @@ export class Machine {
     return this.info.user;
   }
 
-  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
@@ -474,7 +478,7 @@ export class Machine {
     return this.info.name;
   }
 
-  /** Where it is. It describes the machine, never its run: a run still going pauses when idle too. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+  /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {}) {
     return this.info.state;
   }
@@ -509,7 +513,7 @@ export class Machine {
     return this.info.restoreHistoryDays;
   }
 
-  /** The second its disk was restored or branched to, once laid (a restore's answer, and each copy a fork with `at` makes): the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that span, the latest kept whole. None for one never restored. */
+  /** The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored. */
   get restoredTo(): string | undefined {
     return this.info.restoredTo;
   }
@@ -564,7 +568,7 @@ export class Machine {
     return this.info.onlyAnswers;
   }
 
-  /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer, seconds after for most. An images update that sets its lifetime keeps it longer, billed as any image. */
+  /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image. */
   get previousImage(): string | undefined {
     return this.info.previousImage;
   }
@@ -584,7 +588,7 @@ export class Machine {
     return this.info.connectionString;
   }
 
-  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
+  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
   get url(): string | undefined {
     return this.info.url;
   }
@@ -816,7 +820,7 @@ export class Machines {
 
   /** Lists the project's machines, newest first. */
   list(query: MachineListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<SandboxInfo, Machine>> {
-    return new Paginated<Listed<SandboxInfo, Machine>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, Machine>>>("GET", `/v2/${this.at}`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ONE](it.id));
+    return new Paginated<Listed<SandboxInfo, Machine>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, Machine>>>("GET", `/v2/${this.at}`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ONE](it.id), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Deletes a machine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes. */

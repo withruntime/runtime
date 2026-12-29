@@ -152,6 +152,9 @@ export interface KeyValueStore {
   publish(...args: any[]): Promise<any>;
   dbsize(...args: any[]): Promise<any>;
   ping(...args: any[]): Promise<any>;
+  clone(...args: any[]): Promise<any>;
+  duplicate(...args: any[]): Promise<any>;
+  copy(...args: any[]): Promise<any>;
   command(...args: any[]): Promise<any>;
   sendCommand(...args: any[]): Promise<any>;
   runCommand(...args: any[]): Promise<any>;
