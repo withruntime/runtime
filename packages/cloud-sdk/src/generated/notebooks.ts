@@ -158,14 +158,14 @@ export type NotebookWriteFolderUploadQuery = {
 
 /** What metrics takes in its query. */
 export type NotebookMetricsQuery = {
-  /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
+  /** The window: the last `15m` or `1h`. Default: "1h". */
   range?: "15m" | "1h" | (string & {});
 };
 
 /** What screenshot takes in its query. */
 export type NotebookScreenshotQuery = {
-  /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
-  format?: "png" | "jpeg" | (string & {});
+  /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
+  format?: "png" | "jpeg" | "pdf" | (string & {});
   /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
   quality?: number;
 };
@@ -476,12 +476,12 @@ export class Notebook {
     return this.info.cpu;
   }
 
-  /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+  /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
   get image(): string | undefined {
     return this.info.image;
   }
 
-  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }

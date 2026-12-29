@@ -40,6 +40,8 @@ export type { MachineMetricsQuery as CronJobMetricsQuery } from "./machines.js";
 export type { MachineScreenshotQuery as CronJobScreenshotQuery } from "./machines.js";
 /** What listRuns takes in its query. */
 export type CronJobListRunsQuery = {
+  /** Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`. */
+  state?: "running" | "succeeded" | "failed" | (string & {});
   /** `newest` first, or `oldest` first. Default: "oldest". */
   order?: "oldest" | "newest" | (string & {});
   /** Where the page starts: a page's `next`. */
@@ -50,6 +52,8 @@ export type CronJobListRunsQuery = {
 
 /** What listAllRuns takes in its query. */
 export type CronJobListAllRunsQuery = {
+  /** Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`. */
+  state?: "running" | "succeeded" | "failed" | (string & {});
   /** `newest` first, or `oldest` first. Default: "oldest". */
   order?: "oldest" | "newest" | (string & {});
   /** Where the page starts: a page's `next`. */
@@ -111,4 +115,20 @@ export class CronJobs extends Machines {
   getJobRunOutput(id: string, run: string, query: CronJobGetJobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
     return this.transport.request<JobRunOutput>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}/output`, { query: { ...query }, options, idempotent: true });
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface CronJobs {
+  attachVolume(id: string, ...args: any[]): Promise<any>;
+  mountVolume(id: string, ...args: any[]): Promise<any>;
+  addVolume(id: string, ...args: any[]): Promise<any>;
+  detachVolume(id: string, ...args: any[]): Promise<any>;
+  unmountVolume(id: string, ...args: any[]): Promise<any>;
+  removeVolume(id: string, ...args: any[]): Promise<any>;
+  disable(id: string, ...args: any[]): Promise<any>;
+  deactivate(id: string, ...args: any[]): Promise<any>;
+  suspend(id: string, ...args: any[]): Promise<any>;
+  enable(id: string, ...args: any[]): Promise<any>;
+  activate(id: string, ...args: any[]): Promise<any>;
+  unpause(id: string, ...args: any[]): Promise<any>;
 }

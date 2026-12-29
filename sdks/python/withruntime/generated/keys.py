@@ -268,6 +268,8 @@ class Key:
     spend_cap: Optional[str] = None
     #: The rolling window spendCap counts over, in seconds.
     spend_cap_window_seconds: Optional[int] = None
+    #: Its default `deletePausedAfterSeconds` for what is made with it.
+    delete_paused_after_seconds: Optional[int] = None
     #: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
     spent: Optional[str] = None
     #: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
@@ -288,7 +290,7 @@ class Key:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, members_changed: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None) -> None:
+    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, members_changed: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None) -> None:
         self.id = id
         self.object = object
         self.name = name
@@ -304,6 +306,7 @@ class Key:
         self.max_cost = max_cost
         self.spend_cap = spend_cap
         self.spend_cap_window_seconds = spend_cap_window_seconds
+        self.delete_paused_after_seconds = delete_paused_after_seconds
         self.spent = spent
         self.made_with = made_with
         self.deleted_at = deleted_at
@@ -331,6 +334,7 @@ class Key:
             max_cost=d.get("maxCost"),
             spend_cap=d.get("spendCap"),
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
+            delete_paused_after_seconds=d.get("deletePausedAfterSeconds"),
             spent=d.get("spent"),
             made_with=d["madeWith"] if d.get("madeWith") is not None else None,
             deleted_at=d.get("deletedAt"),
@@ -358,6 +362,7 @@ class Key:
             "maxCost": self.max_cost,
             "spendCap": self.spend_cap,
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
+            "deletePausedAfterSeconds": self.delete_paused_after_seconds,
             "spent": self.spent,
             "madeWith": self.made_with,
             "deletedAt": self.deleted_at,
@@ -455,7 +460,7 @@ class KeyCreate:
     name: str
     #: Held to this one project; every project its holder reaches when omitted.
     project_id: Optional[str] = None
-    #: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions.
+    #: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`): it acts as an agent of its own granted exactly these, never more than its caller may do or spend, and that agent and its role are deleted with it. With no projectId it reaches its caller's projects; one held to one project starts at Growth. One that runs commands in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets there, so it names `secrets:read` too, else 409. One that creates or changes what runs can read those that reach it: hide a secret, or scope it to other projects, to keep it from it. Omitted, it holds all its holder's grant allows, or, made with a key that has actions, those.
     actions: Optional[List[str]] = None
     #: Seconds until it stops working; never when omitted. At least 60. At most 31536000.
     expires_in_seconds: Optional[int] = None
@@ -465,6 +470,8 @@ class KeyCreate:
     spend_cap: Optional[str] = None
     #: The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000.
     spend_cap_window_seconds: Optional[int] = None
+    #: The `deletePausedAfterSeconds` of each sandbox, browser, desktop and CI runner made with it whose create names no end; 0 there keeps one. A key made with this one begins with the same. At least 1. At most 315360000.
+    delete_paused_after_seconds: Optional[int] = None
     #: The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer.
     user_code: Optional[str] = None
     #: An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
@@ -475,7 +482,7 @@ class KeyCreate:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None) -> None:
+    def __init__(self, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None) -> None:
         self.name = name
         self.project_id = project_id
         self.actions = actions
@@ -483,6 +490,7 @@ class KeyCreate:
         self.max_cost = max_cost
         self.spend_cap = spend_cap
         self.spend_cap_window_seconds = spend_cap_window_seconds
+        self.delete_paused_after_seconds = delete_paused_after_seconds
         self.user_code = user_code
         self.authorization = authorization
         self.github = github
@@ -497,6 +505,7 @@ class KeyCreate:
             max_cost=d.get("maxCost"),
             spend_cap=d.get("spendCap"),
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
+            delete_paused_after_seconds=d.get("deletePausedAfterSeconds"),
             user_code=d.get("userCode"),
             authorization=KeyAuthorization.from_dict(d["authorization"]) if d.get("authorization") is not None else None,
             github=KeyGitHub.from_dict(d["github"]) if d.get("github") is not None else None,
@@ -511,6 +520,7 @@ class KeyCreate:
             "maxCost": self.max_cost,
             "spendCap": self.spend_cap,
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
+            "deletePausedAfterSeconds": self.delete_paused_after_seconds,
             "userCode": self.user_code,
             "authorization": self.authorization,
             "github": self.github,
@@ -552,6 +562,8 @@ class KeyCreated:
     spend_cap: Optional[str] = None
     #: The rolling window spendCap counts over, in seconds.
     spend_cap_window_seconds: Optional[int] = None
+    #: Its default `deletePausedAfterSeconds` for what is made with it.
+    delete_paused_after_seconds: Optional[int] = None
     #: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
     spent: Optional[str] = None
     #: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
@@ -576,7 +588,7 @@ class KeyCreated:
     __repr__ = hiding("secret")
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, members_changed: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None, secret: Optional[str] = None, redirect_to: Optional[str] = None) -> None:
+    def __init__(self, id: str, object: Literal["key", "unknown"], name: str, state: Literal["active", "deleted", "unknown"], created_at: str, account_id: Optional[str] = None, agent_id: Optional[str] = None, project_id: Optional[str] = None, role_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_at: Optional[str] = None, last_used_at: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, spent: Optional[str] = None, made_with: Optional[List[str]] = None, deleted_at: Optional[str] = None, still_working: Optional["KeysStillWorking"] = None, members_joined: Optional["KeysMembersJoined"] = None, members_changed: Optional["KeysMembersJoined"] = None, still_standing: Optional["KeysStillStanding"] = None, github: Optional["KeyGitHubTrust"] = None, secret: Optional[str] = None, redirect_to: Optional[str] = None) -> None:
         self.id = id
         self.object = object
         self.name = name
@@ -592,6 +604,7 @@ class KeyCreated:
         self.max_cost = max_cost
         self.spend_cap = spend_cap
         self.spend_cap_window_seconds = spend_cap_window_seconds
+        self.delete_paused_after_seconds = delete_paused_after_seconds
         self.spent = spent
         self.made_with = made_with
         self.deleted_at = deleted_at
@@ -621,6 +634,7 @@ class KeyCreated:
             max_cost=d.get("maxCost"),
             spend_cap=d.get("spendCap"),
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
+            delete_paused_after_seconds=d.get("deletePausedAfterSeconds"),
             spent=d.get("spent"),
             made_with=d["madeWith"] if d.get("madeWith") is not None else None,
             deleted_at=d.get("deletedAt"),
@@ -650,6 +664,7 @@ class KeyCreated:
             "maxCost": self.max_cost,
             "spendCap": self.spend_cap,
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
+            "deletePausedAfterSeconds": self.delete_paused_after_seconds,
             "spent": self.spent,
             "madeWith": self.made_with,
             "deletedAt": self.deleted_at,
@@ -676,17 +691,20 @@ class KeyUpdate:
     spend_cap: Optional[str] = None
     #: The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
     spend_cap_window_seconds: Optional[int] = None
+    #: The same for what is made from now on; 0 is none. At least 0. At most 315360000.
+    delete_paused_after_seconds: Optional[int] = None
     #: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with.
     remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None) -> None:
+    def __init__(self, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None) -> None:
         self.name = name
         self.max_cost = max_cost
         self.spend_cap = spend_cap
         self.spend_cap_window_seconds = spend_cap_window_seconds
+        self.delete_paused_after_seconds = delete_paused_after_seconds
         self.remove = remove
 
     @classmethod
@@ -696,6 +714,7 @@ class KeyUpdate:
             max_cost=d.get("maxCost"),
             spend_cap=d.get("spendCap"),
             spend_cap_window_seconds=d.get("spendCapWindowSeconds"),
+            delete_paused_after_seconds=d.get("deletePausedAfterSeconds"),
             remove=[open_enum(i, ("maxCost", "spendCap",)) for i in d["remove"]] if d.get("remove") is not None else None,
         )
 
@@ -705,6 +724,7 @@ class KeyUpdate:
             "maxCost": self.max_cost,
             "spendCap": self.spend_cap,
             "spendCapWindowSeconds": self.spend_cap_window_seconds,
+            "deletePausedAfterSeconds": self.delete_paused_after_seconds,
             "remove": self.remove,
         })
 
@@ -720,24 +740,24 @@ class Keys:
         """Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise."""
         return page(self._transport.request("GET", f"/v2/keys", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Key.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    def create(self, *, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
+    def create(self, *, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret."""
-        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
+        return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def assume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
         return KeyCreated.from_dict(self._transport.request("POST", f"/v2/keys/{quoted(id)}:assume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
+    def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
         """Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own."""
-        return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quoted(id)}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "remove": remove}, given), idempotency_key=idempotency_key, idempotent=True))
+        return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quoted(id)}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "remove": remove}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
         """Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does."""
         return Key.from_dict(self._transport.request("DELETE", f"/v2/keys/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
     def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
-        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        """Revokes a key and every key made with it, or with one of those, at once: each refused from its next call, the invitations they sent cancelled, each on the audit. For a stolen key, whose holder may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
         return Key.from_dict(self._transport.request("POST", f"/v2/keys/{quoted(id)}:deleteWithMade", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
@@ -752,24 +772,24 @@ class AsyncKeys:
         """Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise."""
         return async_page(self._transport.request("GET", f"/v2/keys", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Key.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
-    async def create(self, *, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
+    async def create(self, *, name: str, project_id: Optional[str] = None, actions: Optional[List[str]] = None, expires_in_seconds: Optional[int] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, user_code: Optional[str] = None, authorization: Optional["KeyAuthorization"] = None, github: Optional["KeyGitHub"] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret."""
-        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
+        return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys", body=compact({"name": name, "projectId": project_id, "actions": actions, "expiresInSeconds": expires_in_seconds, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "userCode": user_code, "authorization": authorization, "github": github}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def assume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> KeyCreated:
         """Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap."""
         return KeyCreated.from_dict(await self._transport.request("POST", f"/v2/keys/{quoted(id)}:assume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
+    async def update(self, id: str, *, name: Optional[str] = None, max_cost: Optional[str] = None, spend_cap: Optional[str] = None, spend_cap_window_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, remove: Optional[List[Literal["maxCost", "spendCap", "unknown"]]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
         """Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own."""
-        return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quoted(id)}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "remove": remove}, given), idempotency_key=idempotency_key, idempotent=True))
+        return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quoted(id)}:update", body=compact({"name": name, "maxCost": max_cost, "spendCap": spend_cap, "spendCapWindowSeconds": spend_cap_window_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "remove": remove}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Key:
         """Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does."""
         return Key.from_dict(await self._transport.request("DELETE", f"/v2/keys/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True))
 
     async def delete_with_made(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Key:
-        """Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
+        """Revokes a key and every key made with it, or with one of those, at once: each refused from its next call, the invitations they sent cancelled, each on the audit. For a stolen key, whose holder may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own."""
         return Key.from_dict(await self._transport.request("POST", f"/v2/keys/{quoted(id)}:deleteWithMade", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
 

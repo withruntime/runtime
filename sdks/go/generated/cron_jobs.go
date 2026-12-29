@@ -297,7 +297,7 @@ func (q CronJobWriteFolderUploadQuery) values() url.Values {
 
 // CronJobMetricsQuery is what Metrics takes in its query.
 type CronJobMetricsQuery struct {
-	// Range The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h".
+	// Range The window: the last `15m` or `1h`. Default: "1h".
 	Range *string
 }
 
@@ -311,7 +311,7 @@ func (q CronJobMetricsQuery) values() url.Values {
 
 // CronJobScreenshotQuery is what Screenshot takes in its query.
 type CronJobScreenshotQuery struct {
-	// Format `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png".
+	// Format `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png".
 	Format *string
 	// Quality A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80.
 	Quality *int64
@@ -330,6 +330,8 @@ func (q CronJobScreenshotQuery) values() url.Values {
 
 // CronJobListRunsQuery is what ListRuns takes in its query.
 type CronJobListRunsQuery struct {
+	// State Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`.
+	State *string
 	// Order `newest` first, or `oldest` first. Default: "oldest".
 	Order *string
 	// Cursor Where the page starts: a page's `next`.
@@ -340,6 +342,9 @@ type CronJobListRunsQuery struct {
 
 func (q CronJobListRunsQuery) values() url.Values {
 	v := url.Values{}
+	if q.State != nil {
+		v.Set("state", *q.State)
+	}
 	if q.Order != nil {
 		v.Set("order", *q.Order)
 	}
@@ -354,6 +359,8 @@ func (q CronJobListRunsQuery) values() url.Values {
 
 // CronJobListAllRunsQuery is what ListAllRuns takes in its query.
 type CronJobListAllRunsQuery struct {
+	// State Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`.
+	State *string
 	// Order `newest` first, or `oldest` first. Default: "oldest".
 	Order *string
 	// Cursor Where the page starts: a page's `next`.
@@ -364,6 +371,9 @@ type CronJobListAllRunsQuery struct {
 
 func (q CronJobListAllRunsQuery) values() url.Values {
 	v := url.Values{}
+	if q.State != nil {
+		v.Set("state", *q.State)
+	}
 	if q.Order != nil {
 		v.Set("order", *q.Order)
 	}

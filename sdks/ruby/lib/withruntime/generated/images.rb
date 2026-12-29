@@ -107,7 +107,7 @@ module Withruntime
   end
 
   # An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
-  # - +name+: Its name, 1 to 128 letters, digits, `.`, `_` and `-`: each build of a name is its next version.
+  # - +name+: Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version.
   # - +labels+: Labels to find it by.
   # - +image+: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
   # - +pull_secret+: The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission.

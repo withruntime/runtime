@@ -56,7 +56,7 @@ type ImageBuild struct {
 
 // ImageCreate An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
 type ImageCreate struct {
-	// Name Its name, 1 to 128 letters, digits, `.`, `_` and `-`: each build of a name is its next version.
+	// Name Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version.
 	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
 	Labels map[string]string `json:"labels,omitzero"`

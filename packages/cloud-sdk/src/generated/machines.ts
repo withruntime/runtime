@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, ran, unpacked, doing, rulesOf, writeEach, appended, text } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, ran, ranNow, unpacked, doing, rulesOf, writeEach, appended, text } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
@@ -175,14 +175,14 @@ export type MachineWriteFolderUploadQuery = {
 
 /** What metrics takes in its query. */
 export type MachineMetricsQuery = {
-  /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
+  /** The window: the last `15m` or `1h`. Default: "1h". */
   range?: "15m" | "1h" | (string & {});
 };
 
 /** What screenshot takes in its query. */
 export type MachineScreenshotQuery = {
-  /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
-  format?: "png" | "jpeg" | (string & {});
+  /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
+  format?: "png" | "jpeg" | "pdf" | (string & {});
   /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
   quality?: number;
 };
@@ -433,12 +433,12 @@ export class Machine {
     return this.info.cpu;
   }
 
-  /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+  /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
   get image(): string | undefined {
     return this.info.image;
   }
 
-  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
@@ -749,6 +749,7 @@ export interface Machine {
   getEvents(...args: any[]): Promise<any>;
   listEvents(...args: any[]): Promise<any>;
   history(...args: any[]): Promise<any>;
+  snapshots(...args: any[]): Promise<any>;
   expose(...args: any[]): Promise<any>;
   exposePort(...args: any[]): Promise<any>;
   openPort(...args: any[]): Promise<any>;
@@ -806,6 +807,7 @@ export class Machines {
 
   /** Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
   run(input: RunRequestGiven, options?: RequestOptions): Promise<Run> {
+    if (typeof input === "string" && this.at === "cron-jobs") return ranNow(this.transport, arguments);
     return this.transport.request<Run>("POST", `/v2/${this.at}:run`, { body: input, options, idempotent: true, runs: true, hides: {"machine":{"url":true}} });
   }
 
@@ -1073,4 +1075,118 @@ export class Machines {
       from,
     );
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface MachineFiles {
+  writeFiles(...args: any[]): Promise<any>;
+  writeMany(...args: any[]): Promise<any>;
+  writeAll(...args: any[]): Promise<any>;
+  chmod(...args: any[]): Promise<any>;
+  setPermissions(...args: any[]): Promise<any>;
+  append(...args: any[]): Promise<any>;
+  appendFile(...args: any[]): Promise<any>;
+  watch(...args: any[]): Promise<any>;
+  watchDir(...args: any[]): Promise<any>;
+  watchFiles(...args: any[]): Promise<any>;
+  search(...args: any[]): Promise<any>;
+  grep(...args: any[]): Promise<any>;
+  find(...args: any[]): Promise<any>;
+  move(...args: any[]): Promise<any>;
+  mv(...args: any[]): Promise<any>;
+  readBytes(...args: any[]): Promise<any>;
+  getBytes(...args: any[]): Promise<any>;
+  get(...args: any[]): Promise<any>;
+  cat(...args: any[]): Promise<any>;
+  ls(...args: any[]): Promise<any>;
+  info(...args: any[]): Promise<any>;
+  exists(...args: any[]): Promise<any>;
+  makeDir(...args: any[]): Promise<any>;
+  delete(...args: any[]): Promise<any>;
+  rm(...args: any[]): Promise<any>;
+  unlink(...args: any[]): Promise<any>;
+  download(...args: any[]): Promise<any>;
+  downloadFile(...args: any[]): Promise<any>;
+  upload(...args: any[]): Promise<any>;
+  put(...args: any[]): Promise<any>;
+  push(...args: any[]): Promise<any>;
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Machines {
+  restart(id: string, ...args: any[]): Promise<any>;
+  reboot(id: string, ...args: any[]): Promise<any>;
+  waitUntilRunning(id: string, ...args: any[]): Promise<any>;
+  waitForRunning(id: string, ...args: any[]): Promise<any>;
+  waitUntilReady(id: string, ...args: any[]): Promise<any>;
+  waitForReady(id: string, ...args: any[]): Promise<any>;
+  waitUntilStarted(id: string, ...args: any[]): Promise<any>;
+  waitUntil(id: string, ...args: any[]): Promise<any>;
+  waitForState(id: string, ...args: any[]): Promise<any>;
+  events(id: string, ...args: any[]): Promise<any>;
+  getEvents(id: string, ...args: any[]): Promise<any>;
+  listEvents(id: string, ...args: any[]): Promise<any>;
+  history(id: string, ...args: any[]): Promise<any>;
+  ports(id: string, ...args: any[]): Promise<any>;
+  previews(id: string, ...args: any[]): Promise<any>;
+  links(id: string, ...args: any[]): Promise<any>;
+  snapshots(id: string, ...args: any[]): Promise<any>;
+  sessions(id: string, ...args: any[]): Promise<any>;
+  shells(id: string, ...args: any[]): Promise<any>;
+  shell(id: string, ...args: any[]): Promise<any>;
+  session(id: string, ...args: any[]): Promise<any>;
+  createSession(id: string, ...args: any[]): Promise<any>;
+  openSession(id: string, ...args: any[]): Promise<any>;
+  index(id: string, ...args: any[]): Promise<any>;
+  pdf(id: string, ...args: any[]): Promise<any>;
+  printToPdf(id: string, ...args: any[]): Promise<any>;
+  savePdf(id: string, ...args: any[]): Promise<any>;
+  exportPdf(id: string, ...args: any[]): Promise<any>;
+  expose(id: string, ...args: any[]): Promise<any>;
+  exposePort(id: string, ...args: any[]): Promise<any>;
+  openPort(id: string, ...args: any[]): Promise<any>;
+  sharePort(id: string, ...args: any[]): Promise<any>;
+  port(id: string, ...args: any[]): Promise<any>;
+  unexpose(id: string, ...args: any[]): Promise<any>;
+  unexposePort(id: string, ...args: any[]): Promise<any>;
+  closePort(id: string, ...args: any[]): Promise<any>;
+  url(id: string, ...args: any[]): Promise<any>;
+  getUrl(id: string, ...args: any[]): Promise<any>;
+  previewUrl(id: string, ...args: any[]): Promise<any>;
+  getPreviewUrl(id: string, ...args: any[]): Promise<any>;
+  ssh(id: string, ...args: any[]): Promise<any>;
+  git(id: string, ...args: any[]): Promise<any>;
+  gitClone(id: string, ...args: any[]): Promise<any>;
+  cloneRepo(id: string, ...args: any[]): Promise<any>;
+  cloneRepository(id: string, ...args: any[]): Promise<any>;
+  chmod(id: string, ...args: any[]): Promise<any>;
+  stop(id: string, ...args: any[]): Promise<any>;
+  usage(id: string, ...args: any[]): Promise<any>;
+  cost(id: string, ...args: any[]): Promise<any>;
+  costs(id: string, ...args: any[]): Promise<any>;
+  getUsage(id: string, ...args: any[]): Promise<any>;
+  getCost(id: string, ...args: any[]): Promise<any>;
+  connectionString(id: string, ...args: any[]): Promise<any>;
+  getConnectionString(id: string, ...args: any[]): Promise<any>;
+  dsn(id: string, ...args: any[]): Promise<any>;
+  command(id: string, ...args: any[]): Promise<any>;
+  sendCommand(id: string, ...args: any[]): Promise<any>;
+  runCommand(id: string, ...args: any[]): Promise<any>;
+  executeCommand(id: string, ...args: any[]): Promise<any>;
+  extend(id: string, ...args: any[]): Promise<any>;
+  setTimeout(id: string, ...args: any[]): Promise<any>;
+  invoke(id: string, ...args: any[]): Promise<any>;
+  call(id: string, ...args: any[]): Promise<any>;
+  watch(id: string, ...args: any[]): Promise<any>;
+  search(id: string, ...args: any[]): Promise<any>;
+  grep(id: string, ...args: any[]): Promise<any>;
+  sendStdin(id: string, ...args: any[]): Promise<any>;
+  writeStdin(id: string, ...args: any[]): Promise<any>;
+  sendInput(id: string, ...args: any[]): Promise<any>;
+  writeInput(id: string, ...args: any[]): Promise<any>;
+  terminal(id: string, ...args: any[]): Promise<any>;
+  pty(id: string, ...args: any[]): Promise<any>;
+  openTerminal(id: string, ...args: any[]): Promise<any>;
+  createTerminal(id: string, ...args: any[]): Promise<any>;
+  createPty(id: string, ...args: any[]): Promise<any>;
 }

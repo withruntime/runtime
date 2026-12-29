@@ -175,6 +175,7 @@ module Withruntime
   # - +max_cost+: The most one request made with it commits, in US dollars.
   # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds.
+  # - +delete_paused_after_seconds+: Its default `deletePausedAfterSeconds` for what is made with it.
   # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
   # - +made_with+: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
@@ -183,7 +184,7 @@ module Withruntime
   # - +members_changed+: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
   # - +still_standing+: What it, or a key made with it, made, last set or changed through the API that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. Commands run, files written and terminals opened inside a machine are not in it.
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
-  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, keyword_init: true) do
+  Key = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :delete_paused_after_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -205,6 +206,7 @@ module Withruntime
         max_cost: h["maxCost"],
         spend_cap: h["spendCap"],
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
+        delete_paused_after_seconds: h["deletePausedAfterSeconds"],
         spent: h["spent"],
         made_with: h["madeWith"],
         deleted_at: h["deletedAt"],
@@ -233,6 +235,7 @@ module Withruntime
         "maxCost" => self.max_cost,
         "spendCap" => self.spend_cap,
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
+        "deletePausedAfterSeconds" => self.delete_paused_after_seconds,
         "spent" => self.spent,
         "madeWith" => self.made_with,
         "deletedAt" => self.deleted_at,
@@ -303,15 +306,16 @@ module Withruntime
   # A key to make.
   # - +name+: Its name. At least 1 character. At most 64 characters.
   # - +project_id+: Held to this one project; every project its holder reaches when omitted.
-  # - +actions+: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions.
+  # - +actions+: The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`): it acts as an agent of its own granted exactly these, never more than its caller may do or spend, and that agent and its role are deleted with it. With no projectId it reaches its caller's projects; one held to one project starts at Growth. One that runs commands in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets there, so it names `secrets:read` too, else 409. One that creates or changes what runs can read those that reach it: hide a secret, or scope it to other projects, to keep it from it. Omitted, it holds all its holder's grant allows, or, made with a key that has actions, those.
   # - +expires_in_seconds+: Seconds until it stops working; never when omitted. At least 60. At most 31536000.
   # - +max_cost+: The most one request made with it may commit, in US dollars (`"5.00"`): one asking more is refused 403, and a create that names no maxCost gets this one. Made with a key that has one, at most that key's.
   # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, everything it counts that runs is paused within 2 seconds, and a create or resume is refused 403 until the window has room again. Made with a key that has one, at most that key's, and counted in it too.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000.
+  # - +delete_paused_after_seconds+: The `deletePausedAfterSeconds` of each sandbox, browser, desktop and CI runner made with it whose create names no end; 0 there keeps one. A key made with this one begins with the same. At least 1. At most 315360000.
   # - +user_code+: The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer.
   # - +authorization+: An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
   # - +github+: The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
-  KeyCreate = Struct.new(:name, :project_id, :actions, :expires_in_seconds, :max_cost, :spend_cap, :spend_cap_window_seconds, :user_code, :authorization, :github, keyword_init: true) do
+  KeyCreate = Struct.new(:name, :project_id, :actions, :expires_in_seconds, :max_cost, :spend_cap, :spend_cap_window_seconds, :delete_paused_after_seconds, :user_code, :authorization, :github, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -325,6 +329,7 @@ module Withruntime
         max_cost: h["maxCost"],
         spend_cap: h["spendCap"],
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
+        delete_paused_after_seconds: h["deletePausedAfterSeconds"],
         user_code: h["userCode"],
         authorization: KeyAuthorization.from(h["authorization"]),
         github: KeyGitHub.from(h["github"]),
@@ -340,6 +345,7 @@ module Withruntime
         "maxCost" => self.max_cost,
         "spendCap" => self.spend_cap,
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
+        "deletePausedAfterSeconds" => self.delete_paused_after_seconds,
         "userCode" => self.user_code,
         "authorization" => self.authorization,
         "github" => self.github,
@@ -363,6 +369,7 @@ module Withruntime
   # - +max_cost+: The most one request made with it commits, in US dollars.
   # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds.
+  # - +delete_paused_after_seconds+: Its default `deletePausedAfterSeconds` for what is made with it.
   # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
   # - +made_with+: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
   # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
@@ -373,7 +380,7 @@ module Withruntime
   # - +github+: The GitHub Actions jobs that may assume it: such a key has no secret.
   # - +secret+: The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
   # - +redirect_to+: For an OAuth client's key: where to send the person, with the code the client exchanges for it.
-  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, :secret, :redirect_to, keyword_init: true) do
+  KeyCreated = Struct.new(:id, :object, :name, :state, :account_id, :agent_id, :project_id, :role_id, :actions, :created_at, :expires_at, :last_used_at, :max_cost, :spend_cap, :spend_cap_window_seconds, :delete_paused_after_seconds, :spent, :made_with, :deleted_at, :still_working, :members_joined, :members_changed, :still_standing, :github, :secret, :redirect_to, keyword_init: true) do
     include Told
 
     include Hiding
@@ -399,6 +406,7 @@ module Withruntime
         max_cost: h["maxCost"],
         spend_cap: h["spendCap"],
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
+        delete_paused_after_seconds: h["deletePausedAfterSeconds"],
         spent: h["spent"],
         made_with: h["madeWith"],
         deleted_at: h["deletedAt"],
@@ -429,6 +437,7 @@ module Withruntime
         "maxCost" => self.max_cost,
         "spendCap" => self.spend_cap,
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
+        "deletePausedAfterSeconds" => self.delete_paused_after_seconds,
         "spent" => self.spent,
         "madeWith" => self.made_with,
         "deletedAt" => self.deleted_at,
@@ -448,8 +457,9 @@ module Withruntime
   # - +max_cost+: The most one request made with it may commit, in US dollars (`"5.00"`). Never more than a key it was made with, nor than the key that changes it: a key never raises its own caps.
   # - +spend_cap+: The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it.
   # - +spend_cap_window_seconds+: The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
+  # - +delete_paused_after_seconds+: The same for what is made from now on; 0 is none. At least 0. At most 315360000.
   # - +remove+: Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with.
-  KeyUpdate = Struct.new(:name, :max_cost, :spend_cap, :spend_cap_window_seconds, :remove, keyword_init: true) do
+  KeyUpdate = Struct.new(:name, :max_cost, :spend_cap, :spend_cap_window_seconds, :delete_paused_after_seconds, :remove, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -460,6 +470,7 @@ module Withruntime
         max_cost: h["maxCost"],
         spend_cap: h["spendCap"],
         spend_cap_window_seconds: h["spendCapWindowSeconds"],
+        delete_paused_after_seconds: h["deletePausedAfterSeconds"],
         remove: h["remove"],
       )
     end
@@ -470,6 +481,7 @@ module Withruntime
         "maxCost" => self.max_cost,
         "spendCap" => self.spend_cap,
         "spendCapWindowSeconds" => self.spend_cap_window_seconds,
+        "deletePausedAfterSeconds" => self.delete_paused_after_seconds,
         "remove" => self.remove,
       }.compact
     end
@@ -491,9 +503,9 @@ module Withruntime
     end
 
     # Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret.
-    def create(name: nil, project_id: nil, actions: nil, expires_in_seconds: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, user_code: nil, authorization: nil, github: nil, idempotency_key: nil, **given)
+    def create(name: nil, project_id: nil, actions: nil, expires_in_seconds: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, delete_paused_after_seconds: nil, user_code: nil, authorization: nil, github: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, name: name)
-      KeyCreated.from(@transport.request("POST", "/v2/keys", body: Withruntime.fields({ "name" => name, "projectId" => project_id, "actions" => actions, "expiresInSeconds" => expires_in_seconds, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "userCode" => user_code, "authorization" => authorization, "github" => github }, given), idempotency_key: idempotency_key, idempotent: true))
+      KeyCreated.from(@transport.request("POST", "/v2/keys", body: Withruntime.fields({ "name" => name, "projectId" => project_id, "actions" => actions, "expiresInSeconds" => expires_in_seconds, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "userCode" => user_code, "authorization" => authorization, "github" => github }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.
@@ -502,8 +514,8 @@ module Withruntime
     end
 
     # Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own.
-    def update(id, name: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, remove: nil, idempotency_key: nil, **given)
-      Key.from(@transport.request("POST", "/v2/keys/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "remove" => remove }, given), idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, max_cost: nil, spend_cap: nil, spend_cap_window_seconds: nil, delete_paused_after_seconds: nil, remove: nil, idempotency_key: nil, **given)
+      Key.from(@transport.request("POST", "/v2/keys/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "maxCost" => max_cost, "spendCap" => spend_cap, "spendCapWindowSeconds" => spend_cap_window_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "remove" => remove }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
@@ -511,7 +523,7 @@ module Withruntime
       Key.from(@transport.request("DELETE", "/v2/keys/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+    # Revokes a key and every key made with it, or with one of those, at once: each refused from its next call, the invitations they sent cancelled, each on the audit. For a stolen key, whose holder may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own.
     def delete_with_made(id, idempotency_key: nil, **given)
       Key.from(@transport.request("POST", "/v2/keys/#{Withruntime.quoted(id)}:deleteWithMade", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end

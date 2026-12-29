@@ -64,6 +64,7 @@ export interface Desktop {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
   copy(...args: any[]): Promise<any>;
+  clones(...args: any[]): Promise<any>;
   waitForPort(...args: any[]): Promise<any>;
   waitPort(...args: any[]): Promise<any>;
   waitUntilPort(...args: any[]): Promise<any>;
@@ -120,4 +121,44 @@ export class Desktops extends Machines {
     const read = async () => new Desktop(this, await this.transport.request<SandboxInfo>("GET", `/v2/desktops/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Desktop(this, info as never), { id: id });
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Desktops {
+  clone(id: string, ...args: any[]): Promise<any>;
+  duplicate(id: string, ...args: any[]): Promise<any>;
+  copy(id: string, ...args: any[]): Promise<any>;
+  clones(id: string, ...args: any[]): Promise<any>;
+  waitForPort(id: string, ...args: any[]): Promise<any>;
+  waitPort(id: string, ...args: any[]): Promise<any>;
+  waitUntilPort(id: string, ...args: any[]): Promise<any>;
+  killPort(id: string, ...args: any[]): Promise<any>;
+  stopPort(id: string, ...args: any[]): Promise<any>;
+  freePort(id: string, ...args: any[]): Promise<any>;
+  type(id: string, ...args: any[]): Promise<any>;
+  typeText(id: string, ...args: any[]): Promise<any>;
+  write(id: string, ...args: any[]): Promise<any>;
+  press(id: string, ...args: any[]): Promise<any>;
+  key(id: string, ...args: any[]): Promise<any>;
+  pressKey(id: string, ...args: any[]): Promise<any>;
+  click(id: string, ...args: any[]): Promise<any>;
+  leftClick(id: string, ...args: any[]): Promise<any>;
+  doubleClick(id: string, ...args: any[]): Promise<any>;
+  dblClick(id: string, ...args: any[]): Promise<any>;
+  rightClick(id: string, ...args: any[]): Promise<any>;
+  hover(id: string, ...args: any[]): Promise<any>;
+  move(id: string, ...args: any[]): Promise<any>;
+  moveMouse(id: string, ...args: any[]): Promise<any>;
+  mouseDown(id: string, ...args: any[]): Promise<any>;
+  mouseUp(id: string, ...args: any[]): Promise<any>;
+  scroll(id: string, ...args: any[]): Promise<any>;
+  drag(id: string, ...args: any[]): Promise<any>;
+  goto(id: string, ...args: any[]): Promise<any>;
+  navigate(id: string, ...args: any[]): Promise<any>;
+  open(id: string, ...args: any[]): Promise<any>;
+  visit(id: string, ...args: any[]): Promise<any>;
+  evaluate(id: string, ...args: any[]): Promise<any>;
+  eval(id: string, ...args: any[]): Promise<any>;
+  evaluateScript(id: string, ...args: any[]): Promise<any>;
+  executeScript(id: string, ...args: any[]): Promise<any>;
 }

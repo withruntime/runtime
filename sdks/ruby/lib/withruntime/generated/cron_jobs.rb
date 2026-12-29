@@ -51,13 +51,13 @@ module Withruntime
     end
 
     # Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size.
-    def list_runs(id, order: nil, cursor: nil, limit: nil, **given)
-      JobRunPage.from(@transport.request("GET", "/v2/cron-jobs/#{Withruntime.quoted(id)}/runs", query: Withruntime.fields({ "order" => order, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
+    def list_runs(id, state: nil, order: nil, cursor: nil, limit: nil, **given)
+      JobRunPage.from(@transport.request("GET", "/v2/cron-jobs/#{Withruntime.quoted(id)}/runs", query: Withruntime.fields({ "state" => state, "order" => order, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
     end
 
     # Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`.
-    def list_all_runs(order: nil, cursor: nil, limit: nil, **given)
-      JobRunPage.from(@transport.request("GET", "/v2/cron-jobs/runs", query: Withruntime.fields({ "order" => order, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
+    def list_all_runs(state: nil, order: nil, cursor: nil, limit: nil, **given)
+      JobRunPage.from(@transport.request("GET", "/v2/cron-jobs/runs", query: Withruntime.fields({ "state" => state, "order" => order, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
     end
 
     # Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code.

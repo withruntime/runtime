@@ -71,9 +71,9 @@ class CronJobRuns:
         self._c = client
         self._id = id
 
-    def list(self, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> JobRunPageItem:
+    def list(self, *, state: Optional[Literal["running", "succeeded", "failed", "unknown"]] = None, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> JobRunPageItem:
         """Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size."""
-        return self._c.list_runs(self._id, order=order, cursor=cursor, limit=limit, **given)
+        return self._c.list_runs(self._id, state=state, order=order, cursor=cursor, limit=limit, **given)
 
     def get_job(self, run: str, **given: NoReturn) -> JobRunItem:
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""
@@ -180,13 +180,13 @@ class CronJobs(Machines["CronJob"]):
         """Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more."""
         return made(JobRunInfo.from_dict(self._transport.request("POST", f"/v2/cron-jobs/{quoted(id)}:trigger", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"job.run": ("job_runs", "JobRuns", "JobRun")}))
 
-    def list_runs(self, id: str, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> JobRunPageItem:
+    def list_runs(self, id: str, *, state: Optional[Literal["running", "succeeded", "failed", "unknown"]] = None, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> JobRunPageItem:
         """Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size."""
-        return made(JobRunPage.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs", query=compact({"order": order, "cursor": cursor, "limit": limit}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "JobRuns", "JobRun")}), "items")
+        return made(JobRunPage.from_dict(self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs", query=compact({"state": state, "order": order, "cursor": cursor, "limit": limit}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "JobRuns", "JobRun")}), "items")
 
-    def list_all_runs(self, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> JobRunPageItem:
+    def list_all_runs(self, *, state: Optional[Literal["running", "succeeded", "failed", "unknown"]] = None, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> JobRunPageItem:
         """Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`."""
-        return made(JobRunPage.from_dict(self._transport.request("GET", f"/v2/cron-jobs/runs", query=compact({"order": order, "cursor": cursor, "limit": limit}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "JobRuns", "JobRun")}), "items")
+        return made(JobRunPage.from_dict(self._transport.request("GET", f"/v2/cron-jobs/runs", query=compact({"state": state, "order": order, "cursor": cursor, "limit": limit}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "JobRuns", "JobRun")}), "items")
 
     def get_job_run(self, id: str, run: str, **given: NoReturn) -> JobRunItem:
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""
@@ -213,9 +213,9 @@ class AsyncCronJobRuns:
         self._c = client
         self._id = id
 
-    async def list(self, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncJobRunPageItem:
+    async def list(self, *, state: Optional[Literal["running", "succeeded", "failed", "unknown"]] = None, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncJobRunPageItem:
         """Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size."""
-        return await self._c.list_runs(self._id, order=order, cursor=cursor, limit=limit, **given)
+        return await self._c.list_runs(self._id, state=state, order=order, cursor=cursor, limit=limit, **given)
 
     async def get_job(self, run: str, **given: NoReturn) -> AsyncJobRunItem:
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""
@@ -322,13 +322,13 @@ class AsyncCronJobs(AsyncMachines["AsyncCronJob"]):
         """Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more."""
         return made(JobRunInfo.from_dict(await self._transport.request("POST", f"/v2/cron-jobs/{quoted(id)}:trigger", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"job.run": ("job_runs", "AsyncJobRuns", "AsyncJobRun")}))
 
-    async def list_runs(self, id: str, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncJobRunPageItem:
+    async def list_runs(self, id: str, *, state: Optional[Literal["running", "succeeded", "failed", "unknown"]] = None, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncJobRunPageItem:
         """Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size."""
-        return made(JobRunPage.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs", query=compact({"order": order, "cursor": cursor, "limit": limit}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "AsyncJobRuns", "AsyncJobRun")}), "items")
+        return made(JobRunPage.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/{quoted(id)}/runs", query=compact({"state": state, "order": order, "cursor": cursor, "limit": limit}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "AsyncJobRuns", "AsyncJobRun")}), "items")
 
-    async def list_all_runs(self, *, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncJobRunPageItem:
+    async def list_all_runs(self, *, state: Optional[Literal["running", "succeeded", "failed", "unknown"]] = None, order: Optional[Literal["oldest", "newest", "unknown"]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncJobRunPageItem:
         """Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`."""
-        return made(JobRunPage.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/runs", query=compact({"order": order, "cursor": cursor, "limit": limit}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "AsyncJobRuns", "AsyncJobRun")}), "items")
+        return made(JobRunPage.from_dict(await self._transport.request("GET", f"/v2/cron-jobs/runs", query=compact({"state": state, "order": order, "cursor": cursor, "limit": limit}, given), idempotent=True)), (theirs, self, {"job.run": ("job_runs", "AsyncJobRuns", "AsyncJobRun")}), "items")
 
     async def get_job_run(self, id: str, run: str, **given: NoReturn) -> AsyncJobRunItem:
         """Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code."""

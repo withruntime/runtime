@@ -307,12 +307,12 @@ class Notebook:
 
     @property
     def image(self) -> Optional[str]:
-        """The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted."""
+        """The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted."""
         return read(self, "image")
 
     @property
     def user(self) -> Optional[str]:
-        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -606,7 +606,7 @@ class Notebook:
         keep(self, self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
+    def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -949,7 +949,7 @@ class Notebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Notebook, self))
 
-    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
+    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1242,12 +1242,12 @@ class AsyncNotebook:
 
     @property
     def image(self) -> Optional[str]:
-        """The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted."""
+        """The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted."""
         return read(self, "image")
 
     @property
     def user(self) -> Optional[str]:
-        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -1541,7 +1541,7 @@ class AsyncNotebook:
         keep(self, await self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
+    async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1884,7 +1884,7 @@ class AsyncNotebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncNotebook, self))
 
-    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
+    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.

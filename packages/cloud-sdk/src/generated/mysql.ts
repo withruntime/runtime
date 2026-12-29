@@ -72,6 +72,9 @@ export interface MySQL {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
   copy(...args: any[]): Promise<any>;
+  clones(...args: any[]): Promise<any>;
+  branch(...args: any[]): Promise<any>;
+  branches(...args: any[]): Promise<any>;
 }
 
 /** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
@@ -100,4 +103,14 @@ export class Mysql extends Machines {
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/mysql/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Mysql {
+  clone(id: string, ...args: any[]): Promise<any>;
+  duplicate(id: string, ...args: any[]): Promise<any>;
+  copy(id: string, ...args: any[]): Promise<any>;
+  clones(id: string, ...args: any[]): Promise<any>;
+  branch(id: string, ...args: any[]): Promise<any>;
+  branches(id: string, ...args: any[]): Promise<any>;
 }

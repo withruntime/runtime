@@ -267,12 +267,12 @@ module Withruntime
       @info.cpu
     end
 
-    # The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+    # The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted.
     def image
       @info.image
     end
 
-    # Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    # Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     def user
       @info.user
     end

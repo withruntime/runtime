@@ -202,7 +202,7 @@ class VolumeMount:
 
     #: The volume, by name or ID, in its project.
     volume: str
-    #: Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`.
+    #: Where it is mounted, such as `/data` or `/usr/share/nginx/html`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/bin`, `/sbin`, `/lib` or `/boot`, nor a system folder of `/usr` (`/usr/bin`, `/usr/local/lib`).
     path: str
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -531,13 +531,13 @@ class SandboxSettings:
     disk_gb: Optional[float] = None
     #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
-    #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+    #: The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
     #: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
     secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None
     #: The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
-    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
     #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
@@ -617,13 +617,13 @@ class SandboxCreate:
     disk_gb: Optional[float] = None
     #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
-    #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+    #: The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
     #: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
     secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None
     #: The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
-    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
     #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
@@ -974,9 +974,9 @@ class SandboxInfo(Answer):
     disk_gb: Optional[float] = None
     #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
-    #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+    #: The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
-    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
     #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
@@ -1663,13 +1663,13 @@ class RunRequest:
     disk_gb: Optional[float] = None
     #: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
     cpu: Optional[Literal["standard", "max", "unknown"]] = None
-    #: The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+    #: The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted.
     image: Optional[str] = None
     #: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
     secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None
     #: The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
     start: Optional[Union["MachineStart", str]] = None
-    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    #: Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     user: Optional[str] = None
     #: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
     doors: Optional[List["Door"]] = None
@@ -3834,7 +3834,7 @@ class MetricPoint:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class MetricsBase:
-    """Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`."""
+    """Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state. Ranges: `15m` and `1h`, in 60-second steps. Defaults to `1h`."""
 
     #: Its state.
     state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]
@@ -4807,12 +4807,12 @@ class Machine:
 
     @property
     def image(self) -> Optional[str]:
-        """The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted."""
+        """The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted."""
         return read(self, "image")
 
     @property
     def user(self) -> Optional[str]:
-        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -5046,7 +5046,7 @@ class Machine:
         """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return self._c.snapshot(self.id, name=name, labels=labels, image=image, memory=memory, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
 
-    def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
+    def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
         """Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
         return self._c.screenshot(self.id, format=format, quality=quality, **given)
 
@@ -5224,7 +5224,7 @@ class Machines(Generic[M_]):
         """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return made(Stored.from_dict(self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "memory": memory, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
 
-    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
+    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
         """Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
         return self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality}, given), raw=True, idempotent=True)
 
@@ -5582,12 +5582,12 @@ class AsyncMachine:
 
     @property
     def image(self) -> Optional[str]:
-        """The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted."""
+        """The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted."""
         return read(self, "image")
 
     @property
     def user(self) -> Optional[str]:
-        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -5821,7 +5821,7 @@ class AsyncMachine:
         """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return await self._c.snapshot(self.id, name=name, labels=labels, image=image, memory=memory, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given)
 
-    async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
+    async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
         """Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
         return await self._c.screenshot(self.id, format=format, quality=quality, **given)
 
@@ -5999,7 +5999,7 @@ class AsyncMachines(Generic[AsyncM_]):
         """Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot."""
         return made(Stored.from_dict(await self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels, "image": image, "memory": memory, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
 
-    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
+    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> bytes:
         """Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
         return await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality}, given), raw=True, idempotent=True)
 

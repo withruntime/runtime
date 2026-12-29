@@ -266,7 +266,7 @@ public final class Sandboxes {
     /** The volume, by name or ID, in its project. */
     public String volume;
 
-    /** Where it is mounted, such as `/data`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib` or `/boot`. */
+    /** Where it is mounted, such as `/data` or `/usr/share/nginx/html`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/bin`, `/sbin`, `/lib` or `/boot`, nor a system folder of `/usr` (`/usr/bin`, `/usr/local/lib`). */
     public String path;
 
     public VolumeMount volume(String v) {
@@ -697,7 +697,7 @@ public final class Sandboxes {
     /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
     public String cpu;
 
-    /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+    /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
     public String image;
 
     /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. Each here is a text: its name, `name=value`, or all of it as JSON. */
@@ -706,7 +706,7 @@ public final class Sandboxes {
     /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `&lt;kind&gt;.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `&lt;kind&gt;.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
     public MachineStart start;
 
-    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
@@ -841,7 +841,7 @@ public final class Sandboxes {
     /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
     public String cpu;
 
-    /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+    /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
     public String image;
 
     /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. Each here is a text: its name, `name=value`, or all of it as JSON. */
@@ -850,7 +850,7 @@ public final class Sandboxes {
     /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `&lt;kind&gt;.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `&lt;kind&gt;.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
     public MachineStart start;
 
-    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
@@ -1427,10 +1427,10 @@ public final class Sandboxes {
     /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
     public String cpu;
 
-    /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+    /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
     public String image;
 
-    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
@@ -2537,7 +2537,7 @@ public final class Sandboxes {
     /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
     public String cpu;
 
-    /** The image it boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+    /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
     public String image;
 
     /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. Each here is a text: its name, `name=value`, or all of it as JSON. */
@@ -2546,7 +2546,7 @@ public final class Sandboxes {
     /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `&lt;kind&gt;.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `&lt;kind&gt;.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
     public MachineStart start;
 
-    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
@@ -5685,7 +5685,7 @@ public final class Sandboxes {
     }
   }
 
-  /** Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state. Ranges: `15m` and `1h` in 60-second steps, `6h` in 120-second steps, `24h` in 480-second steps, `7d` and `30d` in 1-hour steps. Defaults to `1h`. */
+  /** Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state. Ranges: `15m` and `1h`, in 60-second steps. Defaults to `1h`. */
   public static final class MetricsBase {
     /** Its state. */
     public String state;
@@ -7397,7 +7397,7 @@ public final class Sandboxes {
 
   /** What metrics takes in its query. */
   public static final class SandboxMetricsQuery {
-    /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
+    /** The window: the last `15m` or `1h`. Default: "1h". */
     public String range;
 
     public SandboxMetricsQuery range(String v) {
@@ -7414,7 +7414,7 @@ public final class Sandboxes {
 
   /** What screenshot takes in its query. */
   public static final class SandboxScreenshotQuery {
-    /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
+    /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
     public String format;
 
     /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */

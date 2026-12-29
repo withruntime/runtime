@@ -362,6 +362,9 @@ public final class Keys {
     /** The rolling window spendCap counts over, in seconds. */
     public Long spendCapWindowSeconds;
 
+    /** Its default `deletePausedAfterSeconds` for what is made with it. */
+    public Long deletePausedAfterSeconds;
+
     /** What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only. */
     public String spent;
 
@@ -461,6 +464,11 @@ public final class Keys {
       return this;
     }
 
+    public Key deletePausedAfterSeconds(Long v) {
+      this.deletePausedAfterSeconds = v;
+      return this;
+    }
+
     public Key spent(String v) {
       this.spent = v;
       return this;
@@ -519,6 +527,7 @@ public final class Keys {
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.spendCap = KitJson.asString(m.get("spendCap"));
       o.spendCapWindowSeconds = KitJson.asLong(m.get("spendCapWindowSeconds"));
+      o.deletePausedAfterSeconds = KitJson.asLong(m.get("deletePausedAfterSeconds"));
       o.spent = KitJson.asString(m.get("spent"));
       o.madeWith = KitJson.asStringList(m.get("madeWith"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
@@ -547,6 +556,7 @@ public final class Keys {
       if (maxCost != null) m.put("maxCost", maxCost);
       if (spendCap != null) m.put("spendCap", spendCap);
       if (spendCapWindowSeconds != null) m.put("spendCapWindowSeconds", spendCapWindowSeconds);
+      if (deletePausedAfterSeconds != null) m.put("deletePausedAfterSeconds", deletePausedAfterSeconds);
       if (spent != null) m.put("spent", spent);
       if (madeWith != null) m.put("madeWith", madeWith);
       if (deletedAt != null) m.put("deletedAt", deletedAt);
@@ -665,7 +675,7 @@ public final class Keys {
     /** Held to this one project; every project its holder reaches when omitted. */
     public String projectId;
 
-    /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. */
+    /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`): it acts as an agent of its own granted exactly these, never more than its caller may do or spend, and that agent and its role are deleted with it. With no projectId it reaches its caller's projects; one held to one project starts at Growth. One that runs commands in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets there, so it names `secrets:read` too, else 409. One that creates or changes what runs can read those that reach it: hide a secret, or scope it to other projects, to keep it from it. Omitted, it holds all its holder's grant allows, or, made with a key that has actions, those. */
     public List<String> actions;
 
     /** Seconds until it stops working; never when omitted. At least 60. At most 31536000. */
@@ -679,6 +689,9 @@ public final class Keys {
 
     /** The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000. */
     public Long spendCapWindowSeconds;
+
+    /** The `deletePausedAfterSeconds` of each sandbox, browser, desktop and CI runner made with it whose create names no end; 0 there keeps one. A key made with this one begins with the same. At least 1. At most 315360000. */
+    public Long deletePausedAfterSeconds;
 
     /** The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer. */
     public String userCode;
@@ -724,6 +737,11 @@ public final class Keys {
       return this;
     }
 
+    public KeyCreate deletePausedAfterSeconds(Long v) {
+      this.deletePausedAfterSeconds = v;
+      return this;
+    }
+
     public KeyCreate userCode(String v) {
       this.userCode = v;
       return this;
@@ -749,6 +767,7 @@ public final class Keys {
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.spendCap = KitJson.asString(m.get("spendCap"));
       o.spendCapWindowSeconds = KitJson.asLong(m.get("spendCapWindowSeconds"));
+      o.deletePausedAfterSeconds = KitJson.asLong(m.get("deletePausedAfterSeconds"));
       o.userCode = KitJson.asString(m.get("userCode"));
       o.authorization = (m.get("authorization") == null ? null : KeyAuthorization.of(m.get("authorization")));
       o.github = (m.get("github") == null ? null : KeyGitHub.of(m.get("github")));
@@ -764,6 +783,7 @@ public final class Keys {
       if (maxCost != null) m.put("maxCost", maxCost);
       if (spendCap != null) m.put("spendCap", spendCap);
       if (spendCapWindowSeconds != null) m.put("spendCapWindowSeconds", spendCapWindowSeconds);
+      if (deletePausedAfterSeconds != null) m.put("deletePausedAfterSeconds", deletePausedAfterSeconds);
       if (userCode != null) m.put("userCode", userCode);
       if (authorization != null) m.put("authorization", authorization.toMap());
       if (github != null) m.put("github", github.toMap());
@@ -817,6 +837,9 @@ public final class Keys {
 
     /** The rolling window spendCap counts over, in seconds. */
     public Long spendCapWindowSeconds;
+
+    /** Its default `deletePausedAfterSeconds` for what is made with it. */
+    public Long deletePausedAfterSeconds;
 
     /** What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only. */
     public String spent;
@@ -923,6 +946,11 @@ public final class Keys {
       return this;
     }
 
+    public KeyCreated deletePausedAfterSeconds(Long v) {
+      this.deletePausedAfterSeconds = v;
+      return this;
+    }
+
     public KeyCreated spent(String v) {
       this.spent = v;
       return this;
@@ -991,6 +1019,7 @@ public final class Keys {
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.spendCap = KitJson.asString(m.get("spendCap"));
       o.spendCapWindowSeconds = KitJson.asLong(m.get("spendCapWindowSeconds"));
+      o.deletePausedAfterSeconds = KitJson.asLong(m.get("deletePausedAfterSeconds"));
       o.spent = KitJson.asString(m.get("spent"));
       o.madeWith = KitJson.asStringList(m.get("madeWith"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
@@ -1021,6 +1050,7 @@ public final class Keys {
       if (maxCost != null) m.put("maxCost", maxCost);
       if (spendCap != null) m.put("spendCap", spendCap);
       if (spendCapWindowSeconds != null) m.put("spendCapWindowSeconds", spendCapWindowSeconds);
+      if (deletePausedAfterSeconds != null) m.put("deletePausedAfterSeconds", deletePausedAfterSeconds);
       if (spent != null) m.put("spent", spent);
       if (madeWith != null) m.put("madeWith", madeWith);
       if (deletedAt != null) m.put("deletedAt", deletedAt);
@@ -1049,6 +1079,9 @@ public final class Keys {
     /** The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000. */
     public Long spendCapWindowSeconds;
 
+    /** The same for what is made from now on; 0 is none. At least 0. At most 315360000. */
+    public Long deletePausedAfterSeconds;
+
     /** Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with. */
     public List<String> remove;
 
@@ -1072,6 +1105,11 @@ public final class Keys {
       return this;
     }
 
+    public KeyUpdate deletePausedAfterSeconds(Long v) {
+      this.deletePausedAfterSeconds = v;
+      return this;
+    }
+
     public KeyUpdate remove(List<String> v) {
       this.remove = v;
       return this;
@@ -1084,6 +1122,7 @@ public final class Keys {
       o.maxCost = KitJson.asString(m.get("maxCost"));
       o.spendCap = KitJson.asString(m.get("spendCap"));
       o.spendCapWindowSeconds = KitJson.asLong(m.get("spendCapWindowSeconds"));
+      o.deletePausedAfterSeconds = KitJson.asLong(m.get("deletePausedAfterSeconds"));
       o.remove = KitJson.asStringList(m.get("remove"));
       return o;
     }
@@ -1094,6 +1133,7 @@ public final class Keys {
       if (maxCost != null) m.put("maxCost", maxCost);
       if (spendCap != null) m.put("spendCap", spendCap);
       if (spendCapWindowSeconds != null) m.put("spendCapWindowSeconds", spendCapWindowSeconds);
+      if (deletePausedAfterSeconds != null) m.put("deletePausedAfterSeconds", deletePausedAfterSeconds);
       if (remove != null) m.put("remove", remove);
       return m;
     }
@@ -1150,7 +1190,7 @@ public final class Keys {
     return Key.of(t.request("DELETE", "/v2/keys/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
+  /** Revokes a key and every key made with it, or with one of those, at once: each refused from its next call, the invitations they sent cancelled, each on the audit. For a stolen key, whose holder may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
   public Key deleteWithMade(String id, Transport.RequestOptions opts) {
     return Key.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":deleteWithMade", null, null, new Transport.Call(true, null), opts));
   }

@@ -375,7 +375,7 @@ func (q CiRunnerWriteFolderUploadQuery) values() url.Values {
 
 // CiRunnerMetricsQuery is what Metrics takes in its query.
 type CiRunnerMetricsQuery struct {
-	// Range The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h".
+	// Range The window: the last `15m` or `1h`. Default: "1h".
 	Range *string
 }
 
@@ -389,7 +389,7 @@ func (q CiRunnerMetricsQuery) values() url.Values {
 
 // CiRunnerScreenshotQuery is what Screenshot takes in its query.
 type CiRunnerScreenshotQuery struct {
-	// Format `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png".
+	// Format `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png".
 	Format *string
 	// Quality A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80.
 	Quality *int64

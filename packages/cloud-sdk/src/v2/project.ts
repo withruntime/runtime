@@ -2,7 +2,7 @@
    the machine; only a start it does not name is told here, as the `web:` line its author would write. */
 
 import { authorsOf } from "./authors.js";
-import { cloudOf } from "./clouds.js";
+import { cloudOf, functionsOf } from "./clouds.js";
 import { languageOf } from "./languages.js";
 import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
 
@@ -13,8 +13,8 @@ import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
  * deployment its Compose file is in, which runs the whole project from there. `stores`: the Compose file `up` itself writes for the databases a
  * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`wholeOf`]), it at
  * `port`, `serves` the pages' own server's. `app`:
- * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
-export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true; once?: string; settings?: [example: string, to: string][] };
+ * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. A `bare` site is its functions, with the pages of `out` where it has any. */
+export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true; once?: string; settings?: [example: string, to: string][] };
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides.
@@ -27,7 +27,7 @@ if [ -n "$x" ]; then t=$(mktemp -d); mkdir -p "$t/$x"; cp -a "$d/." "$t/$x/"; cp
 export const BUILT = ["dist", "build", "out", ".output/public", "public", "_site", "dist/*/browser", "dist/*"];
 
 /** A `start` that is a framework's server for its author's own computer, or a build's watcher: no start of a service. */
-const DEV = /^(npx |bunx )?(vite(?! preview)|react-scripts start|vue-cli-service serve|ng serve|(astro|next|nuxt|nuxi|gatsby|docusaurus|remix|react-router) (dev|develop|start$)|webpack|parcel)\b/;
+const DEV = /^(npx |bunx )?(vite(?! preview)|react-scripts start|vue-cli-service serve|ng serve|(astro|next|nuxt|nuxi|gatsby|docusaurus|remix|react-router) (dev|develop|start$)|(vercel|vc|netlify|ntl) dev|webpack|parcel)\b/;
 
 /** Webpack 4 and older hash by an OpenSSL call that Node has refused since 17, unless told: asked of the one installed, for this build alone. */
 export const OLD = `{ [ "$(node -p 'parseInt(require("webpack/package.json").version)' 2>/dev/null || echo 5)" -ge 5 ] || export NODE_OPTIONS=--openssl-legacy-provider; }`;
@@ -88,6 +88,14 @@ export function answers(code: string): boolean {
  * (`up.ts`). */
 export const SETTINGS_FILES = `[${[".env", ".env.production", ".env.local"].map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
 const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
+
+/** `project` with its program at `port`, as its owner says: the container `up` writes for it shares that one and is told it. Two programs in one, an
+ * author's own Compose file and a web service's program are each at the port they say. */
+export const portedAt = (project: Project, port: number): Project => {
+  if (project.kind !== "compose" || project.whole) return project;
+  const told = (text: string) => text.replace(/^(      PORT: )"\d+"$/m, `$1"${port}"`).replace(/^(    ports: )\["\d+:\d+"\]$/m, `$1["${port}:${port}"]`);
+  return { ...project, ...(project.text && { text: told(project.text) }), ...(project.beside && { beside: { text: told(project.beside.text), port } }) };
+};
 
 /** The same, beside the databases its folder's own Compose file runs, told at `port` on the network its author's `localhost` is. */
 const besides = (text: string): Project => {
@@ -521,8 +529,22 @@ function partsAbove(at: string, files: string[], read: (file: string) => string)
  * and 4 a folder that runs). `given`: the names the command gives a value. */
 export function waysOf(files: string[], read: (file: string) => string, given: string[] = [], kept?: string): Way[] {
   const ways = likeliestOf(files, read, given, kept), deep = ways.some((w) => !w.source && w.project.kind === "compose" && w.project.text === undefined) ? undefined : deepOf(files, read);
-  return deep ? [...ways, { at: "", project: { kind: "compose", in: deep.replace(/\/[^/]*$/, "") }, deploy: deep }] : ways;
+  return [...ways.map((w) => withFunctions(w, files, read)), ...(deep ? [{ at: "", project: { kind: "compose" as const, in: deep.replace(/\/[^/]*$/, "") }, deploy: deep }] : [])];
 }
+/** A way that shows pages with the functions beside them, as the cloud they were written for runs both: on the site's own machine, or, Cloudflare Pages', by its own
+ * command line. Their packages are installed whether or not the pages are built. */
+function withFunctions(way: Way, files: string[], read: (file: string) => string): Way {
+  const { project } = way, under = way.at ? `${way.at}/` : "", own = files.filter((f) => f.startsWith(under)).map((f) => f.slice(under.length)), of = (f: string) => read(under + f);
+  if (project.kind !== "site" || project.from) return way;
+  const { kinds, pages } = project.functions ? { kinds: project.functions, pages: false } : functionsOf(own, of);
+  if (!kinds.length && !pages) return way;
+  const install = own.includes("pnpm-lock.yaml") ? "npx -y pnpm@10 install" : own.includes("yarn.lock") ? "npx -y yarn@1 install" : "bun install", build = project.build ?? (own.includes("package.json") ? install : undefined);
+  if (kinds.length) return { ...way, project: { ...project, ...(build && { build }), ...(!project.build && !project.bare && { out: "." }), functions: kinds } };
+  const web = `d=; for d in ${project.out ?? "dist build out public ."}; do [ ! -f "$d/index.html" ] || break; done; ${WRANGLES} exec npx -y wrangler@4 pages dev "$d" ${WRANGLED}`;
+  return { ...way, project: { kind: "app", ...(build && { build }), web } };
+}
+/** How Cloudflare's own command line serves here: asked by a machine's visitors, telling nobody of it. */
+const WRANGLES = "export CI=1 WRANGLER_SEND_METRICS=false CLOUDFLARE_INCLUDE_PROCESS_ENV=true;", WRANGLED = "--ip 0.0.0.0 --port $PORT --show-interactive-dev-session=false";
 /** The Compose file its author deploys the project by, a folder or two down: what runs where nothing else of it does. */
 const deepOf = (files: string[], read: (file: string) => string): string | undefined => {
   const its = files.filter((f) => /^\.?(deploy\w*|docker|infra\w*|ops|self-?host\w*)\/([\w-]+\/)?(docker-)?compose\.ya?ml$/.test(f) && !/\/(\w*dev\w*|tests?|ci|e2e|examples?|monitoring|observability|postgres|nginx|worker\w*|[\w-]*worker)\//i.test(f) && !storesOf(read(f)));
@@ -550,7 +572,10 @@ function toldOf(files: string[], read: (file: string) => string, given: string[]
 }
 /** The ways that its files say, where its author's page is not read. */
 function guessesOf(files: string[], read: (file: string) => string, given: string[]): Way[] {
-  const ways = foundOf(files, read, given), told = files.some((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile|Procfile)$/.test(f)) ? undefined : cloudOf(files, read), first = ways[0], pagesAlone = ways.every((w) => w.project.kind === "site");
+  const ways = foundOf(files, read, given), stacked = files.some((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile|Procfile)$/.test(f)), told = stacked ? undefined : cloudOf(files, read), first = ways[0], pagesAlone = ways.every((w) => w.project.kind === "site");
+  // Functions with no program and no build beside them are what runs, and the pages, where there are any, are those of its folder `public`.
+  const alone = !told && !stacked && ways.every((w) => w.project.kind === "site" && !w.project.build && w.at) ? functionsOf(files, read, true).kinds : [];
+  if (alone.length) return [{ at: "", project: { kind: "site", functions: alone, bare: true, ...(files.some((f) => f.startsWith("public/")) && { out: "public" }) } }, ...ways];
   if (!told || !(pagesAlone || (told.first && first!.at === "" && first!.project.kind === "app" && !first!.project.worker))) return ways;
   // Told how by its own file for another cloud: before a guess of its pages, after a program of its own. One that has a program is never shown as its documentation alone.
   const way: Way = { at: "", project: told.project, cloud: told.by };
@@ -593,8 +618,8 @@ function workerOf(files: string[], read: (file: string) => string, runs: string,
   const pages = all("pages_build_output_dir")[0], dir = all("migrations_dir")[0]?.replace(/^\.\//, "") ?? "migrations", binds = /d1_databases|kv_namespaces|r2_buckets|durable_objects|queues/.test(its);
   const own = runs && !/\bwrangler (pages )?dev\b/.test(runs) && !(opennext && binds);
   if (own || !(all("main")[0] || (pages && files.some((f) => /^functions\/.*\.[jt]sx?$/.test(f))))) return undefined;
-  const flags = "--ip 0.0.0.0 --port $PORT --show-interactive-dev-session=false", migrates = files.some((f) => f.startsWith(`${dir}/`) && f.endsWith(".sql")) ? all("database_name").map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
-  return `export CI=1 WRANGLER_SEND_METRICS=false CLOUDFLARE_INCLUDE_PROCESS_ENV=true; ${migrates}exec npx wrangler ${pages ? `pages dev ${pages}` : "dev --local"} ${flags}`;
+  const migrates = files.some((f) => f.startsWith(`${dir}/`) && f.endsWith(".sql")) ? all("database_name").map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
+  return `${WRANGLES} ${migrates}exec npx wrangler ${pages ? `pages dev ${pages}` : "dev --local"} ${WRANGLED}`;
 }
 
 function nodeOf(files: string[], read: (file: string) => string, web?: string, shares?: string, works?: string | true): Project | undefined {

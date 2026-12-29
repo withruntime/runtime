@@ -64,6 +64,7 @@ export interface Browser {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
   copy(...args: any[]): Promise<any>;
+  clones(...args: any[]): Promise<any>;
   waitForPort(...args: any[]): Promise<any>;
   waitPort(...args: any[]): Promise<any>;
   waitUntilPort(...args: any[]): Promise<any>;
@@ -117,6 +118,10 @@ export interface Browser {
   extend(...args: any[]): Promise<any>;
   setTimeout(...args: any[]): Promise<any>;
   readonly page: Browser;
+  pdf(path?: string | { path?: string }): Promise<Uint8Array>;
+  printToPdf(path?: string | { path?: string }): Promise<Uint8Array>;
+  savePdf(path?: string | { path?: string }): Promise<Uint8Array>;
+  exportPdf(path?: string | { path?: string }): Promise<Uint8Array>;
 }
 
 /** A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it. */
@@ -140,4 +145,63 @@ export class Browsers extends Machines {
     const read = async () => new Browser(this, await this.transport.request<SandboxInfo>("GET", `/v2/browsers/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Browser(this, info as never), { id: id });
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Browsers {
+  clone(id: string, ...args: any[]): Promise<any>;
+  duplicate(id: string, ...args: any[]): Promise<any>;
+  copy(id: string, ...args: any[]): Promise<any>;
+  clones(id: string, ...args: any[]): Promise<any>;
+  waitForPort(id: string, ...args: any[]): Promise<any>;
+  waitPort(id: string, ...args: any[]): Promise<any>;
+  waitUntilPort(id: string, ...args: any[]): Promise<any>;
+  killPort(id: string, ...args: any[]): Promise<any>;
+  stopPort(id: string, ...args: any[]): Promise<any>;
+  freePort(id: string, ...args: any[]): Promise<any>;
+  type(id: string, ...args: any[]): Promise<any>;
+  typeText(id: string, ...args: any[]): Promise<any>;
+  write(id: string, ...args: any[]): Promise<any>;
+  press(id: string, ...args: any[]): Promise<any>;
+  key(id: string, ...args: any[]): Promise<any>;
+  pressKey(id: string, ...args: any[]): Promise<any>;
+  click(id: string, ...args: any[]): Promise<any>;
+  leftClick(id: string, ...args: any[]): Promise<any>;
+  doubleClick(id: string, ...args: any[]): Promise<any>;
+  dblClick(id: string, ...args: any[]): Promise<any>;
+  rightClick(id: string, ...args: any[]): Promise<any>;
+  hover(id: string, ...args: any[]): Promise<any>;
+  fill(id: string, ...args: any[]): Promise<any>;
+  move(id: string, ...args: any[]): Promise<any>;
+  moveMouse(id: string, ...args: any[]): Promise<any>;
+  mouseDown(id: string, ...args: any[]): Promise<any>;
+  mouseUp(id: string, ...args: any[]): Promise<any>;
+  scroll(id: string, ...args: any[]): Promise<any>;
+  drag(id: string, ...args: any[]): Promise<any>;
+  goto(id: string, ...args: any[]): Promise<any>;
+  navigate(id: string, ...args: any[]): Promise<any>;
+  open(id: string, ...args: any[]): Promise<any>;
+  visit(id: string, ...args: any[]): Promise<any>;
+  evaluate(id: string, ...args: any[]): Promise<any>;
+  eval(id: string, ...args: any[]): Promise<any>;
+  evaluateScript(id: string, ...args: any[]): Promise<any>;
+  executeScript(id: string, ...args: any[]): Promise<any>;
+  title(id: string, ...args: any[]): Promise<any>;
+  getTitle(id: string, ...args: any[]): Promise<any>;
+  pageTitle(id: string, ...args: any[]): Promise<any>;
+  text(id: string, ...args: any[]): Promise<any>;
+  getText(id: string, ...args: any[]): Promise<any>;
+  innerText(id: string, ...args: any[]): Promise<any>;
+  pageText(id: string, ...args: any[]): Promise<any>;
+  textContent(id: string, ...args: any[]): Promise<any>;
+  content(id: string, ...args: any[]): Promise<any>;
+  html(id: string, ...args: any[]): Promise<any>;
+  getHtml(id: string, ...args: any[]): Promise<any>;
+  getContent(id: string, ...args: any[]): Promise<any>;
+  pageContent(id: string, ...args: any[]): Promise<any>;
+  pageHtml(id: string, ...args: any[]): Promise<any>;
+  source(id: string, ...args: any[]): Promise<any>;
+  pageSource(id: string, ...args: any[]): Promise<any>;
+  currentUrl(id: string, ...args: any[]): Promise<any>;
+  pageUrl(id: string, ...args: any[]): Promise<any>;
 }

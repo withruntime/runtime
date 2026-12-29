@@ -18,8 +18,8 @@ import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn
 import { keyFile, savedKey } from "./login.js";
 import { type Mend, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
-import { firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
-import { RULES, TOLD } from "./rules.js";
+import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
+import { ALONE, BESIDE, RETIRED, RULES, TOLD } from "./rules.js";
 import { commandsOf, document } from "./table.js";
 import { wholeOf } from "./whole.js";
 
@@ -539,6 +539,20 @@ subprocess.run(["bash", "-o", "pipefail", "-c", 'tar --format=posix -cf - . | ta
 keep(new.items())
 if os.path.exists(sent): os.remove(sent)`;
 
+/** Says in one word what a build is made of: the files sent to $1 as they are before it, how it is built ($2), and each setting that they name or that a
+ * bundler copies whole into its pages, but those that hold a database's address, which is each copy's own. */
+export const STAMP = String.raw`import hashlib, os, re, sys
+at, how, *own = sys.argv[1:]
+all_, names = hashlib.sha256(how.encode()), set()
+for f in sorted(set(open(at + ".sent", errors="surrogateescape").read().split("\n")) - {""}):
+    try: data = open(os.path.join(at, f), "rb").read()
+    except OSError: data = b""
+    names.update(re.findall(rb"[A-Z][A-Z0-9_]{2,}", data))
+    all_.update(f.encode(errors="surrogateescape") + b"\0" + hashlib.sha256(data).digest())
+for k, v in sorted(os.environ.items()):
+    if k not in own and (k.encode() in names or re.match("(VITE|NEXT_PUBLIC|PUBLIC|REACT_APP|NUXT|GATSBY|EXPO_PUBLIC|VUE_APP|NG_APP)_", k)): all_.update(f"{k}={v}\0".encode(errors="surrogateescape"))
+print(all_.hexdigest())`;
+
 /** Takes out of the app's folder $2 the pages a Next.js server before this one kept beside its build (`server/route-cache`, a page made as it was first
  * asked for), which name no build: the next version answered with them, for up to a year. What the new build, in $1, holds itself stays, and so do the data
  * Next.js kept, what older browsers still ask for, and all the app wrote elsewhere. */
@@ -718,7 +732,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     return undefined;
   })) as Thing | undefined);
   // A copy cut short is finished first, by whichever command comes next: it still runs what it woke with, and reaches nothing.
-  const cut = copyOf(made?.["labels"]), from = cut?.closed ? cut.of : made ? undefined : source;
+  const cut = copyOf(made?.["labels"]), from = cut?.closed ? cut.of : made ? undefined : source, copied_ = from !== undefined;
   if (from !== undefined) {
     if (!name) throw new Error("a copy needs a name of its own: --name");
     const at = ways[0]!.at, under = at ? `${at}/` : "";
@@ -767,7 +781,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     else if (way.of) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${way.of}, which is built from there.`);
     if (way.at) say(`Nothing at the top of ${by.as("")} says how it runs: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
     const from = way.above ? dir : join(dir, way.at), before = way.at && !way.above ? `${way.at}/` : "", its = own.filter((f) => f.startsWith(before)).map((f) => f.slice(before.length));
-    const kept: Kept = { made, mine: [] }, keys = keysOf(made), had = new Set([...given, ...keys]), lacks: Record<string, string> = {};
+    const kept: Kept = { made, mine: [], copied: copied_ }, keys = keysOf(made), had = new Set([...given, ...keys]), lacks: Record<string, string> = {};
     if (way.cloud) say(`Its ${way.cloud} says how its pages are built: doing as it says.`);
     if (way.source && !made) say(`Its ${way.source} did not run as it is, for the cause said above: run from its own source instead. Once that file is mended, give it a name of its own with --name, or delete this one first.`);
     if (way.deploy) say(`${n ? "It is run by the Compose file its author deploys it with" : "Nothing at its top says how it runs: running the Compose file its author deploys it with"}, ${way.deploy}.`);
@@ -835,7 +849,7 @@ async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
 /** How what is `made` was mended, and by which way of its folder it runs, as its label keeps it. */
 const keysOf = (made: Thing | undefined) => String((made?.["labels"] as Thing | undefined)?.[MENDS] ?? "").split(" ").filter(Boolean);
 /** What a way made and holds from one run of it to the next: its machine, and all that this `up` made for it. */
-type Kept = { made: Thing | undefined; mine: [string, unknown][]; ran?: true };
+type Kept = { made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean };
 
 /** The Compose `text` made of what a project says, for its owner to read: each password of the project's own settings, `held`, said by its name, which
  * Compose itself fills in from the .env beside it. One inside an address has no name of its own. */
@@ -870,13 +884,14 @@ export function mendOf(project: Project, as: string, fetched: boolean, held: (re
  * whether its owner says so of all that has its names, `orSame` how they would. `plain`: the keys its owner says it holds itself. `keys`: how it is mended, `lacks`: settings made up for
  * it, `mends`: whether a rule mends what it said. `undo`: what it makes is deleted again where it does not answer. */
 async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, above, fields, answer }: { as: string; label: string | undefined; above?: string } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, kept, its: ofIts, same, orSame, plain: bared, keys, lacks, mends, undo }: { bidden: boolean; kept: Kept; its: boolean; same: boolean; orSame: string; plain: string[]; keys: string[]; lacks: Record<string, string>; mends: (last?: string) => boolean; undo: boolean }, say: (line: string) => void): Promise<number> {
-  const doc = document();
+  const doc = document(), said = commandsOf(doc).find((c) => c.name === `${productOf(project)}.create`)!, { name: named, port, ...flags } = parse(said, argv);
+  // The port its owner names is its program's, never that of the machine it runs in.
+  if (port !== undefined) project = portedAt(project, Number(port));
   const { sent: all, left, env: dotenv, repositories, unread: gitless } = filesOf(dir), both = project.kind === "compose" ? project.whole : undefined, settled = both ? settingsOf(dir, all, [both.front, both.back]) : above ? settingsOf(dir, all, [above]) : [];
   const [own, read] = [[...readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), ...settled], (f: string) => readFileSync(join(dir, f), "utf8")];
   const { kind } = project;
   let made = kept.made;
   const product = productOf(project), worker = project.kind !== "site" && project.worker === true;
-  const { name: named, ...flags } = parse(commandsOf(doc).find((c) => c.name === `${product}.create`)!, argv);
   const { name: wished, ...more } = fields, asked: Thing = { ...flags, ...more };
   const theirs = (asked["env"] as Record<string, string> | undefined) ?? {};
   if (Object.keys(lacks).length) asked["env"] = { ...lacks, ...(asked["env"] as Thing | undefined) };
@@ -922,7 +937,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
   // What a site shows as it is holds no hidden file (a .env) but what a domain is asked for, nor a key: everyone could read it before a word is said.
-  const shown = kind === "site" && !project.build, unshown = shown ? all.filter((f) => PRIVATE[0].test(f) && !/(^|\/)\./.test(f)).sort() : [];
+  const shown = kind === "site" && !project.build && !project.bare, unshown = shown ? all.filter((f) => PRIVATE[0].test(f) && !/(^|\/)\./.test(f)).sort() : [];
   const ignored = kind === "compose" ? [...namedOf(dir, all), ...settled] : settled;
   // A build that asks Git for its version is given the newest commit of the repository its files are in, and no more of it; where git reads none here, its `.git` whole.
   const stamped = kind === "compose" ? repositories.filter((r) => own.some((f) => posix.dirname(f) === (r || ".") && BUILDERS.test(posix.basename(f)) && ASKS_GIT.test(read(f)))) : project.build ? [""] : [];
@@ -948,7 +963,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
   // The keys of known vendors its settings hold, for an app or a build that runs its own code there: no container's, whose programs trust no
   // certificate of ours. What an app made before keeps is as it was, until its owner says otherwise.
-  const keyed = kind === "app" || (kind === "site" && project.build !== undefined);
+  const keyed = kind === "app" || (kind === "site" && (project.build !== undefined || project.functions !== undefined));
   const choice = made ? choiceOf(marks[KEYS]) : choiceOf("hidden"), holds = ((made?.["secrets"] as unknown[] | undefined) ?? []).map(String);
   const turns = made !== undefined && !choice.hides && bared.includes("none");
   if (bared.includes("none")) Object.assign(choice, { hides: true, plain: [], named: [] });
@@ -1266,16 +1281,19 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
-  const of = kind === "site" && project.from ? `${project.from}/` : "";
+  const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const from = kind === "compose" || !project.build ? "." : kind === "site" && project.out ? project.out : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
   // Else the page nearest the top that the build itself wrote, wherever its settings say.
   const wrote = kind === "site" && project.build ? `find . \\( -name node_modules -o -name '.*' ! -name . \\) -prune -o -name index.html -newer ${at}.sent -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-` : "true";
   const fresh = kind === "app" && project.build && own.some((f) => /(^|\/)package\.json$/.test(f) && /"next"\s*:/.test(read(f))) ? `python3 -I -c ${quoted(FRESH)} ${at} /app` : undefined;
   const publish = kind === "app"
     ? `${putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")}${fresh ? ` && ${fresh}` : ""}`
-    : `{ for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; ${ELSEWHERE}; python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); }`;
+    : `{ ${kind === "site" && project.bare ? `d=$(mktemp -d); chmod 755 "$d"; ${project.out ? `cp -a ${project.out}/. "$d/"; ` : ""}` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${functions ? BESIDE(at, functions, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin)) : ALONE}; ${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); ${RETIRED}; }`;
   // An install that sets up Git's hooks ends where there is no repository, and a build may ask it for its version: its build alone is given one.
-  const build = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
+  const builds_ = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
+  // A copy of what this very checkout runs as already begins from that build. Each other up builds, since what a build fetches may be new.
+  const stamp = `python3 -I -c ${quoted(STAMP)} ${at} ${createHash("sha256").update(String(builds_)).digest("hex")} ${Object.keys(kind === "compose" ? {} : needsOf(own, read).database).join(" ")}`;
+  const build = builds_ && `{ s=$(${stamp}); if ${kept.copied ? `[ "$s" = "$(cat ${at}.built 2> /dev/null)" ]` : "false"}; then echo "The same code and settings as what it was copied of: its build is there."; else rm -f ${at}.built; ${builds_} && echo "$s" > ${at}.built; fi; }`;
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
   // Settings the folder leaves out of git: what its start says it lacks.

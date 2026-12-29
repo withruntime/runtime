@@ -517,7 +517,7 @@ public final class Sites {
 
   /** What metrics takes in its query. */
   public static final class SiteMetricsQuery {
-    /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
+    /** The window: the last `15m` or `1h`. Default: "1h". */
     public String range;
 
     public SiteMetricsQuery range(String v) {
@@ -534,7 +534,7 @@ public final class Sites {
 
   /** What screenshot takes in its query. */
   public static final class SiteScreenshotQuery {
-    /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
+    /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
     public String format;
 
     /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */

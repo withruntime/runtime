@@ -154,14 +154,14 @@ export type AgentSessionWriteFolderUploadQuery = {
 
 /** What metrics takes in its query. */
 export type AgentSessionMetricsQuery = {
-  /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
+  /** The window: the last `15m` or `1h`. Default: "1h". */
   range?: "15m" | "1h" | (string & {});
 };
 
 /** What screenshot takes in its query. */
 export type AgentSessionScreenshotQuery = {
-  /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
-  format?: "png" | "jpeg" | (string & {});
+  /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
+  format?: "png" | "jpeg" | "pdf" | (string & {});
   /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
   quality?: number;
 };

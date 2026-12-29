@@ -72,6 +72,9 @@ export interface DocumentDatabase {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
   copy(...args: any[]): Promise<any>;
+  clones(...args: any[]): Promise<any>;
+  branch(...args: any[]): Promise<any>;
+  branches(...args: any[]): Promise<any>;
 }
 
 /** A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
@@ -100,4 +103,14 @@ export class DocumentDatabases extends Machines {
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/document-databases/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface DocumentDatabases {
+  clone(id: string, ...args: any[]): Promise<any>;
+  duplicate(id: string, ...args: any[]): Promise<any>;
+  copy(id: string, ...args: any[]): Promise<any>;
+  clones(id: string, ...args: any[]): Promise<any>;
+  branch(id: string, ...args: any[]): Promise<any>;
+  branches(id: string, ...args: any[]): Promise<any>;
 }

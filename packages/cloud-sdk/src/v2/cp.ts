@@ -21,6 +21,8 @@ type At = { exists: boolean; type?: string; mode?: string; symlinkTarget?: strin
 
 /** `runtime cp <from> <to>`, one of the two `<sandbox>:<path>`: a file with its mode, a folder's contents, or `-`, what is piped to this or to the next. */
 export async function cp(t: Transport, routes: Record<string, Route>, args: string[]): Promise<number> {
+  // A folder is copied whole with no word for it, which `scp` and `cp` want one for.
+  args = args.filter((a) => !/^(-[rRap]+|--recursive|--archive)$/.test(a));
   const [from, to] = args.map((a) => /^([^/:\\]{2,}):(.*)$/s.exec(a));
   if (args.length !== 2 || !from === !to) {
     process.stderr.write("Usage: runtime cp <from> <to>, one of the two <sandbox>:<path>\n");

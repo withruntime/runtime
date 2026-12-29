@@ -102,6 +102,8 @@ export interface Key {
   spendCap?: string;
   /** The rolling window spendCap counts over, in seconds. */
   spendCapWindowSeconds?: number;
+  /** Its default `deletePausedAfterSeconds` for what is made with it. */
+  deletePausedAfterSeconds?: number;
   /** What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only. */
   spent?: string;
   /** The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in. */
@@ -148,7 +150,7 @@ export interface KeyCreate {
   name: string;
   /** Held to this one project; every project its holder reaches when omitted. */
   projectId?: string;
-  /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`, `sandboxes:exec`), on every plan: it acts as an agent of its own granted exactly these, never more than its caller may do or spend, in every project its caller reaches (one held to one project, with projectId or by a caller that reaches one alone, starts at Growth), and its agent and role are deleted with it. One that runs a command in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets' values there, so it names `secrets:read` beside it, else 409. A key that chooses what code runs, by creating or changing something, can also read the visible secrets that reach it, and is not asked to name `secrets:read`. To keep a secret from it, leave it hidden, or scope it to projects the key can't reach. Omitted, it holds every action its holder's grant allows, or, made with a key that has actions, those actions. */
+  /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`): it acts as an agent of its own granted exactly these, never more than its caller may do or spend, and that agent and its role are deleted with it. With no projectId it reaches its caller's projects; one held to one project starts at Growth. One that runs commands in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets there, so it names `secrets:read` too, else 409. One that creates or changes what runs can read those that reach it: hide a secret, or scope it to other projects, to keep it from it. Omitted, it holds all its holder's grant allows, or, made with a key that has actions, those. */
   actions?: string[];
   /** Seconds until it stops working; never when omitted. At least 60. At most 31536000. */
   expiresInSeconds?: number;
@@ -158,6 +160,8 @@ export interface KeyCreate {
   spendCap?: string;
   /** The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000. */
   spendCapWindowSeconds?: number;
+  /** The `deletePausedAfterSeconds` of each sandbox, browser, desktop and CI runner made with it whose create names no end; 0 there keeps one. A key made with this one begins with the same. At least 1. At most 315360000. */
+  deletePausedAfterSeconds?: number;
   /** The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer. */
   userCode?: string;
   /** An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer. */
@@ -184,6 +188,8 @@ export interface KeyUpdate {
   spendCap?: string;
   /** The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000. */
   spendCapWindowSeconds?: number;
+  /** The same for what is made from now on; 0 is none. At least 0. At most 315360000. */
+  deletePausedAfterSeconds?: number;
   /** Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with. */
   remove?: ("maxCost" | "spendCap" | (string & {}))[];
 }
@@ -229,7 +235,7 @@ export class Keys {
     return this.transport.request<Key>("DELETE", `/v2/keys/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Revokes a key and every key made with it, or with one of those, in one step: each refused from its next call, each invitation they sent cancelled, each on the organization's audit. For a stolen key, since whoever held it may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
+  /** Revokes a key and every key made with it, or with one of those, at once: each refused from its next call, the invitations they sent cancelled, each on the audit. For a stolen key, whose holder may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
   deleteWithMade(id: string, options?: RequestOptions): Promise<Key> {
     return this.transport.request<Key>("POST", `/v2/keys/${encodeURIComponent(id)}:deleteWithMade`, { options, idempotent: true });
   }

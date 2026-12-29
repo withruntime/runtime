@@ -279,6 +279,10 @@ export class Runtime {
 
 /** Its products by another cloud's word for each. */
 export interface Runtime {
+  readonly machine: Sandboxes;
+  readonly machines: Sandboxes;
+  readonly vm: Sandboxes;
+  readonly vms: Sandboxes;
   readonly services: WebServices;
   readonly webs: WebServices;
   readonly web: WebServices;
@@ -286,15 +290,26 @@ export interface Runtime {
   readonly staticSites: Sites;
   readonly runners: CiRunners;
   readonly runner: CiRunners;
+  readonly cronjobs: CronJobs;
   readonly cron: CronJobs;
   readonly crons: CronJobs;
   readonly postgresql: Postgres;
   readonly valkey: KeyValueStores;
   readonly redis: KeyValueStores;
   readonly kv: KeyValueStores;
+  readonly cache: KeyValueStores;
+  readonly caches: KeyValueStores;
+  readonly store: KeyValueStores;
+  readonly stores: KeyValueStores;
   readonly keyValue: KeyValueStores;
   readonly keyValues: KeyValueStores;
   readonly mongodb: DocumentDatabases;
+  readonly documentdb: DocumentDatabases;
+  readonly docdb: DocumentDatabases;
+  readonly mongo: DocumentDatabases;
+  readonly kafka: Streams;
+  readonly analytics: AnalyticsDatabases;
+  readonly clickhouse: AnalyticsDatabases;
   readonly apiKeys: Keys;
   readonly whoami: MeClient;
   readonly billing: UsageClient;

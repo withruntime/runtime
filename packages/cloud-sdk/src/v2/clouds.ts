@@ -65,6 +65,22 @@ export function pagesOf(files: string[], read: Read): Told | undefined {
   return undefined;
 }
 
+/** Exports what a function of one of these clouds is called by. */
+const SERVES = /\bexport\s+default\b|\bexport\s+(?:async\s+)?(?:function|const|let|var)\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|handler|fetch)\b|\bexport\s*\{|\bmodule\.exports\b|\bexports\.\w+\s*=/, PYTHONS = /^(class\s+handler\b|(handler|app)\s*=|from\s+\S+\s+import\s+.*\b(app|handler)\b)/m;
+/** What only a function of Vercel's says, where no word of the project names that cloud: a library may keep a folder `api` too. */
+const ANSWERS = /(\bexport\s+default|\bmodule\.exports\s*=)\s*(async\s+)?(function\b\s*\w*\s*)?\(\s*_?(req|request)\b|\bexport\s+(async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE)\b/;
+/** The functions beside the pages of `files`: Vercel's in `api/` (`vercel`), Netlify's in their folder (`netlify=FOLDER`), as the site's own program is told of them;
+ * and whether Cloudflare Pages' are there, which run by its own command line. A folder `api/` that no word of the project ties to Vercel, or that is a project of
+ * its own, is a program's; with no program of any kind beside it (`alone`), one that answers a request is enough. */
+export function functionsOf(files: string[], read: Read, alone = false): { kinds: string[]; pages: boolean } {
+  const text = (f: string) => (files.includes(f) ? read(f) : ""), code = files.filter((f) => /\.([cm]?[jt]sx?|html|vue|svelte|astro)$/.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f));
+  const vercels = files.filter((f) => /^api\/(?:[^_][^/]*\/)*[^_/][^/]*\.([cm]?[jt]sx?|py)$/.test(f) && !/\.(test|spec|d)\./.test(f)).filter((f) => (f.endsWith(".py") ? PYTHONS : SERVES).test(read(f)));
+  const vercel = vercels.length > 0 && (files.includes("vercel.json") || (!files.includes("api/package.json") && (/["'@]vercel\b/.test(text("package.json")) || code.some((f) => !f.startsWith("api/") && /["'`]\/api\//.test(read(f))) || (alone && vercels.some((f) => ANSWERS.test(read(f)))))));
+  const toml = text("netlify.toml"), said = /^\[functions\][^[]*?^\s*directory\s*=\s*["']([^"']+)/m.exec(toml)?.[1] ?? /^\[build\][^[]*?^\s*functions\s*=\s*["']([^"']+)/m.exec(toml)?.[1], dir = inFolder(said ?? "netlify/functions");
+  const netlify = OWN.test(dir) && files.some((f) => f.startsWith(`${dir}/`) && /\.[cm]?[jt]s$/.test(f) && SERVES.test(read(f)));
+  return { kinds: [...(vercel ? ["vercel"] : []), ...(netlify ? [`netlify=${dir}`] : [])], pages: files.some((f) => /^functions\/.*\.[cm]?[jt]sx?$/.test(f) && /\bexport\s+(?:async\s+)?(?:function|const)\s+onRequest/.test(read(f))) };
+}
+
 /** How another cloud is told to build the pages of `files`, where one is. */
 export function cloudOf(files: string[], read: Read): Told | undefined {
   return (files.includes("vercel.json") ? vercelOf(files, read) : undefined) ?? (files.includes("netlify.toml") ? netlifyOf(files, read) : undefined) ?? pagesOf(files, read);

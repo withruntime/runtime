@@ -118,6 +118,9 @@ export interface PostgresMachine {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
   copy(...args: any[]): Promise<any>;
+  clones(...args: any[]): Promise<any>;
+  branch(...args: any[]): Promise<any>;
+  branches(...args: any[]): Promise<any>;
   tables(...args: any[]): Promise<any>;
   listTables(...args: any[]): Promise<any>;
   getTables(...args: any[]): Promise<any>;
@@ -158,4 +161,17 @@ export class Postgres extends Machines {
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/postgres/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Postgres {
+  clone(id: string, ...args: any[]): Promise<any>;
+  duplicate(id: string, ...args: any[]): Promise<any>;
+  copy(id: string, ...args: any[]): Promise<any>;
+  clones(id: string, ...args: any[]): Promise<any>;
+  branch(id: string, ...args: any[]): Promise<any>;
+  branches(id: string, ...args: any[]): Promise<any>;
+  tables(id: string, ...args: any[]): Promise<any>;
+  listTables(id: string, ...args: any[]): Promise<any>;
+  getTables(id: string, ...args: any[]): Promise<any>;
 }

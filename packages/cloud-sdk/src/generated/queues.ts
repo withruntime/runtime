@@ -150,3 +150,59 @@ export class Queues extends Machines {
     return this.transport.request<Connection>("GET", `/v2/queues/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
 }
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Queues {
+  push(id: string, ...args: any[]): Promise<any>;
+  send(id: string, ...args: any[]): Promise<any>;
+  add(id: string, ...args: any[]): Promise<any>;
+  publish(id: string, ...args: any[]): Promise<any>;
+  enqueue(id: string, ...args: any[]): Promise<any>;
+  sendMessage(id: string, ...args: any[]): Promise<any>;
+  addMessage(id: string, ...args: any[]): Promise<any>;
+  sendMany(id: string, ...args: any[]): Promise<any>;
+  sendBatch(id: string, ...args: any[]): Promise<any>;
+  sendMessages(id: string, ...args: any[]): Promise<any>;
+  sendMessageBatch(id: string, ...args: any[]): Promise<any>;
+  pushMany(id: string, ...args: any[]): Promise<any>;
+  pushBatch(id: string, ...args: any[]): Promise<any>;
+  pushAll(id: string, ...args: any[]): Promise<any>;
+  addMany(id: string, ...args: any[]): Promise<any>;
+  addBulk(id: string, ...args: any[]): Promise<any>;
+  publishMany(id: string, ...args: any[]): Promise<any>;
+  publishBatch(id: string, ...args: any[]): Promise<any>;
+  enqueueMany(id: string, ...args: any[]): Promise<any>;
+  enqueueBatch(id: string, ...args: any[]): Promise<any>;
+  purge(id: string, ...args: any[]): Promise<any>;
+  clear(id: string, ...args: any[]): Promise<any>;
+  empty(id: string, ...args: any[]): Promise<any>;
+  flush(id: string, ...args: any[]): Promise<any>;
+  drain(id: string, ...args: any[]): Promise<any>;
+  purgeMessages(id: string, ...args: any[]): Promise<any>;
+  clearMessages(id: string, ...args: any[]): Promise<any>;
+  receive(id: string, ...args: any[]): Promise<any>;
+  pop(id: string, ...args: any[]): Promise<any>;
+  take(id: string, ...args: any[]): Promise<any>;
+  pull(id: string, ...args: any[]): Promise<any>;
+  claim(id: string, ...args: any[]): Promise<any>;
+  dequeue(id: string, ...args: any[]): Promise<any>;
+  receiveMessage(id: string, ...args: any[]): Promise<any>;
+  receiveMessages(id: string, ...args: any[]): Promise<any>;
+  messages(id: string, ...args: any[]): Promise<any>;
+  peek(id: string, ...args: any[]): Promise<any>;
+  listMessages(id: string, ...args: any[]): Promise<any>;
+  getMessages(id: string, ...args: any[]): Promise<any>;
+  count(id: string, ...args: any[]): Promise<any>;
+  depth(id: string, ...args: any[]): Promise<any>;
+  length(id: string, ...args: any[]): Promise<any>;
+  size(id: string, ...args: any[]): Promise<any>;
+  stats(id: string, ...args: any[]): Promise<any>;
+  messageCount(id: string, ...args: any[]): Promise<any>;
+  pending(id: string, ...args: any[]): Promise<any>;
+  waiting(id: string, ...args: any[]): Promise<any>;
+  ack(id: string, ...args: any[]): Promise<any>;
+  acknowledge(id: string, ...args: any[]): Promise<any>;
+  done(id: string, ...args: any[]): Promise<any>;
+  complete(id: string, ...args: any[]): Promise<any>;
+  deleteMessage(id: string, ...args: any[]): Promise<any>;
+}

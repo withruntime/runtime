@@ -553,7 +553,7 @@ public final class CronJobs {
 
   /** What metrics takes in its query. */
   public static final class CronJobMetricsQuery {
-    /** The window: `15m`, `1h`, `6h`, `24h`, `7d` or `30d`. Default: "1h". */
+    /** The window: the last `15m` or `1h`. Default: "1h". */
     public String range;
 
     public CronJobMetricsQuery range(String v) {
@@ -570,7 +570,7 @@ public final class CronJobs {
 
   /** What screenshot takes in its query. */
   public static final class CronJobScreenshotQuery {
-    /** `png`, or `jpeg`: smaller and quicker to send, for a model that reads it. Default: "png". */
+    /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
     public String format;
 
     /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
@@ -596,6 +596,9 @@ public final class CronJobs {
 
   /** What listRuns takes in its query. */
   public static final class CronJobListRunsQuery {
+    /** Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`. */
+    public String state;
+
     /** `newest` first, or `oldest` first. Default: "oldest". */
     public String order;
 
@@ -604,6 +607,11 @@ public final class CronJobs {
 
     /** The most items the page holds. At least 1. At most 200. Default: 50. */
     public Long limit;
+
+    public CronJobListRunsQuery state(String v) {
+      this.state = v;
+      return this;
+    }
 
     public CronJobListRunsQuery order(String v) {
       this.order = v;
@@ -622,6 +630,7 @@ public final class CronJobs {
 
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
+      if (state != null) q.put("state", String.valueOf(state));
       if (order != null) q.put("order", String.valueOf(order));
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
@@ -631,6 +640,9 @@ public final class CronJobs {
 
   /** What listAllRuns takes in its query. */
   public static final class CronJobListAllRunsQuery {
+    /** Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`. */
+    public String state;
+
     /** `newest` first, or `oldest` first. Default: "oldest". */
     public String order;
 
@@ -639,6 +651,11 @@ public final class CronJobs {
 
     /** The most items the page holds. At least 1. At most 200. Default: 50. */
     public Long limit;
+
+    public CronJobListAllRunsQuery state(String v) {
+      this.state = v;
+      return this;
+    }
 
     public CronJobListAllRunsQuery order(String v) {
       this.order = v;
@@ -657,6 +674,7 @@ public final class CronJobs {
 
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
+      if (state != null) q.put("state", String.valueOf(state));
       if (order != null) q.put("order", String.valueOf(order));
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
