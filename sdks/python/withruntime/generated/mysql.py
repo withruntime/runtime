@@ -67,6 +67,10 @@ class MySQL(Machine):
         """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission."""
         return self._c.query(self.id, params=params, timeout_seconds=timeout_seconds, database=database, sql=sql, idempotency_key=idempotency_key, **given)
 
+    def dump(self, *, database: Optional[str] = None, **given: NoReturn) -> bytes:
+        """Writes the database out as SQL (`application/sql`), as `mysqldump` in it streams it, of any size: `mysql < dump.sql` loads it anywhere. It holds no accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission."""
+        return self._c.dump(self.id, database=database, **given)
+
     def connection(self, **given: NoReturn) -> Connection:
         """Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing."""
         return self._c.connection(self.id, **given)
@@ -110,6 +114,10 @@ class Mysql(Machines["MySQL"]):
     def query(self, id: str, *, sql: str, params: Optional[List[Any]] = None, timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
         """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission."""
         return QueryResult.from_dict(self._transport.request("POST", f"/v2/mysql/{quoted(id)}:query", body=compact({"sql": sql, "params": params, "timeoutSeconds": timeout_seconds, "database": database}, given), idempotency_key=idempotency_key))
+
+    def dump(self, id: str, *, database: Optional[str] = None, **given: NoReturn) -> bytes:
+        """Writes the database out as SQL (`application/sql`), as `mysqldump` in it streams it, of any size: `mysql < dump.sql` loads it anywhere. It holds no accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission."""
+        return self._transport.request("GET", f"/v2/mysql/{quoted(id)}/dump", query=compact({"database": database}, given), raw=True, idempotent=True)
 
     def connection(self, id: str, **given: NoReturn) -> Connection:
         """Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing."""
@@ -159,6 +167,10 @@ class AsyncMySQL(AsyncMachine):
         """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission."""
         return await self._c.query(self.id, params=params, timeout_seconds=timeout_seconds, database=database, sql=sql, idempotency_key=idempotency_key, **given)
 
+    async def dump(self, *, database: Optional[str] = None, **given: NoReturn) -> bytes:
+        """Writes the database out as SQL (`application/sql`), as `mysqldump` in it streams it, of any size: `mysql < dump.sql` loads it anywhere. It holds no accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission."""
+        return await self._c.dump(self.id, database=database, **given)
+
     async def connection(self, **given: NoReturn) -> Connection:
         """Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing."""
         return await self._c.connection(self.id, **given)
@@ -202,6 +214,10 @@ class AsyncMysql(AsyncMachines["AsyncMySQL"]):
     async def query(self, id: str, *, sql: str, params: Optional[List[Any]] = None, timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
         """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission."""
         return QueryResult.from_dict(await self._transport.request("POST", f"/v2/mysql/{quoted(id)}:query", body=compact({"sql": sql, "params": params, "timeoutSeconds": timeout_seconds, "database": database}, given), idempotency_key=idempotency_key))
+
+    async def dump(self, id: str, *, database: Optional[str] = None, **given: NoReturn) -> bytes:
+        """Writes the database out as SQL (`application/sql`), as `mysqldump` in it streams it, of any size: `mysql < dump.sql` loads it anywhere. It holds no accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission."""
+        return await self._transport.request("GET", f"/v2/mysql/{quoted(id)}/dump", query=compact({"database": database}, given), raw=True, idempotent=True)
 
     async def connection(self, id: str, **given: NoReturn) -> Connection:
         """Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing."""

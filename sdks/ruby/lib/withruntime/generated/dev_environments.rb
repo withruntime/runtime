@@ -252,7 +252,7 @@ module Withruntime
       @info.vcpu
     end
 
-    # Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted.
+    # Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted.
     def memory_gb
       @info.memory_gb
     end
@@ -267,12 +267,12 @@ module Withruntime
       @info.cpu
     end
 
-    # The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted.
+    # The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted.
     def image
       @info.image
     end
 
-    # Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    # Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     def user
       @info.user
     end

@@ -93,6 +93,10 @@ export interface Browser {
   navigate(...args: any[]): Promise<any>;
   open(...args: any[]): Promise<any>;
   visit(...args: any[]): Promise<any>;
+  setViewport(...args: any[]): Promise<any>;
+  viewport(...args: any[]): Promise<any>;
+  setViewportSize(...args: any[]): Promise<any>;
+  emulate(...args: any[]): Promise<any>;
   evaluate(...args: any[]): Promise<any>;
   eval(...args: any[]): Promise<any>;
   evaluateScript(...args: any[]): Promise<any>;
@@ -183,6 +187,10 @@ export interface Browsers {
   navigate(id: string, ...args: any[]): Promise<any>;
   open(id: string, ...args: any[]): Promise<any>;
   visit(id: string, ...args: any[]): Promise<any>;
+  setViewport(id: string, ...args: any[]): Promise<any>;
+  viewport(id: string, ...args: any[]): Promise<any>;
+  setViewportSize(id: string, ...args: any[]): Promise<any>;
+  emulate(id: string, ...args: any[]): Promise<any>;
   evaluate(id: string, ...args: any[]): Promise<any>;
   eval(id: string, ...args: any[]): Promise<any>;
   evaluateScript(id: string, ...args: any[]): Promise<any>;

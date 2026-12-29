@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, named, alike, Transport } from "./runtime.js";
+import { One, EventStream, byOne, named, dumped, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -75,6 +75,12 @@ export type { MachineUploadFolderQuery as PostgresUploadFolderQuery } from "./ma
 export type { MachineWriteFolderUploadQuery as PostgresWriteFolderUploadQuery } from "./machines.js";
 export type { MachineMetricsQuery as PostgresMetricsQuery } from "./machines.js";
 export type { MachineScreenshotQuery as PostgresScreenshotQuery } from "./machines.js";
+/** What dump takes in its query. */
+export type PostgresDumpQuery = {
+  /** The one database to dump; when omitted, the one `query` runs in, and every one of yours on MySQL. */
+  database?: string;
+};
+
 export { MachineRun as PostgresMachineRun } from "./machines.js";
 export { MachineFiles as PostgresMachineFiles } from "./machines.js";
 export { MachineProcesses as PostgresMachineProcesses } from "./machines.js";
@@ -107,6 +113,12 @@ export class PostgresMachine extends Machine {
   /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
   query(sql: string, input: Omit<Query, "sql"> | any[] = {}, options?: RequestOptions): Promise<QueryResult> {
     return this.#c.query(this.id, { ...(Array.isArray(input) ? { params: input } : input), sql: sql } as Query, options);
+  }
+
+  /** Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+  dump(query: PostgresDumpQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+    if (typeof query === "string") return dumped(this, query, options);
+    return this.#c.dump(this.id, query, options);
   }
 
   /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
@@ -165,6 +177,12 @@ export class Postgres extends Machines {
       return this.query(id, { ...(Array.isArray(more) ? { params: more } : more), sql: input }, over);
     }
     return this.transport.request<QueryResult>("POST", `/v2/postgres/${encodeURIComponent(id)}:query`, { body: input, options });
+  }
+
+  /** Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+  dump(id: string, query: PostgresDumpQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+    if (typeof query === "string") return byOne(this, "dump", arguments);
+    return this.transport.request<Uint8Array>("GET", `/v2/postgres/${encodeURIComponent(id)}/dump`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
   /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */

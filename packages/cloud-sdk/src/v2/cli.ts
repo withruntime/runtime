@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, OWN_HOSTS, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, endEach, meaning, quiet, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, OWN_HOSTS, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, deployed, endEach, meaning, ofFolder, quiet, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { cp, folder, tarOf } from "./cp.js";
@@ -273,7 +273,7 @@ const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { i
 const attaches = (c: Command) => c.flags.some((f) => f.command) && c.flags.some((f) => f.field === "stdin");
 
 /** Whether `c` answers bytes, which `-o FILE` keeps. */
-const answersBytes = (c: Command) => /^(read|screenshot|download-folder)$/.test(c.verb);
+const answersBytes = (c: Command) => /^(read|screenshot|download-folder|dump)$/.test(c.verb);
 
 /** Where parse keeps it. */
 const GIVEN = "\u0000here";
@@ -774,6 +774,12 @@ export async function called(t: Transport, routes: Record<string, Route>, name: 
   const [product, verb] = name.split(".");
   if (verb === "delete" && (product === "webServices" || product === "containers")) return (await import("./copies.js")).ended(t, routes, await callRoute(t, routes[name]!, args));
   if (verb === "watchFiles") return changes(t, routes[name]!, args);
+  // Made from a folder or a file of this computer, as the package makes it.
+  if (verb === "create" && ["webServices", "containers", "workers", "sites"].includes(product!) && ofFolder(args)) return ((await deployed(t, args, {}, kebab(product!))) as { info: object }).info;
+  if (name === "functions.create" && args["codeFile"] !== undefined) throw new Error(`there is no file ${String(args["codeFile"])} here.`);
+  // A function by its code is a new one, or the next version of the one of that name.
+  if (name === "functions.create" && typeof args["code"] === "string" && args["name"] !== undefined)
+    return ((await (new (await import("../generated/functions.js")).Functions(t) as unknown as { deploy(input: object): Promise<{ info: object }> }).deploy(args)).info);
   if (name === "jobs.create" && (args["wait"] ?? args["logs"]) !== undefined) return ranJob(t, routes, args);
   if (!STREAMS.some((s) => s.start === verb)) return callRoute(t, routes[name]!, args);
   const tty = Boolean(here.input && here.tty && process.stdin.isTTY);
@@ -1232,6 +1238,23 @@ function worded(commands: Command[], argv: string[]): string[] {
   // `ports` alone is its own product's: the public TCP ones.
   if (/^(port|links?)$/.test(first) || (first === "ports" && /^(open|expose|share)$/.test(second))) return /^(ls|list)$/.test(verb) ? ofOne("previews", rest) : /^(open|expose|create|share|add)$/.test(verb) ? ["previews", "create", ...ported(rest)] : argv;
   const product = productOf(commands, first);
+  // A function put online from its file (`function deploy hello ./hello.ts --timeout 30s`).
+  if (product === "functions" && verb === "deploy") {
+    const files = rest.map((a, i) => ({ a, i })).filter(({ a, i }) => /^--(path|source|file|entrypoint|code)(=|$)/.test(a) || (i < 2 && !a.startsWith("-") && /\.(py|[cm]?[jt]sx?)$/.test(a)));
+    const [file] = files, inline = file?.a.startsWith("--") ? file.a.split(/=(.*)/s)[1] : file?.a, at = file && (inline ?? rest[file.i + 1]);
+    if (at) {
+      const others = rest.filter((_, i) => i !== file.i && !(inline === undefined && i === file.i + 1));
+      const says = others.some((a) => /^--(runtime|language)(=|$)/.test(a)) || !at.endsWith(".py") ? [] : ["--runtime", "python"];
+      return ["functions", "create", ...(bareWords(others, 1) ? ["--name", ...others] : others), ...says, existsSync(at) ? `--code=${readFileSync(at, "utf8")}` : `--code-file=${at}`];
+    }
+  }
+  // Waited for: a port something listens on, or to run (`sandbox wait box --port 3000 --timeout 30s`).
+  if (product && verb === "wait" && bareWords(rest, 1)) {
+    const flag = rest.findIndex((a) => /^--port(=|$)/.test(a)), port = flag < 0 ? undefined : (rest[flag]!.split("=")[1] ?? rest[flag + 1]);
+    const [id, ...more] = flag < 0 ? rest : rest.filter((a, i) => i !== flag && !(i === flag + 1 && !rest[flag]!.includes("=")));
+    if (port) return [first, "wait-for-port", id!, port, ...more];
+    if (!more.length || more.join(" ") === "--state running") return [first, "get", id!, "--wait", "50", "--if-state", "starting"];
+  }
   // Its users, by a list's word (`postgres user create main reader --read-only`).
   if (product === "postgres" && /^users?$/.test(verb) && /^(create|add|new)$/.test(rest[0] ?? "")) return worded(commands, [first, "create-user", ...rest.slice(1)]);
   // The month is what usage is of.
@@ -1298,7 +1321,8 @@ function worded(commands: Command[], argv: string[]): string[] {
   }
   if (verb === "update" && commands.some((x) => x.product === product && x.verb === verb && x.flags.some((f) => f.flag === "secrets")) && rest.some((a) => /^--secret(=|$)/.test(a))) return [first, second, ...stored(rest)];
   // Its command in capitals, as Redis writes them, is no program's name (`cache exec cache1 INCR visits`).
-  if (product === "keyValueStores" && /^(exec|run|cmd|command|cli)$/.test(verb) && bareWords(rest, 2) && /^[A-Z]{3,}$/.test(rest[1]!)) return [first, "exec", rest[0]!, "--", ...VALKEY, ...rest.slice(1)];
+  const redisOf = rest[1] === "--" ? [rest[0]!, ...rest.slice(2)] : rest;
+  if (product === "keyValueStores" && /^(exec|run|cmd|command|cli)$/.test(verb) && bareWords(redisOf, 2) && /^[A-Z]{3,}$/.test(redisOf[1]!)) return [first, "exec", redisOf[0]!, "--", ...VALKEY, ...redisOf.slice(1)];
   // A key of a store, by Redis's own words: the store is named first, and its client run beside it.
   const asked = product === "keyValueStores" && bareWords(rest, 1) ? redis(verb, rest.slice(1)) : undefined;
   if (asked) return [first, "exec", rest[0]!, "--", ...VALKEY, ...asked];

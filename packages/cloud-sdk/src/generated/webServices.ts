@@ -114,7 +114,7 @@ export class WebServices extends Machines {
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<WebService>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
-    if (ofFolder(input)) return deployed(this.transport, input) as never;
+    if (ofFolder(input)) return deployed(this.transport, input, {}, this.at) as never;
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/web-services`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new WebService(this, it));
   }
 

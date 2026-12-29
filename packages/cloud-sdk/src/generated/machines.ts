@@ -94,9 +94,9 @@ export type MachineWriteQuery = {
   path: string;
   /** Its mode, in octal (`644`). */
   mode?: string;
-  /** Write the bytes into the file in place from this byte, the rest kept (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts may be written at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+  /** Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
   offset?: number;
-  /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset. */
+  /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset. */
   sha256?: string;
 };
 
@@ -425,7 +425,7 @@ export class Machine {
     return this.info.vcpu;
   }
 
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
@@ -440,12 +440,12 @@ export class Machine {
     return this.info.cpu;
   }
 
-  /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
+  /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted. */
   get image(): string | undefined {
     return this.info.image;
   }
 
-  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
@@ -819,6 +819,12 @@ export interface Machine {
   writeStdin(...args: any[]): Promise<any>;
   sendInput(...args: any[]): Promise<any>;
   writeInput(...args: any[]): Promise<any>;
+  newPage(...args: any[]): Promise<any>;
+  createPage(...args: any[]): Promise<any>;
+  openPage(...args: any[]): Promise<any>;
+  newTab(...args: any[]): Promise<any>;
+  terminals(...args: any[]): Promise<any>;
+  ptys(...args: any[]): Promise<any>;
   terminal(...args: any[]): Promise<any>;
   pty(...args: any[]): Promise<any>;
   openTerminal(...args: any[]): Promise<any>;
@@ -1310,6 +1316,12 @@ export interface Machines {
   writeStdin(id: string, ...args: any[]): Promise<any>;
   sendInput(id: string, ...args: any[]): Promise<any>;
   writeInput(id: string, ...args: any[]): Promise<any>;
+  newPage(id: string, ...args: any[]): Promise<any>;
+  createPage(id: string, ...args: any[]): Promise<any>;
+  openPage(id: string, ...args: any[]): Promise<any>;
+  newTab(id: string, ...args: any[]): Promise<any>;
+  terminals(id: string, ...args: any[]): Promise<any>;
+  ptys(id: string, ...args: any[]): Promise<any>;
   terminal(id: string, ...args: any[]): Promise<any>;
   pty(id: string, ...args: any[]): Promise<any>;
   openTerminal(id: string, ...args: any[]): Promise<any>;

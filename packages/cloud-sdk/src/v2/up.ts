@@ -758,6 +758,12 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), over = parts[0]?.under, folders = over ? parts.filter((w) => w.at) : parts, every = folders[0]?.at ? [...own, ...settingsOf(dir, all, folders.map((w) => w.at))] : own, whole = folders[0]?.at && !start ? wholeOf(folders, every, read, given, undefined, over !== undefined) : undefined;
   if (whole && over) whole.under = over;
   const found = whole ? [whole, ...parts] : said, ways: Way[] = found.length && (!found[0]!.at || !start) ? found : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
+  // What answers no visitor, as its owner says.
+  if (by.fields["worker"] === true) {
+    const { worker: _, ...others } = by.fields;
+    by = { ...by, fields: others };
+    for (const w of ways) if (w.project.kind === "app") w.project.worker = true;
+  }
   if (!ways.length) throw new Unsaid(`nothing in ${by.as("")} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for what answers no visitor), a package.json, a Python app, what another language builds by (go.mod, Cargo.toml, a web .csproj, mix.exs) or an index.html, at its top or in a folder of it. Or say its start, a web app's, which listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   const top = basename(realpathSync(dir));
   const name = nameIn(argv) ?? (by.fields["name"] as string | undefined) ?? nameOf(top);

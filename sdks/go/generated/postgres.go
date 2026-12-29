@@ -140,9 +140,9 @@ type PostgresWriteQuery struct {
 	Path string
 	// Mode Its mode, in octal (`644`).
 	Mode *string
-	// Offset Write the bytes into the file in place from this byte, the rest kept (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts may be written at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
+	// Offset Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
 	Offset *int64
-	// Sha256 The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset.
+	// Sha256 The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset.
 	Sha256 *string
 }
 
@@ -375,6 +375,20 @@ func (q PostgresScreenshotQuery) values() url.Values {
 	}
 	if q.FullPage != nil {
 		v.Set("fullPage", strconv.FormatBool(*q.FullPage))
+	}
+	return v
+}
+
+// PostgresDumpQuery is what Dump takes in its query.
+type PostgresDumpQuery struct {
+	// Database The one database to dump; when omitted, the one `query` runs in, and every one of yours on MySQL.
+	Database *string
+}
+
+func (q PostgresDumpQuery) values() url.Values {
+	v := url.Values{}
+	if q.Database != nil {
+		v.Set("database", *q.Database)
 	}
 	return v
 }
@@ -777,6 +791,15 @@ func (c *Postgres) RunCodeStream(id string, in RunCode, opts *RequestOptions) *E
 func (c *Postgres) Query(ctx context.Context, id string, in Query, opts *RequestOptions) (*QueryResult, error) {
 	out := new(QueryResult)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":query", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Dump Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
+func (c *Postgres) Dump(ctx context.Context, id string, q PostgresDumpQuery, opts *RequestOptions) ([]byte, error) {
+	var out []byte
+	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/dump", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -1233,6 +1256,15 @@ func (s *PostgresMachine) Query(ctx context.Context, sql string, in *Query, opts
 	}
 	b.Sql = sql
 	return s.c.Query(ctx, s.Info.ID, b, opts)
+}
+
+// Dump Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
+func (s *PostgresMachine) Dump(ctx context.Context, q *PostgresDumpQuery, opts *RequestOptions) ([]byte, error) {
+	var qb PostgresDumpQuery
+	if q != nil {
+		qb = *q
+	}
+	return s.c.Dump(ctx, s.Info.ID, qb, opts)
 }
 
 // Connection Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.

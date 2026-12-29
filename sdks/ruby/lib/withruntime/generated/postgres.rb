@@ -132,6 +132,11 @@ module Withruntime
       @c.query(@info.id, sql: sql, params: params, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
     end
 
+    # Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
+    def dump(database: nil, **given)
+      @c.dump(@info.id, database: database, **given)
+    end
+
     # Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(**given)
       @c.connection(@info.id, **given)
@@ -147,6 +152,11 @@ module Withruntime
     def query(id, sql: nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, sql: sql)
       QueryResult.from(@transport.request("POST", "/v2/postgres/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "sql" => sql, "params" => params, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
+    end
+
+    # Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql < dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
+    def dump(id, database: nil, **given)
+      @transport.request("GET", "/v2/postgres/#{Withruntime.quoted(id)}/dump", query: Withruntime.fields({ "database" => database }, given), raw: true, idempotent: true)
     end
 
     # Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.

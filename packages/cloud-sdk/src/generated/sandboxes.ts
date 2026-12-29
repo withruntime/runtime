@@ -172,19 +172,19 @@ export interface Packages {
 export interface SandboxSettings {
   /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
   vcpu?: number;
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
   memoryGB?: number;
   /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   diskGB?: number;
   /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
   cpu?: "standard" | "max" | (string & {});
-  /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
+  /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted. */
   image?: string;
   /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
   secrets?: string[];
   /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
   start?: MachineStart | string;
-  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   user?: string;
   /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   doors?: Door[];
@@ -240,23 +240,23 @@ export interface SandboxCreate extends SandboxSettings {
   snapshot?: string;
   /** Where it may connect out from its first start; every public host when omitted. */
   network?: NetworkRules;
-  /** Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not. */
+  /** Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not. */
   env?: Record<string, string>;
   /** Whether a call or a preview's visitor resumes it when paused; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it. */
   autoWake?: boolean;
   /** Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Seconds paused until it is deleted, by you or by its idling, never by Runtime; a resume, refused by a cap or not, ends the count. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Seconds paused until it is deleted, by you or its idling, never by Runtime; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
   /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400. */
   timeoutSeconds?: number;
-  /** Text files written in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256. */
+  /** Text files written in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` of an app, worker or function, `/site` of a site, else where its commands start); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256. */
   files?: Record<string, string>;
   /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
   git?: GitClone | string;
   /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
   packages?: Packages;
-  /** Commands a sandbox or dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
+  /** Commands a sandbox or dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
   setup?: string[];
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. False when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own. */
   deleteProtection?: boolean;
@@ -392,7 +392,7 @@ export interface Terminal {
 
 /** A command to run: to its end, or started and answered at once (`wait: false`). */
 export interface ExecRequest {
-  /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, the program and its arguments run without a shell (`["npm", "test"]`). */
+  /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, run without a shell (`["npm", "test"]`). */
   cmd: string | string[];
   /** The directory it runs in (only `runCode` in bash keeps a `cd`); by default its image's `WORKDIR`, else the user's home. */
   cwd?: string;
@@ -406,7 +406,7 @@ export interface ExecRequest {
   timeoutSeconds?: number;
   /** Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. */
   stream?: boolean;
-  /** Wait for it to end and return it with its output. False returns it at once, running: then processOutput, writeProcess and signalProcess. Default: true. */
+  /** Wait for its end and its output. False returns it at once, running: then processOutput, writeProcess and signalProcess. Default: true. */
   wait?: boolean;
   /** Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end. */
   stdinOpen?: boolean;
@@ -426,7 +426,7 @@ export interface RunCode {
   language?: "python" | "javascript" | "typescript" | "bash" | (string & {});
   /** The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters. */
   context?: string;
-  /** Seconds it may take before it is interrupted, its context kept, its wait for the cell before it included: 1 to 50, 45 when omitted; up to 3600 asked for its events (`Accept: application/x-ndjson`). At least 1. At most 3600. */
+  /** Seconds until it is interrupted, its context kept, its wait for the cell before included: 1 to 50, 45 when omitted; up to 3600 for its events (`Accept: application/x-ndjson`). At least 1. At most 3600. */
   timeoutSeconds?: number;
 }
 
@@ -458,8 +458,8 @@ export interface RunScreenshot {
 
 /** One step: the mouse, typed text, a key chord, a wait, or a page to open. */
 export interface Action {
-  /** `move` to `x`,`y`; `click` there, or on what `selector`, `text` or `role` names in a browser's page; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded, and `evaluate` answers `expression` in its page as `value`. */
-  type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "wait" | "goto" | "evaluate" | (string & {});
+  /** `move` to `x`,`y`; `click` there, or on what `selector`, `text` or `role` names in a page; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded, and `evaluate` answers `expression` in its page as `value`; `viewport` sizes its page `width` by `height` in this call and each after. */
+  type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "wait" | "goto" | "evaluate" | "viewport" | (string & {});
   /** From the left, in pixels. At least 0. At most 16384. */
   x?: number;
   /** From the top. At least 0. At most 16384. */
@@ -492,6 +492,14 @@ export interface Action {
   ms?: number;
   /** The page a `goto` opens. At most 8192 characters. */
   url?: string;
+  /** A `viewport`'s, as a phone's 390 by 844; 0 for the browser's own. At least 0. At most 4096. */
+  width?: number;
+  /** Its height. At least 0. At most 4096. */
+  height?: number;
+  /** As a phone: touch, and its browser's name. */
+  mobile?: boolean;
+  /** Its picture's pixels to one of its own. At least 1. At most 4. */
+  scale?: number;
   /** An `evaluate`'s JavaScript (`document.title`); a promise is awaited. At most 65536 characters. */
   expression?: string;
 }
@@ -520,9 +528,9 @@ export interface RunStep {
 
 /** A run: a create's settings, then its steps. */
 export interface RunRequest extends SandboxCreate {
-  /** The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items. */
+  /** The calls to make on it, in order, at most 64: each one field, the call's name, and its own input (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items. */
   steps: RunStep[];
-  /** Keep it once its steps have run, its `id` in the answer; deleted when false or omitted, whether its steps succeeded or not. Default: false. */
+  /** Keep it once its steps have run, its `id` in the answer; deleted otherwise, whatever its steps did. Default: false. */
   keep?: boolean;
   /** Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false. */
   preview?: boolean;
@@ -1030,11 +1038,11 @@ export interface FileLinkCreate {
   method?: "GET" | "PUT" | (string & {});
   /** How long the link works, in seconds. At least 60. At most 604800. Default: 3600. */
   expiresInSeconds?: number;
-  /** Download as this name. Without it a picture, video, sound or plain text shows in the browser; anything else downloads. */
+  /** Download as this name. Without it a picture, video, sound or plain text shows in the browser. */
   filename?: string;
   /** PUT only: the largest body the link takes, in bytes; 5 GiB by default and at most. At least 0. At most 5368709120. */
   maxBytes?: number;
-  /** false: a paused one is not woken for the link, which answers 409 `sandbox_paused`. Unset or true: it is woken. */
+  /** False refuses a paused one, 409 `sandbox_paused`; else it is woken. */
   wake?: boolean;
   /** GET only: `path` is a folder, downloaded as a `.tar.gz`. Default: false. */
   archive?: boolean;

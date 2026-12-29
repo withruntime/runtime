@@ -286,6 +286,8 @@ export interface Runtime {
   readonly machines: Sandboxes;
   readonly vm: Sandboxes;
   readonly vms: Sandboxes;
+  readonly fn: Functions;
+  readonly fns: Functions;
   readonly services: WebServices;
   readonly webs: WebServices;
   readonly web: WebServices;

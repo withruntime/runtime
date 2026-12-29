@@ -414,10 +414,10 @@ public final class Postgres {
     /** Its mode, in octal (`644`). */
     public String mode;
 
-    /** Write the bytes into the file in place from this byte, the rest kept (the file is made when there is none); one that fails part way may leave its range written in part, so send it again. Parts may be written at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+    /** Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
     public Long offset;
 
-    /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch`, the file as it was, when they differ. Not with offset. */
+    /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset. */
     public String sha256;
 
     public PostgresWriteQuery path(String v) {
@@ -783,6 +783,23 @@ public final class Postgres {
     }
   }
 
+  /** What dump takes in its query. */
+  public static final class PostgresDumpQuery {
+    /** The one database to dump; when omitted, the one `query` runs in, and every one of yours on MySQL. */
+    public String database;
+
+    public PostgresDumpQuery database(String v) {
+      this.database = v;
+      return this;
+    }
+
+    Map<String, Object> query() {
+      Map<String, Object> q = new LinkedHashMap<>();
+      if (database != null) q.put("database", String.valueOf(database));
+      return q;
+    }
+  }
+
   /** Creates a Postgres database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/postgres", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
@@ -1001,6 +1018,11 @@ public final class Postgres {
   /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
   public QueryResult query(String id, Query input, Transport.RequestOptions opts) {
     return QueryResult.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Writes the database out as SQL (`application/sql`), as `pg_dump` in it streams it, of any size: `psql &lt; dump.sql` loads it anywhere. It holds no roles. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+  public byte[] dump(String id, PostgresDumpQuery query, Transport.RequestOptions opts) {
+    return t.requestBytes("GET", "/v2/postgres/" + Transport.path(id) + "/dump", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
   /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
