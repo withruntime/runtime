@@ -271,9 +271,6 @@ class _Task:
         assert self.file
         return f"docker compose -p inspect -f {shlex.quote(f'{AT}/{self.file.relative_to(self.root).as_posix()}')}"
 
-    def exports(self) -> str:
-        return "".join(f"export {name}={shlex.quote(value)}\n" for name, value in sorted(self.variables.items()))
-
     def name(self) -> str:
         """The disk its services' images are kept as, by what they are built and pulled from: a sample's other variables
         name no other, so the samples of a task share one."""
@@ -307,8 +304,8 @@ async def _disk(task: _Task) -> str:
 
     async def build(sandbox: Any) -> None:
         await _stage(task, sandbox, True)
-        do = f"cd {AT} && {task.exports()}{task.compose()}"
-        await must(sandbox, f"{do} build && {task.compose()} pull --ignore-buildable --policy missing && cd / && rm -rf {AT}", 3600)
+        do = f"cd {AT} && {task.compose()}"
+        await must(sandbox, f"{do} build && {task.compose()} pull --ignore-buildable --policy missing && cd / && rm -rf {AT}", 3600, task.variables)
 
     name = task.name()
     return await once(name, lambda: kept_disk(AsyncRuntime(), name, "inspect", build, pull_secret=os.environ.get("RUNTIME_PULL_SECRET")))
@@ -325,15 +322,15 @@ async def _up(task: _Task, sandbox: Any) -> Dict[str, Tuple[str, str]]:
     await _stage(task, sandbox, False)
     compose = task.compose()
     # Its exit is no answer: it is not 0 where a service has done its work and ended.
-    said = await must(sandbox, f"""{task.exports()}sudo enable-docker >&2
+    said = await must(sandbox, f"""sudo enable-docker >&2
 {compose} up -d --no-build --wait --wait-timeout {WAIT_SECONDS} > /tmp/.up 2>&1
 for name in $({compose} ps --services --status running); do
   id=$({compose} ps -q "$name" | head -1)
   printf '%s\\t%s\\t%s\\n' "$name" "$id" "$(docker inspect -f '{{{{.Config.WorkingDir}}}}' "$id")"
-done""", WAIT_SECONDS + 60)
+done""", WAIT_SECONDS + 60, task.variables)
     running = {name: (container, folder or "/") for name, container, folder in (line.split("\t") for line in said.splitlines())}
     if task.main not in running:
-        why = await must(sandbox, f"{task.exports()}tail -n 20 /tmp/.up; {compose} logs --tail 40 {shlex.quote(task.main)} 2>&1")
+        why = await must(sandbox, f"tail -n 20 /tmp/.up; {compose} logs --tail 40 {shlex.quote(task.main)} 2>&1", env=task.variables)
         raise RuntimeError(f"The task's service {task.main} did not start: {why[-4000:]}")
     return running
 

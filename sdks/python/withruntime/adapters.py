@@ -312,9 +312,11 @@ async def kept_disk(
         await adelete(sandbox)
 
 
-async def must(sandbox: Any, command: str, seconds: Optional[float] = 600) -> str:
-    """What ``command`` said, run as root in ``sandbox``; one that failed is raised, with the end of what it said."""
-    ran = await sandbox.exec(["bash", "-c", command], user="root", timeout_seconds=seconds)
+async def must(sandbox: Any, command: str, seconds: Optional[float] = 600, env: Optional[Dict[str, str]] = None) -> str:
+    """What ``command`` said, run as root in ``sandbox``; one that failed is raised, with the end of what it said. What the
+    error quotes is the command: a value of its caller's goes in ``env``, which no error holds."""
+    ran = await sandbox.exec(["bash", "-c", command], user="root", timeout_seconds=seconds, env=env)
+    del env
     if ran.exit_code:
         raise RuntimeError(f"{command[:200]} ended {ran.exit_code}: {(ran.stderr or ran.stdout or '')[-4000:]}")
     return ran.stdout or ""

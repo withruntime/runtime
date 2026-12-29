@@ -807,12 +807,24 @@ const keysOf = (made: Thing | undefined) => String((made?.["labels"] as Thing | 
 /** What a way made and holds from one run of it to the next: its machine, and all that this `up` made for it. */
 type Kept = { made: Thing | undefined; mine: [string, unknown][]; ran?: true };
 
+/** The Compose `text` made of what a project says, for its owner to read: each password of the project's own settings, `held`, said by its name, which
+ * Compose itself fills in from the .env beside it. One inside an address has no name of its own. */
+function unsaid(text: string, held: (readonly [name: string, value: string])[]): string {
+  const inside = held.flatMap(([, v]) => { try { const { password } = new URL(v); return password ? [password, decodeURIComponent(password)] : []; } catch { return []; } }), own = held.filter(([k, v]) => v && /PASS|PWD|SECRET|TOKEN|KEY/.test(k));
+  const said = (is: string) => { const v = is.replaceAll("$$", "$"), name = own.find(([, h]) => h === v)?.[0]; return name ? `\${${name}}` : inside.includes(v) ? "<its password>" : undefined; };
+  const shown = text.replace(/(\w*(?:PASS|PWD|SECRET|TOKEN|KEY)\w*"?:\s*|"--requirepass",\s*)("(?:[^"\\]|\\.)+")/g, (all, at: string, quoted: string) => {
+    const v = JSON.parse(quoted) as string, [, name, otherwise] = /^\$\{(\w+):-(.*)\}$/.exec(v) ?? [], is = said(otherwise ?? v);
+    return is ? `${at}${JSON.stringify(name ? `\${${name}}` : is)}` : all;
+  }).replace(/(:\/\/[^:@/\s"]*:)([^@/\s"]+)(?=@)/g, (all, at: string, v: string) => { const is = said(v); return is ? `${at}${is}` : all; });
+  return [...own.map(([, v]) => v), ...inside].filter((v) => v.length >= 8).reduce((t, v) => t.replaceAll(v, "<its password>"), shown);
+}
+
 /** What a run that did not serve ends with: what `up` took the folder to be, and the one file that says it otherwise. Whoever runs `up`, an agent
  * most of the time, has the whole project to read, and no rule here does: with this it writes that file, and runs `up` again. */
-export function mendOf(project: Project, as: string, fetched: boolean): string {
+export function mendOf(project: Project, as: string, fetched: boolean, held: (readonly [name: string, value: string])[] = []): string {
   const worker = project.kind !== "site" && project.worker;
   const text = project.kind !== "compose" ? undefined : project.stores ? `${project.stores.replace(/^volumes:.*\n/m, "")}${project.beside!.text.replace(/^services:\n/, "")}` : project.beside?.text ?? project.text;
-  const ran = text ? `this Compose file, made of what your files say:\n${text.trimEnd().replace(/^/gm, "  ")}`
+  const ran = text ? `this Compose file, made of what your files say:\n${unsaid(text, held).trimEnd().replace(/^/gm, "  ")}`
     : project.kind === "compose" ? "its own Compose file, as it is"
     : [["build", project.build], ["start", project.kind === "app" ? project.web ?? "what its Procfile, package.json or app.py says" : undefined]].filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join("\n  ").replace(/^/, "\n  ") || "the pages it holds";
   return `What up ran: ${ran}\nIf that is not how it runs, say how in one file at the top of ${fetched ? "a copy of it" : as}, and run up ${fetched ? "there" : "again"}. It comes before everything else up reads:\n`
@@ -868,7 +880,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (unmet() && mends()) return MENDED;
     if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id });
     else {
-      say(mendOf(project, as, label !== undefined));
+      say(mendOf(project, as, label !== undefined, valued));
       // What never served is marked so, where nothing but this `up`, or one that failed before it, put anything there. Who listened at first stays said.
       const its = (made?.["labels"] as Thing | undefined) ?? {}, marked = String(its[UNSERVED] ?? "").split("/")[1] ?? (mine.some(([of]) => of === product) ? await listening(product, made!["id"]) : undefined);
       if (["webServices", "sites"].includes(product) && marked !== undefined) {
@@ -879,13 +891,15 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     return code;
   };
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
-  // What a site shows as it is holds no hidden file (a .env) but what a domain is asked for.
+  // What a site shows as it is holds no hidden file (a .env) but what a domain is asked for, nor a key: everyone could read it before a word is said.
+  const shown = kind === "site" && !project.build, unshown = shown ? all.filter((f) => PRIVATE[0].test(f) && !/(^|\/)\./.test(f)).sort() : [];
   const ignored = kind === "compose" ? [...namedOf(dir, all), ...settled] : settled;
   // A build that asks Git for its version is given the newest commit of the repository its files are in, and no more of it; where git reads none here, its `.git` whole.
   const stamped = kind === "compose" ? repositories.filter((r) => own.some((f) => posix.dirname(f) === (r || ".") && BUILDERS.test(posix.basename(f)) && ASKS_GIT.test(read(f)))) : project.build ? [""] : [];
   const gits = kind === "compose" ? stamped.filter((r) => gitless.includes(r) && lstatSync(join(dir, r, ".git")).isDirectory()).map((r) => posix.join(r, ".git")) : [];
-  const sent = all.concat(ignored, gits.flatMap((g) => filesOf(join(dir, g)).sent.map((f) => posix.join(g, f)))).filter((f) => kind === "compose" || !(MACHINES_OWN.test(f) || (kind === "site" && !project.build && /(^|\/)\.(?!well-known\/)/.test(f))));
+  const sent = all.concat(ignored, gits.flatMap((g) => filesOf(join(dir, g)).sent.map((f) => posix.join(g, f)))).filter((f) => kind === "compose" || !(MACHINES_OWN.test(f) || (shown && (unshown.includes(f) || /(^|\/)\.(?!well-known\/)/.test(f)))));
   if (kind === "app" && project.django && sent.includes(SETTINGS)) throw new Error(`${SETTINGS} is the file up adds to a Django project; give yours another name.`);
+  if (unshown.length) say(`Not sent, as each page's visitor could read ${unshown.length > 1 ? "them" : "it"}: ${unshown.join(", ")}`);
   if (left.some((f) => !ignored.includes(f))) say(`Not sent, as git ignores them: ${left.filter((f) => !ignored.includes(f)).join(", ")}`);
   const dotenvs = dotenv.filter((f) => sent.includes(f));
   if (dotenvs.length) say(`Sent though git ignores ${dotenvs.length > 1 ? "them" : "it"}, as the settings of its repository: ${dotenvs.join(", ")}`);
@@ -1363,7 +1377,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (!dead.length && pages.length === 1 && (await erred(pages[0]!.port, `cd ${its} && docker compose logs --no-log-prefix --tail 40 ${pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service} 2>&1`))) return MENDED;
     // Pages that came stay, with why what is behind them does not: its owner mends that, and neither folder alone is the project.
     await warned();
-    if (both && dead.length && !look.left["page"] && !look.left["front"]) return say(mendOf(project, as, label !== undefined)), -1;
+    if (both && dead.length && !look.left["page"] && !look.left["front"]) return say(mendOf(project, as, label !== undefined, valued)), -1;
     return dead.length ? failed(1) : online();
   }
   // A web service begins its new version on its files' update, beside the old one, and answers once it serves.

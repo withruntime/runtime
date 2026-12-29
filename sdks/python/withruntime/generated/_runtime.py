@@ -1049,11 +1049,15 @@ def _up(t: Any, first: Any, given: Dict[str, Any]) -> Any:
     npx = shutil.which("npx")
     if npx is None:
         raise RuntimeError(f"deploy runs {by}, which needs Node.js on this computer (its npx): with that installed, run this again, or {by} in the project's folder")
-    env = {**os.environ, "RUNTIME_API_URL": t.base_url}
-    env.update({k: v for k, v in (("RUNTIME_API_KEY", t.api_key), ("RUNTIME_PROJECT", t.project)) if v})
-    fields = {re.sub("_(.)", lambda m: m[1].upper(), k).replace("Gb", "GB"): v for k, v in given.items() if v is not None}
-    ran = subprocess.run([npx, "--yes", "withruntime@latest", "up", os.path.abspath(at), "--json", "--input", "-"],
-                         input=json.dumps(fields), stdout=subprocess.PIPE, encoding="utf-8", env=env)
+
+    def run() -> Any:
+        # Ended before an error is raised, so no frame the error keeps holds the key, nor this computer's variables.
+        env = {**os.environ, "RUNTIME_API_URL": t.base_url}
+        env.update({k: v for k, v in (("RUNTIME_API_KEY", t.api_key), ("RUNTIME_PROJECT", t.project)) if v})
+        fields = {re.sub("_(.)", lambda m: m[1].upper(), k).replace("Gb", "GB"): v for k, v in given.items() if v is not None}
+        return subprocess.run([npx, "--yes", "withruntime@latest", "up", os.path.abspath(at), "--json", "--input", "-"],
+                              input=json.dumps(fields), stdout=subprocess.PIPE, encoding="utf-8", env=env)
+    ran = run()
     if ran.returncode != 0:
         raise RuntimeError(f"{at} is not online: what {by} said above says why")
     return json.loads(ran.stdout)
