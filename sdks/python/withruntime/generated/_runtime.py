@@ -29,7 +29,7 @@ import warnings
 import weakref
 from dataclasses import dataclass, field
 from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Coroutine, Deque, Dict, Generator, Generic, Iterator, List,
-                    Optional, Sequence, Set, Tuple, TypeVar, Union, overload)
+                    Optional, Sequence, Set, Tuple, TypeVar, Union, cast, overload)
 
 import httpcore
 import httpx
@@ -74,6 +74,8 @@ WAIT_MARGIN_MS = 10000
 # The most bytes of a body sent as one write, each bounded by the call's timeout: a body handed to TLS whole had that
 # one minute for all of it, so a long file on a slow link was never written.
 PIECE = 1 << 18
+#: A write into a machine from this size is sent zstd, this much a frame, where this Python has it.
+PACK = 1 << 20
 NEXT_ADDRESS_MS = 250
 
 # The reason a run's answer was cut while the run goes on: followed on under
@@ -3397,7 +3399,7 @@ class _Request:
 
     def __init__(self, t: "_Base", method: str, path: str, query: Optional[Dict[str, Any]], body: Any,
                  idempotency_key: Optional[str], data: Union[bytes, _File, None], raw: bool, runs: bool,
-                 runs_seconds: Optional[float], events: bool = False) -> None:
+                 runs_seconds: Optional[float], events: bool = False, packs: bool = False) -> None:
         self.method = method
         # Asked for its events (``Accept: application/x-ndjson``): an answer of them is read as it comes (``_Live``),
         # each read waiting CALL_TIMEOUT_MS at most, its silence, or ``runs_seconds`` and a margin when that is longer;
@@ -3433,20 +3435,32 @@ class _Request:
             self.headers["content-type"] = "application/json"
         self.raw = raw
         self.t = t
+        self.pack = _packer() if packs and data is not None and len(data) >= PACK else None
 
     @property
     def url(self) -> str:
         return _origin(self.t.base_url, self.target, self.t.api_key) + self.target
 
     def attempt_headers(self) -> Dict[str, str]:
-        if isinstance(self.data, _File) or self.data is not None and len(self.data) > PIECE:
+        if self.pack and self.data is not None:
+            self.headers.update({"content-encoding": "zstd", "runtime-decoded-length": str(len(self.data))})
+        elif isinstance(self.data, _File) or self.data is not None and len(self.data) > PIECE:
             self.headers["content-length"] = str(len(self.data))
         # Read at each attempt: a GitHub Actions job's key is assumed anew near its end.
         if not self.t.api_key:
             return self.headers
         return {**self.headers, "authorization": "Bearer " + self.t.api_key}
 
-    def content(self, pieces: Any) -> Any:
+    def plain(self) -> bool:
+        """Whether this was to be sent packed: from here on it goes as it is."""
+        packed, self.pack = self.pack is not None, None
+        for name in ("content-encoding", "runtime-decoded-length"):
+            self.headers.pop(name, None)
+        return packed
+
+    def content(self, pieces: Any, packed: Any) -> Any:
+        if self.pack and self.data is not None:
+            return packed(self.data, self.pack)
         return self.data if self.data is None or isinstance(self.data, bytes) and len(self.data) <= PIECE else pieces(self.data)
 
     def live(self, res: httpx.Response) -> bool:
@@ -3636,6 +3650,52 @@ class _AsyncPieces:
         disk = isinstance(self.data, _File)
         while piece := (await anyio.to_thread.run_sync(next, pieces, None) if disk else next(pieces, None)):
             yield piece
+
+
+def _packer() -> Optional[Callable[[bytes], bytes]]:
+    """What packs a piece as a zstd frame of its own, checksummed: Python's own from 3.14, or `zstandard` where it is installed."""
+    try:
+        zstd: Any = importlib.import_module("compression.zstd")
+        said = {zstd.CompressionParameter.compression_level: 1, zstd.CompressionParameter.checksum_flag: 1}
+        return lambda piece: bytes(zstd.compress(piece, options=said))
+    except ImportError:
+        pass
+    try:
+        return cast(Callable[[bytes], bytes], importlib.import_module("zstandard").ZstdCompressor(level=1, write_checksum=True).compress)
+    except ImportError:
+        return None
+
+
+class _Packed:
+    """A body as zstd, a frame of PACK bytes at a time, each packed as the one before it was sent."""
+
+    def __init__(self, data: Union[bytes, _File], pack: Callable[[bytes], bytes]) -> None:
+        self.data, self.pack = data, pack
+
+    def __iter__(self) -> Iterator[bytes]:
+        if isinstance(self.data, bytes):
+            yield from (self.pack(self.data[i:i + PACK]) for i in range(0, len(self.data), PACK))
+            return
+        held = bytearray()
+        for piece in self.data:
+            held += piece
+            if len(held) >= PACK:
+                yield self.pack(bytes(held))
+                held.clear()
+        if held:
+            yield self.pack(bytes(held))
+
+
+class _AsyncPacked:
+    def __init__(self, data: Union[bytes, _File], pack: Callable[[bytes], bytes]) -> None:
+        self.packed = _Packed(data, pack)
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        import anyio.to_thread
+        frames = iter(self.packed)
+        # Packing is no other call's wait.
+        while frame := await anyio.to_thread.run_sync(next, frames, None):
+            yield frame
 
 
 def _not_sent(e: Exception) -> bool:
@@ -4043,19 +4103,19 @@ class Transport(_Base):
     def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                 idempotency_key: Optional[str] = None, data: Union[bytes, _File, None] = None, raw: bool = False,
                 idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
-                events: bool = False) -> Any:
+                events: bool = False, packs: bool = False) -> Any:
         if not self._held():
             got = self.http.send(_token_ask(self.http))
             job = Transport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(job.request("POST", self._assume_path()))
-        r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
+        r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events, packs)
         attempt = silences = 0
         carded = False
         while True:
             try:
                 # Built, then sent: the key is in no frame's variables, which an error reporter keeps when a connection fails.
                 # Of its events its head alone, its body read as it comes.
-                res = self.http.send(self.http.build_request(method, r.url, content=r.content(_Pieces), headers=r.attempt_headers(),
+                res = self.http.send(self.http.build_request(method, r.url, content=r.content(_Pieces, _Packed), headers=r.attempt_headers(),
                                                              timeout=r.timeout), stream=events)
                 if events and not r.live(res):
                     res.read()
@@ -4065,6 +4125,8 @@ class Transport(_Base):
                 # or when none of it was sent.
                 # One silence may be a kept connection's own, and a second is the API's: a third would only be waited for.
                 silences += _silent(e)
+                # A server that wants it plain may close as it says so.
+                r.plain()
                 if (idempotent or _not_sent(e)) and attempt < self.max_retries and silences < 2:
                     time.sleep(min(2.0, 0.1 * 2**attempt))
                     attempt += 1
@@ -4072,6 +4134,9 @@ class Transport(_Base):
                 raise _unanswered(e, self.base_url)
             if r.live(res):
                 return _Live(res)
+            # Its machine is on this one's own server, no line between them to save.
+            if res.status_code == 411 and r.plain():
+                continue
             error = r.error(res)
             if error is None:
                 return r.answer(res)
@@ -4124,23 +4189,25 @@ class AsyncTransport(_Base):
     async def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
                       idempotency_key: Optional[str] = None, data: Union[bytes, _File, None] = None, raw: bool = False,
                       idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
-                      events: bool = False) -> Any:
+                      events: bool = False, packs: bool = False) -> Any:
         import asyncio
         if not self._held():
             got = await self.http.send(_token_ask(self.http))
             job = AsyncTransport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(await job.request("POST", self._assume_path()))
-        r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
+        r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events, packs)
         attempt = silences = 0
         carded = False
         while True:
             try:
-                res = await self.http.send(self.http.build_request(method, r.url, content=r.content(_AsyncPieces),
+                res = await self.http.send(self.http.build_request(method, r.url, content=r.content(_AsyncPieces, _AsyncPacked),
                                                                    headers=r.attempt_headers(), timeout=r.timeout), stream=events)
                 if events and not r.live(res):
                     await res.aread()
             except httpx.TransportError as e:
                 silences += _silent(e)
+                # A server that wants it plain may close as it says so.
+                r.plain()
                 if (idempotent or _not_sent(e)) and attempt < self.max_retries and silences < 2:
                     await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
                     attempt += 1
@@ -4148,6 +4215,9 @@ class AsyncTransport(_Base):
                 raise _unanswered(e, self.base_url)
             if r.live(res):
                 return _AsyncLive(res)
+            # Its machine is on this one's own server, no line between them to save.
+            if res.status_code == 411 and r.plain():
+                continue
             error = r.error(res)
             if error is None:
                 return r.answer(res)

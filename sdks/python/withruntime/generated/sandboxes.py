@@ -5269,7 +5269,7 @@ class Machines(Generic[M_]):
 
     def write(self, id: str, data: Data, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
-        return FileWritten.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
+        return FileWritten.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), packs=True, idempotency_key=idempotency_key, idempotent=True))
 
     def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
@@ -6048,7 +6048,7 @@ class AsyncMachines(Generic[AsyncM_]):
 
     async def write(self, id: str, data: Data, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
-        return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
+        return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), packs=True, idempotency_key=idempotency_key, idempotent=True))
 
     async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:
         """Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind."""
