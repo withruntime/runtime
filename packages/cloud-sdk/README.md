@@ -24,6 +24,20 @@ config file, no dashboard. [How it works](https://withruntime.com/docs/up), and 
 An open-source app goes online by its name, with the database it needs: `npx withruntime up n8n`, `umami`, `ghost`,
 `open-webui` and [more](https://withruntime.com/deploy).
 
+## Run code written for another cloud
+
+A program that uses E2B, Daytona, Modal Sandboxes, Vercel Sandbox, Browserbase or Kernel runs here with its own SDK, once its
+address and key are set. Try one run first, with nothing set, by putting this before the command that starts it:
+
+```bash no-run
+npx withruntime switch -- node agent.js
+```
+
+It signs you in, points that one run at Runtime Cloud and changes no file. To keep it there, set the few variables its guide names:
+[E2B](https://withruntime.com/docs/switch-from-e2b), [Daytona](https://withruntime.com/docs/switch-from-daytona),
+[Modal](https://withruntime.com/docs/switch-from-modal), [Vercel Sandbox](https://withruntime.com/docs/switch-from-vercel),
+[Browserbase](https://withruntime.com/docs/switch-from-browserbase) and [Kernel](https://withruntime.com/docs/switch-from-kernel).
+
 ## Install
 
 ```bash
