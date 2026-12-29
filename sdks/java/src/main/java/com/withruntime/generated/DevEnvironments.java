@@ -16,6 +16,7 @@ import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.MachineStartState;
 import com.withruntime.generated.Sandboxes.MachineReady;
+import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.HostHeaders;
 import com.withruntime.generated.Sandboxes.NetworkRules;
 import com.withruntime.generated.Sandboxes.V1Limit;
@@ -58,7 +59,6 @@ import com.withruntime.generated.Sandboxes.MetricPoint;
 import com.withruntime.generated.Sandboxes.MetricsBase;
 import com.withruntime.generated.Sandboxes.SandboxMetrics;
 import com.withruntime.generated.Sandboxes.Forked;
-import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.CodeEvent;
 

@@ -11,7 +11,7 @@ const LACKED = /(?:^|&&|\|\||[;|(]|\bcommand)\s*(?:sudo\s+)?(nix|docker|hugo|car
 /** A check of the code, whose end says nothing of its pages. */
 const CHECKS = /^(npm|pnpm|yarn|bun)( run)? ?(test|lint|check|typecheck|type-check|format)\b[^&|;\n]*$|\bplaywright (install|test)\b/;
 /** The managers those steps name, where the machine has them under no name of their own. */
-const managers = (files: string[], read: Read) => {
+export const managers = (files: string[], read: Read) => {
   const its = /"packageManager"\s*:\s*"(pnpm@[\d.]+)/.exec(files.includes("package.json") ? read("package.json") : "")?.[1] ?? "pnpm@10";
   return `export CI=1 PIP_BREAK_SYSTEM_PACKAGES=1 PATH="$HOME/.local/bin:$PATH"; pnpm() { npx -y ${its} "$@"; }; yarn() { npx -y yarn@1 "$@"; }; export -f pnpm yarn`;
 };

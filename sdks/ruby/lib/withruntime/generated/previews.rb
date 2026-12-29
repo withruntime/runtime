@@ -10,9 +10,14 @@ module Withruntime
   # - +visibility+: `private` (default): a token is needed. `public`: anyone with the address.
   # - +embed_origins+: The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
   # - +host+: The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is.
+  # - +password+: Asked of whoever opens it, 8 to 128 characters. A browser shows a box for it; a program sends it as Basic auth under any user name. The preview is then `private`, and its `url` alone is what to share. Omitted, kept as it is; empty takes it off, as making it `public` does. A change ends every link and every browser let in before.
   # - +ttl_seconds+: How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
-  PreviewCreate = Struct.new(:port, :visibility, :embed_origins, :host, :ttl_seconds, keyword_init: true) do
+  PreviewCreate = Struct.new(:port, :visibility, :embed_origins, :host, :password, :ttl_seconds, keyword_init: true) do
     include Told
+
+    include Hiding
+
+    def self.hides = %i[password]
 
     def self.from(h)
       return nil if h.nil?
@@ -22,6 +27,7 @@ module Withruntime
         visibility: h["visibility"],
         embed_origins: h["embedOrigins"],
         host: h["host"],
+        password: h["password"],
         ttl_seconds: h["ttlSeconds"],
       )
     end
@@ -32,6 +38,7 @@ module Withruntime
         "visibility" => self.visibility,
         "embedOrigins" => self.embed_origins,
         "host" => self.host,
+        "password" => self.password,
         "ttlSeconds" => self.ttl_seconds,
       }.compact
     end
@@ -50,9 +57,10 @@ module Withruntime
   # - +token_expires_at+: When this answer's token stops working.
   # - +embed_origins+: The sites that may show it in an iframe; none for any site.
   # - +host+: `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
+  # - +has_password+: true: whoever opens it is asked for its password.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
-  PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :host, :created_at, :deleted_at, keyword_init: true) do
+  PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :host, :has_password, :created_at, :deleted_at, keyword_init: true) do
     include Told
 
     include Hiding
@@ -75,6 +83,7 @@ module Withruntime
         token_expires_at: h["tokenExpiresAt"],
         embed_origins: h["embedOrigins"],
         host: h["host"],
+        has_password: h["hasPassword"],
         created_at: h["createdAt"],
         deleted_at: h["deletedAt"],
       )
@@ -94,6 +103,7 @@ module Withruntime
         "tokenExpiresAt" => self.token_expires_at,
         "embedOrigins" => self.embed_origins,
         "host" => self.host,
+        "hasPassword" => self.has_password,
         "createdAt" => self.created_at,
         "deletedAt" => self.deleted_at,
       }.compact
@@ -173,6 +183,11 @@ module Withruntime
       @info.host
     end
 
+    # true: whoever opens it is asked for its password.
+    def has_password
+      @info.has_password
+    end
+
     # When it was created.
     def created_at
       @info.created_at
@@ -222,9 +237,9 @@ module Withruntime
     end
 
     # Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
-    def create(id, port: nil, visibility: nil, embed_origins: nil, host: nil, ttl_seconds: nil, idempotency_key: nil, **given)
+    def create(id, port: nil, visibility: nil, embed_origins: nil, host: nil, password: nil, ttl_seconds: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, port: port)
-      Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{Withruntime.quoted(id)}/previews", body: Withruntime.fields({ "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "host" => host, "ttlSeconds" => ttl_seconds }, given), idempotency_key: idempotency_key, idempotent: true)))
+      Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{Withruntime.quoted(id)}/previews", body: Withruntime.fields({ "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "host" => host, "password" => password, "ttlSeconds" => ttl_seconds }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists the previews of one thing you run, lowest port first.

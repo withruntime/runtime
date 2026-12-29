@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -109,9 +109,9 @@ class NetworkInfo(Answer):
             object=open_enum(d["object"], ("network",)) if "object" in d else unsaid(),
             name=d["name"] if "name" in d else unsaid(),
             state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
             members=d["members"] if d.get("members") is not None else None,
-            deleted_at=d.get("deletedAt"),
+            deleted_at=when(d.get("deletedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:

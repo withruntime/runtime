@@ -24,6 +24,7 @@ import com.withruntime.generated.Sandboxes.SandboxSettings;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 import com.withruntime.generated.Sandboxes.MachineStartState;
 import com.withruntime.generated.Sandboxes.MachineReady;
+import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.V1Limit;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.Terminal;
@@ -84,13 +85,15 @@ import com.withruntime.generated.Sandboxes.ForkRequest;
 import com.withruntime.generated.Sandboxes.Forked;
 import com.withruntime.generated.Sandboxes.RestoreRequest;
 import com.withruntime.generated.Sandboxes.SnapshotRequest;
-import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 import com.withruntime.generated.Sandboxes.CodeEvent;
 import com.withruntime.generated.Postgres.Query;
 import com.withruntime.generated.Postgres.QueryColumn;
 import com.withruntime.generated.Postgres.QueryResult;
+import com.withruntime.generated.Postgres.Statement;
+import com.withruntime.generated.Postgres.Transaction;
+import com.withruntime.generated.Postgres.TransactionResult;
 import com.withruntime.generated.Postgres.Connection;
 
 /** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
@@ -844,6 +847,11 @@ public final class Mysql {
   /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission. */
   public QueryResult query(String id, Query input, Transport.RequestOptions opts) {
     return QueryResult.of(t.request("POST", "/v2/mysql/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission. */
+  public TransactionResult transaction(String id, Transaction input, Transport.RequestOptions opts) {
+    return TransactionResult.of(t.request("POST", "/v2/mysql/" + Transport.path(id) + "/transaction", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql &lt; dump.sql` or `mysql &lt; dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission. */

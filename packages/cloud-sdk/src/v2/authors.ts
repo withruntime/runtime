@@ -19,7 +19,7 @@ const VENV = /^(python[\d.]*|py|uv)\s+(-m\s+)?venv\b|^(source|\.)\s+\S*activate\
 const words = (run: string) => run.replace(/^(\w+=("[^"]*"|'[^']*'|\S*)\s+)+/, "").trim();
 
 /** The scripts and targets a folder's commands go by, each with what it runs. */
-function runsOf(run: string, at: string, files: string[], read: Read, seen = new Set<string>()): string {
+export function runsOf(run: string, at: string, files: string[], read: Read, seen = new Set<string>()): string {
   if (seen.has(`${at}\n${run}`)) return run;
   seen.add(`${at}\n${run}`);
   const of = (f: string) => (at ? `${at}/${f}` : f), has = (f: string) => files.includes(of(f)), said = words(run);
@@ -41,8 +41,8 @@ function runsOf(run: string, at: string, files: string[], read: Read, seen = new
 const scriptsOf = (text: string): Record<string, string> => { try { return (JSON.parse(text) as { scripts?: Record<string, string> }).scripts ?? {}; } catch { return {}; } };
 
 /** What takes rows or files away, or acts elsewhere: a start that holds one is no start. */
-const HARMS = /\b(reset|drop(db)?|wipe|destroy|truncate|flushall|push --force|down -v|rm -rf (?!(\.\/)?(dist|build|out|\.next|node_modules)\b))\b|--(force-reset|accept-data-loss)\b/;
-const AFAR = /\b(terraform|vercel|netlify|wrangler (deploy|publish|secret)|flyctl|fly (deploy|launch)|heroku|kubectl|helm|aws|gcloud|az|gh|git (push|commit|tag)|npm publish|docker (push|login)|ssh|scp|rsync)\b/;
+export const HARMS = /\b(reset|drop(db)?|wipe|destroy|truncate|flushall|push --force|down -v|rm -rf (?!(\.\/)?(dist|build|out|\.next|node_modules)\b))\b|--(force-reset|accept-data-loss)\b/;
+export const AFAR = /\b(terraform|vercel|netlify|wrangler (deploy|publish|secret)|flyctl|fly (deploy|launch)|heroku|kubectl|helm|aws|gcloud|az|gh|git (push|commit|tag)|npm publish|docker (push|login)|ssh|scp|rsync)\b/;
 const SERVES = /(^|[\s;&|/])(vite( dev| preview| serve)?(?=\s|$)(?! build)|next (dev|start)|nuxt (dev|start|preview)|nuxi (dev|preview)|astro (dev|preview)|remix\S* (dev|vite:dev)|react-router dev|react-scripts start|ng serve|vue-cli-service serve|webpack(-dev-server| serve)|parcel (?!build)|rsbuild (dev|preview)|nest start|nodemon|ts-node-dev|gatsby develop|eleventy --serve|docusaurus start|vitepress dev|svelte-kit dev|expo start --web|wrangler (dev|pages dev)|uvicorn|gunicorn|hypercorn|daphne|granian|waitress-serve|flask\s(.*\s)?run|fastapi (run|dev)|streamlit run|chainlit run|gradio|manage\.py runserver|mkdocs serve|php -S|artisan serve|rails s(erver)?|puma|rackup|bin\/dev|mix phx\.server|spring-boot:run|quarkus:dev|bootRun|dotnet (run|watch)|cargo run|go run|air|deno (serve|task (dev|start|serve))|http-server|serve -s|concurrently|turbo (run )?dev)(?=\s|$)/;
 
 /** A command as it is on a machine that has the project's own packages before all others. */
@@ -123,8 +123,8 @@ export function stepsOf(page: string, files: string[], read: Read): Step[] {
 /** A page's address its author opens, whose port says which of two programs is the page. */
 const under = (at: string, files: string[]) => (at ? files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : files);
 const within = (at: string, run: string) => (at ? `(cd ${at} && ${run})` : run);
-const quiet = (run: string) => `{ ${run}; } < /dev/null || echo ${JSON.stringify(`Its own step did not end well, and is passed over: ${run.replace(/["$`\\]/g, "")}`)} && bad=1; }`.replace("} < /dev/null || echo", "} < /dev/null || { echo");
-const PIP = /^(?:uv pip|pip[\d.]*|python[\d.]* -m pip) install\b/;
+export const quiet = (run: string) => `{ ${run}; } < /dev/null || echo ${JSON.stringify(`Its own step did not end well, and is passed over: ${run.replace(/["$`\\]/g, "")}`)} && bad=1; }`.replace("} < /dev/null || echo", "} < /dev/null || { echo");
+export const PIP = /^(?:uv pip|pip[\d.]*|python[\d.]* -m pip) install\b/;
 /** What a Python program is begun by. */
 const PYTHONS = /^(python3?|uv run|poetry run|pipenv run|uvicorn|gunicorn|hypercorn|daphne|granian|waitress-serve|flask|fastapi|streamlit|chainlit)\b/;
 /** The Python its author makes its packages' folder by. */

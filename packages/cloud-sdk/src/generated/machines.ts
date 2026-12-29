@@ -2,13 +2,14 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, running, doing, rulesOf, writeEach, appended, text, led, living } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, running, doing, rulesOf, writeEach, appended, text, led, living } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
+import type { SnapshotSchedule } from "./sandboxes.js";
 import type { V1Limit } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 import type { Terminal } from "./sandboxes.js";
@@ -302,6 +303,7 @@ export class MachineFiles {
 
   /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again. */
   rename(input: FileRename, options?: RequestOptions): Promise<FileRenamed> {
+    if (typeof input === "string") return this.rename({ from: input, to: options as unknown as string }, arguments[2] as RequestOptions);
     return this.#c.rename(this.#id, input, options);
   }
 
@@ -359,7 +361,7 @@ export class MachineProcesses {
   }
 
   /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
-  follow(process: string, query: { cursor?: number; tail?: number } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+  follow(process: string, query: { cursor?: number; tail?: number; level?: "error" | "warn" | "info" | "debug"; search?: string; since?: string } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
     return this.#c.followProcess(this.#id, process, query, options);
   }
 }
@@ -429,17 +431,17 @@ export class Machine {
     return this.info.vcpu;
   }
 
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
 
-  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
+  /** `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes. */
   get cpu(): "standard" | "max" | (string & {}) | undefined {
     return this.info.cpu;
   }
@@ -449,17 +451,17 @@ export class Machine {
     return this.info.image;
   }
 
-  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
 
-  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+  /** Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
 
-  /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+  /** How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
   }
@@ -576,7 +578,7 @@ export class Machine {
 
   /** The command it starts, where it came from, and how it went in this life, when it has one. */
   get start(): MachineStartState | undefined {
-    return this.info.start;
+    return this.info.start ?? (calledAs(this, "start") as never);
   }
 
   /** An update's answer alone, for one with `files` and a start with a ready check: how its wait went. */
@@ -594,24 +596,24 @@ export class Machine {
     return this.info.previousImage;
   }
 
-  /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
+  /** What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it. */
   get refused(): Record<string, string> | undefined {
     return this.info.refused;
   }
 
-  /** For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`. */
+  /** The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it. */
+  /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
 
   /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
   get url(): string | undefined {
-    return this.info.url;
+    return this.info.url ?? (calledAs(this, "url") as never);
   }
 
   /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
@@ -619,14 +621,19 @@ export class Machine {
     return this.info.cdpUrl;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted. */
+  /** When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
 
-  /** Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted. */
+  /** Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept. */
   get deletePausedAfterSeconds(): number | undefined {
     return this.info.deletePausedAfterSeconds;
+  }
+
+  /** Its snapshots on a timer. */
+  get snapshotSchedule(): SnapshotSchedule | undefined {
+    return this.info.snapshotSchedule;
   }
 
   /** Seconds it runs before it pauses, from each wake; none on one with no time limit. */
@@ -802,7 +809,14 @@ export interface Machine {
   getUrl(...args: any[]): Promise<any>;
   previewUrl(...args: any[]): Promise<any>;
   getPreviewUrl(...args: any[]): Promise<any>;
+  publicUrl(...args: any[]): Promise<any>;
+  getPublicUrl(...args: any[]): Promise<any>;
   ssh(...args: any[]): Promise<any>;
+  tunnel(...args: any[]): Promise<any>;
+  portForward(...args: any[]): Promise<any>;
+  forwardPort(...args: any[]): Promise<any>;
+  openTunnel(...args: any[]): Promise<any>;
+  createTunnel(...args: any[]): Promise<any>;
   sshCommand(...args: any[]): Promise<any>;
   getSshCommand(...args: any[]): Promise<any>;
   gitClone(...args: any[]): Promise<any>;
@@ -837,10 +851,6 @@ export interface Machine {
   writeStdin(...args: any[]): Promise<any>;
   sendInput(...args: any[]): Promise<any>;
   writeInput(...args: any[]): Promise<any>;
-  consume(...args: any[]): Promise<any>;
-  listen(...args: any[]): Promise<any>;
-  subscribe(...args: any[]): Promise<any>;
-  poll(...args: any[]): Promise<any>;
   newPage(...args: any[]): Promise<any>;
   createPage(...args: any[]): Promise<any>;
   openPage(...args: any[]): Promise<any>;
@@ -926,6 +936,11 @@ export class Machines {
       return this.execStream(id, its as never, options) as never;
     }
     if (typeof input === "string" || Array.isArray(input)) return byOne(this, "exec", arguments);
+    if (input.check !== undefined) {
+      const { check, ...its } = input;
+      const ran = this.exec(id, its as never, options) as unknown as Promise<object>;
+      return (check ? passed(ran) : ran) as never;
+    }
     if (input.onStdout || input.onStderr) return hear(input, this.execStream(id, unheard(input), options));
     return this.transport.request<Process>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds }).then((it) => doing(this, id, it));
   }
@@ -1042,6 +1057,7 @@ export class Machines {
 
   /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again. */
   rename(id: string, input: FileRename, options?: RequestOptions): Promise<FileRenamed> {
+    if (typeof input === "string") return byOne(this, "rename", arguments);
     return this.transport.request<FileRenamed>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files:rename`, { body: input, options });
   }
 
@@ -1125,22 +1141,23 @@ export class Machines {
   }
 
   /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
-  followProcess(id: string, process: string, query: { cursor?: number; tail?: number } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+  followProcess(id: string, process: string, query: { cursor?: number; tail?: number; level?: "error" | "warn" | "info" | "debug"; search?: string; since?: string } = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+    const { cursor: from, tail, level, search, since } = query;
     const start = async () => {
-      const now = (await this.processOutput(id, process, { cursor: query.cursor, maxBytes: 4096 }, options)).process;
+      const now = (await this.processOutput(id, process, { cursor: from, maxBytes: 4096 }, options)).process;
       if (!now) throw new Error(`The answer names no process, so ${process} can't be followed.`);
       return now;
     };
-    return this.#followed(id, start, query.cursor ?? 0, options, query.tail);
+    return this.#followed(id, start, from ?? 0, options, tail, { level, search, since });
   }
 
-  #followed(id: string, start: () => Promise<Process>, from: number, options?: RequestOptions, tail?: number): Stream<OutputChunk, Process> {
+  #followed(id: string, start: () => Promise<Process>, from: number, options?: RequestOptions, tail?: number, only: object = {}): Stream<OutputChunk, Process> {
     // Said once: what is read next goes on from there.
     let last: { tail?: number } = tail === undefined ? {} : { tail };
     return new Stream<OutputChunk, Process>(
       start,
       async (t, cursor) => {
-        const a = await this.processOutput(id, t.id, { cursor, waitSeconds: 8, maxBytes: 196608, ...last }, options);
+        const a = await this.processOutput(id, t.id, { cursor, waitSeconds: 8, maxBytes: 196608, ...only, ...last }, options);
         last = {};
         return { items: a.chunks, next: a.nextCursor, thing: a.process, truncated: a.truncated, dropped: a.droppedBytes };
       },
@@ -1183,6 +1200,12 @@ export interface Machine {
   readonly maxInstances: Machine["maxCopies"];
   readonly maxReplicas: Machine["maxCopies"];
   readonly address: any;
+  readonly broker: any;
+  readonly brokers: any;
+  readonly brokerUrl: any;
+  readonly brokerAddress: any;
+  readonly bootstrapServers: any;
+  readonly bootstrapServer: any;
   readonly host: any;
   readonly hostname: any;
   readonly port: any;
@@ -1201,6 +1224,14 @@ export interface MachineFiles {
   setPermissions(...args: any[]): Promise<any>;
   chown(...args: any[]): Promise<any>;
   setOwner(...args: any[]): Promise<any>;
+  symlink(...args: any[]): Promise<any>;
+  createSymlink(...args: any[]): Promise<any>;
+  symlinkTo(...args: any[]): Promise<any>;
+  ln(...args: any[]): Promise<any>;
+  downloadArchive(...args: any[]): Promise<any>;
+  archive(...args: any[]): Promise<any>;
+  downloadTar(...args: any[]): Promise<any>;
+  downloadTarball(...args: any[]): Promise<any>;
   append(...args: any[]): Promise<any>;
   appendFile(...args: any[]): Promise<any>;
   watch(...args: any[]): Promise<any>;
@@ -1211,6 +1242,10 @@ export interface MachineFiles {
   find(...args: any[]): Promise<any>;
   move(...args: any[]): Promise<any>;
   mv(...args: any[]): Promise<any>;
+  copy(...args: any[]): Promise<any>;
+  cp(...args: any[]): Promise<any>;
+  duplicate(...args: any[]): Promise<any>;
+  copyFile(...args: any[]): Promise<any>;
   readBytes(...args: any[]): Promise<any>;
   getBytes(...args: any[]): Promise<any>;
   get(...args: any[]): Promise<any>;
@@ -1319,7 +1354,14 @@ export interface Machines {
   getUrl(id: string, ...args: any[]): Promise<any>;
   previewUrl(id: string, ...args: any[]): Promise<any>;
   getPreviewUrl(id: string, ...args: any[]): Promise<any>;
+  publicUrl(id: string, ...args: any[]): Promise<any>;
+  getPublicUrl(id: string, ...args: any[]): Promise<any>;
   ssh(id: string, ...args: any[]): Promise<any>;
+  tunnel(id: string, ...args: any[]): Promise<any>;
+  portForward(id: string, ...args: any[]): Promise<any>;
+  forwardPort(id: string, ...args: any[]): Promise<any>;
+  openTunnel(id: string, ...args: any[]): Promise<any>;
+  createTunnel(id: string, ...args: any[]): Promise<any>;
   sshCommand(id: string, ...args: any[]): Promise<any>;
   getSshCommand(id: string, ...args: any[]): Promise<any>;
   git(id: string, ...args: any[]): Promise<any>;
@@ -1343,6 +1385,7 @@ export interface Machines {
   runCommand(id: string, ...args: any[]): Promise<any>;
   executeCommand(id: string, ...args: any[]): Promise<any>;
   extend(id: string, ...args: any[]): Promise<any>;
+  extendTimeout(id: string, ...args: any[]): Promise<any>;
   setTimeout(id: string, ...args: any[]): Promise<any>;
   setEnv(id: string, ...args: any[]): Promise<any>;
   setEnvs(id: string, ...args: any[]): Promise<any>;
@@ -1382,6 +1425,14 @@ export interface Machines {
   listen(id: string, ...args: any[]): Promise<any>;
   subscribe(id: string, ...args: any[]): Promise<any>;
   poll(id: string, ...args: any[]): Promise<any>;
+  topic(id: string, ...args: any[]): Promise<any>;
+  getTopic(id: string, ...args: any[]): Promise<any>;
+  topics(id: string, ...args: any[]): Promise<any>;
+  lock(id: string, ...args: any[]): Promise<any>;
+  acquireLock(id: string, ...args: any[]): Promise<any>;
+  createLock(id: string, ...args: any[]): Promise<any>;
+  getLock(id: string, ...args: any[]): Promise<any>;
+  mutex(id: string, ...args: any[]): Promise<any>;
   newPage(id: string, ...args: any[]): Promise<any>;
   createPage(id: string, ...args: any[]): Promise<any>;
   openPage(id: string, ...args: any[]): Promise<any>;

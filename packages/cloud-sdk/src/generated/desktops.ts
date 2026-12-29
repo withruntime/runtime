@@ -97,6 +97,7 @@ export interface Desktop {
   evaluateScript(...args: any[]): Promise<any>;
   executeScript(...args: any[]): Promise<any>;
   extend(...args: any[]): Promise<any>;
+  extendTimeout(...args: any[]): Promise<any>;
   setTimeout(...args: any[]): Promise<any>;
 }
 

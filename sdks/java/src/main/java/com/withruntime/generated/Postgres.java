@@ -24,6 +24,7 @@ import com.withruntime.generated.Sandboxes.SandboxSettings;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 import com.withruntime.generated.Sandboxes.MachineStartState;
 import com.withruntime.generated.Sandboxes.MachineReady;
+import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.V1Limit;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.Terminal;
@@ -84,7 +85,6 @@ import com.withruntime.generated.Sandboxes.ForkRequest;
 import com.withruntime.generated.Sandboxes.Forked;
 import com.withruntime.generated.Sandboxes.RestoreRequest;
 import com.withruntime.generated.Sandboxes.SnapshotRequest;
-import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 import com.withruntime.generated.Sandboxes.CodeEvent;
@@ -235,6 +235,108 @@ public final class Postgres {
       if (rowCount != null) m.put("rowCount", rowCount);
       if (columns != null) m.put("columns", columns.stream().map(i -> i.toMap()).toList());
       if (truncated != null) m.put("truncated", truncated);
+      return m;
+    }
+  }
+
+  /** One statement of a transaction. */
+  public static final class Statement {
+    /** The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters. */
+    public String sql;
+
+    /** Its values, in order, as `query` takes them. */
+    public List<Object> params;
+
+    public Statement sql(String v) {
+      this.sql = v;
+      return this;
+    }
+
+    public Statement params(List<Object> v) {
+      this.params = v;
+      return this;
+    }
+
+    static Statement of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Statement o = new Statement();
+      o.sql = KitJson.asString(m.get("sql"));
+      o.params = (m.get("params") == null ? null : KitJson.array(m.get("params")).stream().map(i0 -> i0).toList());
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (sql != null) m.put("sql", sql);
+      if (params != null) m.put("params", params);
+      return m;
+    }
+  }
+
+  /** Statements that all take effect, or none. */
+  public static final class Transaction {
+    /** Each as its SQL alone, or with its `params`. No BEGIN and no COMMIT: they are the call's own. At least 1 item. At most 100 items. */
+    public List<Statement> statements;
+
+    /** Seconds they may take in all, 45 when omitted. At least 1. At most 50. */
+    public Long timeoutSeconds;
+
+    /** The database to run them in, when not its own. */
+    public String database;
+
+    public Transaction statements(List<Statement> v) {
+      this.statements = v;
+      return this;
+    }
+
+    public Transaction timeoutSeconds(Long v) {
+      this.timeoutSeconds = v;
+      return this;
+    }
+
+    public Transaction database(String v) {
+      this.database = v;
+      return this;
+    }
+
+    static Transaction of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      Transaction o = new Transaction();
+      o.statements = (m.get("statements") == null ? null : KitJson.array(m.get("statements")).stream().map(Statement::of).toList());
+      o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
+      o.database = KitJson.asString(m.get("database"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (statements != null) m.put("statements", statements.stream().map(i -> i.toMap()).toList());
+      if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      if (database != null) m.put("database", database);
+      return m;
+    }
+  }
+
+  /** What each statement of a transaction answered, once all are kept. */
+  public static final class TransactionResult {
+    /** Each one's, in order; past 1 MiB of rows in all, `truncated`. */
+    public List<QueryResult> results;
+
+    public TransactionResult results(List<QueryResult> v) {
+      this.results = v;
+      return this;
+    }
+
+    static TransactionResult of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      TransactionResult o = new TransactionResult();
+      o.results = (m.get("results") == null ? null : KitJson.array(m.get("results")).stream().map(QueryResult::of).toList());
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (results != null) m.put("results", results.stream().map(i -> i.toMap()).toList());
       return m;
     }
   }
@@ -1114,6 +1216,11 @@ public final class Postgres {
   /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
   public QueryResult query(String id, Query input, Transport.RequestOptions opts) {
     return QueryResult.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission. */
+  public TransactionResult transaction(String id, Transaction input, Transport.RequestOptions opts) {
+    return TransactionResult.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + "/transaction", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
   /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql &lt; dump.sql` or `mysql &lt; dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */

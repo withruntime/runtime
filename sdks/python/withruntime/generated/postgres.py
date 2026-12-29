@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 from .sandboxes import MachineSecret
 from .sandboxes import MachineStart
 from .sandboxes import Door
@@ -20,6 +20,7 @@ from .sandboxes import HealthCheck
 from .sandboxes import SandboxRun
 from .sandboxes import RegistryAuth
 from .sandboxes import NetworkRules
+from .sandboxes import SnapshotSchedule
 from .sandboxes import SandboxInfo
 from .sandboxes import Forked
 from .sandboxes import AsyncMachine, Machine, AsyncMachines, Machines, AsyncMachineRun, MachineRun, AsyncMachineFiles, MachineFiles, AsyncMachineProcesses, MachineProcesses, AsyncMachineNetwork, MachineNetwork
@@ -140,6 +141,99 @@ class QueryResult:
 
 @told
 @dataclass(init=False, repr=False, eq=False)
+class Statement:
+    """One statement of a transaction."""
+
+    #: The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters.
+    sql: str
+    #: Its values, in order, as `query` takes them.
+    params: Optional[List[Any]] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, sql: str, params: Optional[List[Any]] = None) -> None:
+        self.sql = sql
+        self.params = params
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Statement":
+        return cls(
+            sql=d["sql"] if "sql" in d else unsaid(),
+            params=d["params"] if d.get("params") is not None else None,
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "sql": self.sql,
+            "params": self.params,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
+class Transaction:
+    """Statements that all take effect, or none."""
+
+    #: Each as its SQL alone, or with its `params`. No BEGIN and no COMMIT: they are the call's own. At least 1 item. At most 100 items.
+    statements: List[Union["Statement", str]]
+    #: Seconds they may take in all, 45 when omitted. At least 1. At most 50.
+    timeout_seconds: Optional[int] = None
+    #: The database to run them in, when not its own.
+    database: Optional[str] = None
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, statements: List[Union["Statement", str]], timeout_seconds: Optional[int] = None, database: Optional[str] = None) -> None:
+        self.statements = statements
+        self.timeout_seconds = timeout_seconds
+        self.database = database
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "Transaction":
+        return cls(
+            statements=[Statement.from_dict(i) for i in d["statements"]] if "statements" in d else unsaid(),
+            timeout_seconds=d.get("timeoutSeconds"),
+            database=d.get("database"),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "statements": self.statements,
+            "timeoutSeconds": self.timeout_seconds,
+            "database": self.database,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
+class TransactionResult:
+    """What each statement of a transaction answered, once all are kept."""
+
+    #: Each one's, in order; past 1 MiB of rows in all, `truncated`.
+    results: List["QueryResult"]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, results: List["QueryResult"]) -> None:
+        self.results = results
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "TransactionResult":
+        return cls(
+            results=[QueryResult.from_dict(i) for i in d["results"]] if "results" in d else unsaid(),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "results": self.results,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
 class Loaded:
     """What a CSV brought."""
 
@@ -241,14 +335,18 @@ class PostgresMachine(Machine):
         """Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return kept_or_new(self, self._c.restore(self.id, at=at, idempotency_key=idempotency_key, **given))
 
-    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, public: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "PostgresMachine":
+    def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, public: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "PostgresMachine":
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, make_password=make_password, public=public, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
+        keep(self, self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, snapshot_schedule=snapshot_schedule, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, make_password=make_password, public=public, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
     def query(self, sql: str, params: Optional[List[Any]] = None, *, timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
         """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission."""
         return self._c.query(self.id, params=params, timeout_seconds=timeout_seconds, database=database, sql=sql, idempotency_key=idempotency_key, **given)
+
+    def transaction(self, statements: List["Statement"], *, timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> TransactionResult:
+        """Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission."""
+        return self._c.transaction(self.id, timeout_seconds=timeout_seconds, database=database, statements=statements, idempotency_key=idempotency_key, **given)
 
     def dump(self, *, database: Optional[str] = None, **given: NoReturn) -> bytes:
         """Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission."""
@@ -294,13 +392,17 @@ class Postgres(Machines["PostgresMachine"]):
         """Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/postgres/{quoted(id)}:restore", body=compact({"at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (PostgresMachine, self))
 
-    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, public: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> PostgresMachineItem:
+    def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, public: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> PostgresMachineItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/postgres/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "makePassword": make_password, "public": public, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (PostgresMachine, self))
+        return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/postgres/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "snapshotSchedule": snapshot_schedule, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "makePassword": make_password, "public": public, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (PostgresMachine, self))
 
     def query(self, id: str, *, sql: str, params: Optional[List[Any]] = None, timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
         """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission."""
         return QueryResult.from_dict(self._transport.request("POST", f"/v2/postgres/{quoted(id)}:query", body=compact({"sql": sql, "params": params, "timeoutSeconds": timeout_seconds, "database": database}, given), idempotency_key=idempotency_key))
+
+    def transaction(self, id: str, *, statements: List[Union["Statement", str]], timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> TransactionResult:
+        """Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission."""
+        return TransactionResult.from_dict(self._transport.request("POST", f"/v2/postgres/{quoted(id)}/transaction", body=compact({"statements": statements, "timeoutSeconds": timeout_seconds, "database": database}, given), idempotency_key=idempotency_key))
 
     def dump(self, id: str, *, database: Optional[str] = None, **given: NoReturn) -> bytes:
         """Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission."""
@@ -349,14 +451,18 @@ class AsyncPostgresMachine(AsyncMachine):
         """Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return kept_or_new(self, await self._c.restore(self.id, at=at, idempotency_key=idempotency_key, **given))
 
-    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, public: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncPostgresMachine":
+    async def update(self, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, public: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncPostgresMachine":
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, make_password=make_password, public=public, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
+        keep(self, await self._c.update(self.id, name=name, labels=labels, idle_pause_seconds=idle_pause_seconds, vcpu=vcpu, memory_gb=memory_gb, disk_gb=disk_gb, user=user, env=env, remove_env=remove_env, max_cost=max_cost, auto_wake=auto_wake, delete_after_seconds=delete_after_seconds, delete_paused_after_seconds=delete_paused_after_seconds, snapshot_schedule=snapshot_schedule, timeout_seconds=timeout_seconds, extend_seconds=extend_seconds, files=files, restart=restart, make_password=make_password, public=public, health_check=health_check, copies=copies, max_copies=max_copies, rollback=rollback, delete_protection=delete_protection, start=start, secrets=secrets, doors=doors, restore_history_days=restore_history_days, schedule=schedule, run=run, image=image, pull_secret=pull_secret, registry_auth=registry_auth, volumes=volumes, idempotency_key=idempotency_key, **given))
         return self
 
     async def query(self, sql: str, params: Optional[List[Any]] = None, *, timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
         """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission."""
         return await self._c.query(self.id, params=params, timeout_seconds=timeout_seconds, database=database, sql=sql, idempotency_key=idempotency_key, **given)
+
+    async def transaction(self, statements: List["Statement"], *, timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> TransactionResult:
+        """Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission."""
+        return await self._c.transaction(self.id, timeout_seconds=timeout_seconds, database=database, statements=statements, idempotency_key=idempotency_key, **given)
 
     async def dump(self, *, database: Optional[str] = None, **given: NoReturn) -> bytes:
         """Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission."""
@@ -402,13 +508,17 @@ class AsyncPostgres(AsyncMachines["AsyncPostgresMachine"]):
         """Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same."""
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/postgres/{quoted(id)}:restore", body=compact({"at": at}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncPostgresMachine, self))
 
-    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, public: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPostgresMachineItem:
+    async def update(self, id: str, *, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, idle_pause_seconds: Optional[int] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, user: Optional[str] = None, env: Optional[Dict[str, str]] = None, remove_env: Optional[List[str]] = None, max_cost: Optional[str] = None, auto_wake: Optional[bool] = None, delete_after_seconds: Optional[int] = None, delete_paused_after_seconds: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, timeout_seconds: Optional[int] = None, extend_seconds: Optional[int] = None, files: Optional[Dict[str, str]] = None, restart: Optional[bool] = None, make_password: Optional[bool] = None, public: Optional[bool] = None, health_check: Optional[Union["HealthCheck", str]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, rollback: Optional[bool] = None, delete_protection: Optional[bool] = None, start: Optional[Union["MachineStart", str]] = None, secrets: Optional[Union[List[Union["MachineSecret", str]], Dict[str, str]]] = None, doors: Optional[List["Door"]] = None, restore_history_days: Optional[int] = None, schedule: Optional["Schedule"] = None, run: Optional[Union["SandboxRun", str]] = None, image: Optional[str] = None, pull_secret: Optional[str] = None, registry_auth: Optional["RegistryAuth"] = None, volumes: Optional[List["VolumeMount"]] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPostgresMachineItem:
         """Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused."""
-        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/postgres/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "makePassword": make_password, "public": public, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncPostgresMachine, self))
+        return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/postgres/{quoted(id)}:update", body=compact({"name": name, "labels": labels, "idlePauseSeconds": idle_pause_seconds, "vcpu": vcpu, "memoryGB": memory_gb, "diskGB": disk_gb, "user": user, "env": env, "removeEnv": remove_env, "maxCost": max_cost, "autoWake": auto_wake, "deleteAfterSeconds": delete_after_seconds, "deletePausedAfterSeconds": delete_paused_after_seconds, "snapshotSchedule": snapshot_schedule, "timeoutSeconds": timeout_seconds, "extendSeconds": extend_seconds, "files": files, "restart": restart, "makePassword": make_password, "public": public, "healthCheck": health_check, "copies": copies, "maxCopies": max_copies, "rollback": rollback, "deleteProtection": delete_protection, "start": start, "secrets": secrets, "doors": doors, "restoreHistoryDays": restore_history_days, "schedule": schedule, "run": run, "image": image, "pullSecret": pull_secret, "registryAuth": registry_auth, "volumes": volumes}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncPostgresMachine, self))
 
     async def query(self, id: str, *, sql: str, params: Optional[List[Any]] = None, timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> QueryResult:
         """Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission."""
         return QueryResult.from_dict(await self._transport.request("POST", f"/v2/postgres/{quoted(id)}:query", body=compact({"sql": sql, "params": params, "timeoutSeconds": timeout_seconds, "database": database}, given), idempotency_key=idempotency_key))
+
+    async def transaction(self, id: str, *, statements: List[Union["Statement", str]], timeout_seconds: Optional[int] = None, database: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> TransactionResult:
+        """Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission."""
+        return TransactionResult.from_dict(await self._transport.request("POST", f"/v2/postgres/{quoted(id)}/transaction", body=compact({"statements": statements, "timeoutSeconds": timeout_seconds, "database": database}, given), idempotency_key=idempotency_key))
 
     async def dump(self, id: str, *, database: Optional[str] = None, **given: NoReturn) -> bytes:
         """Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission."""
@@ -439,4 +549,4 @@ else:
     AsyncPostgresMachineItem = SandboxInfo
     AsyncForkedItem = Forked
 
-__all__ = ["Query", "QueryColumn", "QueryResult", "Loaded", "Connection", "Postgres", "PostgresMachine", "PostgresMachineRun", "PostgresMachineFiles", "PostgresMachineProcesses", "PostgresMachineNetwork", "AsyncPostgres", "AsyncPostgresMachine", "AsyncPostgresMachineRun", "AsyncPostgresMachineFiles", "AsyncPostgresMachineProcesses", "AsyncPostgresMachineNetwork"]
+__all__ = ["Query", "QueryColumn", "QueryResult", "Statement", "Transaction", "TransactionResult", "Loaded", "Connection", "Postgres", "PostgresMachine", "PostgresMachineRun", "PostgresMachineFiles", "PostgresMachineProcesses", "PostgresMachineNetwork", "AsyncPostgres", "AsyncPostgresMachine", "AsyncPostgresMachineRun", "AsyncPostgresMachineFiles", "AsyncPostgresMachineProcesses", "AsyncPostgresMachineNetwork"]

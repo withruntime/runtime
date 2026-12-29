@@ -136,6 +136,14 @@ export interface Queue {
   done(...args: any[]): Promise<any>;
   complete(...args: any[]): Promise<any>;
   deleteMessage(...args: any[]): Promise<any>;
+  consume(asks?: Record<string, unknown>): AsyncGenerator<any, void>;
+  listen(asks?: Record<string, unknown>): AsyncGenerator<any, void>;
+  subscribe(asks?: Record<string, unknown>): AsyncGenerator<any, void>;
+  poll(asks?: Record<string, unknown>): AsyncGenerator<any, void>;
+  consume(handle: (message: any) => unknown, asks?: Record<string, unknown>): Promise<void>;
+  listen(handle: (message: any) => unknown, asks?: Record<string, unknown>): Promise<void>;
+  subscribe(handle: (message: any) => unknown, asks?: Record<string, unknown>): Promise<void>;
+  poll(handle: (message: any) => unknown, asks?: Record<string, unknown>): Promise<void>;
 }
 
 /** A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. None is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */

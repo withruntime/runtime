@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -53,7 +53,7 @@ class Message:
         return cls(
             seq=d["seq"] if "seq" in d else unsaid(),
             type=open_enum(d["type"], ("message", "reply", "tool_call", "tool_result", "ask", "answer", "state", "error",)) if "type" in d else unsaid(),
-            at=d["at"] if "at" in d else unsaid(),
+            at=when(d["at"]) if "at" in d else unsaid(),
             from_=d.get("from"),
             text=d.get("text"),
             ref=d.get("ref"),

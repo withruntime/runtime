@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -24,14 +24,20 @@ class DomainCreate:
     sandbox_id: str
     #: The port to serve, 1 to 65535; the one its `url` opens when omitted.
     port: Optional[int] = None
+    #: Where to send visitors on to, path kept: `shop.example.com`. Empty ends it.
+    redirect_to: Optional[str] = None
+    #: 301, 302, 307 or 308. Default: 308.
+    redirect_status: Optional[int] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, hostname: str, sandbox_id: str, port: Optional[int] = None) -> None:
+    def __init__(self, hostname: str, sandbox_id: str, port: Optional[int] = None, redirect_to: Optional[str] = None, redirect_status: Optional[int] = None) -> None:
         self.hostname = hostname
         self.sandbox_id = sandbox_id
         self.port = port
+        self.redirect_to = redirect_to
+        self.redirect_status = redirect_status
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DomainCreate":
@@ -39,6 +45,8 @@ class DomainCreate:
             hostname=d["hostname"] if "hostname" in d else unsaid(),
             sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
             port=d.get("port"),
+            redirect_to=d.get("redirectTo"),
+            redirect_status=d.get("redirectStatus"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -46,6 +54,34 @@ class DomainCreate:
             "hostname": self.hostname,
             "sandboxId": self.sandbox_id,
             "port": self.port,
+            "redirectTo": self.redirect_to,
+            "redirectStatus": self.redirect_status,
+        })
+
+
+@told
+@dataclass(init=False, repr=False, eq=False)
+class DomainCertificate:
+    """A domain's certificate."""
+
+    #: `ready` once it is issued; one is asked for when the name is proved.
+    status: Literal["making", "ready", "unknown"]
+    __hash__ = None  # type: ignore[assignment]
+    __repr__ = record_repr
+    __eq__ = record_eq
+
+    def __init__(self, status: Literal["making", "ready", "unknown"]) -> None:
+        self.status = status
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "DomainCertificate":
+        return cls(
+            status=open_enum(d["status"], ("making", "ready",)) if "status" in d else unsaid(),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return compact({
+            "status": self.status,
         })
 
 
@@ -58,31 +94,39 @@ class DomainSettings:
     port: int
     #: The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
     token: str
-    #: When the TXT record was last found to hold the token; none until it is.
+    #: When the TXT record last held the token.
     verified_at: Optional[str] = None
     #: When the TXT record was last looked up.
     checked_at: Optional[str] = None
-    #: What the last lookup found wrong; none when it proved the name.
+    #: What the last lookup found wrong.
     check_error: Optional[str] = None
+    #: The hostname it sends visitors on to.
+    redirect_to: Optional[str] = None
+    #: By which status.
+    redirect_status: Optional[int] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, port: int, token: str, verified_at: Optional[str] = None, checked_at: Optional[str] = None, check_error: Optional[str] = None) -> None:
+    def __init__(self, port: int, token: str, verified_at: Optional[str] = None, checked_at: Optional[str] = None, check_error: Optional[str] = None, redirect_to: Optional[str] = None, redirect_status: Optional[int] = None) -> None:
         self.port = port
         self.token = token
         self.verified_at = verified_at
         self.checked_at = checked_at
         self.check_error = check_error
+        self.redirect_to = redirect_to
+        self.redirect_status = redirect_status
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "DomainSettings":
         return cls(
             port=d["port"] if "port" in d else unsaid(),
             token=d["token"] if "token" in d else unsaid(),
-            verified_at=d.get("verifiedAt"),
-            checked_at=d.get("checkedAt"),
+            verified_at=when(d.get("verifiedAt")),
+            checked_at=when(d.get("checkedAt")),
             check_error=d.get("checkError"),
+            redirect_to=d.get("redirectTo"),
+            redirect_status=d.get("redirectStatus"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -92,6 +136,8 @@ class DomainSettings:
             "verifiedAt": self.verified_at,
             "checkedAt": self.checked_at,
             "checkError": self.check_error,
+            "redirectTo": self.redirect_to,
+            "redirectStatus": self.redirect_status,
         })
 
 
@@ -112,27 +158,33 @@ class DomainInfo(Answer):
     hostname: str
     #: What it serves.
     sandbox_id: str
-    #: Its state: `ready` once every serving host routes it.
+    #: `ready` once every host routes it.
     state: Literal["making", "ready", "deleted", "unknown"]
     #: Turned off by Runtime.
     disabled: bool
     #: When it was added.
     created_at: str
-    #: When the TXT record was last found to hold the token; none until it is.
+    #: When the TXT record last held the token.
     verified_at: Optional[str] = None
     #: When the TXT record was last looked up.
     checked_at: Optional[str] = None
-    #: What the last lookup found wrong; none when it proved the name.
+    #: What the last lookup found wrong.
     check_error: Optional[str] = None
-    #: The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
+    #: The hostname it sends visitors on to.
+    redirect_to: Optional[str] = None
+    #: By which status.
+    redirect_status: Optional[int] = None
+    #: The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs.
     records: Optional[List[Dict[str, str]]] = None
+    #: Its certificate.
+    certificate: Optional["DomainCertificate"] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, port: int, token: str, id: str, object: Literal["domain", "unknown"], hostname: str, sandbox_id: str, state: Literal["making", "ready", "deleted", "unknown"], disabled: bool, created_at: str, verified_at: Optional[str] = None, checked_at: Optional[str] = None, check_error: Optional[str] = None, records: Optional[List[Dict[str, str]]] = None, deleted_at: Optional[str] = None) -> None:
+    def __init__(self, port: int, token: str, id: str, object: Literal["domain", "unknown"], hostname: str, sandbox_id: str, state: Literal["making", "ready", "deleted", "unknown"], disabled: bool, created_at: str, verified_at: Optional[str] = None, checked_at: Optional[str] = None, check_error: Optional[str] = None, redirect_to: Optional[str] = None, redirect_status: Optional[int] = None, records: Optional[List[Dict[str, str]]] = None, certificate: Optional["DomainCertificate"] = None, deleted_at: Optional[str] = None) -> None:
         self.port = port
         self.token = token
         self.id = id
@@ -145,7 +197,10 @@ class DomainInfo(Answer):
         self.verified_at = verified_at
         self.checked_at = checked_at
         self.check_error = check_error
+        self.redirect_to = redirect_to
+        self.redirect_status = redirect_status
         self.records = records
+        self.certificate = certificate
         self.deleted_at = deleted_at
 
     @classmethod
@@ -159,12 +214,15 @@ class DomainInfo(Answer):
             sandbox_id=d["sandboxId"] if "sandboxId" in d else unsaid(),
             state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
             disabled=d["disabled"] if "disabled" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
-            verified_at=d.get("verifiedAt"),
-            checked_at=d.get("checkedAt"),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
+            verified_at=when(d.get("verifiedAt")),
+            checked_at=when(d.get("checkedAt")),
             check_error=d.get("checkError"),
+            redirect_to=d.get("redirectTo"),
+            redirect_status=d.get("redirectStatus"),
             records=d["records"] if d.get("records") is not None else None,
-            deleted_at=d.get("deletedAt"),
+            certificate=DomainCertificate.from_dict(d["certificate"]) if d.get("certificate") is not None else None,
+            deleted_at=when(d.get("deletedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -181,7 +239,10 @@ class DomainInfo(Answer):
             "verifiedAt": self.verified_at,
             "checkedAt": self.checked_at,
             "checkError": self.check_error,
+            "redirectTo": self.redirect_to,
+            "redirectStatus": self.redirect_status,
             "records": self.records,
+            "certificate": self.certificate,
             "deletedAt": self.deleted_at,
         })
 
@@ -218,7 +279,7 @@ class Domain:
 
     @property
     def verified_at(self) -> Optional[str]:
-        """When the TXT record was last found to hold the token; none until it is."""
+        """When the TXT record last held the token."""
         return read(self, "verified_at")
 
     @property
@@ -228,8 +289,18 @@ class Domain:
 
     @property
     def check_error(self) -> Optional[str]:
-        """What the last lookup found wrong; none when it proved the name."""
+        """What the last lookup found wrong."""
         return read(self, "check_error")
+
+    @property
+    def redirect_to(self) -> Optional[str]:
+        """The hostname it sends visitors on to."""
+        return read(self, "redirect_to")
+
+    @property
+    def redirect_status(self) -> Optional[int]:
+        """By which status."""
+        return read(self, "redirect_status")
 
     @property
     def object(self) -> Literal["domain", "unknown"]:
@@ -243,7 +314,7 @@ class Domain:
 
     @property
     def state(self) -> Literal["making", "ready", "deleted", "unknown"]:
-        """Its state: `ready` once every serving host routes it."""
+        """`ready` once every host routes it."""
         return read(self, "state")
 
     @property
@@ -258,8 +329,13 @@ class Domain:
 
     @property
     def records(self) -> Optional[List[Dict[str, str]]]:
-        """The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs."""
+        """The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs."""
         return read(self, "records")
+
+    @property
+    def certificate(self) -> Optional["DomainCertificate"]:
+        """Its certificate."""
+        return read(self, "certificate")
 
     @property
     def deleted_at(self) -> Optional[str]:
@@ -270,10 +346,10 @@ class Domain:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, hostname: str, sandbox_id: str, port: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Domain":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, hostname: str, sandbox_id: str, port: Optional[int] = None, redirect_to: Optional[str] = None, redirect_status: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Domain":
         """Makes one and returns it, as ``Runtime().domains.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return Domains(Transport(api_key=api_key, base_url=base_url, project=project)).create(hostname=hostname, sandbox_id=sandbox_id, port=port, idempotency_key=idempotency_key, **given)
+        return Domains(Transport(api_key=api_key, base_url=base_url, project=project)).create(hostname=hostname, sandbox_id=sandbox_id, port=port, redirect_to=redirect_to, redirect_status=redirect_status, idempotency_key=idempotency_key, **given)
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Domain":
         """Returns a custom domain and the DNS records it needs."""
@@ -304,9 +380,9 @@ class Domains:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, hostname: str, sandbox_id: str, port: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Domain:
+    def create(self, *, hostname: str, sandbox_id: str, port: Optional[int] = None, redirect_to: Optional[str] = None, redirect_status: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Domain:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
-        return Domain(self, DomainInfo.from_dict(self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}, given), idempotency_key=idempotency_key, idempotent=True)))
+        return Domain(self, DomainInfo.from_dict(self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port, "redirectTo": redirect_to, "redirectStatus": redirect_status}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[DomainItem]:
         """Lists the org's custom domains, or those of one thing you run, oldest first."""
@@ -357,7 +433,7 @@ class AsyncDomain:
 
     @property
     def verified_at(self) -> Optional[str]:
-        """When the TXT record was last found to hold the token; none until it is."""
+        """When the TXT record last held the token."""
         return read(self, "verified_at")
 
     @property
@@ -367,8 +443,18 @@ class AsyncDomain:
 
     @property
     def check_error(self) -> Optional[str]:
-        """What the last lookup found wrong; none when it proved the name."""
+        """What the last lookup found wrong."""
         return read(self, "check_error")
+
+    @property
+    def redirect_to(self) -> Optional[str]:
+        """The hostname it sends visitors on to."""
+        return read(self, "redirect_to")
+
+    @property
+    def redirect_status(self) -> Optional[int]:
+        """By which status."""
+        return read(self, "redirect_status")
 
     @property
     def object(self) -> Literal["domain", "unknown"]:
@@ -382,7 +468,7 @@ class AsyncDomain:
 
     @property
     def state(self) -> Literal["making", "ready", "deleted", "unknown"]:
-        """Its state: `ready` once every serving host routes it."""
+        """`ready` once every host routes it."""
         return read(self, "state")
 
     @property
@@ -397,8 +483,13 @@ class AsyncDomain:
 
     @property
     def records(self) -> Optional[List[Dict[str, str]]]:
-        """The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs."""
+        """The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs."""
         return read(self, "records")
+
+    @property
+    def certificate(self) -> Optional["DomainCertificate"]:
+        """Its certificate."""
+        return read(self, "certificate")
 
     @property
     def deleted_at(self) -> Optional[str]:
@@ -409,10 +500,10 @@ class AsyncDomain:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, hostname: str, sandbox_id: str, port: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncDomain":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, hostname: str, sandbox_id: str, port: Optional[int] = None, redirect_to: Optional[str] = None, redirect_status: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncDomain":
         """Makes one and returns it, as ``Runtime().domains.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are the create's."""
-        return await AsyncDomains(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(hostname=hostname, sandbox_id=sandbox_id, port=port, idempotency_key=idempotency_key, **given)
+        return await AsyncDomains(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(hostname=hostname, sandbox_id=sandbox_id, port=port, redirect_to=redirect_to, redirect_status=redirect_status, idempotency_key=idempotency_key, **given)
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncDomain":
         """Returns a custom domain and the DNS records it needs."""
@@ -443,9 +534,9 @@ class AsyncDomains:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, hostname: str, sandbox_id: str, port: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncDomain:
+    async def create(self, *, hostname: str, sandbox_id: str, port: Optional[int] = None, redirect_to: Optional[str] = None, redirect_status: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncDomain:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
-        return AsyncDomain(self, DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}, given), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncDomain(self, DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port, "redirectTo": redirect_to, "redirectStatus": redirect_status}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncDomainItem]:
         """Lists the org's custom domains, or those of one thing you run, oldest first."""
@@ -471,4 +562,4 @@ else:
     DomainItem = DomainInfo
     AsyncDomainItem = DomainInfo
 
-__all__ = ["DomainCreate", "DomainSettings", "DomainInfo", "Domains", "Domain", "AsyncDomains", "AsyncDomain"]
+__all__ = ["DomainCreate", "DomainCertificate", "DomainSettings", "DomainInfo", "Domains", "Domain", "AsyncDomains", "AsyncDomain"]

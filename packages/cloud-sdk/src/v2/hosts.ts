@@ -1,0 +1,155 @@
+/* What a project's file for another host says of its program: the folder it is in, its build, and its start. Its author runs it by those words
+   there, so they go before any guess of ours where the project holds no file made for a machine (29 Dec: GitHub counts 145,408 render.yaml with a start,
+   52,288 with a folder, and 34,032 railway.json and railway.toml with a start). */
+import { HARMS, AFAR, PIP, quiet, runsOf } from "./authors.js";
+import { managers } from "./clouds.js";
+import { imageOf, projectOf, storedOf, type Way } from "./project.js";
+import { wholeOf } from "./whole.js";
+
+type Read = (file: string) => string;
+type Said = { start?: string; build?: string; root?: string; dockerfile?: string; context?: string; release?: string; python?: string };
+
+/** The value of `key` in the YAML `text`: quoted, plain, or a block of lines below it. */
+function yaml(text: string, key: string): string | undefined {
+  const m = new RegExp(`^([ \\t]*(?:-[ \\t]+)?)${key}:[ \\t]*(.*)$`, "m").exec(text);
+  if (!m) return undefined;
+  const head = m[2]!.trim(), lines: string[] = [];
+  if (/^[|>][-+\d]*\s*(#.*)?$/.test(head)) {
+    for (const l of text.slice(m.index + m[0].length + 1).split("\n")) if (!l.trim() || /^[ \t]*/.exec(l)![0].length > m[1]!.length) lines.push(l.trim()); else break;
+    return lines.join(head[0] === "|" ? "\n" : " ").trim() || undefined;
+  }
+  return (/^(["'])(.*?)(?<!\\)\1\s*(?:#.*)?$/.exec(head)?.[2]?.replace(/\\"/g, '"') ?? head.replace(/(^|\s+)#.*$/, "")).trim() || undefined;
+}
+/** The value of `key` in the table `[name]` of the TOML `text`, a list's as commands one after another. */
+function toml(text: string, name: string, key: string): string | undefined {
+  const table = new RegExp(`^[ \\t]*\\[${name.replace(".", "\\.")}\\][ \\t]*(?:#.*)?\\n((?:(?![ \\t]*\\[[\\w".-]+\\]|[ \\t]*\\[\\[)[^\\n]*\\n?)*)`, "m").exec(text)?.[1] ?? "";
+  const [, long, , plain, list] = new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*(?:(?:"""|''')([^]*?)(?:"""|''')|(["'])(.*?)(?<!\\\\)\\2|\\[([^\\]]*)\\])`, "m").exec(table) ?? [];
+  return (long ?? plain?.replace(/\\"/g, '"') ?? (list && [...list.matchAll(/(["'])(.*?)(?<!\\)\1/g)].map(([, , c]) => c!).filter((c) => c !== "...").join("\n")))?.trim() || undefined;
+}
+/** The first of the `services` of the YAML `text` that visitors reach, by `web`. */
+function serviceOf(text: string, web: (its: string) => boolean): string {
+  const under = /^([ \t]*)services:[ \t]*\n((?:\1(?:[ \t]+|-).*\n?|[ \t]*\n)*)/m.exec(text)?.[2] ?? "", depth = /^([ \t]*)-/m.exec(under)?.[1];
+  return depth === undefined ? "" : (`\n${under}`.split(`\n${depth}-`).slice(1).map((s) => `${depth} ${s}`).find(web) ?? "");
+}
+const plainly = (text: string) => text.replace(/\r/g, "").replace(/^\s*#.*$/gm, "");
+const trimmed = (path: string | undefined) => path?.replace(/^\.\//, "").replace(/\/$/, "");
+
+/** What a Render blueprint, `text`, says of its first web service: its Dockerfile and the folder it is built in, or its
+ * start and the folder that is run from, each path from the repository's top. */
+export function renderOf(text: string): { dockerfile?: string; context?: string; start?: string; root?: string } {
+  const first = /^\s*-\s*type:\s*web\b[^]*?(?=^\s*-\s*type:|(?![^]))/m.exec(plainly(text))?.[0] ?? "";
+  const [dockerfile, context, start, root] = [trimmed(yaml(first, "dockerfilePath")), trimmed(yaml(first, "dockerContext")), lineOf(yaml(first, "startCommand")), trimmed(yaml(first, "rootDir"))];
+  return { ...(dockerfile && { dockerfile }), ...(context && { context }), ...(start && { start }), ...(root && root !== "." && { root }) };
+}
+
+/** Each file by its host, in the order they are asked. */
+const HOSTS: [file: RegExp, said: (text: string) => Said][] = [
+  [/^render\.ya?ml$/, (t) => {
+    const its = serviceOf(plainly(t), (s) => /^\s*type:\s*["']?web\b/m.test(s) && !/^\s*(runtime|env):\s*["']?static\b/m.test(s)), of = (k: string) => yaml(its, k);
+    return { start: of("startCommand"), build: of("buildCommand"), root: of("rootDir"), dockerfile: of("dockerfilePath"), context: of("dockerContext"), release: of("preDeployCommand"), python: /-\s*key:\s*["']?PYTHON_VERSION["']?\s*\n\s*value:\s*["']?(\d+\.\d+)/.exec(its)?.[1] };
+  }],
+  [/^railway\.json$/, (t) => {
+    let its: { build?: Record<string, unknown>; deploy?: Record<string, unknown> };
+    try { its = JSON.parse(t) as typeof its; } catch { return {}; }
+    const of = (x: unknown) => (typeof x === "string" ? x : Array.isArray(x) ? x.join("\n") : undefined);
+    return { start: of(its.deploy?.["startCommand"]), build: of(its.build?.["buildCommand"]), dockerfile: of(its.build?.["dockerfilePath"]), release: of(its.deploy?.["preDeployCommand"]) };
+  }],
+  [/^railway\.toml$/, (t) => ({ start: toml(t, "deploy", "startCommand"), build: toml(t, "build", "buildCommand"), dockerfile: toml(t, "build", "dockerfilePath"), release: toml(t, "deploy", "preDeployCommand") })],
+  [/^\.do\/(app|deploy\.template)\.ya?ml$/, (t) => {
+    const its = serviceOf(plainly(t), () => true), of = (k: string) => yaml(its, k);
+    return { start: of("run_command"), build: of("build_command"), root: of("source_dir"), dockerfile: of("dockerfile_path") };
+  }],
+  [/^fly\.toml$/, (t) => ({ start: toml(t, "processes", "(?:app|web)"), dockerfile: toml(t, "build", "dockerfile"), release: toml(t, "deploy", "release_command") })],
+  [/^nixpacks\.toml$/, (t) => ({ start: toml(t, "start", "cmd"), build: toml(t, "phases.build", "cmds") })],
+  // App Engine's: many a tool has an `app.yaml` of its own.
+  [/^app\.ya?ml$/, (t) => (/^runtime:\s*["']?(python|nodejs|ruby|php)/m.test(t) ? { start: yaml(plainly(t), "entrypoint"), python: /^runtime:\s*["']?python3(\d+)/m.exec(t)?.[1]?.replace(/^/, "3.") } : {})],
+];
+
+/** Commands on lines of their own as one line, each begun where the one before it ended well; none of a script with a shape of its own. */
+function lineOf(text: string | undefined): string | undefined {
+  const lines = text?.replace(/\\\n\s*/g, " ").replace(/(&&|\|\||;)\s*\n\s*/g, "$1 ").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  return !lines?.length || (lines.length > 1 && lines.some((l) => /^(if|for|while|case|function)\b|<<|\{$/.test(l))) ? undefined : lines.join(" && ");
+}
+
+const MACHINE = /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile|Procfile)$/;
+/** Pages alone, handed out by a program: a site is that with no machine to pay for. */
+const STATIC = /^(npx (-y |--yes )?)?(serve|http-server)\s|\bvite preview\b/m;
+/** What its own `package.json` says is what is read there already. */
+const OWN_START = /^(npm|pnpm|yarn|bun) (run )?start$/;
+const INSTALLS = /^((npm|pnpm|yarn|bun) (i|install|ci)( --?[\w=-]+)*|yarn|corepack enable|uv sync\b.*|poetry install\b.*|pipenv install\b.*|bundle install\b.*|composer install\b.*)$/;
+/** Steps on a database's rows or tables: its owner's to run ([`Way.release`]). */
+const ROWS = /migrat|\bdb[: ]|seed|loaddata|createsuperuser|alembic|prisma db/i;
+
+/** The ways that the project's files for other hosts say, the first the one to try. None where a file made for a machine is at its top, which says all of it.
+ * `first`: the way of its other files. They stand beside those ways and never among them: what is online is found by those as ever. */
+export function waysThere(files: string[], read: Read, given: string[] = [], first?: Way): Way[] {
+  if (files.some((f) => MACHINE.test(f)) || (first?.project.kind === "app" && first.project.worker)) return [];
+  return HOSTS.flatMap(([like, of]) => files.filter((f) => like.test(f)).flatMap((by) => { const way = wayOf(of(read(by).replace(/\r/g, "")), files, read, given, first); return way && (!first || way.at !== first.at || JSON.stringify(way.project) !== JSON.stringify(first.project)) ? [{ ...way, host: by }] : []; }));
+}
+
+function wayOf(said: Said, files: string[], read: Read, given: string[], first?: Way): Way | undefined {
+  const clean = (p: string | undefined) => trimmed(p?.replace(/^\/+(app\/)?/, ""))?.replace(/^\.$/, "") ?? "", under = (at: string) => (at ? files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : files);
+  let at = clean(said.root);
+  if (/(^|\/)\.\.(\/|$)/.test(at) || !under(at).length) return undefined;
+  const release = lineOf(said.release), its = (f: string) => read(at ? `${at}/${f}` : f), also = release ? { release } : {};
+  if (said.dockerfile) {
+    const file = clean(said.dockerfile), held = at && files.includes(`${at}/${file}`) ? `${at}/${file}` : files.includes(file) ? file : undefined;
+    if (!held) return undefined;
+    const context = clean(said.context) || (held.startsWith(`${at}/`) ? at : "");
+    // Its own folder's Dockerfile, built there, is what runs in that folder already.
+    if (context && held === `${context}/Dockerfile`) { const project = projectOf(under(context), (f) => read(`${context}/${f}`)); return project && { at: context, project, ...also }; }
+    return { at: "", project: imageOf(held, context, read), ...also };
+  }
+  let run = lineOf(said.start)?.replace(/^(?:ba|z)?sh\s+-l?c\s+(["'])((?:(?!\1).)*)\1$/, "$2");
+  for (let to: RegExpExecArray | null; run && (to = /^cd\s+["']?([\w./@-]+)["']?\s*(?:&&|;)\s*([^]+)$/.exec(run)); run = to[2]) {
+    const down = clean(to[1]), next = [at, down].filter(Boolean).join("/");
+    if (!down) continue;
+    // A folder with a list of its own is the project; into any other the start goes by itself.
+    if (/(^|\/)\.\.(\/|$)/.test(next) || !under(next).some((f) => /^(package\.json|requirements\.txt|pyproject\.toml|Pipfile|Gemfile|composer\.json)$/.test(f))) break;
+    at = next;
+  }
+  const own = under(at).filter((f) => !MACHINE.test(f) && !HOSTS.some(([like]) => like.test(f)));
+  // None that leaves the project, waits for a value, or is a program of that host's own image.
+  if (!run || !own.length || /^echo\b|\bheroku-php-|\bcd\s+["']?(\/|\S*\.\.)|<[\w -]+>|\{\{/.test(run)) return undefined;
+  const all = runsOf(run, at, files, read);
+  if (HARMS.test(all) || AFAR.test(all) || (first?.project.kind === "site" && STATIC.test(all))) return undefined;
+  // Said as its author's Procfile would say it: each language runs that by its own rules.
+  const own_ = OWN_START.test(run) ? own : [...own, "Procfile"], reads = (f: string) => (f === "Procfile" ? `web: ${run}\n` : its(f)), made = projectOf(own_, reads);
+  if (!made || made.kind === "site" || (made.kind === "compose" && (!made.text || !made.text.includes(run.replaceAll("$", "$$$$"))))) return undefined;
+  const project = made.kind === "app" && !OWN_START.test(run) ? { ...made, web: made.web ?? run } : made;
+  if (project.kind === "app") {
+    const { worker: _, ...rest } = project, steps = stepsOf(said.build, at, files, read), python = !own.includes("package.json");
+    const list = steps.map((s) => /\s(?:-r|--requirement)[ =]?(\S+)/.exec(s)?.[1]?.replace(/^\.\//, "")).find((f) => f && f !== "requirements.txt" && own.includes(f)), more = steps.filter((s) => !INSTALLS.test(s) && !PIP.test(s) && !ROWS.test(s) && !/\bcollectstatic\b|\bpip[\d.]* install\b/.test(s) && !(rest.build ?? "").includes(s.replace(/^(pnpm|yarn|bun) (run )?/, "npm run ")));
+    const lists = list && !own.some((f) => /^(requirements\.txt|uv\.lock|pyproject\.toml)$/.test(f)) ? `cp ${list} requirements.txt` : undefined;
+    // The Python its host was told, where its own files name none.
+    const version = python && /^3\.(8|9|1[0-4])$/.test(said.python ?? "") && !own.some((f) => /^(\.python-version|runtime\.txt|pyproject\.toml|Pipfile)$/.test(f)) ? `echo ${said.python} > .python-version` : undefined;
+    const build = [version, lists, rest.build, ...(!python && more.length ? [managers(own, its), ...more] : [])].filter(Boolean).join(" && "), once = python && more.length ? [...(lists || own.includes("requirements.txt") ? ["uv pip install -r requirements.txt"] : []), ...more].map(quiet).join("; ") : undefined;
+    return { at, project: { ...rest, ...(build && { build }), ...(once && { once }) }, ...storedOf(rest, own_, reads, given), view: [own_, reads], ...also };
+  }
+  return { at, project, ...storedOf(project, own_, reads, given), view: [own_, reads], ...also };
+}
+
+/** The pages of `files` and the program behind them as one ([`wholeOf`]), that program begun as `host`, a way of its folder, says; `ways`, the folders that run by themselves. */
+export function joinedOf(host: Way | undefined, ways: Way[], files: string[], read: Read, given: string[] = [], there?: [stores: string, program: string], hosted = false): Way | undefined {
+  if (!host?.at || !host.view || !ways.some((w) => w.at === host.at)) return undefined;
+  const at = `${host.at}/`, [its, of] = host.view, all = [...files.filter((f) => !f.startsWith(at)), ...its.map((f) => at + f)];
+  const way = wholeOf(ways.map((w) => (w.at === host.at ? host : w)), all, (f) => (f.startsWith(at) ? of(f.slice(at.length)) : read(f)), given, there, hosted);
+  return way && { ...way, host: host.host!, ...(host.release && { release: host.release }) };
+}
+
+/** The steps of a build, those of a script of the project's among them, as they are run in the folder `at`: what is done in another is one step, whole. */
+function stepsOf(build: string | undefined, at: string, files: string[], read: Read): string[] {
+  const parts = (text: string | undefined): string[] => (lineOf(text) ?? "").split(/\s*(?:&&|;)\s*/).filter(Boolean), before = at ? `${at}/` : "", steps: string[] = [];
+  let away = "";
+  for (const p of parts(build).flatMap((p) => { const sh = /^(?:(?:ba)?sh\s+)?(?:\.\/)?([\w./-]+\.sh)$/.exec(p)?.[1], f = sh && [`${before}${sh}`, sh].find((x) => files.includes(x)); return f ? parts(read(f).replace(/\r/g, "")) : [p]; })) {
+    const to = /^cd\s+["']?(?:\.\/)?([\w./@-]+?)\/?["']?$/.exec(p)?.[1];
+    if (to) { away = to === at || to === "." || to === ".." || at.endsWith(`/${to}`) ? "" : to; continue; }
+    if (/^(set -|echo\b|chmod\b|rm -rf node_modules|export\b)/.test(p) || HARMS.test(p) || AFAR.test(p)) continue;
+    const within = away && files.some((f) => f.startsWith(`${before}${away}/`)) ? `cd ${away} && ` : "";
+    if (away && !within) continue;
+    const last = steps.at(-1);
+    if (within && last?.startsWith(`(${within}`)) steps[steps.length - 1] = `${last.slice(0, -1)} && ${p})`;
+    else steps.push(within ? `(${within}${p})` : p);
+  }
+  return steps;
+}

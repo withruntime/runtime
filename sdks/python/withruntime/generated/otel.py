@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -93,8 +93,8 @@ class Export:
             header_names=d["headerNames"] if "headerNames" in d else unsaid(),
             events=d["events"] if "events" in d else unsaid(),
             state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
-            deleted_at=d.get("deletedAt"),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
+            deleted_at=when(d.get("deletedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:

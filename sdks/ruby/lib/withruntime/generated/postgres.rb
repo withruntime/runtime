@@ -87,6 +87,75 @@ module Withruntime
     end
   end
 
+  # One statement of a transaction.
+  # - +sql+: The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters.
+  # - +params+: Its values, in order, as `query` takes them.
+  Statement = Struct.new(:sql, :params, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        sql: h["sql"],
+        params: h["params"],
+      )
+    end
+
+    def to_wire
+      {
+        "sql" => self.sql,
+        "params" => self.params,
+      }.compact
+    end
+  end
+
+  # Statements that all take effect, or none.
+  # - +statements+: Each as its SQL alone, or with its `params`. No BEGIN and no COMMIT: they are the call's own. At least 1 item. At most 100 items.
+  # - +timeout_seconds+: Seconds they may take in all, 45 when omitted. At least 1. At most 50.
+  # - +database+: The database to run them in, when not its own.
+  Transaction = Struct.new(:statements, :timeout_seconds, :database, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        statements: h["statements"]&.map { |i| Statement.from(i) },
+        timeout_seconds: h["timeoutSeconds"],
+        database: h["database"],
+      )
+    end
+
+    def to_wire
+      {
+        "statements" => self.statements,
+        "timeoutSeconds" => self.timeout_seconds,
+        "database" => self.database,
+      }.compact
+    end
+  end
+
+  # What each statement of a transaction answered, once all are kept.
+  # - +results+: Each one's, in order; past 1 MiB of rows in all, `truncated`.
+  TransactionResult = Struct.new(:results, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        results: h["results"]&.map { |i| QueryResult.from(i) },
+      )
+    end
+
+    def to_wire
+      {
+        "results" => self.results,
+      }.compact
+    end
+  end
+
   # What a CSV brought.
   # - +table+: The table it went to.
   # - +rows+: How many rows it brought.
@@ -155,6 +224,11 @@ module Withruntime
       @c.query(@info.id, sql: sql, params: params, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
     end
 
+    # Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission.
+    def transaction(statements = nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
+      @c.transaction(@info.id, statements: statements, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
+    end
+
     # Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
     def dump(database: nil, **given)
       @c.dump(@info.id, database: database, **given)
@@ -180,6 +254,12 @@ module Withruntime
     def query(id, sql: nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, sql: sql)
       QueryResult.from(@transport.request("POST", "/v2/postgres/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "sql" => sql, "params" => params, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
+    end
+
+    # Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission.
+    def transaction(id, statements: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, statements: statements)
+      TransactionResult.from(@transport.request("POST", "/v2/postgres/#{Withruntime.quoted(id)}/transaction", body: Withruntime.fields({ "statements" => statements, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
     end
 
     # Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.

@@ -10,12 +10,13 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 from .sandboxes import Door
 from .sandboxes import Schedule
 from .sandboxes import HealthCheck
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady
+from .sandboxes import SnapshotSchedule
 from .sandboxes import V1Limit
 from .sandboxes import SandboxInfo
 from .sandboxes import Process
@@ -293,17 +294,17 @@ class DevEnvironment:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
         return read(self, "memory_gb")
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
+        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size."""
         return read(self, "disk_gb")
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes."""
+        """`standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes."""
         return read(self, "cpu")
 
     @property
@@ -313,17 +314,17 @@ class DevEnvironment:
 
     @property
     def user(self) -> Optional[str]:
-        """Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
+        """Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
         return read(self, "doors")
 
     @property
     def copies(self) -> Optional[int]:
-        """How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`."""
+        """How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`."""
         return read(self, "copies")
 
     @property
@@ -458,17 +459,17 @@ class DevEnvironment:
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
-        """What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it."""
+        """What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it."""
         return read(self, "refused")
 
     @property
     def password(self) -> Optional[str]:
-        """For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`."""
+        """The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again."""
         return read(self, "password")
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it."""
+        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it."""
         return read(self, "connection_string")
 
     @property
@@ -483,13 +484,18 @@ class DevEnvironment:
 
     @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted."""
         return read(self, "delete_at")
 
     @property
     def delete_paused_after_seconds(self) -> Optional[int]:
-        """Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted."""
+        """Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept."""
         return read(self, "delete_paused_after_seconds")
+
+    @property
+    def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
+        """Its snapshots on a timer."""
+        return read(self, "snapshot_schedule")
 
     @property
     def timeout_seconds(self) -> Optional[int]:
@@ -1232,17 +1238,17 @@ class AsyncDevEnvironment:
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
+        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted."""
         return read(self, "memory_gb")
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger."""
+        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size."""
         return read(self, "disk_gb")
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes."""
+        """`standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes."""
         return read(self, "cpu")
 
     @property
@@ -1252,17 +1258,17 @@ class AsyncDevEnvironment:
 
     @property
     def user(self) -> Optional[str]:
-        """Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
+        """Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
         return read(self, "doors")
 
     @property
     def copies(self) -> Optional[int]:
-        """How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`."""
+        """How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`."""
         return read(self, "copies")
 
     @property
@@ -1397,17 +1403,17 @@ class AsyncDevEnvironment:
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
-        """What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it."""
+        """What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it."""
         return read(self, "refused")
 
     @property
     def password(self) -> Optional[str]:
-        """For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`."""
+        """The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again."""
         return read(self, "password")
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it."""
+        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it."""
         return read(self, "connection_string")
 
     @property
@@ -1422,13 +1428,18 @@ class AsyncDevEnvironment:
 
     @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted."""
         return read(self, "delete_at")
 
     @property
     def delete_paused_after_seconds(self) -> Optional[int]:
-        """Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted."""
+        """Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept."""
         return read(self, "delete_paused_after_seconds")
+
+    @property
+    def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
+        """Its snapshots on a timer."""
+        return read(self, "snapshot_schedule")
 
     @property
     def timeout_seconds(self) -> Optional[int]:

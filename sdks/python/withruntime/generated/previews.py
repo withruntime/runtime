@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -26,17 +26,20 @@ class PreviewCreate:
     embed_origins: Optional[List[str]] = None
     #: The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is.
     host: Optional[Literal["public", "localhost", "unknown"]] = None
+    #: Asked of whoever opens it, 8 to 128 characters. A browser shows a box for it; a program sends it as Basic auth under any user name. The preview is then `private`, and its `url` alone is what to share. Omitted, kept as it is; empty takes it off, as making it `public` does. A change ends every link and every browser let in before.
+    password: Optional[str] = None
     #: How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
     ttl_seconds: Optional[int] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("password")
     __eq__ = record_eq
 
-    def __init__(self, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, ttl_seconds: Optional[int] = None) -> None:
+    def __init__(self, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, password: Optional[str] = None, ttl_seconds: Optional[int] = None) -> None:
         self.port = port
         self.visibility = visibility
         self.embed_origins = embed_origins
         self.host = host
+        self.password = password
         self.ttl_seconds = ttl_seconds
 
     @classmethod
@@ -46,6 +49,7 @@ class PreviewCreate:
             visibility=open_enum(d["visibility"], ("private", "public",)) if d.get("visibility") is not None else None,
             embed_origins=d["embedOrigins"] if d.get("embedOrigins") is not None else None,
             host=open_enum(d["host"], ("public", "localhost",)) if d.get("host") is not None else None,
+            password=d.get("password"),
             ttl_seconds=d.get("ttlSeconds"),
         )
 
@@ -55,6 +59,7 @@ class PreviewCreate:
             "visibility": self.visibility,
             "embedOrigins": self.embed_origins,
             "host": self.host,
+            "password": self.password,
             "ttlSeconds": self.ttl_seconds,
         })
 
@@ -90,13 +95,15 @@ class PreviewInfo(Answer):
     embed_origins: Optional[List[str]] = None
     #: `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
     host: Optional[Literal["public", "localhost", "unknown"]] = None
+    #: true: whoever opens it is asked for its password.
+    has_password: Optional[bool] = None
     #: When it was deleted: a delete's answer, its state `deleted`.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = hiding("token")
     __eq__ = record_eq
 
-    def __init__(self, id: str, name: str, object: Literal["preview", "unknown"], sandbox_id: str, port: int, visibility: Literal["private", "public", "unknown"], url: str, state: Literal["making", "ready", "deleted", "unknown"], created_at: str, token: Optional[str] = None, token_expires_at: Optional[str] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, deleted_at: Optional[str] = None) -> None:
+    def __init__(self, id: str, name: str, object: Literal["preview", "unknown"], sandbox_id: str, port: int, visibility: Literal["private", "public", "unknown"], url: str, state: Literal["making", "ready", "deleted", "unknown"], created_at: str, token: Optional[str] = None, token_expires_at: Optional[str] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, has_password: Optional[bool] = None, deleted_at: Optional[str] = None) -> None:
         self.id = id
         self.name = name
         self.object = object
@@ -110,6 +117,7 @@ class PreviewInfo(Answer):
         self.token_expires_at = token_expires_at
         self.embed_origins = embed_origins
         self.host = host
+        self.has_password = has_password
         self.deleted_at = deleted_at
 
     @classmethod
@@ -123,12 +131,13 @@ class PreviewInfo(Answer):
             visibility=open_enum(d["visibility"], ("private", "public",)) if "visibility" in d else unsaid(),
             url=d["url"] if "url" in d else unsaid(),
             state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
             token=d.get("token"),
-            token_expires_at=d.get("tokenExpiresAt"),
+            token_expires_at=when(d.get("tokenExpiresAt")),
             embed_origins=d["embedOrigins"] if d.get("embedOrigins") is not None else None,
             host=open_enum(d["host"], ("public", "localhost",)) if d.get("host") is not None else None,
-            deleted_at=d.get("deletedAt"),
+            has_password=d.get("hasPassword"),
+            deleted_at=when(d.get("deletedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -146,6 +155,7 @@ class PreviewInfo(Answer):
             "tokenExpiresAt": self.token_expires_at,
             "embedOrigins": self.embed_origins,
             "host": self.host,
+            "hasPassword": self.has_password,
             "deletedAt": self.deleted_at,
         })
 
@@ -221,6 +231,11 @@ class Preview:
         return read(self, "host")
 
     @property
+    def has_password(self) -> Optional[bool]:
+        """true: whoever opens it is asked for its password."""
+        return read(self, "has_password")
+
+    @property
     def created_at(self) -> str:
         """When it was created."""
         return read(self, "created_at")
@@ -267,9 +282,9 @@ class Previews:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Preview:
+    def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, password: Optional[str] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Preview:
         """Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
-        return Preview(self, PreviewInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "host": host, "ttlSeconds": ttl_seconds}, given), idempotency_key=idempotency_key, idempotent=True)))
+        return Preview(self, PreviewInfo.from_dict(self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "host": host, "password": password, "ttlSeconds": ttl_seconds}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[PreviewItem]:
         """Lists the previews of one thing you run, lowest port first."""
@@ -363,6 +378,11 @@ class AsyncPreview:
         return read(self, "host")
 
     @property
+    def has_password(self) -> Optional[bool]:
+        """true: whoever opens it is asked for its password."""
+        return read(self, "has_password")
+
+    @property
     def created_at(self) -> str:
         """When it was created."""
         return read(self, "created_at")
@@ -409,9 +429,9 @@ class AsyncPreviews:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPreview:
+    async def create(self, id: str, *, port: int, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, password: Optional[str] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPreview:
         """Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview."""
-        return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "host": host, "ttlSeconds": ttl_seconds}, given), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncPreview(self, PreviewInfo.from_dict(await self._transport.request("POST", f"/v2/sandboxes/{quoted(id)}/previews", body=compact({"port": port, "visibility": visibility, "embedOrigins": embed_origins, "host": host, "password": password, "ttlSeconds": ttl_seconds}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, sandbox_id: str, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncPreviewItem]:
         """Lists the previews of one thing you run, lowest port first."""

@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 from .sandboxes import JobRetry
 from .sandboxes import VolumeMount
 from .sandboxes import SandboxRun
@@ -71,7 +71,7 @@ class JobSchedule:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "JobSchedule":
         return cls(
-            at=d.get("at"),
+            at=when(d.get("at")),
             cron=d.get("cron"),
             timezone=d.get("timezone"),
         )
@@ -353,11 +353,11 @@ class JobInfo(Answer):
             max_cost=d.get("maxCost"),
             copies=d.get("copies"),
             name=d.get("name"),
-            next_run_at=d.get("nextRunAt"),
+            next_run_at=when(d.get("nextRunAt")),
             last_error=JobError.from_dict(d["lastError"]) if d.get("lastError") is not None else None,
-            created_at=d.get("createdAt"),
+            created_at=when(d.get("createdAt")),
             revision=d.get("revision"),
-            deleted_at=d.get("deletedAt"),
+            deleted_at=when(d.get("deletedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:

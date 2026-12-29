@@ -9,7 +9,9 @@ module Withruntime
   # - +hostname+: The hostname, at most 253 characters.
   # - +sandbox_id+: What to serve.
   # - +port+: The port to serve, 1 to 65535; the one its `url` opens when omitted.
-  DomainCreate = Struct.new(:hostname, :sandbox_id, :port, keyword_init: true) do
+  # - +redirect_to+: Where to send visitors on to, path kept: `shop.example.com`. Empty ends it.
+  # - +redirect_status+: 301, 302, 307 or 308. Default: 308.
+  DomainCreate = Struct.new(:hostname, :sandbox_id, :port, :redirect_to, :redirect_status, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -19,6 +21,8 @@ module Withruntime
         hostname: h["hostname"],
         sandbox_id: h["sandboxId"],
         port: h["port"],
+        redirect_to: h["redirectTo"],
+        redirect_status: h["redirectStatus"],
       )
     end
 
@@ -27,6 +31,28 @@ module Withruntime
         "hostname" => self.hostname,
         "sandboxId" => self.sandbox_id,
         "port" => self.port,
+        "redirectTo" => self.redirect_to,
+        "redirectStatus" => self.redirect_status,
+      }.compact
+    end
+  end
+
+  # A domain's certificate.
+  # - +status+: `ready` once it is issued; one is asked for when the name is proved.
+  DomainCertificate = Struct.new(:status, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        status: h["status"],
+      )
+    end
+
+    def to_wire
+      {
+        "status" => self.status,
       }.compact
     end
   end
@@ -34,10 +60,12 @@ module Withruntime
   # A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts.
   # - +port+: The port it serves. At least 1. At most 65535.
   # - +token+: The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
-  # - +verified_at+: When the TXT record was last found to hold the token; none until it is.
+  # - +verified_at+: When the TXT record last held the token.
   # - +checked_at+: When the TXT record was last looked up.
-  # - +check_error+: What the last lookup found wrong; none when it proved the name.
-  DomainSettings = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, keyword_init: true) do
+  # - +check_error+: What the last lookup found wrong.
+  # - +redirect_to+: The hostname it sends visitors on to.
+  # - +redirect_status+: By which status.
+  DomainSettings = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, :redirect_to, :redirect_status, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -49,6 +77,8 @@ module Withruntime
         verified_at: h["verifiedAt"],
         checked_at: h["checkedAt"],
         check_error: h["checkError"],
+        redirect_to: h["redirectTo"],
+        redirect_status: h["redirectStatus"],
       )
     end
 
@@ -59,6 +89,8 @@ module Withruntime
         "verifiedAt" => self.verified_at,
         "checkedAt" => self.checked_at,
         "checkError" => self.check_error,
+        "redirectTo" => self.redirect_to,
+        "redirectStatus" => self.redirect_status,
       }.compact
     end
   end
@@ -66,19 +98,22 @@ module Withruntime
   # A custom domain: your own hostname serving a port of anything you run.
   # - +port+: The port it serves. At least 1. At most 65535.
   # - +token+: The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
-  # - +verified_at+: When the TXT record was last found to hold the token; none until it is.
+  # - +verified_at+: When the TXT record last held the token.
   # - +checked_at+: When the TXT record was last looked up.
-  # - +check_error+: What the last lookup found wrong; none when it proved the name.
+  # - +check_error+: What the last lookup found wrong.
+  # - +redirect_to+: The hostname it sends visitors on to.
+  # - +redirect_status+: By which status.
   # - +id+: Its ID.
   # - +object+: Always `domain`.
   # - +hostname+: The hostname, lower case.
   # - +sandbox_id+: What it serves.
-  # - +state+: Its state: `ready` once every serving host routes it.
+  # - +state+: `ready` once every host routes it.
   # - +disabled+: Turned off by Runtime.
   # - +created_at+: When it was added.
-  # - +records+: The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
+  # - +records+: The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs.
+  # - +certificate+: Its certificate.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
-  DomainInfo = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, :id, :object, :hostname, :sandbox_id, :state, :disabled, :created_at, :records, :deleted_at, keyword_init: true) do
+  DomainInfo = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, :redirect_to, :redirect_status, :id, :object, :hostname, :sandbox_id, :state, :disabled, :created_at, :records, :certificate, :deleted_at, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -90,6 +125,8 @@ module Withruntime
         verified_at: h["verifiedAt"],
         checked_at: h["checkedAt"],
         check_error: h["checkError"],
+        redirect_to: h["redirectTo"],
+        redirect_status: h["redirectStatus"],
         id: h["id"],
         object: h["object"],
         hostname: h["hostname"],
@@ -98,6 +135,7 @@ module Withruntime
         disabled: h["disabled"],
         created_at: h["createdAt"],
         records: h["records"],
+        certificate: DomainCertificate.from(h["certificate"]),
         deleted_at: h["deletedAt"],
       )
     end
@@ -109,6 +147,8 @@ module Withruntime
         "verifiedAt" => self.verified_at,
         "checkedAt" => self.checked_at,
         "checkError" => self.check_error,
+        "redirectTo" => self.redirect_to,
+        "redirectStatus" => self.redirect_status,
         "id" => self.id,
         "object" => self.object,
         "hostname" => self.hostname,
@@ -117,6 +157,7 @@ module Withruntime
         "disabled" => self.disabled,
         "createdAt" => self.created_at,
         "records" => self.records,
+        "certificate" => self.certificate,
         "deletedAt" => self.deleted_at,
       }.compact
     end
@@ -155,7 +196,7 @@ module Withruntime
       @info.token
     end
 
-    # When the TXT record was last found to hold the token; none until it is.
+    # When the TXT record last held the token.
     def verified_at
       @info.verified_at
     end
@@ -165,9 +206,19 @@ module Withruntime
       @info.checked_at
     end
 
-    # What the last lookup found wrong; none when it proved the name.
+    # What the last lookup found wrong.
     def check_error
       @info.check_error
+    end
+
+    # The hostname it sends visitors on to.
+    def redirect_to
+      @info.redirect_to
+    end
+
+    # By which status.
+    def redirect_status
+      @info.redirect_status
     end
 
     # Always `domain`.
@@ -180,7 +231,7 @@ module Withruntime
       @info.sandbox_id
     end
 
-    # Its state: `ready` once every serving host routes it.
+    # `ready` once every host routes it.
     def state
       @info.state
     end
@@ -195,9 +246,14 @@ module Withruntime
       @info.created_at
     end
 
-    # The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
+    # The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs.
     def records
       @info.records
+    end
+
+    # Its certificate.
+    def certificate
+      @info.certificate
     end
 
     # When it was deleted: a delete's answer, its state `deleted`.
@@ -238,9 +294,9 @@ module Withruntime
     end
 
     # Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there.
-    def create(hostname: nil, sandbox_id: nil, port: nil, idempotency_key: nil, **given)
+    def create(hostname: nil, sandbox_id: nil, port: nil, redirect_to: nil, redirect_status: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, hostname: hostname, sandbox_id: sandbox_id)
-      Domain.new(self, DomainInfo.from(@transport.request("POST", "/v2/domains", body: Withruntime.fields({ "hostname" => hostname, "sandboxId" => sandbox_id, "port" => port }, given), idempotency_key: idempotency_key, idempotent: true)))
+      Domain.new(self, DomainInfo.from(@transport.request("POST", "/v2/domains", body: Withruntime.fields({ "hostname" => hostname, "sandboxId" => sandbox_id, "port" => port, "redirectTo" => redirect_to, "redirectStatus" => redirect_status }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists the org's custom domains, or those of one thing you run, oldest first.

@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -66,8 +66,8 @@ class Invitation:
             id=d["id"] if "id" in d else unsaid(),
             object=open_enum(d["object"], ("invitation",)) if "object" in d else unsaid(),
             email=d["email"] if "email" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
-            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
+            expires_at=when(d["expiresAt"]) if "expiresAt" in d else unsaid(),
             state=open_enum(d["state"], ("pending", "accepted", "deleted",)) if "state" in d else unsaid(),
             role=open_enum(d["role"], ("owner", "admin", "developer", "billing", "viewer",)) if d.get("role") is not None else None,
             role_id=d.get("roleId"),
@@ -193,7 +193,7 @@ class InvitationCancelled:
             id=d["id"] if "id" in d else unsaid(),
             object=open_enum(d["object"], ("invitation",)) if "object" in d else unsaid(),
             state=open_enum(d["state"], ("pending", "accepted", "deleted",)) if "state" in d else unsaid(),
-            deleted_at=d["deletedAt"] if "deletedAt" in d else unsaid(),
+            deleted_at=when(d["deletedAt"]) if "deletedAt" in d else unsaid(),
             email=d.get("email"),
         )
 
@@ -274,7 +274,7 @@ class InvitationShown:
             org_id=d["orgId"] if "orgId" in d else unsaid(),
             org_name=d["orgName"] if "orgName" in d else unsaid(),
             email=d["email"] if "email" in d else unsaid(),
-            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
+            expires_at=when(d["expiresAt"]) if "expiresAt" in d else unsaid(),
             role=open_enum(d["role"], ("owner", "admin", "developer", "billing", "viewer",)) if d.get("role") is not None else None,
             role_name=d.get("roleName"),
             project_name=d.get("projectName"),

@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -58,11 +58,11 @@ class Event:
             object=open_enum(d["object"], ("event",)) if "object" in d else unsaid(),
             type=d["type"] if "type" in d else unsaid(),
             resource_id=d["resourceId"] if "resourceId" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
             state=d.get("state"),
             reason=d.get("reason"),
             exit_code=d.get("exitCode"),
-            paused_at=d.get("pausedAt"),
+            paused_at=when(d.get("pausedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:

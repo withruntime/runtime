@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -98,11 +98,11 @@ class Session:
             machine_id=d["machineId"] if "machineId" in d else unsaid(),
             name=d["name"] if "name" in d else unsaid(),
             state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
-            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
+            expires_at=when(d["expiresAt"]) if "expiresAt" in d else unsaid(),
             account_id=d.get("accountId"),
             agent_id=d.get("agentId"),
-            deleted_at=d.get("deletedAt"),
+            deleted_at=when(d.get("deletedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -172,12 +172,12 @@ class SessionCreated:
             machine_id=d["machineId"] if "machineId" in d else unsaid(),
             name=d["name"] if "name" in d else unsaid(),
             state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
-            expires_at=d["expiresAt"] if "expiresAt" in d else unsaid(),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
+            expires_at=when(d["expiresAt"]) if "expiresAt" in d else unsaid(),
             token=d["token"] if "token" in d else unsaid(),
             account_id=d.get("accountId"),
             agent_id=d.get("agentId"),
-            deleted_at=d.get("deletedAt"),
+            deleted_at=when(d.get("deletedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:

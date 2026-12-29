@@ -211,8 +211,8 @@ const tunnels = new Map<string, object>();
 const node = <T>(name: string): T => (globalThis as unknown as { process: { getBuiltinModule(m: string): T } }).process.getBuiltinModule(name);
 
 // Outside: Node.js's fetch reads no proxy variable unless started with NODE_USE_ENV_PROXY=1, and before 22.21 never.
-function tunnelTo(url: URL): URL | undefined {
-  const named = modules() && !("Bun" in globalThis) && url.protocol === "https:" ? proxyOf(url.hostname) : undefined;
+function tunnelTo(url: URL, bun = "Bun" in globalThis): URL | undefined {
+  const named = modules() && !bun && url.protocol === "https:" ? proxyOf(url.hostname) : undefined;
   if (!named) return undefined;
   const set = ["undici.globalDispatcher.1", "undici.globalDispatcher.2"].map((k) => (globalThis as unknown as Record<symbol, object | undefined>)[Symbol.for(k)]);
   if (set.some((d) => d && d.constructor.name !== "Agent")) return undefined;
@@ -301,6 +301,21 @@ const onward = (url: URL, init: RequestInit, hops: number): Promise<Response> =>
   const proxy = tunnelTo(url);
   return proxy ? tunnelled(proxy, url, init, hops) : fetch(url, init);
 };
+
+/** `url` asked by an upgrade: the connection it is from then on, with the first bytes of it that came; or its refusal. */
+export function upgraded(url: URL, headers: Record<string, string>): Promise<{ status: number; body: string } | [Wire, Uint8Array]> {
+  const proxy = tunnelTo(url, false);
+  return new Promise((yes, no) => {
+    const asked = node<Web>(url.protocol === "https:" ? "node:https" : "node:http").request(url, { method: "GET", headers, agent: proxy ? tunnelsOf(proxy) : false } as never, (r: any) => {
+      let body = "";
+      r.setEncoding("utf8");
+      r.on("data", (t: string) => (body += t)).on("end", () => yes({ status: r.statusCode, body })).on("error", no);
+    }) as Wire & { end(): void };
+    asked.once("upgrade", (_: unknown, socket: Wire, head: Uint8Array) => yes([socket, head]));
+    asked.once("error", no);
+    asked.end();
+  });
+}
 
 /** The runtime's own `fetch`, by the proxy the environment names on Node.js too; one swapped in as it is. */
 export const byProxy = (url: string | URL, init: RequestInit = {}): Promise<Response> => (own(globalThis.fetch) ? onward(new URL(url), init, 0) : fetch(url, init));

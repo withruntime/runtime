@@ -18,6 +18,7 @@ import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.MachineStartState;
 import com.withruntime.generated.Sandboxes.MachineReady;
+import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.V1Limit;
 import com.withruntime.generated.Sandboxes.SandboxSettings;
 import com.withruntime.generated.Sandboxes.Sandbox;

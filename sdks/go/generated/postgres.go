@@ -43,6 +43,30 @@ type QueryResult struct {
 	Truncated bool `json:"truncated"`
 }
 
+// Statement One statement of a transaction.
+type Statement struct {
+	// Sql The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters.
+	Sql string `json:"sql"`
+	// Params Its values, in order, as `query` takes them.
+	Params []any `json:"params,omitzero"`
+}
+
+// Transaction Statements that all take effect, or none.
+type Transaction struct {
+	// Statements Each as its SQL alone, or with its `params`. No BEGIN and no COMMIT: they are the call's own. At least 1 item. At most 100 items.
+	Statements []Statement `json:"statements"`
+	// TimeoutSeconds Seconds they may take in all, 45 when omitted. At least 1. At most 50.
+	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
+	// Database The database to run them in, when not its own.
+	Database *string `json:"database,omitzero"`
+}
+
+// TransactionResult What each statement of a transaction answered, once all are kept.
+type TransactionResult struct {
+	// Results Each one's, in order; past 1 MiB of rows in all, `truncated`.
+	Results []QueryResult `json:"results"`
+}
+
 // Loaded What a CSV brought.
 type Loaded struct {
 	// Table The table it went to.
@@ -841,6 +865,15 @@ func (c *Postgres) Query(ctx context.Context, id string, in Query, opts *Request
 	return out, nil
 }
 
+// Transaction Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission.
+func (c *Postgres) Transaction(ctx context.Context, id string, in Transaction, opts *RequestOptions) (*TransactionResult, error) {
+	out := new(TransactionResult)
+	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/transaction", nil, in, Call{}, opts, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Dump Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
 func (c *Postgres) Dump(ctx context.Context, id string, q PostgresDumpQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
@@ -1310,6 +1343,16 @@ func (s *PostgresMachine) Query(ctx context.Context, sql string, in *Query, opts
 	}
 	b.Sql = sql
 	return s.c.Query(ctx, s.Info.ID, b, opts)
+}
+
+// Transaction Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission.
+func (s *PostgresMachine) Transaction(ctx context.Context, statements []Statement, in *Transaction, opts *RequestOptions) (*TransactionResult, error) {
+	var b Transaction
+	if in != nil {
+		b = *in
+	}
+	b.Statements = statements
+	return s.c.Transaction(ctx, s.Info.ID, b, opts)
 }
 
 // Dump Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.

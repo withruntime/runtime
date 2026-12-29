@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, deployed, endEach, meaning, ofFolder, quiet, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, locked, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, deployed, endEach, meaning, ofFolder, quiet, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { cp, folder, tarOf } from "./cp.js";
@@ -38,6 +38,10 @@ const OWN: Record<string, [string, string]> = {
   logout: ["logout", "Deletes the key runtime login saved."],
   mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
   ssh: ["ssh <id> [command]", "Opens a shell in a sandbox in this terminal, or runs a command in it."],
+  consume: ["consume <queue> [-- <command>]", "Runs a command for each message of a queue as it comes, the message on its standard input and in RUNTIME_MESSAGE: done with where it ends well, given back where it does not. With no command each is printed. --once takes what there is, --wait and --visibility-timeout are seconds."],
+  lock: ["lock <store> <name> -- <command>", "Runs a command while this alone holds the lock of that name in a key-value store, and keeps it as long as the command runs. --ttl is how long it holds if this computer dies, 30s when left out; --wait is how many seconds to wait for another to be done."],
+  "read-topic": ["read-topic <stream> <topic>", "Prints a stream's messages, a line each, from the beginning or where --from says (end, an offset, 1h), to what is there now; --follow goes on as they come. --limit, --partition, --wait and --json."],
+  tunnel: ["tunnel <id> [local:]<port>", "Opens a port of anything you run on this computer, at 127.0.0.1 alone, until Ctrl-C: a database's own port when none is named."],
   switch: ["switch -- <command>", "Runs a program written for E2B, Daytona, Modal Sandboxes, Browserbase, Kernel or Vercel Sandbox on Runtime Cloud, unchanged: your own command, on this computer, its SDK pointed here for this run alone, with a key that holds only what those SDKs need. It changes no file of yours. With no command it says what this folder uses, and what to set to keep it."],
   up: ["up [folder, Git address or app]", "Runs the project in a folder (this one when none is named), at a Git address such as github.com/owner/project, or an open-source app by its name (n8n, umami: withruntime.com/deploy), and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed. --same: what has its name was put online from another computer or folder, and is this same project. --plain NAME: the app holds the key NAME itself, not a placeholder of it; --plain none: no key."],
 };
@@ -234,7 +238,9 @@ const isLogs = (c: Command) => c.verb === "logs" && (c.name.endsWith(`.${LOGS}`)
  * reached by its own name alone. */
 function verbOf(commands: Command[], product: string, second = "", third = ""): [Command, number] | undefined {
   const named = (v: string, p = product) => commands.find((x) => !x.shortcut && x.product === p && x.verb === v);
-  const [a, b] = [kebab(second), kebab(third === "ls" ? "list" : third)];
+  // Of its files, `put` and `cat` as their own calls name them.
+  const filed = /^(files?|fs)$/.test(second) ? ({ ls: "list", cat: "read", get: "read", put: "write", upload: "write" } as Record<string, string>)[third] : undefined;
+  const [a, b] = [kebab(second), filed ?? kebab(third === "ls" ? "list" : third)];
   const own = named(a);
   if (own) return [own, 1];
   // What a machine says: its start command's output, or a process's of it, as text ([`logs`]).
@@ -457,6 +463,8 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       args[GIVEN] = { ...(args[GIVEN] as Here | undefined), waits: true };
       continue;
     }
+    // A command's end is this program's own, asked or not.
+    if (a === "--check" && c.verb === "exec") continue;
     // One field of what it answers, alone, or a few on one line: `--output id`, `--field messages`, `--fields createdAt,image`.
     const only = /^--print-([a-z][a-z-]*)$/.exec(a)?.[1];
     if (only && !c.flags.some((f) => `--${f.flag}` === a)) {
@@ -1029,6 +1037,178 @@ async function ssh(baseUrl: string, id: string | undefined, words: string[]): Pr
   return print(await called(new Transport({ baseUrl }), routesOf(document()), "sandboxes.exec", { id, cmd: line || ["bash", "-l"] }, here));
 }
 
+/** `runtime queue consume <id> -- <command>`: each message as it comes, on the command's standard input and in RUNTIME_MESSAGE: done with where it ends well,
+ * given back where it does not. With no command each is printed, and done with. */
+async function consume(baseUrl: string, given: string[]): Promise<number> {
+  const cut = given.indexOf("--"), mine = cut < 0 ? given : given.slice(0, cut), said: Record<string, string> = {}, bare: string[] = [];
+  let command = cut < 0 ? [] : given.slice(cut + 1);
+  for (let i = 0; i < mine.length; i++) {
+    const [, flag, inline] = /^--([a-z-]+)(?:=(.*))?$/.exec(mine[i]!) ?? [];
+    if (!flag) bare.push(mine[i]!);
+    else if (flag === "once") said[flag] = "true";
+    else said[flag] = inline ?? mine[++i] ?? "";
+  }
+  if (said["exec"]) command = ["sh", "-c", said["exec"]];
+  const [id] = bare, odd = Object.keys(said).find((k) => !["exec", "wait", "visibility-timeout", "once", "on-error"].includes(k)), wait = Number(said["wait"] ?? 20), hidden = said["visibility-timeout"];
+  if (!id || bare.length > 1 || odd || !(wait >= 0 && wait <= 20) || (said["on-error"] !== undefined && said["on-error"] !== "release")) {
+    process.stderr.write("Usage: runtime queue consume <queue> [--wait 20] [--visibility-timeout 60] [--once] [-- command]\n");
+    return 2;
+  }
+  const t = new Transport({ baseUrl }), at = `/v2/queues/${encodeURIComponent(id)}/messages`, { spawn } = await import("node:child_process");
+  let stops = false;
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => (stops = true));
+  while (!stops) {
+    const { items } = await t.request<{ items: { id: string; body: string }[] }>("POST", `${at}/receive`, { body: { limit: 1, waitSeconds: wait, ...(hidden && { visibilityTimeoutSeconds: Number(hidden) }) }, runs: true });
+    for (const m of items) {
+      const text = typeof m.body === "string" ? m.body : JSON.stringify(m.body);
+      const code = !command.length ? (process.stdout.write(`${text}\n`), 0) : await new Promise<number>((ended) => {
+        const run = spawn(command[0]!, command.slice(1), { stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, RUNTIME_MESSAGE: text, RUNTIME_MESSAGE_ID: m.id } });
+        run.on("error", (e) => (process.stderr.write(`runtime: ${e.message}\n`), ended(127)));
+        run.on("close", (code) => ended(code ?? 1));
+        run.stdin.on("error", () => undefined).end(text);
+      });
+      if (code === 0) await t.request("DELETE", `${at}/${encodeURIComponent(m.id)}`, { idempotent: true });
+      else await t.request("POST", `${at}/${encodeURIComponent(m.id)}/release`, { body: {} });
+    }
+    if (said["once"]) break;
+  }
+  return 0;
+}
+
+/** `runtime cache lock <id> <name> -- <command>`: the command run while this alone holds the lock, kept as long as it runs. */
+async function lockedRun(baseUrl: string, given: string[]): Promise<number> {
+  const cut = given.indexOf("--"), mine = cut < 0 ? given : given.slice(0, cut), command = cut < 0 ? [] : given.slice(cut + 1), said: Record<string, string> = {}, bare: string[] = [];
+  for (let i = 0; i < mine.length; i++) {
+    const [, flag, inline] = /^--([a-z-]+)(?:=(.*))?$/.exec(mine[i]!) ?? [];
+    if (!flag) bare.push(mine[i]!);
+    else said[flag] = inline ?? mine[++i] ?? "";
+  }
+  const [id, name, ...more] = bare, odd = Object.keys(said).find((k) => !["ttl", "timeout", "wait"].includes(k)), wait = said["wait"] === undefined ? undefined : Number.parseFloat(said["wait"]);
+  if (!id || !name || more.length || odd || !command.length || (wait !== undefined && !(wait >= 0))) {
+    process.stderr.write("Usage: runtime cache lock <store> <name> [--ttl 30s] [--wait 60] -- <command>\n");
+    return 2;
+  }
+  const lock = await locked(new Transport({ baseUrl }), id, name, { ttl: said["ttl"] ?? said["timeout"] ?? 30, ...(wait !== undefined && { wait }) });
+  const { spawn } = await import("node:child_process");
+  const run = spawn(command[0]!, command.slice(1), { stdio: "inherit" });
+  let lost: Error | undefined;
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => run.kill(signal));
+  const ended = new Promise<number>((done) => {
+    run.on("error", (e) => (process.stderr.write(`runtime: ${e.message}\n`), done(127)));
+    run.on("close", (code) => done(code ?? 1));
+  });
+  // Harm: a command that outlasts its lock would be run by two at once: it is kept while it runs, and ended where it is lost.
+  const each = Math.max(100, lock.ms / 3);
+  let kept = Date.now(), asks = false;
+  const keeps = setInterval(() => {
+    if (asks) return;
+    asks = true;
+    const at = Date.now();
+    lock.extend().then(() => void (kept = at), (e: Error) => { if (/no longer held/.test(e.message) || Date.now() - kept >= lock.ms) { lost = e; run.kill("SIGTERM"); } }).finally(() => (asks = false));
+  }, each);
+  const code = await ended;
+  clearInterval(keeps);
+  if (lost) { process.stderr.write(`runtime: ${lost.message}\n`); return code || 1; }
+  await lock.release().catch((e: Error) => process.stderr.write(`runtime: ${e.message}\n`));
+  return code;
+}
+
+/** `runtime stream consume <id> <topic>`: its messages, a line each, from where it is told to what is there now, or on as they come with --follow. */
+async function topicRead(baseUrl: string, given: string[]): Promise<number> {
+  const said: Record<string, string> = {}, bare: string[] = [], alone = ["follow", "f", "from-beginning", "json", "earliest", "latest"];
+  for (let i = 0; i < given.length; i++) {
+    const [, flag, inline] = /^--?([a-z][a-z-]*)(?:=(.*))?$/s.exec(given[i]!) ?? [];
+    if (!flag) bare.push(given[i]!);
+    else said[flag] = inline ?? (alone.includes(flag) ? "true" : (given[++i] ?? ""));
+  }
+  const [id, topic = said["topic"], ...more] = bare, follow = "follow" in said || "f" in said, json = "json" in said;
+  const most = said["limit"] ?? said["n"] ?? said["max-messages"] ?? said["count"] ?? said["max"], wait = said["wait"] ?? said["timeout"];
+  const from = said["from"] ?? said["offset"] ?? said["since"] ?? ("latest" in said ? "end" : undefined);
+  const odd = Object.keys(said).find((k) => ![...alone, "topic", "limit", "n", "max-messages", "count", "max", "wait", "timeout", "from", "offset", "since", "partition", "cursor"].includes(k));
+  if (!id || !topic || more.length || odd || (most !== undefined && !(Number(most) >= 1)) || (wait !== undefined && !(Number.parseFloat(wait) >= 0))) {
+    process.stderr.write("Usage: runtime stream consume <stream> <topic> [--from beginning|end|OFFSET|1h] [--limit 100] [--partition 0] [--wait 20] [--follow] [--json]\n");
+    return 2;
+  }
+  const t = new Transport({ baseUrl }), at = `/v2/streams/${encodeURIComponent(id)}/topics/${encodeURIComponent(topic)}/messages`;
+  let [left, quiet, stops] = [most === undefined ? Infinity : Number(most), wait === undefined ? 0 : Number.parseFloat(wait), false];
+  let asks: Record<string, string> = { ...(from !== undefined && { from }), ...(said["cursor"] !== undefined && { cursor: said["cursor"] }) };
+  const partition = said["partition"] === undefined ? {} : { partition: said["partition"] };
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => (stops = true));
+  while (!stops && left > 0) {
+    const waits = follow ? 20 : Math.min(20, Math.ceil(quiet));
+    const { items, next } = await t.request<{ items: { value: string | null }[]; next: string }>("GET", at, { query: { ...asks, ...partition, limit: Math.min(left, 100), waitSeconds: waits }, idempotent: true, runs: true });
+    for (const m of items) process.stdout.write(`${json ? JSON.stringify(m) : (m.value ?? "")}\n`);
+    asks = { cursor: next };
+    left -= items.length;
+    if (!items.length && !follow && (quiet -= waits) <= 0) break;
+  }
+  return 0;
+}
+
+/** What `browser upload <id> '#file' ./data.csv` names: a browser, a field of its page and files for it; nothing where it says a file and where it goes in the
+ * machine, as `upload` says of every other. */
+function forField(commands: Command[], argv: string[]): { id: string; selector: string | undefined; files: string[] } | undefined {
+  const [first = "", verb = "", ...rest] = argv;
+  if (productOf(commands, first) !== "browsers" || !/^(upload|upload-files?|set-input-files|attach-files?|file-upload)$/.test(verb)) return undefined;
+  const bare: string[] = [], said: { selector?: string; files: string[] } = { files: [] };
+  for (let i = 0; i < rest.length; i++) {
+    const [, flag, inline] = /^--(selector|field|files?|path)(?:=(.*))?$/s.exec(rest[i]!) ?? [];
+    if (!flag) { if (rest[i]!.startsWith("--")) return undefined; bare.push(rest[i]!); continue; }
+    const value = inline ?? rest[++i] ?? "";
+    if (/^(selector|field)$/.test(flag)) said.selector = value; else said.files.push(value);
+  }
+  const [id, ...more] = bare;
+  if (!id) return undefined;
+  if (said.selector === undefined && !said.files.length && more.length === 2 && more[1]!.startsWith("/") && !existsSync(more[1]!) && existsSync(more[0]!)) return undefined;
+  const selector = said.selector ?? (more.length > (said.files.length ? 0 : 1) ? more.shift() : undefined), files = [...said.files, ...more];
+  return files.length ? { id, selector, files } : undefined;
+}
+
+/** Files of this computer, or of the browser by a path only it has, put in a field of its page. */
+async function fielded(baseUrl: string, { id, selector, files }: { id: string; selector: string | undefined; files: string[] }): Promise<number> {
+  const t = new Transport({ baseUrl }), at = `/v2/browsers/${encodeURIComponent(id)}`, there: string[] = [];
+  const missing = files.find((f) => !existsSync(f) && !f.startsWith("/"));
+  if (missing !== undefined) throw new Error(`No file is at ${missing} on this computer, so nothing was sent.`);
+  for (const f of files) {
+    if (!existsSync(f)) { there.push(f); continue; }
+    const to = `/tmp/uploads/${crypto.randomUUID()}/${f.split(/[\\/]/).at(-1)!}`;
+    await t.request("PUT", `${at}/files`, { query: { path: to }, data: readFileSync(f), idempotent: true });
+    there.push(to);
+  }
+  const did = await t.request<object>("POST", `${at}:act`, { body: { actions: [{ type: "upload", ...(selector === undefined ? {} : { selector }), files: there }] }, runs: true });
+  process.stdout.write(`${JSON.stringify(did, null, 2)}\n`);
+  return 0;
+}
+
+/** `runtime tunnel <id> [LOCAL:]PORT`: a port inside on this computer until it is stopped. */
+async function tunnel(baseUrl: string, given: string[]): Promise<number> {
+  const said: Record<string, string> = {}, bare: string[] = [];
+  for (let i = 0; i < given.length; i++) {
+    const [, flag, inline] = /^--?([a-z-]+)(?:=(.*))?$/.exec(given[i]!) ?? [];
+    if (flag) said[/^(local|local-port|l)$/.test(flag) ? "local" : /^(remote|remote-port|port|p|r)$/.test(flag) ? "remote" : flag] = inline ?? given[++i] ?? "";
+    else bare.push(given[i]!);
+  }
+  const [id, ports = ""] = bare, [remote, local] = ports.split(":").reverse(), numbers = [said["remote"] ?? remote, said["local"] ?? local].map((p) => (p ? Number(p) : undefined));
+  if (!id || bare.length > 2 || Object.keys(said).some((k) => !["local", "remote"].includes(k)) || numbers.some((p) => p !== undefined && !(Number.isInteger(p) && p > 0 && p < 65536))) {
+    process.stderr.write("Usage: runtime tunnel <id> [local:]<port>, as in runtime tunnel db1 5433:5432\n");
+    return 2;
+  }
+  const { tunnelled } = await import("../generated/runtime.js"), t = new Transport({ baseUrl });
+  const named = async (): Promise<{ id: string }> => {
+    if (/^[a-z]+_[0-9a-f]{32}$/.test(id)) return { id };
+    const { items } = await t.request<{ items: { id: string; name?: string }[] }>("GET", "/v2/resources", { query: { name: id } });
+    const its = items.find((i) => i.name === id) ?? items[0];
+    if (!its) throw new Error(`Nothing of yours that runs is named ${id}: runtime ps lists what is.`);
+    return its;
+  };
+  const open = await tunnelled(t, named(), { remotePort: numbers[0], localPort: numbers[1], onError: (why) => process.stderr.write(`runtime: ${why}\n`) });
+  process.stdout.write(`${open.address} -> ${id}:${open.remotePort}\n${open.url ? `${open.url}\n` : ""}`);
+  process.once("SIGINT", () => void open.close());
+  process.once("SIGTERM", () => void open.close());
+  await open.closed();
+  return 0;
+}
+
 /** The commands this file serves itself, ahead of the API's: each by its name, given the API's URL and what follows. */
 export const own: Record<string, (baseUrl: string, rest: string[]) => number | Promise<number>> = {
   cp: (baseUrl, rest) => keyed(baseUrl, () => cp(new Transport({ baseUrl }), routesOf(document()), rest)),
@@ -1036,6 +1216,10 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
   logout: (baseUrl) => logout(baseUrl),
   mcp: async (baseUrl) => (await import("./mcp.js")).serveMcp(baseUrl),
   ssh: (baseUrl, rest) => keyed(baseUrl, () => ssh(baseUrl, rest[0], rest.slice(1))),
+  consume: (baseUrl, rest) => keyed(baseUrl, () => consume(baseUrl, rest)),
+  lock: (baseUrl, rest) => keyed(baseUrl, () => lockedRun(baseUrl, rest)),
+  "read-topic": (baseUrl, rest) => keyed(baseUrl, () => topicRead(baseUrl, rest)),
+  tunnel: (baseUrl, rest) => keyed(baseUrl, () => tunnel(baseUrl, rest)),
   switch: (baseUrl, rest) => keyed(baseUrl, async () => (await import("./switch.js")).switched(new Transport({ baseUrl }), baseUrl, rest)),
   up: (baseUrl, rest) => keyed(baseUrl, async () => (await import("./up.js")).up(baseUrl, rest)),
   version: () => {
@@ -1137,13 +1321,14 @@ const ported = (given: string[]) => given.flatMap((a, i) => (/^\d{1,5}$/.test(a)
 const closed = ([id, port, ...more]: string[]) => ["previews", "delete", `${port!}-${id!}`, ...more];
 
 /** A step's `name` typed as `raw`: a place on the screen is a number. */
-const guessed = (name: string, raw: string): unknown => (/^(x|y|toX|toY)$/.test(name) ? guess(raw) : raw);
+const guessed = (name: string, raw: string): unknown => (/^(x|y|toX|toY)$/.test(name) ? guess(raw) : name === "files" ? [raw] : raw);
 
 /** Redis's own client beside its server. */
 const VALKEY = ["valkey-cli", "-s", "/run/valkey/valkey.sock", "-e"];
 
 /** `verb` of a store as the command of Redis's own client with its words, `a=1` being a name and its value; nothing for a word that is not Redis's. */
 function redis(verb: string, given: string[]): string[] | undefined {
+  if (/^p?subscribe$/.test(verb)) return given.length ? [verb === "subscribe" && given.some((c) => c.includes("*")) ? "psubscribe" : verb, ...given] : undefined;
   const [, , , path = "", , names = []] = CARRIED.find(([at, words]) => at.includes("key-value-stores") && words.includes(verb.replace(/[-_]/g, ""))) ?? [];
   const command = /^(get|set|del|incr|incrby|decr|decrby|keys|scan)$/.test(verb) ? verb : path.startsWith("redis/") ? path.slice(6).toLowerCase() : undefined;
   if (!command || (!given.length && names.length && !/^(keys|scan)$/.test(command))) return undefined;
@@ -1177,6 +1362,42 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (engine && [said[1], ...(said[2].match(/\w+/g) ?? [])].includes(engine)) return [kebab(engine), "create", ...rest.slice(0, at), ...rest.slice(at + (inline === undefined ? 2 : 1))];
   }
   const its = productOf(commands, first);
+  if (its === "queues" && /^(consume|work|process|listen)$/.test(verb)) return ["consume", ...rest];
+  if (its === "keyValueStores" && verb === "lock") return ["lock", ...rest];
+  if (its === "streams" && /^(consume|listen|subscribe|tail|poll)$/.test(verb)) return ["read-topic", ...rest];
+  // A stream's topics by their own noun (`stream topic create events1 orders --partitions 3`, `stream topics events1`).
+  if (its === "streams" && /^topics?$/.test(verb)) {
+    const does = { create: "create-topic", new: "create-topic", add: "create-topic", delete: "delete-topic", rm: "delete-topic", remove: "delete-topic", list: "list-topics", ls: "list-topics" }[rest[0] ?? ""];
+    return does ? [first, does, ...rest.slice(1)] : [first, "list-topics", ...rest];
+  }
+  // An image by docker's own line (`build ./app --tag app1`), and a shell by its other name.
+  if (first === "build" && second && !its) return worded(commands, ["images", "build", second, ...rest.map((a) => a.replace(/^(--tag|-t)(?==|$)/, "--name"))]);
+  if (first === "shell" && second && !second.startsWith("-") && !rest.some((a) => a.startsWith("--session"))) return ["ssh", second, ...rest];
+  // A file's own verbs, after the word for what they are of (`sandbox files chmod dev1:/srv/run.sh 755`).
+  if (/^(files?|fs)$/.test(verb) && commands.some((x) => x.name === `${its}.exec`) && /^(chmod|chown)$/.test(rest[0] ?? "")) {
+    const [, on, at] = /^([^:/]+):(\/.*)$/.exec(rest[1] ?? "") ?? [], [id, path, to, ...more] = on ? [on, at!, ...rest.slice(2)] : rest.slice(1);
+    if (id && path && to) return [first, "exec", id, ...more.filter((a) => /^--user/.test(a)), "--", rest[0]!, ...more.filter((a) => /^(-R|--recursive)$/.test(a)), to, path];
+  }
+  if (verb === "cat" && its && commands.some((x) => x.name === `${its}.read`) && (bareWords(rest, 2) || rest[0]?.includes(":/"))) return filed(first, "read", rest) ?? [first, "read", ...rest];
+  // A command begun and left to run (`sandbox start dev1 --background -- npm run dev`).
+  if (verb === "start" && rest.includes("--") && commands.some((x) => x.name === `${its}.exec`)) {
+    const cut = rest.indexOf("--");
+    return worded(commands, [first, "exec", ...rest.slice(0, cut).filter((a) => !/^(-d|--(background|detach))$/.test(a)), "--wait=false", ...rest.slice(cut)]);
+  }
+  if (/^(url|get-url|public-url)$/.test(verb) && rest.length > 1 && rest.slice(1).some((a) => /^(-p|--port)(=|$)/.test(a)) && commands.some((x) => x.name === `${its}.exec`)) return ["previews", "create", ...rest.map((a) => a.replace(/^-p(?==|$)/, "--port"))];
+  if (its === "browsers" && /^(url|get-url)$/.test(verb)) return worded(commands, [first, "current-url", ...rest]);
+  if (its === "browsers" && verb === "wait" && rest.slice(1).every((a) => /^(--(load|for|until|state)(=load)?|load)$/.test(a))) return worded(commands, [first, "wait-for-load", rest[0] ?? ""]);
+  if (its === "browsers" && verb === "press" && bareWords(rest, 3)) return [first, "act", rest[0]!, `--actions=${JSON.stringify([{ type: "wait", selector: rest[1] }, { type: "evaluate", expression: `document.querySelector(${JSON.stringify(rest[1])})?.focus()` }, { type: "key", keys: rest[2] }])}`];
+  // When a cron job runs, by its own word (`cron set nightly '*/15 * * * *'`).
+  if (its === "cronJobs" && /^(set|schedule|reschedule|set-schedule)$/.test(verb) && bareWords(rest, 2) && rest[1]!.trim().split(/\s+/).length === 5) return [first, "update", rest[0]!, "--schedule", rest[1]!, ...rest.slice(2)];
+  if (/^(health-?check|healthcheck)$/.test(verb) && bareWords(rest, 1) && rest.some((a) => /^--path(=|$)/.test(a))) return [first, "update", ...rest.map((a) => a.replace(/^--path(?==|$)/, "--health-check"))];
+  if (verb === "address" && bareWords(rest, 1) && rest.length === 1) return [first, "get", ...rest];
+  if (first === "billing" && /^(limits?|budgets?|spend-limit)$/.test(verb)) throw new Error("What the organization may spend in a month is set in the console, under Billing, by an owner or a Billing member signed in: no key raises or lowers it. What a key may spend is its own: runtime keys create --spend-cap.");
+  // Someone new comes in by an invitation (`members invite sam@example.com --role viewer`).
+  if (/^(members?|org|organizations?|team)$/.test(first) && /^(invite|add)$/.test(verb) && rest[0]?.includes("@")) {
+    const last = rest.findIndex((a) => !a.includes("@")), who = last < 0 ? rest : rest.slice(0, last);
+    return ["invitations", "create", ...who.flatMap((a) => ["--emails", a]), ...(last < 0 ? [] : rest.slice(last))];
+  }
   // What joins a network and leaves it (`network attach net1 web1 dev1`).
   const joins = /^(attach|join|add|connect)$/.test(verb), leaves = /^(detach|leave|remove|disconnect)$/.test(verb);
   if (its === "networks" && (joins || leaves) && rest.length > 1 && bareWords(rest, rest.length)) return ["networks", "update", rest[0]!, ...rest.slice(1).flatMap((one) => [joins ? "--add-members" : "--remove-members", one])];
@@ -1243,6 +1464,18 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (/^(snapshots?|backups?)$/.test(first) && /^(create|new|take)$/.test(verb) && (/^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "") || (bareWords(rest, 1) && rest.some((a) => /^--name(=|$)/.test(a))))) return ["sandboxes", "snapshot", ...rest];
   // The machine, then the name it is kept by (`snapshot create dev1 before-upgrade`).
   if (/^(snapshots?|backups?)$/.test(first) && /^(create|new|take)$/.test(verb) && bareWords(rest, 2)) return ["sandboxes", "snapshot", rest[0]!, "--name", ...rest.slice(1)];
+  // Its snapshots on a timer (`snapshot schedule dev1 --cron "0 3 * * *" --keep 7`).
+  const timer = /^snapshots?$/.test(first) && verb === "schedule" ? ["sandboxes", ...rest] : /^snapshots?$/.test(verb) && rest[0] === "schedule" ? [first, ...rest.slice(1)] : verb === "schedule-snapshots" ? [first, ...rest] : undefined;
+  if (timer && bareWords(timer, 2)) {
+    const its: Record<string, unknown> = {}, [of, id, ...said] = timer;
+    for (let i = 0; i < said.length; i++) {
+      const [, flag, inline] = /^--(cron|schedule|timezone|tz|every|every-seconds|keep|keep-last|retain)(?:=(.*))?$/s.exec(said[i]!) ?? [];
+      if (!flag) throw new Error(`${said[i]!} is no part of a snapshot schedule: --cron "0 3 * * *" --timezone Europe/Paris --keep 7`);
+      const value = inline ?? said[++i] ?? "";
+      its[/^(cron|schedule)$/.test(flag) ? "cron" : /^t/.test(flag) ? "timezone" : /^every/.test(flag) ? "everySeconds" : "keep"] = /^(cron|schedule|t)/.test(flag) ? value : Number(value);
+    }
+    return [of!, "update", id!, `--snapshot-schedule=${JSON.stringify(its)}`];
+  }
   // Those kept of one machine, by its name or id, and one of them put back (`snapshot list dev1`, `sandbox snapshots list dev1`, `snapshot restore dev1 clean`).
   const [holder, act = "", ...named] = /^(snapshots?|backups?)$/.test(first) ? ["sandboxes", verb, ...rest] : /^(snapshots?|backups?)$/.test(verb) && !/^(snapshots?|backups?|volumes?)$/.test(first) && productOf(commands, first) ? [first, kebab(rest[0] ?? ""), ...rest.slice(1)] : [];
   if (holder && /^(list|ls)$/.test(act) && bareWords(named, 1)) return ["snapshots", "list", "--sandbox", ...named];
@@ -1670,6 +1903,10 @@ export async function main(argv: string[]): Promise<number> {
   const [baseUrl, first] = [apiUrl(), argv[0]];
   cardWait.for = (message) => waitsForCard(message, baseUrl);
   quiet.told = (ms) => void toldQuiet(baseUrl, ms);
+  // A port here of one inside, by kubectl's word, or after what it is of (`db tunnel db1 5433:5432`).
+  const TUNNEL = /^(tunnel|port-?forward|forward(-port)?)$/;
+  if (TUNNEL.test(argv[0] ?? "") && argv[0] !== "tunnel") return main(["tunnel", ...argv.slice(1)]);
+  if (TUNNEL.test(argv[1] ?? "") && argv[0] !== "help" && /^[a-z-]+$/.test(argv[0]!) && !Object.hasOwn(own, argv[0]!)) return main(["tunnel", ...argv.slice(2)]);
   const mine = Object.hasOwn(own, argv[0] ?? "") ? own[argv[0]!] : undefined;
   // An own command's `--help` tells of it, and begins nothing: no login that waits for someone, no shell, no folder sent.
   // Its flags end at `--`, and ssh's at its id: what follows is the command's (`ssh dev df -h`).
@@ -1682,6 +1919,8 @@ export async function main(argv: string[]): Promise<number> {
   const kept = productOf(commands, first ?? "") === "volumes" ? copied(argv.slice(1)) : undefined;
   if (kept) return keyed(baseUrl, () => cp(new Transport({ baseUrl }), routesOf(doc), kept, "volume"));
   if (argv[1] === "cp" && productOf(commands, first ?? "")) return main(argv.slice(1));
+  const field = asked(argv) ? undefined : forField(commands, argv);
+  if (field) return keyed(baseUrl, () => fielded(baseUrl, field));
   const [heard, most] = heardFor(argv);
   if (most !== undefined) [argv] = [heard, setTimeout(() => process.exit(0), most).unref()];
   try {

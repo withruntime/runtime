@@ -19,6 +19,11 @@ module Withruntime
       @c.query(@info.id, sql: sql, params: params, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
     end
 
+    # Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission.
+    def transaction(statements = nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
+      @c.transaction(@info.id, statements: statements, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
+    end
+
     # Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission.
     def dump(database: nil, **given)
       @c.dump(@info.id, database: database, **given)
@@ -39,6 +44,12 @@ module Withruntime
     def query(id, sql: nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, sql: sql)
       QueryResult.from(@transport.request("POST", "/v2/mysql/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "sql" => sql, "params" => params, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
+    end
+
+    # Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission.
+    def transaction(id, statements: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, statements: statements)
+      TransactionResult.from(@transport.request("POST", "/v2/mysql/#{Withruntime.quoted(id)}/transaction", body: Withruntime.fields({ "statements" => statements, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
     end
 
     # Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission.

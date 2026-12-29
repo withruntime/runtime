@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 from .me import KeySpendCap
 
 
@@ -183,7 +183,7 @@ class UsageHour:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageHour":
         return cls(
-            at=d["at"] if "at" in d else unsaid(),
+            at=when(d["at"]) if "at" in d else unsaid(),
             product=d["product"] if "product" in d else unsaid(),
             charged=d["charged"] if "charged" in d else unsaid(),
             quantity=d.get("quantity"),
@@ -370,7 +370,7 @@ class Usage:
     def from_dict(cls, d: Dict[str, Any]) -> "Usage":
         return cls(
             org_id=d["orgId"] if "orgId" in d else unsaid(),
-            period_start=d["periodStart"] if "periodStart" in d else unsaid(),
+            period_start=when(d["periodStart"]) if "periodStart" in d else unsaid(),
             credited=d["credited"] if "credited" in d else unsaid(),
             spent=d["spent"] if "spent" in d else unsaid(),
             available=d["available"] if "available" in d else unsaid(),
@@ -467,13 +467,13 @@ class UsageLine:
             resource_id=d["resourceId"] if "resourceId" in d else unsaid(),
             project_id=d["projectId"] if "projectId" in d else unsaid(),
             meter=d["meter"] if "meter" in d else unsaid(),
-            starts_at=d["startsAt"] if "startsAt" in d else unsaid(),
-            ends_at=d["endsAt"] if "endsAt" in d else unsaid(),
+            starts_at=when(d["startsAt"]) if "startsAt" in d else unsaid(),
+            ends_at=when(d["endsAt"]) if "endsAt" in d else unsaid(),
             quantity=d["quantity"] if "quantity" in d else unsaid(),
             unit=d["unit"] if "unit" in d else unsaid(),
             charged_micros=d["chargedMicros"] if "chargedMicros" in d else unsaid(),
             rate_micros=d["rateMicros"] if "rateMicros" in d else unsaid(),
-            settled_at=d["settledAt"] if "settledAt" in d else unsaid(),
+            settled_at=when(d["settledAt"]) if "settledAt" in d else unsaid(),
             final=d["final"] if "final" in d else unsaid(),
             resource_final=d["resourceFinal"] if "resourceFinal" in d else unsaid(),
         )
@@ -532,10 +532,10 @@ class UsageExport(Listed["UsageLine"]):
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "UsageExport":
         return cls(
-            since=d["since"] if "since" in d else unsaid(),
-            until=d["until"] if "until" in d else unsaid(),
+            since=when(d["since"]) if "since" in d else unsaid(),
+            until=when(d["until"]) if "until" in d else unsaid(),
             items=[UsageLine.from_dict(i) for i in d["items"]] if "items" in d else unsaid(),
-            final_through=d.get("finalThrough"),
+            final_through=when(d.get("finalThrough")),
             charged=d.get("charged"),
             next=d.get("next"),
             cursor=d.get("cursor"),
@@ -577,7 +577,7 @@ class UsageFollow:
     def from_dict(cls, d: Dict[str, Any]) -> "UsageFollow":
         return cls(
             state=d.get("state"),
-            since=d.get("since"),
+            since=when(d.get("since")),
             limit=d.get("limit"),
         )
 
@@ -628,7 +628,7 @@ class UsageIncrease:
             resource_id=d["resourceId"] if "resourceId" in d else unsaid(),
             project_id=d["projectId"] if "projectId" in d else unsaid(),
             meter=d["meter"] if "meter" in d else unsaid(),
-            starts_at=d["startsAt"] if "startsAt" in d else unsaid(),
+            starts_at=when(d["startsAt"]) if "startsAt" in d else unsaid(),
             micros=d["micros"] if "micros" in d else unsaid(),
             charged_micros=d["chargedMicros"] if "chargedMicros" in d else unsaid(),
         )

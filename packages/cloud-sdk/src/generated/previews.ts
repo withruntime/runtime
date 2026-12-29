@@ -14,6 +14,8 @@ export interface PreviewCreate {
   embedOrigins?: string[];
   /** The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is. */
   host?: "public" | "localhost" | (string & {});
+  /** Asked of whoever opens it, 8 to 128 characters. A browser shows a box for it; a program sends it as Basic auth under any user name. The preview is then `private`, and its `url` alone is what to share. Omitted, kept as it is; empty takes it off, as making it `public` does. A change ends every link and every browser let in before. */
+  password?: string;
   /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
   ttlSeconds?: number;
 }
@@ -44,6 +46,8 @@ export interface PreviewInfo {
   embedOrigins?: string[];
   /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
   host?: "public" | "localhost" | (string & {});
+  /** true: whoever opens it is asked for its password. */
+  hasPassword?: boolean;
   /** When it was created. */
   createdAt: string;
   /** When it was deleted: a delete's answer, its state `deleted`. */
@@ -144,6 +148,11 @@ export class Preview {
   /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
   get host(): "public" | "localhost" | (string & {}) | undefined {
     return this.info.host;
+  }
+
+  /** true: whoever opens it is asked for its password. */
+  get hasPassword(): boolean | undefined {
+    return this.info.hasPassword;
   }
 
   /** When it was created. */

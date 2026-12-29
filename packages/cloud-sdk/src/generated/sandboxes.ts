@@ -172,27 +172,27 @@ export interface Packages {
 export interface SandboxSettings {
   /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
   vcpu?: number;
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
   memoryGB?: number;
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1. */
   diskGB?: number;
-  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
+  /** `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes. */
   cpu?: "standard" | "max" | (string & {});
   /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted. */
   image?: string;
   /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
   secrets?: string[];
-  /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
+  /** The command it keeps running, from each fresh boot. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
   start?: MachineStart | string;
-  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   user?: string;
-  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+  /** Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   doors?: Door[];
-  /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says. */
+  /** When it runs on its own: a fork runs its `run` at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says. */
   schedule?: Schedule | string;
   /** A path a new version answers before it serves. */
   healthCheck?: HealthCheck | string;
-  /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+  /** How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
   copies?: number;
   /** It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16. */
   maxCopies?: number;
@@ -222,7 +222,7 @@ export interface SandboxCreate extends SandboxSettings {
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
-  /** How many alike to make at once, all or none. Over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100. */
+  /** How many alike to make at once, all or none. Over 1 answers `{ sandboxes: [...] }`; its `name` is then each one's, with its number (`web-1`, `web-2`). Not with `volumes`, `schedule` or `git`. At least 1. At most 100. */
   count?: number;
   /** With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner. */
   getOrCreate?: boolean;
@@ -294,6 +294,20 @@ export interface MachineReady {
   waitedMs: number;
 }
 
+/** Snapshots on a timer. One asleep stays asleep. */
+export interface SnapshotSchedule {
+  /** `0 3 * * *`: 03:00 each night. An hour apart at least. */
+  cron?: string;
+  /** The cron's (`Europe/Paris`); UTC when omitted. */
+  timezone?: string;
+  /** In place of `cron`, 3600 (an hour) to 31536000 (a year); 0 turns it off. At least 0. At most 31536000. */
+  everySeconds?: number;
+  /** The newest it made that are kept, 1 to 365. At least 1. At most 365. Default: 7. */
+  keep?: number;
+  /** When the next is made. */
+  nextAt?: string;
+}
+
 /** A time limit in 1.0's words (its `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: one v2 sets only pauses. */
 export interface V1Limit {
   /** When it ends this run; none while it is not running. */
@@ -356,20 +370,22 @@ export interface SandboxInfo extends SandboxSettings {
   onlyAnswers?: boolean;
   /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer. */
   previousImage?: string;
-  /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
+  /** What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it. */
   refused?: Record<string, string>;
-  /** For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`. */
+  /** The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again. */
   password?: string;
-  /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it. */
+  /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it. */
   connectionString?: string;
   /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
   url?: string;
   /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
   cdpUrl?: string;
-  /** When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted. */
+  /** When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted. */
   deleteAt?: string;
-  /** Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted. */
+  /** Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept. */
   deletePausedAfterSeconds?: number;
+  /** Its snapshots on a timer. */
+  snapshotSchedule?: SnapshotSchedule;
   /** Seconds it runs before it pauses, from each wake; none on one with no time limit. */
   timeoutSeconds?: number;
   /** When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit. */
@@ -458,9 +474,9 @@ export interface RunScreenshot {
 
 /** One step: the mouse, typed text, a key chord, a wait, or a page to open. */
 export interface Action {
-  /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page `width` by `height` from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets `cookies`. */
-  type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "wait" | "goto" | "evaluate" | "viewport" | "cookies" | "setCookies" | (string & {});
-  /** Pixels from the left. At least 0. At most 16384. */
+  /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box. */
+  type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "wait" | "goto" | "evaluate" | "viewport" | "cookies" | "setCookies" | "upload" | "select" | "check" | "uncheck" | (string & {});
+  /** From the left. At least 0. At most 16384. */
   x?: number;
   /** From the top. At least 0. At most 16384. */
   y?: number;
@@ -472,37 +488,41 @@ export interface Action {
   button?: "left" | "middle" | "right" | (string & {});
   /** 2 a double click. At least 1. At most 3. Default: 1. */
   count?: number;
-  /** Clicks right (negative: left). At least -100. At most 100. */
+  /** Clicks right. At least -100. At most 100. */
   dx?: number;
-  /** Clicks down (negative: up). At least -100. At most 100. */
+  /** Clicks down. At least -100. At most 100. */
   dy?: number;
-  /** What on its page, by CSS (`#email`), waited for 10 s. */
+  /** By CSS (`#email`), waited for 10 s. */
   selector?: string;
-  /** Or by role (`button`), with `name`. */
+  /** Or by role (`button`) and `name`. */
   role?: string;
   /** What `role`'s says. */
   name?: string;
-  /** Replace what is there. */
+  /** Replace its text. */
   clear?: boolean;
-  /** What `type` types, or the words a `click` presses (`Save`). At most 8192 characters. */
+  /** What `type` types or `click` presses (`Save`). At most 8192 characters. */
   text?: string;
   /** A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters. */
   keys?: string;
-  /** How long to wait. At least 0. At most 10000. */
+  /** How long. At least 0. At most 10000. */
   ms?: number;
   /** A page's address. At most 8192 characters. */
   url?: string;
-  /** A `viewport`'s (a phone's 390 by 844); 0: its own. At least 0. At most 4096. */
+  /** A `viewport`'s; 0: its own. At least 0. At most 4096. */
   width?: number;
   /** Its height. At least 0. At most 4096. */
   height?: number;
-  /** As a phone: touch, its name. */
+  /** As a phone. */
   mobile?: boolean;
-  /** Its picture's scale. At least 1. At most 4. */
+  /** Its picture's. At least 1. At most 4. */
   scale?: number;
   /** `[{ name, value, domain }]`. */
   cookies?: any;
-  /** JavaScript; a promise is awaited. At most 65536 characters. */
+  /** Paths in the machine. */
+  files?: string[];
+  /** By value or label. */
+  options?: string[];
+  /** JavaScript; promises awaited. At most 65536 characters. */
   expression?: string;
 }
 
@@ -1200,14 +1220,6 @@ export interface SnapshotRequest {
   deleteProtection?: boolean;
 }
 
-/** A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted. */
-export interface SnapshotSchedule {
-  /** Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000. */
-  everySeconds: number;
-  /** How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365. */
-  keep: number;
-}
-
 /** Stored data: a snapshot, an image or a volume. */
 export interface Stored {
   /** Its ID. */
@@ -1284,6 +1296,8 @@ export interface MachineUpdate {
   deleteAfterSeconds?: number;
   /** Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
+  /** Its snapshots on a timer (`{ "cron": "0 3 * * *", "keep": 7 }`). A database keeps its history instead. */
+  snapshotSchedule?: SnapshotSchedule;
   /** Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400. */
   timeoutSeconds?: number;
   /** Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400. */
@@ -1461,6 +1475,7 @@ export interface Sandbox {
   unmountVolume(...args: any[]): Promise<any>;
   removeVolume(...args: any[]): Promise<any>;
   extend(...args: any[]): Promise<any>;
+  extendTimeout(...args: any[]): Promise<any>;
   setTimeout(...args: any[]): Promise<any>;
   readonly sessions: ShellSessions;
   readonly shells: ShellSessions;

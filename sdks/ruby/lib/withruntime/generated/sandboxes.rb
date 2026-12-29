@@ -413,17 +413,17 @@ module Withruntime
 
   # Its settings: what a create sets on it.
   # - +vcpu+: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
-  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
-  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-  # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
+  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1.
+  # - +cpu+: `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted.
   # - +secrets+: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
-  # - +start+: The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
-  # - +user+: Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
-  # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
-  # - +schedule+: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says.
+  # - +start+: The command it keeps running, from each fresh boot. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+  # - +user+: Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+  # - +doors+: Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+  # - +schedule+: When it runs on its own: a fork runs its `run` at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says.
   # - +health_check+: A path a new version answers before it serves.
-  # - +copies+: How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
+  # - +copies+: How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
   # - +max_copies+: It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16.
   # - +make_password+: Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always.
   SandboxSettings = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :secrets, :start, :user, :doors, :schedule, :health_check, :copies, :max_copies, :make_password, keyword_init: true) do
@@ -472,17 +472,17 @@ module Withruntime
 
   # What to create.
   # - +vcpu+: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
-  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
-  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-  # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
+  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1.
+  # - +cpu+: `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted.
   # - +secrets+: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
-  # - +start+: The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
-  # - +user+: Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
-  # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
-  # - +schedule+: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says.
+  # - +start+: The command it keeps running, from each fresh boot. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+  # - +user+: Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+  # - +doors+: Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+  # - +schedule+: When it runs on its own: a fork runs its `run` at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says.
   # - +health_check+: A path a new version answers before it serves.
-  # - +copies+: How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
+  # - +copies+: How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
   # - +max_copies+: It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16.
   # - +make_password+: Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always.
   # - +networks+: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own (a sandbox, a CI runner, a build, a browser and a desktop join only those named), where all reach each other by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
@@ -492,7 +492,7 @@ module Withruntime
   # - +public+: Whether anyone who has its `url` opens it, with no token, from its first moment. For an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by.
-  # - +count+: How many alike to make at once, all or none. Over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100.
+  # - +count+: How many alike to make at once, all or none. Over 1 answers `{ sandboxes: [...] }`; its `name` is then each one's, with its number (`web-1`, `web-2`). Not with `volumes`, `schedule` or `git`. At least 1. At most 100.
   # - +get_or_create+: With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner.
   # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
   # - +idle_pause_seconds+: Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
@@ -680,6 +680,38 @@ module Withruntime
     end
   end
 
+  # Snapshots on a timer. One asleep stays asleep.
+  # - +cron+: `0 3 * * *`: 03:00 each night. An hour apart at least.
+  # - +timezone+: The cron's (`Europe/Paris`); UTC when omitted.
+  # - +every_seconds+: In place of `cron`, 3600 (an hour) to 31536000 (a year); 0 turns it off. At least 0. At most 31536000.
+  # - +keep+: The newest it made that are kept, 1 to 365. At least 1. At most 365. Default: 7.
+  # - +next_at+: When the next is made.
+  SnapshotSchedule = Struct.new(:cron, :timezone, :every_seconds, :keep, :next_at, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        cron: h["cron"],
+        timezone: h["timezone"],
+        every_seconds: h["everySeconds"],
+        keep: h["keep"],
+        next_at: h["nextAt"],
+      )
+    end
+
+    def to_wire
+      {
+        "cron" => self.cron,
+        "timezone" => self.timezone,
+        "everySeconds" => self.every_seconds,
+        "keep" => self.keep,
+        "nextAt" => self.next_at,
+      }.compact
+    end
+  end
+
   # A time limit in 1.0's words (its `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: one v2 sets only pauses.
   # - +ends_at+: When it ends this run; none while it is not running.
   # - +on_end+: What its end does: `pause` or `delete`.
@@ -705,13 +737,13 @@ module Withruntime
 
   # It, as it is now: its ID, state, settings and size.
   # - +vcpu+: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
-  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
-  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-  # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
+  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1.
+  # - +cpu+: `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted.
-  # - +user+: Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
-  # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
-  # - +copies+: How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
+  # - +user+: Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+  # - +doors+: Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+  # - +copies+: How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
   # - +max_copies+: It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16.
   # - +make_password+: Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always.
   # - +id+: Its ID.
@@ -740,19 +772,20 @@ module Withruntime
   # - +ready+: An update's answer alone, for one with `files` and a start with a ready check: how its wait went.
   # - +only_answers+: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
   # - +previous_image+: After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer.
-  # - +refused+: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
-  # - +password+: For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
-  # - +connection_string+: Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
+  # - +refused+: What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it.
+  # - +password+: The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again.
+  # - +connection_string+: Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it.
   # - +url+: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
   # - +cdp_url+: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
-  # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted.
-  # - +delete_paused_after_seconds+: Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted.
+  # - +delete_at+: When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted.
+  # - +delete_paused_after_seconds+: Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept.
+  # - +snapshot_schedule+: Its snapshots on a timer.
   # - +timeout_seconds+: Seconds it runs before it pauses, from each wake; none on one with no time limit.
   # - +pauses_at+: When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +network+: Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
   # - +v1_limit+: Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :user, :doors, :copies, :max_copies, :make_password, :id, :secrets, :schedule, :health_check, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :only_answers, :previous_image, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_paused_after_seconds, :timeout_seconds, :pauses_at, :delete_protection, :network, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :user, :doors, :copies, :max_copies, :make_password, :id, :secrets, :schedule, :health_check, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :only_answers, :previous_image, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_paused_after_seconds, :snapshot_schedule, :timeout_seconds, :pauses_at, :delete_protection, :network, :v1_limit, keyword_init: true) do
     include Told
 
     include Hiding
@@ -806,6 +839,7 @@ module Withruntime
         cdp_url: h["cdpUrl"],
         delete_at: h["deleteAt"],
         delete_paused_after_seconds: h["deletePausedAfterSeconds"],
+        snapshot_schedule: SnapshotSchedule.from(h["snapshotSchedule"]),
         timeout_seconds: h["timeoutSeconds"],
         pauses_at: h["pausesAt"],
         delete_protection: h["deleteProtection"],
@@ -859,6 +893,7 @@ module Withruntime
         "cdpUrl" => self.cdp_url,
         "deleteAt" => self.delete_at,
         "deletePausedAfterSeconds" => self.delete_paused_after_seconds,
+        "snapshotSchedule" => self.snapshot_schedule,
         "timeoutSeconds" => self.timeout_seconds,
         "pausesAt" => self.pauses_at,
         "deleteProtection" => self.delete_protection,
@@ -1046,30 +1081,32 @@ module Withruntime
   end
 
   # One step: the mouse, typed text, a key chord, a wait, or a page to open.
-  # - +type+: `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page `width` by `height` from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets `cookies`.
-  # - +x+: Pixels from the left. At least 0. At most 16384.
+  # - +type+: `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box.
+  # - +x+: From the left. At least 0. At most 16384.
   # - +y+: From the top. At least 0. At most 16384.
   # - +to_x+: A drag's end. At least 0. At most 16384.
   # - +to_y+: A drag's end. At least 0. At most 16384.
   # - +button+: Its button. Default: "left".
   # - +count+: 2 a double click. At least 1. At most 3. Default: 1.
-  # - +dx+: Clicks right (negative: left). At least -100. At most 100.
-  # - +dy+: Clicks down (negative: up). At least -100. At most 100.
-  # - +selector+: What on its page, by CSS (`#email`), waited for 10 s.
-  # - +role+: Or by role (`button`), with `name`.
+  # - +dx+: Clicks right. At least -100. At most 100.
+  # - +dy+: Clicks down. At least -100. At most 100.
+  # - +selector+: By CSS (`#email`), waited for 10 s.
+  # - +role+: Or by role (`button`) and `name`.
   # - +name+: What `role`'s says.
-  # - +clear+: Replace what is there.
-  # - +text+: What `type` types, or the words a `click` presses (`Save`). At most 8192 characters.
+  # - +clear+: Replace its text.
+  # - +text+: What `type` types or `click` presses (`Save`). At most 8192 characters.
   # - +keys+: A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters.
-  # - +ms+: How long to wait. At least 0. At most 10000.
+  # - +ms+: How long. At least 0. At most 10000.
   # - +url+: A page's address. At most 8192 characters.
-  # - +width+: A `viewport`'s (a phone's 390 by 844); 0: its own. At least 0. At most 4096.
+  # - +width+: A `viewport`'s; 0: its own. At least 0. At most 4096.
   # - +height+: Its height. At least 0. At most 4096.
-  # - +mobile+: As a phone: touch, its name.
-  # - +scale+: Its picture's scale. At least 1. At most 4.
+  # - +mobile+: As a phone.
+  # - +scale+: Its picture's. At least 1. At most 4.
   # - +cookies+: `[{ name, value, domain }]`.
-  # - +expression+: JavaScript; a promise is awaited. At most 65536 characters.
-  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :selector, :role, :name, :clear, :text, :keys, :ms, :url, :width, :height, :mobile, :scale, :cookies, :expression, keyword_init: true) do
+  # - +files+: Paths in the machine.
+  # - +options+: By value or label.
+  # - +expression+: JavaScript; promises awaited. At most 65536 characters.
+  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :selector, :role, :name, :clear, :text, :keys, :ms, :url, :width, :height, :mobile, :scale, :cookies, :files, :options, :expression, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -1098,6 +1135,8 @@ module Withruntime
         mobile: h["mobile"],
         scale: h["scale"],
         cookies: h["cookies"],
+        files: h["files"],
+        options: h["options"],
         expression: h["expression"],
       )
     end
@@ -1126,6 +1165,8 @@ module Withruntime
         "mobile" => self.mobile,
         "scale" => self.scale,
         "cookies" => self.cookies,
+        "files" => self.files,
+        "options" => self.options,
         "expression" => self.expression,
       }.compact
     end
@@ -1188,17 +1229,17 @@ module Withruntime
 
   # A run: a create's settings, then its steps.
   # - +vcpu+: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
-  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
-  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-  # - +cpu+: What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
+  # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+  # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1.
+  # - +cpu+: `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes.
   # - +image+: The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted.
   # - +secrets+: The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items.
-  # - +start+: The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
-  # - +user+: Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
-  # - +doors+: Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
-  # - +schedule+: When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says.
+  # - +start+: The command it keeps running, from each fresh boot. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+  # - +user+: Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+  # - +doors+: Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+  # - +schedule+: When it runs on its own: a fork runs its `run` at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says.
   # - +health_check+: A path a new version answers before it serves.
-  # - +copies+: How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
+  # - +copies+: How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
   # - +max_copies+: It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16.
   # - +make_password+: Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always.
   # - +networks+: The private networks it joins, by name or ID; [] joins none. When omitted, its project's own (a sandbox, a CI runner, a build, a browser and a desktop join only those named), where all reach each other by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items.
@@ -2929,29 +2970,6 @@ module Withruntime
     end
   end
 
-  # A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted.
-  # - +every_seconds+: Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000.
-  # - +keep+: How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365.
-  SnapshotSchedule = Struct.new(:every_seconds, :keep, keyword_init: true) do
-    include Told
-
-    def self.from(h)
-      return nil if h.nil?
-
-      new(
-        every_seconds: h["everySeconds"],
-        keep: h["keep"],
-      )
-    end
-
-    def to_wire
-      {
-        "everySeconds" => self.every_seconds,
-        "keep" => self.keep,
-      }.compact
-    end
-  end
-
   # Stored data: a snapshot, an image or a volume.
   # - +id+: Its ID.
   # - +object+: Its kind: `snapshot`, `image` or `volume`.
@@ -3049,6 +3067,7 @@ module Withruntime
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`.
   # - +delete_after_seconds+: Seconds from now until Runtime deletes it. As its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
   # - +delete_paused_after_seconds+: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000.
+  # - +snapshot_schedule+: Its snapshots on a timer (`{ "cron": "0 3 * * *", "keep": 7 }`). A database keeps its history instead.
   # - +timeout_seconds+: Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400.
   # - +extend_seconds+: Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400.
   # - +files+: Text files to write in it before it answers, over what is there, each path to its text, as a create's `files`. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. At most 256.
@@ -3070,7 +3089,7 @@ module Withruntime
   # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +registry_auth+: As its create's `registryAuth`.
   # - +volumes+: Its volumes in place of its own, as a create names them; [] detaches them all. A running one runs on, or starts again from its disk with them where a file under their paths is open. A paused one has the new ones as it wakes, and is refused 409 for one it is to let go of until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
-  MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :delete_paused_after_seconds, :timeout_seconds, :extend_seconds, :files, :restart, :make_password, :public, :health_check, :copies, :max_copies, :rollback, :delete_protection, :start, :secrets, :doors, :restore_history_days, :schedule, :run, :image, :pull_secret, :registry_auth, :volumes, keyword_init: true) do
+  MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :delete_paused_after_seconds, :snapshot_schedule, :timeout_seconds, :extend_seconds, :files, :restart, :make_password, :public, :health_check, :copies, :max_copies, :rollback, :delete_protection, :start, :secrets, :doors, :restore_history_days, :schedule, :run, :image, :pull_secret, :registry_auth, :volumes, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -3090,6 +3109,7 @@ module Withruntime
         auto_wake: h["autoWake"],
         delete_after_seconds: h["deleteAfterSeconds"],
         delete_paused_after_seconds: h["deletePausedAfterSeconds"],
+        snapshot_schedule: SnapshotSchedule.from(h["snapshotSchedule"]),
         timeout_seconds: h["timeoutSeconds"],
         extend_seconds: h["extendSeconds"],
         files: h["files"],
@@ -3129,6 +3149,7 @@ module Withruntime
         "autoWake" => self.auto_wake,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "deletePausedAfterSeconds" => self.delete_paused_after_seconds,
+        "snapshotSchedule" => self.snapshot_schedule,
         "timeoutSeconds" => self.timeout_seconds,
         "extendSeconds" => self.extend_seconds,
         "files" => self.files,
@@ -3418,17 +3439,17 @@ module Withruntime
       @info.vcpu
     end
 
-    # Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted.
+    # Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted.
     def memory_gb
       @info.memory_gb
     end
 
-    # Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.
+    # Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size.
     def disk_gb
       @info.disk_gb
     end
 
-    # What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
+    # `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes.
     def cpu
       @info.cpu
     end
@@ -3438,17 +3459,17 @@ module Withruntime
       @info.image
     end
 
-    # Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    # Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     def user
       @info.user
     end
 
-    # Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`.
+    # Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`.
     def doors
       @info.doors
     end
 
-    # How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`.
+    # How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`.
     def copies
       @info.copies
     end
@@ -3583,17 +3604,17 @@ module Withruntime
       @info.previous_image
     end
 
-    # What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
+    # What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it.
     def refused
       @info.refused
     end
 
-    # For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
+    # The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again.
     def password
       @info.password || (@c.connection(@info.id).password if @c.respond_to?(:connection))
     end
 
-    # Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
+    # Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it.
     def connection_string
       @info.connection_string || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end
@@ -3608,14 +3629,19 @@ module Withruntime
       @info.cdp_url
     end
 
-    # When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted.
+    # When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted.
     def delete_at
       @info.delete_at
     end
 
-    # Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted.
+    # Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept.
     def delete_paused_after_seconds
       @info.delete_paused_after_seconds
+    end
+
+    # Its snapshots on a timer.
+    def snapshot_schedule
+      @info.snapshot_schedule
     end
 
     # Seconds it runs before it pauses, from each wake; none on one with no time limit.
@@ -3697,8 +3723,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, timeout_seconds: nil, extend_seconds: nil, files: nil, restart: nil, make_password: nil, public: nil, health_check: nil, copies: nil, max_copies: nil, rollback: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, registry_auth: nil, volumes: nil, idempotency_key: nil, **given)
-      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, delete_paused_after_seconds: delete_paused_after_seconds, timeout_seconds: timeout_seconds, extend_seconds: extend_seconds, files: files, restart: restart, make_password: make_password, public: public, health_check: health_check, copies: copies, max_copies: max_copies, rollback: rollback, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, restore_history_days: restore_history_days, schedule: schedule, run: run, image: image, pull_secret: pull_secret, registry_auth: registry_auth, volumes: volumes, idempotency_key: idempotency_key, **given)
+    def update(name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, snapshot_schedule: nil, timeout_seconds: nil, extend_seconds: nil, files: nil, restart: nil, make_password: nil, public: nil, health_check: nil, copies: nil, max_copies: nil, rollback: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, registry_auth: nil, volumes: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, name: name, labels: labels, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, user: user, env: env, remove_env: remove_env, max_cost: max_cost, auto_wake: auto_wake, delete_after_seconds: delete_after_seconds, delete_paused_after_seconds: delete_paused_after_seconds, snapshot_schedule: snapshot_schedule, timeout_seconds: timeout_seconds, extend_seconds: extend_seconds, files: files, restart: restart, make_password: make_password, public: public, health_check: health_check, copies: copies, max_copies: max_copies, rollback: rollback, delete_protection: delete_protection, start: start, secrets: secrets, doors: doors, restore_history_days: restore_history_days, schedule: schedule, run: run, image: image, pull_secret: pull_secret, registry_auth: registry_auth, volumes: volumes, idempotency_key: idempotency_key, **given)
       self
     end
 
@@ -3943,8 +3969,8 @@ module Withruntime
     end
 
     # Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
-    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, timeout_seconds: nil, extend_seconds: nil, files: nil, restart: nil, make_password: nil, public: nil, health_check: nil, copies: nil, max_copies: nil, rollback: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, registry_auth: nil, volumes: nil, idempotency_key: nil, **given)
-      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "timeoutSeconds" => timeout_seconds, "extendSeconds" => extend_seconds, "files" => files, "restart" => restart, "makePassword" => make_password, "public" => public, "healthCheck" => health_check, "copies" => copies, "maxCopies" => max_copies, "rollback" => rollback, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "volumes" => volumes }, given), idempotency_key: idempotency_key, idempotent: true))
+    def update(id, name: nil, labels: nil, idle_pause_seconds: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, user: nil, env: nil, remove_env: nil, max_cost: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, snapshot_schedule: nil, timeout_seconds: nil, extend_seconds: nil, files: nil, restart: nil, make_password: nil, public: nil, health_check: nil, copies: nil, max_copies: nil, rollback: nil, delete_protection: nil, start: nil, secrets: nil, doors: nil, restore_history_days: nil, schedule: nil, run: nil, image: nil, pull_secret: nil, registry_auth: nil, volumes: nil, idempotency_key: nil, **given)
+      SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "snapshotSchedule" => snapshot_schedule, "timeoutSeconds" => timeout_seconds, "extendSeconds" => extend_seconds, "files" => files, "restart" => restart, "makePassword" => make_password, "public" => public, "healthCheck" => health_check, "copies" => copies, "maxCopies" => max_copies, "rollback" => rollback, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "volumes" => volumes }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
@@ -4012,8 +4038,8 @@ module Withruntime
     end
 
     # Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
-    def create(port = nil, visibility: nil, embed_origins: nil, host: nil, ttl_seconds: nil, idempotency_key: nil, **given)
-      @c.create(@id, port: port, visibility: visibility, embed_origins: embed_origins, host: host, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key, **given)
+    def create(port = nil, visibility: nil, embed_origins: nil, host: nil, password: nil, ttl_seconds: nil, idempotency_key: nil, **given)
+      @c.create(@id, port: port, visibility: visibility, embed_origins: embed_origins, host: host, password: password, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key, **given)
     end
   end
 

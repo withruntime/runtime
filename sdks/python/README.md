@@ -117,8 +117,8 @@ Every class above with `files` has `refresh`, `delete`, `pause`, `resume`, `exec
 - `Sandbox` also has `previews.create`.
 - `FunctionMachine` also has `invocations.create`, `invocations.get`.
 - `Job` also has `run`.
-- `PostgresMachine` also has `query`, `dump`, `load`, `connection`.
-- `MySQL` also has `query`, `dump`, `connection`.
+- `PostgresMachine` also has `query`, `transaction`, `dump`, `load`, `connection`.
+- `MySQL` also has `query`, `transaction`, `dump`, `connection`.
 - `KeyValueStore` also has `connection`.
 - `DocumentDatabase` also has `query`, `connection`.
 - `SearchMachine` also has `connection`.

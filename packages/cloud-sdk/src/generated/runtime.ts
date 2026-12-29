@@ -7,16 +7,16 @@ import { type Answer, DECODED_LENGTH, FRAME, type Kept, type Sent, kept, web } f
 export const API_VERSION = "2026-10-27";
 
 /** Another cloud's word for a field, a verb or a product of ours: its, ours, and what else to say of it. */
-export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["vcpus","vcpu",""],["cpuCount","vcpu",""],["cores","vcpu",""],["mem","memoryGB",", in GB"],["mem","memoryMiB",", in MiB"],["ram","memoryGB",", in GB"],["ram","memoryMiB",", in MiB"],["diskSize","diskGB",", in GB"],["diskSize","diskMiB",", in MiB"],["storage","diskGB",", in GB"],["storage","diskMiB",", in MiB"],["registrySecret","pullSecret",""],["imagePullSecret","pullSecret",""],["imagePullSecrets","pullSecret",""],["registryCredentials","pullSecret",""],["autoscaling","maxCopies"," with copies, the fewest: more are made once those there are 70% busy"],["autoscale","maxCopies"," with copies, the fewest: more are made once those there are 70% busy"],["size","sizeMiB",", in MiB"],["volumeSize","sizeMiB",", in MiB"],["capacity","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["timeout","deleteAfterSeconds",", in seconds"],["timeout","timeoutSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["backupRetention","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["backupRetentionDays","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["backupSchedule","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["ttl","deleteAfterSeconds",", in seconds"],["timeToLive","deleteAfterSeconds",", in seconds"],["ttl","ttlSeconds",", in seconds"],["expiresIn","deleteAfterSeconds",", in seconds"],["autoDelete","deleteAfterSeconds",", in seconds"],["historyRetentionDays","restoreHistoryDays",""],["historyDays","restoreHistoryDays",""],["retentionDays","restoreHistoryDays",", in days"],["idleTimeout","idlePauseSeconds",", in seconds"],["idle","idlePauseSeconds",", in seconds"],["idleStop","idlePauseSeconds",", in seconds"],["idleShutdown","idlePauseSeconds",", in seconds"],["idleSleep","idlePauseSeconds",", in seconds"],["sleepAfter","idlePauseSeconds",", in seconds"],["pauseAfter","idlePauseSeconds",", in seconds"],["autoPauseAfter","idlePauseSeconds",", in seconds"],["autoSleepAfter","idlePauseSeconds",", in seconds"],["inactivityTimeout","idlePauseSeconds",", in seconds"],["autoStopInterval","idlePauseSeconds",": seconds here, minutes elsewhere"],["command","cmd",""],["command","argv",""],["cmd","command",""],["cmd","argv",""],["argv","cmd",""],["command","run"," (it runs to its end) or start (it keeps a server running)"],["cmd","run"," (it runs to its end) or start (it keeps a server running)"],["startCommand","start",""],["healthCheckPath","healthCheck",""],["healthPath","healthCheck",""],["background","wait",": false"],["detach","wait",": false"],["query","sql",""],["statement","sql",""],["values","params",""],["parameters","params",""],["args","params",""],["bindings","params",""],["workdir","cwd",""],["workingDir","cwd",""],["workingDirectory","cwd",""],["input","stdinText",""],["envVars","env",""],["environment","env",""],["environmentVariables","env",""],["envs","env",""],["port","readyPort",""],["ports","port",", the one its link opens (previews.create shares any other; one of raw TCP says protocol \"tcp\" and public true)"],["snapshotId","from",""],["snapshotId","snapshot",""],["fromSnapshot","from",""],["imageId","image",""],["template","from",""],["templateId","from",""],["network","networks",""],["networkPolicy","network",""],["deny","denyOutbound",""],["denyCidr","denyOutbound",""],["denyCidrs","denyOutbound",""],["denyHosts","denyOutbound",""],["denyList","denyOutbound",""],["blockedCidrs","denyOutbound",""],["allow","allowOutbound",", the only places it may reach"],["allowedHosts","allowOutbound",", the only places it may reach"],["allowedDomains","allowOutbound",", the only places it may reach"],["allow","network"," with its allowOutbound"],["allowHost","network"," with its allowOutbound"],["allowedHosts","network"," with its allowOutbound, for where it may connect out"],["allowedDomains","network"," with its allowOutbound, for where it may connect out"],["domain","hostname",""],["recursive","parents",""],["public","visibility",""],["allowedHosts","hosts",""],["allowHosts","hosts",""],["allowedDomains","hosts",""],["scopes","actions",""],["permissions","actions",""],["deletionProtection","deleteProtection"," (true turns it on)"],["terminationProtection","deleteProtection"," (true turns it on)"],["cron","schedule",""],["cronExpression","schedule",""],["cronExpression","cron",""],["expression","cron",""],["tz","timezone",""],["tags","labels",""],["metadata","labels",""],["labels","label",", each key:value"],["label","labels",""],["status","state",""],["wsEndpoint","cdpUrl",""],["deploy","up",""],["logs","processOutput",""],["restart","update"," with restart: true, where it has a start (signalProcess ends any other process; a site that serves files needs none)"],["runNow","trigger",""],["runNow","run",""],["trigger","run",""],["extend","update"," with extendSeconds, how much later its time limit pauses it"],["create","set",""],["update","set",""],["rotate","set",""],["open","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["goto","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["navigate","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["url","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["push","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["put","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["pop","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["send","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["publish","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["query","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["sql","query",""],["runSql","query",""],["executeSql","query",""],["execute","query",""],["start","resume",""],["connectionString","connection",", whose answer has it where its clients take one and its door is open, and its password always"],["commands","exec",""],["readText","read",", which answers its bytes"],["resize","update",""],["scale","update",""],["backup","snapshot",""],["rollback","restore",""],["rollBack","restore",""],["restoreTo","restore",""],["backups","snapshot",""],["export","dump",""],["pgDump","dump",""],["stats","metrics",""],["code","runCode",""],["kill","signal",""],["runs","listRuns",""],["ps","listProcesses",""],["ls","listFiles"," (list names the machines)"],["rm","delete",""],["upload","write",", its data the file's bytes, never its path"],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["build","images"," create, its context a folder with a Dockerfile (--context . in the CLI)"],["services","webServices",""],["fn","functions",""],["fns","functions",""],["webs","webServices",""],["web","webServices",""],["static","sites",""],["staticSites","sites",""],["static-sites","sites",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["postgresql","postgres",""],["mongodb","documentDatabases",""],["valkey","keyValueStores",""],["redis","keyValueStores",""],["kv","keyValueStores",""],["machine","sandboxes",""],["machines","sandboxes",""],["vm","sandboxes",""],["vms","sandboxes",""],["documentdb","documentDatabases",""],["docdb","documentDatabases",""],["mongo","documentDatabases",""],["analytics","analyticsDatabases",""],["clickhouse","analyticsDatabases",""],["cronjobs","cronJobs",""],["wake","resume",""],["credentials","connection",""],["connectionInfo","connection",""],["sleep","pause",""],["cache","keyValueStores",""],["caches","keyValueStores",""],["store","keyValueStores",""],["stores","keyValueStores",""],["kafka","streams",""],["keyValue","keyValueStores",""],["keyValues","keyValueStores",""],["key-value","keyValueStores",""],["key-values","keyValueStores",""],["cron","cronJobs",""],["crons","cronJobs",""],["links","previews",""],["whoami","me",""],["runners","ciRunners",""],["ci","ciRunners",""],["apps","webServices",""],["workspaces","devEnvironments",""],["ips","egressIps",""],["account","me",""],["runner","ciRunners",""],["api-keys","keys",""],["apiKeys","keys",""],["billing","usage",""]];
+export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["vcpus","vcpu",""],["cpuCount","vcpu",""],["cores","vcpu",""],["mem","memoryGB",", in GB"],["mem","memoryMiB",", in MiB"],["ram","memoryGB",", in GB"],["ram","memoryMiB",", in MiB"],["diskSize","diskGB",", in GB"],["diskSize","diskMiB",", in MiB"],["storage","diskGB",", in GB"],["storage","diskMiB",", in MiB"],["registrySecret","pullSecret",""],["imagePullSecret","pullSecret",""],["imagePullSecrets","pullSecret",""],["registryCredentials","pullSecret",""],["autoscaling","maxCopies"," with copies, the fewest: more are made once those there are 70% busy"],["autoscale","maxCopies"," with copies, the fewest: more are made once those there are 70% busy"],["size","sizeMiB",", in MiB"],["volumeSize","sizeMiB",", in MiB"],["capacity","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["timeout","deleteAfterSeconds",", in seconds"],["timeout","timeoutSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["backupRetention","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["backupRetentionDays","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["backupSchedule","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["ttl","deleteAfterSeconds",", in seconds"],["timeToLive","deleteAfterSeconds",", in seconds"],["ttl","ttlSeconds",", in seconds"],["expiresIn","deleteAfterSeconds",", in seconds"],["autoDelete","deleteAfterSeconds",", in seconds"],["historyRetentionDays","restoreHistoryDays",""],["historyDays","restoreHistoryDays",""],["retentionDays","restoreHistoryDays",", in days"],["idleTimeout","idlePauseSeconds",", in seconds"],["idle","idlePauseSeconds",", in seconds"],["idleStop","idlePauseSeconds",", in seconds"],["idleShutdown","idlePauseSeconds",", in seconds"],["idleSleep","idlePauseSeconds",", in seconds"],["sleepAfter","idlePauseSeconds",", in seconds"],["pauseAfter","idlePauseSeconds",", in seconds"],["autoPauseAfter","idlePauseSeconds",", in seconds"],["autoSleepAfter","idlePauseSeconds",", in seconds"],["inactivityTimeout","idlePauseSeconds",", in seconds"],["autoStopInterval","idlePauseSeconds",": seconds here, minutes elsewhere"],["command","cmd",""],["command","argv",""],["cmd","command",""],["cmd","argv",""],["argv","cmd",""],["command","run"," (it runs to its end) or start (it keeps a server running)"],["cmd","run"," (it runs to its end) or start (it keeps a server running)"],["startCommand","start",""],["healthCheckPath","healthCheck",""],["healthPath","healthCheck",""],["background","wait",": false"],["detach","wait",": false"],["query","sql",""],["statement","sql",""],["values","params",""],["parameters","params",""],["args","params",""],["bindings","params",""],["workdir","cwd",""],["workingDir","cwd",""],["workingDirectory","cwd",""],["input","stdinText",""],["envVars","env",""],["environment","env",""],["environmentVariables","env",""],["envs","env",""],["port","readyPort",""],["ports","port",", the one its link opens (previews.create shares any other; one of raw TCP says protocol \"tcp\" and public true)"],["snapshotId","from",""],["snapshotId","snapshot",""],["fromSnapshot","from",""],["imageId","image",""],["template","from",""],["templateId","from",""],["network","networks",""],["networkPolicy","network",""],["deny","denyOutbound",""],["denyCidr","denyOutbound",""],["denyCidrs","denyOutbound",""],["denyHosts","denyOutbound",""],["denyList","denyOutbound",""],["blockedCidrs","denyOutbound",""],["allow","allowOutbound",", the only places it may reach"],["allowedHosts","allowOutbound",", the only places it may reach"],["allowedDomains","allowOutbound",", the only places it may reach"],["allow","network"," with its allowOutbound"],["allowHost","network"," with its allowOutbound"],["allowedHosts","network"," with its allowOutbound, for where it may connect out"],["allowedDomains","network"," with its allowOutbound, for where it may connect out"],["domain","hostname",""],["recursive","parents",""],["public","visibility",""],["allowedHosts","hosts",""],["allowHosts","hosts",""],["allowedDomains","hosts",""],["scopes","actions",""],["scope","actions",""],["permission","actions",""],["permissions","actions",""],["redirect","redirectTo",""],["redirectsTo","redirectTo",""],["statusCode","redirectStatus",""],["redirectCode","redirectStatus",""],["deletionProtection","deleteProtection"," (true turns it on)"],["terminationProtection","deleteProtection"," (true turns it on)"],["cron","schedule",""],["cronExpression","schedule",""],["cronExpression","cron",""],["expression","cron",""],["tz","timezone",""],["tags","labels",""],["metadata","labels",""],["labels","label",", each key:value"],["label","labels",""],["status","state",""],["wsEndpoint","cdpUrl",""],["deploy","up",""],["logs","processOutput",""],["restart","update"," with restart: true, where it has a start (signalProcess ends any other process; a site that serves files needs none)"],["runNow","trigger",""],["runNow","run",""],["trigger","run",""],["extend","update"," with extendSeconds, how much later its time limit pauses it"],["create","set",""],["update","set",""],["rotate","set",""],["open","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["goto","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["navigate","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["url","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["push","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["put","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["pop","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["send","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["publish","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["query","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["sql","query",""],["runSql","query",""],["executeSql","query",""],["execute","query",""],["start","resume",""],["connectionString","connection",", whose answer has it where its clients take one and its door is open, and its password always"],["commands","exec",""],["readText","read",", which answers its bytes"],["resize","update",""],["scale","update",""],["backup","snapshot",""],["rollback","restore",""],["rollBack","restore",""],["restoreTo","restore",""],["backups","snapshot",""],["export","dump",""],["pgDump","dump",""],["stats","metrics",""],["code","runCode",""],["kill","signal",""],["runs","listRuns",""],["ps","listProcesses",""],["ls","listFiles"," (list names the machines)"],["rm","delete",""],["upload","write",", its data the file's bytes, never its path"],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["build","images"," create, its context a folder with a Dockerfile (--context . in the CLI)"],["services","webServices",""],["fn","functions",""],["fns","functions",""],["webs","webServices",""],["web","webServices",""],["static","sites",""],["staticSites","sites",""],["static-sites","sites",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["postgresql","postgres",""],["mongodb","documentDatabases",""],["valkey","keyValueStores",""],["redis","keyValueStores",""],["kv","keyValueStores",""],["machine","sandboxes",""],["machines","sandboxes",""],["vm","sandboxes",""],["vms","sandboxes",""],["documentdb","documentDatabases",""],["docdb","documentDatabases",""],["mongo","documentDatabases",""],["analytics","analyticsDatabases",""],["clickhouse","analyticsDatabases",""],["cronjobs","cronJobs",""],["wake","resume",""],["credentials","connection",""],["connectionInfo","connection",""],["sleep","pause",""],["cache","keyValueStores",""],["caches","keyValueStores",""],["store","keyValueStores",""],["stores","keyValueStores",""],["kafka","streams",""],["keyValue","keyValueStores",""],["keyValues","keyValueStores",""],["key-value","keyValueStores",""],["key-values","keyValueStores",""],["cron","cronJobs",""],["crons","cronJobs",""],["links","previews",""],["whoami","me",""],["runners","ciRunners",""],["ci","ciRunners",""],["apps","webServices",""],["workspaces","devEnvironments",""],["ips","egressIps",""],["account","me",""],["runner","ciRunners",""],["api-keys","keys",""],["apiKeys","keys",""],["billing","usage",""]];
 /** The secrets whose names say where they go: each name, and a host. */
 export const OWN_HOSTS: [string, string][] = [["ANTHROPIC_API_KEY","api.anthropic.com"],["CEREBRAS_API_KEY","api.cerebras.ai"],["CO_API_KEY","api.cohere.com"],["DEEPSEEK_API_KEY","api.deepseek.com"],["ELEVENLABS_API_KEY","api.elevenlabs.io"],["EXA_API_KEY","api.exa.ai"],["FIRECRAWL_API_KEY","api.firecrawl.dev"],["FIREWORKS_API_KEY","api.fireworks.ai"],["GEMINI_API_KEY","generativelanguage.googleapis.com"],["GOOGLE_GENERATIVE_AI_API_KEY","generativelanguage.googleapis.com"],["GROQ_API_KEY","api.groq.com"],["MISTRAL_API_KEY","api.mistral.ai"],["OPENAI_API_KEY","api.openai.com"],["OPENROUTER_API_KEY","openrouter.ai"],["PERPLEXITY_API_KEY","api.perplexity.ai"],["REPLICATE_API_TOKEN","api.replicate.com"],["RESEND_API_KEY","api.resend.com"],["RUNTIME_API_KEY","api.withruntime.com"],["SENDGRID_API_KEY","api.sendgrid.com"],["XAI_API_KEY","api.x.ai"]];
 
 /** What another cloud's word asks of one of a product: the products, the words in lower case, the method and the path past its id (`:act`
  * is a verb of ours), what that verb is always given, the word's own arguments in order, and the answer's field that is asked. */
-export const CARRIED: [string[], string[], string, string, Record<string, unknown>, string[], string][] = [[["key-value-stores"],["get","getkey"],"GET","keys/{key}",{},["key"],"value"],[["key-value-stores"],["set","setkey","put"],"PUT","keys/{key}",{},["key","value","ttl"],"written"],[["key-value-stores"],["del","delkey","deletekey"],"DELETE","keys/{key}",{},["key"],"deleted"],[["key-value-stores"],["incr","increment","incrby"],"POST","keys/{key}/incr",{},["key","by"],"value"],[["key-value-stores"],["decr","decrement","decrby"],"POST","keys/{key}/decr",{},["key","by"],"value"],[["key-value-stores"],["keys","listkeys","getkeys","allkeys","scan"],"GET","keys",{},["match"],"items"],[["key-value-stores"],["ttl","timetolive"],"GET","redis/TTL",{},["key"],"value"],[["key-value-stores"],["pttl"],"GET","redis/PTTL",{},["key"],"value"],[["key-value-stores"],["type","keytype"],"GET","redis/TYPE",{},["key"],"value"],[["key-value-stores"],["exists","has","keyexists"],"GET","redis/EXISTS",{},["keys"],"value"],[["key-value-stores"],["strlen"],"GET","redis/STRLEN",{},["key"],"value"],[["key-value-stores"],["mget","getmany"],"GET","redis/MGET",{},["keys"],"value"],[["key-value-stores"],["mset","setmany"],"POST","redis/MSET",{},["pairs"],"value"],[["key-value-stores"],["append"],"POST","redis/APPEND",{},["key","value"],"value"],[["key-value-stores"],["setnx"],"POST","redis/SETNX",{},["key","value"],"value"],[["key-value-stores"],["setex"],"POST","redis/SETEX",{},["key","seconds","value"],"value"],[["key-value-stores"],["getdel"],"POST","redis/GETDEL",{},["key"],"value"],[["key-value-stores"],["getset"],"POST","redis/GETSET",{},["key","value"],"value"],[["key-value-stores"],["incrbyfloat"],"POST","redis/INCRBYFLOAT",{},["key","by"],"value"],[["key-value-stores"],["expire"],"POST","redis/EXPIRE",{},["key","seconds"],"value"],[["key-value-stores"],["pexpire"],"POST","redis/PEXPIRE",{},["key","milliseconds"],"value"],[["key-value-stores"],["persist"],"POST","redis/PERSIST",{},["key"],"value"],[["key-value-stores"],["hget"],"GET","redis/HGET",{},["key","field"],"value"],[["key-value-stores"],["hmget"],"GET","redis/HMGET",{},["key","values"],"value"],[["key-value-stores"],["hgetall","hashgetall"],"GET","redis/HGETALL",{},["key"],"value"],[["key-value-stores"],["hkeys"],"GET","redis/HKEYS",{},["key"],"value"],[["key-value-stores"],["hvals"],"GET","redis/HVALS",{},["key"],"value"],[["key-value-stores"],["hlen"],"GET","redis/HLEN",{},["key"],"value"],[["key-value-stores"],["hexists"],"GET","redis/HEXISTS",{},["key","field"],"value"],[["key-value-stores"],["hset","hmset","hashset"],"POST","redis/HSET",{},["key","pairs"],"value"],[["key-value-stores"],["hdel"],"POST","redis/HDEL",{},["key","values"],"value"],[["key-value-stores"],["hincrby"],"POST","redis/HINCRBY",{},["key","field","by"],"value"],[["key-value-stores"],["lpush"],"POST","redis/LPUSH",{},["key","values"],"value"],[["key-value-stores"],["rpush"],"POST","redis/RPUSH",{},["key","values"],"value"],[["key-value-stores"],["lpop"],"POST","redis/LPOP",{},["key","count?"],"value"],[["key-value-stores"],["rpop"],"POST","redis/RPOP",{},["key","count?"],"value"],[["key-value-stores"],["lrem"],"POST","redis/LREM",{},["key","count","value"],"value"],[["key-value-stores"],["ltrim"],"POST","redis/LTRIM",{},["key","start","stop"],"value"],[["key-value-stores"],["lrange"],"GET","redis/LRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["llen"],"GET","redis/LLEN",{},["key"],"value"],[["key-value-stores"],["lindex"],"GET","redis/LINDEX",{},["key","index"],"value"],[["key-value-stores"],["sadd"],"POST","redis/SADD",{},["key","values"],"value"],[["key-value-stores"],["srem"],"POST","redis/SREM",{},["key","values"],"value"],[["key-value-stores"],["spop"],"POST","redis/SPOP",{},["key","count?"],"value"],[["key-value-stores"],["smembers"],"GET","redis/SMEMBERS",{},["key"],"value"],[["key-value-stores"],["sismember"],"GET","redis/SISMEMBER",{},["key","member"],"value"],[["key-value-stores"],["scard"],"GET","redis/SCARD",{},["key"],"value"],[["key-value-stores"],["sinter"],"GET","redis/SINTER",{},["keys"],"value"],[["key-value-stores"],["sunion"],"GET","redis/SUNION",{},["keys"],"value"],[["key-value-stores"],["sdiff"],"GET","redis/SDIFF",{},["keys"],"value"],[["key-value-stores"],["zadd"],"POST","redis/ZADD",{},["key","scored"],"value"],[["key-value-stores"],["zrem"],"POST","redis/ZREM",{},["key","values"],"value"],[["key-value-stores"],["zincrby"],"POST","redis/ZINCRBY",{},["key","by","member"],"value"],[["key-value-stores"],["zrange"],"GET","redis/ZRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrevrange"],"GET","redis/ZREVRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrangebyscore"],"GET","redis/ZRANGEBYSCORE",{},["key","min","max"],"value"],[["key-value-stores"],["zcount"],"GET","redis/ZCOUNT",{},["key","min","max"],"value"],[["key-value-stores"],["zscore"],"GET","redis/ZSCORE",{},["key","member"],"value"],[["key-value-stores"],["zrank"],"GET","redis/ZRANK",{},["key","member"],"value"],[["key-value-stores"],["zcard"],"GET","redis/ZCARD",{},["key"],"value"],[["key-value-stores"],["publish"],"POST","redis/PUBLISH",{},["channel","value"],"value"],[["key-value-stores"],["dbsize"],"GET","redis/DBSIZE",{},[],"value"],[["key-value-stores"],["ping"],"GET","redis/PING",{},[],"value"],[["queues"],["push","send","add","publish","enqueue","sendmessage","addmessage"],"POST","messages",{},["body","ttl?"],""],[["queues"],["sendmany","sendbatch","sendmessages","sendmessagebatch","pushmany","pushbatch","pushall","addmany","addbulk","publishmany","publishbatch","enqueuemany","enqueuebatch"],"POST","messages/batch",{},["messages","ttl?"],"items"],[["queues"],["purge","clear","empty","flush","drain","purgemessages","clearmessages"],"DELETE","messages",{},[],"deleted"],[["queues"],["receive","pop","take","pull","claim","dequeue","receivemessage","receivemessages"],"POST","messages/receive",{},["limit"],"items"],[["queues"],["messages","peek","listmessages","getmessages"],"GET","messages",{},["limit"],"items"],[["queues"],["count","depth","length","size","stats","messagecount","pending","waiting"],"GET","messages/count",{},[],"count"],[["queues"],["nack","release","giveback","returnmessage","requeue","reject","unack","retrymessage"],"POST","messages/{message}/release",{},["message","delaySeconds?"],"returned"],[["queues"],["extendmessage","extendvisibility","changevisibility","changemessagevisibility","extendlease","touch","heartbeat"],"POST","messages/{message}/extend",{},["message","visibilityTimeoutSeconds"],"extended"],[["queues"],["ack","acknowledge","done","complete","deletemessage"],"DELETE","messages/{message}",{},["message"],"deleted"],[["search"],["add","adddocument","adddocuments","indexdocument","upsert"],"POST","indexes/{index}/documents",{},["index","document"],""],[["search"],["query","find","searchindex"],"POST","indexes/{index}/search",{},["index","query","limit?"],"items"],[["search"],["indexes","indices","listindexes"],"GET","indexes",{},[],"items"],[["sandboxes","browsers","desktops"],["clone","duplicate","copy","clones"],"POST",":fork",{},["name"],""],[["postgres","mysql","document-databases","key-value-stores","containers"],["clone","duplicate","copy","clones","branch","branches"],"POST",":fork",{},["name"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["waitforport","waitport","waituntilport"],"POST","ports/{port}/wait",{},["port","timeout?"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["killport","stopport","freeport"],"POST","ports/{port}/stop",{},["port"],""],[["sandboxes","containers","web-services","workers","functions"],["env","envvars","environment","getenv","listenv","variables"],"GET","env",{},[],"env"],[["volumes"],["attach","mount"],"POST","attach",{},["to","path"],""],[["volumes"],["detach","unmount"],"POST","detach",{},["from"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["attachvolume","mountvolume","addvolume"],"POST","volumes/attach",{},["volume","path"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["detachvolume","unmountvolume","removevolume"],"POST","volumes/detach",{},["volume"],""],[["volumes"],["resize","grow","expand"],"POST",":update",{},["size"],""],[["web-services","workers","containers"],["rollback","rollback","revert","previousversion"],"POST",":update",{"rollback":true},[],""],[["cron-jobs"],["disable","deactivate","suspend"],"POST",":pause",{},[],""],[["cron-jobs"],["enable","activate","unpause"],"POST",":resume",{},[],""],[["postgres"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as schema, table_name as name, case table_type when 'BASE TABLE' then 'table' else lower(table_type) end as type from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') order by 1, 2"},[],"rows"],[["mysql"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as `schema`, table_name as `name`, if(table_type = 'BASE TABLE', 'table', lower(table_type)) as `type` from information_schema.tables where table_schema not in ('information_schema', 'mysql', 'performance_schema', 'sys') order by 1, 2"},[],"rows"],[["web-services","workers","containers"],["deploy","deploys","deployments","redeploy","release","releases","versions","revisions"],"POST",":update",{},["image"],""],[["browsers"],["type","typetext","write"],"POST",":act",{"type":"type"},["selector?","text"],""],[["desktops"],["type","typetext","write"],"POST",":act",{"type":"type"},["text"],""],[["browsers","desktops"],["press","key","presskey"],"POST",":act",{"type":"key"},["keys"],""],[["browsers","desktops"],["click","leftclick"],"POST",":act",{"type":"click"},["x","y"],""],[["browsers","desktops"],["doubleclick","dblclick"],"POST",":act",{"type":"click","count":2},["x","y"],""],[["browsers","desktops"],["rightclick"],"POST",":act",{"type":"click","button":"right"},["x","y"],""],[["browsers","desktops"],["hover"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers"],["fill"],"POST",":act",{"type":"type","clear":true},["selector","text"],""],[["browsers","desktops"],["move","movemouse"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers","desktops"],["mousedown"],"POST",":act",{"type":"mouseDown"},[],""],[["browsers","desktops"],["mouseup"],"POST",":act",{"type":"mouseUp"},[],""],[["browsers","desktops"],["scroll"],"POST",":act",{"type":"scroll"},[],""],[["browsers","desktops"],["drag"],"POST",":act",{"type":"drag"},["x","y","toX","toY"],""],[["browsers","desktops"],["goto","navigate","open","visit"],"POST",":act",{"type":"goto"},["url"],""],[["browsers"],["setviewport","viewport","setviewportsize","emulate"],"POST",":act",{"type":"viewport"},["width","height"],""],[["browsers","desktops"],["evaluate","eval","evaluatescript","executescript"],"POST",":act",{"type":"evaluate"},["expression"],"value"],[["web-services","workers"],["scale","setcopies","setreplicas"],"POST",":update",{},["copies"],""],[["postgres","mysql"],["sql","runsql","runquery","executesql"],"POST",":query",{},["sql"],""],[["postgres"],["createuser","adduser","makeuser"],"POST","users",{},["name"],""],[["browsers"],["title","gettitle","pagetitle"],"POST",":act",{"type":"wait","ms":0},["url?"],"title"],[["browsers"],["text","gettext","innertext","pagetext","textcontent"],"GET","text",{},["selector?","url?"],"value"],[["browsers"],["content","html","gethtml","getcontent","pagecontent","pagehtml","source","pagesource"],"GET","html",{},["selector?","url?"],"value"],[["browsers"],["waitforloadstate","waitforload","waitfornavigation","waituntilloaded"],"POST",":act",{"type":"evaluate","expression":"new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', () => r(), { once: true }))"},[],""],[["browsers"],["cookies","getcookies"],"POST",":act",{"type":"cookies"},["url?"],"value"],[["browsers"],["setcookies","setcookie","addcookies","addcookie"],"POST",":act",{"type":"setCookies"},["cookies"],""],[["browsers"],["currenturl","pageurl"],"POST",":act",{"type":"wait","ms":0},[],"url"]];
+export const CARRIED: [string[], string[], string, string, Record<string, unknown>, string[], string][] = [[["key-value-stores"],["get","getkey"],"GET","keys/{key}",{},["key"],"value"],[["key-value-stores"],["set","setkey","put"],"PUT","keys/{key}",{},["key","value","ttl"],"written"],[["key-value-stores"],["del","delkey","deletekey"],"DELETE","keys/{key}",{},["key"],"deleted"],[["key-value-stores"],["incr","increment","incrby"],"POST","keys/{key}/incr",{},["key","by"],"value"],[["key-value-stores"],["decr","decrement","decrby"],"POST","keys/{key}/decr",{},["key","by"],"value"],[["key-value-stores"],["keys","listkeys","getkeys","allkeys","scan","scaniter"],"GET","keys",{},["match"],"items"],[["key-value-stores"],["ttl","timetolive"],"GET","redis/TTL",{},["key"],"value"],[["key-value-stores"],["pttl"],"GET","redis/PTTL",{},["key"],"value"],[["key-value-stores"],["type","keytype"],"GET","redis/TYPE",{},["key"],"value"],[["key-value-stores"],["exists","has","keyexists"],"GET","redis/EXISTS",{},["keys"],"value"],[["key-value-stores"],["strlen"],"GET","redis/STRLEN",{},["key"],"value"],[["key-value-stores"],["mget","getmany"],"GET","redis/MGET",{},["keys"],"value"],[["key-value-stores"],["mset","setmany"],"POST","redis/MSET",{},["pairs"],"value"],[["key-value-stores"],["append"],"POST","redis/APPEND",{},["key","value"],"value"],[["key-value-stores"],["setnx"],"POST","redis/SETNX",{},["key","value"],"value"],[["key-value-stores"],["setex"],"POST","redis/SETEX",{},["key","seconds","value"],"value"],[["key-value-stores"],["getdel"],"POST","redis/GETDEL",{},["key"],"value"],[["key-value-stores"],["getset"],"POST","redis/GETSET",{},["key","value"],"value"],[["key-value-stores"],["incrbyfloat"],"POST","redis/INCRBYFLOAT",{},["key","by"],"value"],[["key-value-stores"],["expire"],"POST","redis/EXPIRE",{},["key","seconds"],"value"],[["key-value-stores"],["pexpire"],"POST","redis/PEXPIRE",{},["key","milliseconds"],"value"],[["key-value-stores"],["persist"],"POST","redis/PERSIST",{},["key"],"value"],[["key-value-stores"],["hget"],"GET","redis/HGET",{},["key","field"],"value"],[["key-value-stores"],["hmget"],"GET","redis/HMGET",{},["key","values"],"value"],[["key-value-stores"],["hgetall","hashgetall"],"GET","redis/HGETALL",{},["key"],"value"],[["key-value-stores"],["hkeys"],"GET","redis/HKEYS",{},["key"],"value"],[["key-value-stores"],["hvals"],"GET","redis/HVALS",{},["key"],"value"],[["key-value-stores"],["hlen"],"GET","redis/HLEN",{},["key"],"value"],[["key-value-stores"],["hexists"],"GET","redis/HEXISTS",{},["key","field"],"value"],[["key-value-stores"],["hset","hmset","hashset"],"POST","redis/HSET",{},["key","pairs"],"value"],[["key-value-stores"],["hdel"],"POST","redis/HDEL",{},["key","values"],"value"],[["key-value-stores"],["hincrby"],"POST","redis/HINCRBY",{},["key","field","by"],"value"],[["key-value-stores"],["lpush"],"POST","redis/LPUSH",{},["key","values"],"value"],[["key-value-stores"],["rpush"],"POST","redis/RPUSH",{},["key","values"],"value"],[["key-value-stores"],["lpop"],"POST","redis/LPOP",{},["key","count?"],"value"],[["key-value-stores"],["rpop"],"POST","redis/RPOP",{},["key","count?"],"value"],[["key-value-stores"],["lrem"],"POST","redis/LREM",{},["key","count","value"],"value"],[["key-value-stores"],["ltrim"],"POST","redis/LTRIM",{},["key","start","stop"],"value"],[["key-value-stores"],["lrange"],"GET","redis/LRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["llen"],"GET","redis/LLEN",{},["key"],"value"],[["key-value-stores"],["lindex"],"GET","redis/LINDEX",{},["key","index"],"value"],[["key-value-stores"],["sadd"],"POST","redis/SADD",{},["key","values"],"value"],[["key-value-stores"],["srem"],"POST","redis/SREM",{},["key","values"],"value"],[["key-value-stores"],["spop"],"POST","redis/SPOP",{},["key","count?"],"value"],[["key-value-stores"],["smembers"],"GET","redis/SMEMBERS",{},["key"],"value"],[["key-value-stores"],["sismember"],"GET","redis/SISMEMBER",{},["key","member"],"value"],[["key-value-stores"],["scard"],"GET","redis/SCARD",{},["key"],"value"],[["key-value-stores"],["sinter"],"GET","redis/SINTER",{},["keys"],"value"],[["key-value-stores"],["sunion"],"GET","redis/SUNION",{},["keys"],"value"],[["key-value-stores"],["sdiff"],"GET","redis/SDIFF",{},["keys"],"value"],[["key-value-stores"],["zadd"],"POST","redis/ZADD",{},["key","scored"],"value"],[["key-value-stores"],["zrem"],"POST","redis/ZREM",{},["key","values"],"value"],[["key-value-stores"],["zincrby"],"POST","redis/ZINCRBY",{},["key","by","member"],"value"],[["key-value-stores"],["zrange"],"GET","redis/ZRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrevrange"],"GET","redis/ZREVRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrangebyscore"],"GET","redis/ZRANGEBYSCORE",{},["key","min","max"],"value"],[["key-value-stores"],["zcount"],"GET","redis/ZCOUNT",{},["key","min","max"],"value"],[["key-value-stores"],["zscore"],"GET","redis/ZSCORE",{},["key","member"],"value"],[["key-value-stores"],["zrank"],"GET","redis/ZRANK",{},["key","member"],"value"],[["key-value-stores"],["zcard"],"GET","redis/ZCARD",{},["key"],"value"],[["key-value-stores"],["publish"],"POST","redis/PUBLISH",{},["channel","value"],"value"],[["key-value-stores"],["dbsize"],"GET","redis/DBSIZE",{},[],"value"],[["key-value-stores"],["ping"],"GET","redis/PING",{},[],"value"],[["queues"],["push","send","add","publish","enqueue","sendmessage","addmessage"],"POST","messages",{},["body","ttl?"],""],[["queues"],["sendmany","sendbatch","sendmessages","sendmessagebatch","pushmany","pushbatch","pushall","addmany","addbulk","publishmany","publishbatch","enqueuemany","enqueuebatch"],"POST","messages/batch",{},["messages","ttl?"],"items"],[["queues"],["purge","clear","empty","flush","drain","purgemessages","clearmessages"],"DELETE","messages",{},[],"deleted"],[["queues"],["receive","pop","take","pull","claim","dequeue","receivemessage","receivemessages"],"POST","messages/receive",{},["limit"],"items"],[["queues"],["messages","peek","listmessages","getmessages"],"GET","messages",{},["limit"],"items"],[["queues"],["count","depth","length","size","stats","messagecount","pending","waiting"],"GET","messages/count",{},[],"count"],[["queues"],["nack","release","giveback","returnmessage","requeue","reject","unack","retrymessage"],"POST","messages/{message}/release",{},["message","delaySeconds?"],"returned"],[["queues"],["extendmessage","extendvisibility","changevisibility","changemessagevisibility","extendlease","touch","heartbeat"],"POST","messages/{message}/extend",{},["message","visibilityTimeoutSeconds"],"extended"],[["queues"],["ack","acknowledge","done","complete","deletemessage"],"DELETE","messages/{message}",{},["message"],"deleted"],[["streams"],["produce","publish","send","sendmessage","addmessage"],"POST","topics/{topic}/messages",{},["topic","value","key?"],""],[["streams"],["producemany","producebatch","publishmany","publishbatch","sendmany","sendbatch","sendmessages"],"POST","topics/{topic}/messages",{},["topic","messages"],""],[["streams"],["messages","read","fetch","readmessages","getmessages","listmessages"],"GET","topics/{topic}/messages",{},["topic"],"items"],[["streams"],["listtopics","gettopics"],"GET","topics",{},[],"items"],[["streams"],["createtopic","maketopic","addtopic"],"POST","topics",{},["name","partitions?"],""],[["streams"],["deletetopic","droptopic","removetopic"],"DELETE","topics/{topic}",{},["topic"],"deleted"],[["search"],["add","adddocument","adddocuments","indexdocument","upsert"],"POST","indexes/{index}/documents",{},["index","document"],""],[["search"],["query","find","searchindex"],"POST","indexes/{index}/search",{},["index","query","limit?"],"items"],[["search"],["indexes","indices","listindexes"],"GET","indexes",{},[],"items"],[["sandboxes","browsers","desktops"],["clone","duplicate","copy","clones"],"POST",":fork",{},["name"],""],[["postgres","mysql","document-databases","key-value-stores","containers"],["clone","duplicate","copy","clones","branch","branches"],"POST",":fork",{},["name"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["waitforport","waitport","waituntilport"],"POST","ports/{port}/wait",{},["port","timeout?"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["killport","stopport","freeport"],"POST","ports/{port}/stop",{},["port"],""],[["sandboxes","containers","web-services","workers","functions"],["env","envvars","environment","getenv","listenv","variables"],"GET","env",{},[],"env"],[["volumes"],["attach","mount"],"POST","attach",{},["to","path"],""],[["volumes"],["detach","unmount"],"POST","detach",{},["from"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["attachvolume","mountvolume","addvolume"],"POST","volumes/attach",{},["volume","path"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["detachvolume","unmountvolume","removevolume"],"POST","volumes/detach",{},["volume"],""],[["volumes"],["resize","grow","expand"],"POST",":update",{},["size"],""],[["web-services","workers","containers"],["rollback","rollback","revert","previousversion"],"POST",":update",{"rollback":true},[],""],[["cron-jobs"],["disable","deactivate","suspend"],"POST",":pause",{},[],""],[["cron-jobs"],["enable","activate","unpause"],"POST",":resume",{},[],""],[["postgres"],["tables","listtables","gettables"],"POST",":query",{"sql":"select t.table_schema as schema, t.table_name as name, case t.table_type when 'BASE TABLE' then 'table' else lower(t.table_type) end as type, s.n_live_tup as \"rowCount\" from information_schema.tables t left join pg_stat_user_tables s on s.schemaname = t.table_schema and s.relname = t.table_name where t.table_schema not in ('pg_catalog', 'information_schema') order by 1, 2"},[],"rows"],[["mysql"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as `schema`, table_name as `name`, if(table_type = 'BASE TABLE', 'table', lower(table_type)) as `type`, table_rows as `rowCount` from information_schema.tables where table_schema not in ('information_schema', 'mysql', 'performance_schema', 'sys') order by 1, 2"},[],"rows"],[["postgres"],["connections","listconnections","activeconnections","activity","clients"],"POST",":query",{"sql":"select pid, usename as \"user\", datname as \"database\", application_name as \"application\", host(client_addr) as \"clientAddr\", state, query, backend_start as \"startedAt\" from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() order by backend_start"},[],"rows"],[["mysql"],["connections","listconnections","activeconnections","processlist","clients"],"POST",":query",{"sql":"select id as `pid`, user as `user`, db as `database`, host as `clientAddr`, lower(command) as `state`, info as `query`, time as `seconds` from information_schema.processlist where id <> connection_id() and user not in ('event_scheduler', 'system user') order by id"},[],"rows"],[["postgres","mysql"],["slowqueries","slowestqueries","topqueries","querystats"],"GET","slow-queries",{},["limit?"],"rows"],[["postgres"],["extensions","listextensions"],"POST",":query",{"sql":"select name, installed_version as \"version\", installed_version is not null as enabled, comment as description from pg_available_extensions order by installed_version is null, name"},[],"rows"],[["postgres"],["enableextension","createextension","addextension","installextension"],"POST","extensions",{},["name"],""],[["web-services","workers","containers"],["deploy","deploys","deployments","redeploy","release","releases","versions","revisions"],"POST",":update",{},["image"],""],[["browsers"],["type","typetext","write"],"POST",":act",{"type":"type"},["selector?","text"],""],[["desktops"],["type","typetext","write"],"POST",":act",{"type":"type"},["text"],""],[["browsers","desktops"],["press","key","presskey"],"POST",":act",{"type":"key"},["keys"],""],[["browsers","desktops"],["click","leftclick"],"POST",":act",{"type":"click"},["x","y"],""],[["browsers","desktops"],["doubleclick","dblclick"],"POST",":act",{"type":"click","count":2},["x","y"],""],[["browsers","desktops"],["rightclick"],"POST",":act",{"type":"click","button":"right"},["x","y"],""],[["browsers","desktops"],["hover"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers"],["fill"],"POST",":act",{"type":"type","clear":true},["selector","text"],""],[["browsers","desktops"],["move","movemouse"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers","desktops"],["mousedown"],"POST",":act",{"type":"mouseDown"},[],""],[["browsers","desktops"],["mouseup"],"POST",":act",{"type":"mouseUp"},[],""],[["browsers","desktops"],["scroll"],"POST",":act",{"type":"scroll"},[],""],[["browsers","desktops"],["drag"],"POST",":act",{"type":"drag"},["x","y","toX","toY"],""],[["browsers","desktops"],["goto","navigate","open","visit"],"POST",":act",{"type":"goto"},["url"],""],[["browsers"],["setviewport","viewport","setviewportsize","emulate"],"POST",":act",{"type":"viewport"},["width","height"],""],[["browsers","desktops"],["evaluate","eval","evaluatescript","executescript"],"POST",":act",{"type":"evaluate"},["expression"],"value"],[["web-services","workers"],["scale","setcopies","setreplicas"],"POST",":update",{},["copies"],""],[["postgres","mysql"],["sql","runsql","runquery","executesql"],"POST",":query",{},["sql"],""],[["postgres"],["createuser","adduser","makeuser"],"POST","users",{},["name"],""],[["browsers"],["title","gettitle","pagetitle"],"POST",":act",{"type":"wait","ms":0},["url?"],"title"],[["browsers"],["text","gettext","innertext","pagetext","textcontent"],"GET","text",{},["selector?","url?"],"value"],[["browsers"],["content","html","gethtml","getcontent","pagecontent","pagehtml","source","pagesource"],"GET","html",{},["selector?","url?"],"value"],[["browsers"],["waitforload","waitforloadstate","waitfornavigation","waituntilloaded"],"POST",":act",{"type":"evaluate","expression":"new Promise((r) => document.readyState === 'complete' ? r(true) : addEventListener('load', () => r(true)))"},[],""],[["browsers"],["cookies","getcookies"],"POST",":act",{"type":"cookies"},["url?"],"value"],[["browsers"],["setcookies","setcookie","addcookies","addcookie"],"POST",":act",{"type":"setCookies"},["cookies"],""],[["browsers"],["upload","uploadfile","uploadfiles","setinputfiles","attachfile","attachfiles","setfiles","fileupload"],"POST",":act",{"type":"upload"},["selector","files"],""],[["browsers"],["select","selectoption","selectoptions","choose","selectdropdown"],"POST",":act",{"type":"select"},["selector","options"],""],[["browsers"],["check","tick","checkbox"],"POST",":act",{"type":"check"},["selector"],""],[["browsers"],["uncheck","untick"],"POST",":act",{"type":"uncheck"},["selector"],""],[["browsers"],["currenturl","getcurrenturl","pageurl"],"POST",":act",{"type":"wait","ms":0},[],"url"]];
 
 /** What another cloud's word does to a machine, its processes, its files, its ports or a job's runs, by its name here. */
-const SAID: Record<string, Record<string, string>> = {"machine":{"restart":"restart","reboot":"restart","rotatepassword":"repassword","resetpassword":"repassword","regeneratepassword":"repassword","newpassword":"repassword","changepassword":"repassword","renewpassword":"repassword","rollpassword":"repassword","generatepassword":"repassword","rotatecredentials":"repassword","resetcredentials":"repassword","regeneratecredentials":"repassword","waituntilrunning":"waits","waitforrunning":"waits","waituntilready":"waits","waitforready":"waits","waituntilstarted":"waits","waituntil":"waits","waitforstate":"waits","waituntilonline":"waits","waitforonline":"waits","waituntillive":"waits","waituntilhealthy":"waits","waitforhealthy":"waits","autoscale":"autoscale","setautoscaling":"autoscale","rename":"rename","setname":"rename","importcsv":"load","loadcsv":"load","import":"load","importdata":"load","importfile":"load","uploadcsv":"load","copyfrom":"load","importfrom":"load","importtable":"load","events":"events","getevents":"events","listevents":"events","history":"events","ports":"ports","previews":"ports","links":"ports","snapshots":"kept","sessions":"sessions","shells":"sessions","shell":"session","session":"session","createsession":"session","opensession":"session","code":"code","codeinterpreter":"code","interpreter":"code","index":"index","pdf":"pdf","printtopdf":"pdf","savepdf":"pdf","exportpdf":"pdf","expose":"open","exposeport":"open","openport":"open","shareport":"open","port":"open","unexpose":"close","unexposeport":"close","closeport":"close","url":"url","geturl":"url","previewurl":"url","getpreviewurl":"url","ssh":"ssh","sshcommand":"sshcommand","getsshcommand":"sshcommand","git":"git","gitclone":"clone","clonerepo":"clone","clonerepository":"clone","chmod":"chmod","process":"process","getprocess":"process","stop":"pause","usage":"usage","cost":"usage","costs":"usage","getusage":"usage","getcost":"usage","connectionstring":"connection","getconnectionstring":"connection","dsn":"connection","command":"command","sendcommand":"command","runcommand":"command","executecommand":"command","extend":"extend","settimeout":"limit","setenv":"setenv","setenvs":"setenv","setenvvar":"setenv","setenvvars":"setenv","setvariable":"setenv","setvariables":"setenv","updateenv":"setenv","addenv":"setenv","download":"download","upload":"upload","keepalive":"idles","keeprunning":"idles","setidletimeout":"idles","setidlepause":"idles","invoke":"invoke","call":"invoke","spawn":"spawn","invokeasync":"spawn","callasync":"spawn","enqueue":"spawn","invokelater":"spawn","submit":"spawn","invocation":"called","getinvocation":"called","getcall":"called","watch":"watch","search":"search","grep":"search","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","collection":"collection","getcollection":"collection","consume":"consume","listen":"consume","subscribe":"consume","poll":"consume","newpage":"newpage","createpage":"newpage","openpage":"newpage","newtab":"newpage","terminals":"terminals","ptys":"terminals","terminal":"terminal","pty":"terminal","openterminal":"terminal","createterminal":"terminal","createpty":"terminal"},"read":{"idletimeout":"idlePauseSeconds","idletimeoutseconds":"idlePauseSeconds","sleepafter":"idlePauseSeconds","sleepafterseconds":"idlePauseSeconds","idleseconds":"idlePauseSeconds","autopauseseconds":"idlePauseSeconds","autopauseafter":"idlePauseSeconds","pauseafter":"idlePauseSeconds","autosleepafter":"idlePauseSeconds","deletionprotection":"deleteProtection","terminationprotection":"deleteProtection","historyretentiondays":"restoreHistoryDays","historydays":"restoreHistoryDays","backupretentiondays":"restoreHistoryDays","expiresat":"deleteAt","endsat":"deleteAt","nextrunat":"schedule.nextRunAt","nextrun":"schedule.nextRunAt","nextruntime":"schedule.nextRunAt","time":"createdAt","timestamp":"createdAt","kind":"object","resourcetype":"object","allowedhosts":"hosts","dnsrecords":"records","instances":"copies","replicas":"copies","mininstances":"copies","minreplicas":"copies","mincopies":"copies","maxinstances":"maxCopies","maxreplicas":"maxCopies","address":"doors.0.address","host":"connectionString.host","hostname":"connectionString.host","port":"connectionString.port","username":"connectionString.username","user":"connectionString.username","database":"connectionString.database","dbname":"connectionString.database","databasename":"connectionString.database"},"ports":{"create":"open","expose":"open","open":"open","share":"open","publish":"open","add":"open","list":"list","ls":"list","all":"list","close":"close","unexpose":"close","unshare":"close","unpublish":"close","url":"url","wait":"waits","waitfor":"waits","waituntilready":"waits"},"processes":{"write":"input","stdin":"input","input":"input","send":"input","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","stream":"follow","streamoutput":"follow","streamlogs":"follow","followlogs":"follow","followoutput":"follow","tail":"follow","log":"output","logs":"output","readoutput":"output","getoutput":"output","kill":"signal","stop":"signal","terminate":"signal","wait":"wait","get":"get","start":"start","run":"start","spawn":"start","exec":"start","create":"start","launch":"start","list":"list","ls":"list","ps":"list"},"files":{"writefiles":"writeall","writemany":"writeall","writeall":"writeall","chmod":"chmod","setpermissions":"chmod","chown":"chown","setowner":"chown","append":"append","appendfile":"append","watch":"watch","watchdir":"watch","watchfiles":"watch","search":"search","grep":"search","find":"search","move":"rename","mv":"rename","rename":"rename","read":"read","readbytes":"read","getbytes":"read","get":"read","cat":"read","list":"list","ls":"list","stat":"stat","info":"stat","exists":"exists","mkdir":"mkdir","makedir":"mkdir","url":"url","geturl":"url","downloadurl":"url","getdownloadurl":"url","createdownloadurl":"url","signedurl":"url","getsignedurl":"url","createsignedurl":"url","presignedurl":"url","getpresignedurl":"url","presign":"url","share":"share","createlink":"share","sharelink":"share","getlink":"share","downloadlink":"share","delete":"remove","remove":"remove","rm":"remove","unlink":"remove","download":"download","downloadfile":"download","upload":"upload","put":"upload","push":"upload","write":"write"},"folders":{"make":"mkdir","create":"mkdir","new":"mkdir","download":"download","delete":"remove","remove":"remove","rm":"remove"},"runs":{"logs":"output","log":"output","output":"output","latestoutput":"output","lastoutput":"output","latestlogs":"output","lastlogs":"output","getlogs":"output","getoutput":"output","readlogs":"output"},"spent":{"cost":"charged","costusd":"charged","total":"charged","totalusd":"charged","totalcost":"charged","totalcostusd":"charged","amount":"charged","spent":"charged"},"noun":{"file":"files","files":"files","dir":"folders","directory":"folders","directories":"folders","folder":"folders","folders":"folders","process":"processes","processes":"processes","link":"ports","links":"ports","preview":"ports","previews":"ports","port":"ports","ports":"ports","domain":"domains","domains":"domains","network":"network"}};
+const SAID: Record<string, Record<string, string>> = {"machine":{"restart":"restart","reboot":"restart","rotatepassword":"repassword","resetpassword":"repassword","regeneratepassword":"repassword","newpassword":"repassword","changepassword":"repassword","renewpassword":"repassword","rollpassword":"repassword","generatepassword":"repassword","rotatecredentials":"repassword","resetcredentials":"repassword","regeneratecredentials":"repassword","waituntilrunning":"waits","waitforrunning":"waits","waituntilready":"waits","waitforready":"waits","waituntilstarted":"waits","waituntil":"waits","waitforstate":"waits","waituntilonline":"waits","waitforonline":"waits","waituntillive":"waits","waituntilhealthy":"waits","waitforhealthy":"waits","autoscale":"autoscale","setautoscaling":"autoscale","rename":"rename","setname":"rename","importcsv":"load","loadcsv":"load","import":"load","importdata":"load","importfile":"load","uploadcsv":"load","copyfrom":"load","importfrom":"load","importtable":"load","events":"events","getevents":"events","listevents":"events","history":"events","ports":"ports","previews":"ports","links":"ports","snapshots":"kept","sessions":"sessions","shells":"sessions","shell":"session","session":"session","createsession":"session","opensession":"session","code":"code","codeinterpreter":"code","interpreter":"code","index":"index","pdf":"pdf","printtopdf":"pdf","savepdf":"pdf","exportpdf":"pdf","expose":"open","exposeport":"open","openport":"open","shareport":"open","port":"open","unexpose":"close","unexposeport":"close","closeport":"close","url":"url","geturl":"url","previewurl":"url","getpreviewurl":"url","publicurl":"url","getpublicurl":"url","ssh":"ssh","tunnel":"tunnel","portforward":"tunnel","forwardport":"tunnel","opentunnel":"tunnel","createtunnel":"tunnel","sshcommand":"sshcommand","getsshcommand":"sshcommand","git":"git","gitclone":"clone","clonerepo":"clone","clonerepository":"clone","chmod":"chmod","process":"process","getprocess":"process","stop":"pause","usage":"usage","cost":"usage","costs":"usage","getusage":"usage","getcost":"usage","connectionstring":"connection","getconnectionstring":"connection","dsn":"connection","command":"command","sendcommand":"command","runcommand":"command","executecommand":"command","extend":"extend","extendtimeout":"extend","settimeout":"limit","setenv":"setenv","setenvs":"setenv","setenvvar":"setenv","setenvvars":"setenv","setvariable":"setenv","setvariables":"setenv","updateenv":"setenv","addenv":"setenv","download":"download","upload":"upload","keepalive":"idles","keeprunning":"idles","setidletimeout":"idles","setidlepause":"idles","invoke":"invoke","call":"invoke","spawn":"spawn","invokeasync":"spawn","callasync":"spawn","enqueue":"spawn","invokelater":"spawn","submit":"spawn","invocation":"called","getinvocation":"called","getcall":"called","watch":"watch","search":"search","grep":"search","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","collection":"collection","getcollection":"collection","consume":"consume","listen":"consume","subscribe":"consume","poll":"consume","topic":"topic","gettopic":"topic","topics":"topics","lock":"lock","acquirelock":"lock","createlock":"lock","getlock":"lock","mutex":"lock","newpage":"newpage","createpage":"newpage","openpage":"newpage","newtab":"newpage","terminals":"terminals","ptys":"terminals","terminal":"terminal","pty":"terminal","openterminal":"terminal","createterminal":"terminal","createpty":"terminal"},"read":{"idletimeout":"idlePauseSeconds","idletimeoutseconds":"idlePauseSeconds","sleepafter":"idlePauseSeconds","sleepafterseconds":"idlePauseSeconds","idleseconds":"idlePauseSeconds","autopauseseconds":"idlePauseSeconds","autopauseafter":"idlePauseSeconds","pauseafter":"idlePauseSeconds","autosleepafter":"idlePauseSeconds","deletionprotection":"deleteProtection","terminationprotection":"deleteProtection","historyretentiondays":"restoreHistoryDays","historydays":"restoreHistoryDays","backupretentiondays":"restoreHistoryDays","expiresat":"deleteAt","endsat":"deleteAt","nextrunat":"schedule.nextRunAt","nextrun":"schedule.nextRunAt","nextruntime":"schedule.nextRunAt","time":"createdAt","timestamp":"createdAt","kind":"object","resourcetype":"object","allowedhosts":"hosts","dnsrecords":"records","instances":"copies","replicas":"copies","mininstances":"copies","minreplicas":"copies","mincopies":"copies","maxinstances":"maxCopies","maxreplicas":"maxCopies","address":"doors.0.address","broker":"doors.0.address","brokers":"doors.0.address","brokerurl":"doors.0.address","brokeraddress":"doors.0.address","bootstrapservers":"doors.0.address","bootstrapserver":"doors.0.address","message":"reason","total":"charged","cost":"charged","totalcost":"charged","totalusd":"charged","key":"secret","value":"secret","token":"secret","apikey":"secret","memorylimit":"memoryLimitBytes","memorytotal":"memoryLimitBytes","disklimit":"diskLimitBytes","disktotal":"diskLimitBytes","disksize":"diskLimitBytes","host":"connectionString.host","hostname":"connectionString.host","port":"connectionString.port","username":"connectionString.username","user":"connectionString.username","database":"connectionString.database","dbname":"connectionString.database","databasename":"connectionString.database"},"ports":{"create":"open","expose":"open","open":"open","share":"open","publish":"open","add":"open","list":"list","ls":"list","all":"list","close":"close","unexpose":"close","unshare":"close","unpublish":"close","url":"url","wait":"waits","waitfor":"waits","waituntilready":"waits"},"processes":{"write":"input","stdin":"input","input":"input","send":"input","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","closestdin":"shut","endstdin":"shut","closeinput":"shut","endinput":"shut","stream":"follow","streamoutput":"follow","streamlogs":"follow","followlogs":"follow","followoutput":"follow","tail":"follow","log":"output","logs":"output","readoutput":"output","getoutput":"output","kill":"signal","stop":"signal","terminate":"signal","wait":"wait","get":"get","start":"start","run":"start","spawn":"start","exec":"start","create":"start","launch":"start","list":"list","ls":"list","ps":"list"},"files":{"writefiles":"writeall","writemany":"writeall","writeall":"writeall","chmod":"chmod","setpermissions":"chmod","chown":"chown","setowner":"chown","symlink":"symlink","createsymlink":"symlink","symlinkto":"symlink","ln":"symlink","downloadarchive":"archive","archive":"archive","downloadtar":"archive","downloadtarball":"archive","append":"append","appendfile":"append","watch":"watch","watchdir":"watch","watchfiles":"watch","search":"search","grep":"search","find":"search","move":"rename","mv":"rename","rename":"rename","copy":"copy","cp":"copy","duplicate":"copy","copyfile":"copy","read":"read","readbytes":"read","getbytes":"read","get":"read","cat":"read","list":"list","ls":"list","stat":"stat","info":"stat","exists":"exists","mkdir":"mkdir","makedir":"mkdir","url":"url","geturl":"url","downloadurl":"url","getdownloadurl":"url","createdownloadurl":"url","signedurl":"url","getsignedurl":"url","createsignedurl":"url","presignedurl":"url","getpresignedurl":"url","presign":"url","share":"share","createlink":"share","sharelink":"share","getlink":"share","downloadlink":"share","delete":"remove","remove":"remove","rm":"remove","unlink":"remove","download":"download","downloadfile":"download","upload":"upload","put":"upload","push":"upload","write":"write"},"folders":{"make":"mkdir","create":"mkdir","new":"mkdir","download":"download","delete":"remove","remove":"remove","rm":"remove"},"runs":{"logs":"output","log":"output","output":"output","latestoutput":"output","lastoutput":"output","latestlogs":"output","lastlogs":"output","getlogs":"output","getoutput":"output","readlogs":"output"},"spent":{"cost":"charged","costusd":"charged","total":"charged","totalusd":"charged","totalcost":"charged","totalcostusd":"charged","amount":"charged","spent":"charged"},"noun":{"file":"files","files":"files","dir":"folders","directory":"folders","directories":"folders","folder":"folders","folders":"folders","process":"processes","processes":"processes","link":"ports","links":"ports","preview":"ports","previews":"ports","port":"ports","ports":"ports","domain":"domains","domains":"domains","network":"network"}};
 /** What `word` does in `group`, in any case; nothing for any other word. */
 export function meaning(group: string, word: string): string | undefined {
   const plain = word.replace(/[-_]/g, "").toLowerCase();
@@ -26,6 +26,8 @@ export function meaning(group: string, word: string): string | undefined {
 /** Each call that deletes, and each product's client by what its ids begin with. */
 const ENDS: string[] = ["delete","remove"];
 const BY_ID: Record<string, string> = {"sbx":"sandboxes","fn":"functions","app":"webServices","wrk":"workers","site":"sites","ci":"ciRunners","brw":"browsers","dsk":"desktops","ctr":"containers","bld":"builds","job":"cronJobs","pg":"postgres","my":"mysql","cch":"keyValueStores","ddb":"documentDatabases","srch":"search","que":"queues","stm":"streams","an":"analyticsDatabases","wf":"workflows","auth":"auth"};
+/** Each product's own port, and what a client of its connects with where that port is on this computer. */
+const PORTS: Record<string, [number, string | null]> = {"functions":[8080,null],"web-services":[8080,null],"sites":[8080,null],"browsers":[9222,null],"desktops":[6080,null],"containers":[80,null],"postgres":[5432,"postgresql://postgres:{password}@{address}/postgres"],"mysql":[3306,"mysql://root:{password}@{address}/"],"key-value-stores":[6379,"redis://default:{password}@{address}"],"document-databases":[27017,"mongodb://app:{password}@{address}/"],"search":[9200,"http://runtime:{password}@{address}"],"queues":[6379,"redis://default:{password}@{address}"],"streams":[9092,null],"analytics-databases":[8123,"http://admin:{password}@{address}"],"workflows":[5432,null],"auth":[8080,null]};
 /** What a link's id begins with. */
 const LINK = "pvw_";
 
@@ -66,9 +68,21 @@ const backupsOf = (o: object, one: unknown): Record<string, Call> => {
 };
 
 /** What was kept of machine `id`: the list of all snapshots, of it alone. */
-const keptOf = ({ transport }: Handles, id?: string): Call => async (...args) => {
+const keptOf = ({ transport }: Handles, id?: string): Call => (...args) => {
   const [of, query, options] = id === undefined ? args : [id, ...args];
-  return new (await import("./snapshots.js")).Snapshots(transport).list({ ...(query as object), sandbox: of } as never, options as RequestOptions);
+  const list = async () => [new (await import("./snapshots.js")).Snapshots(transport).list({ ...(query as object), sandbox: of } as never, options as RequestOptions)] as const;
+  // Awaited, its page; looped over, each.
+  const said = () => list().then(([all]) => all);
+  return {
+    then: (...on: [never, never]) => said().then(...on), catch: (on: never) => said().catch(on), finally: (on: never) => said().finally(on),
+    async *[Symbol.asyncIterator]() { yield* (await list())[0] as AsyncIterable<unknown>; },
+  };
+};
+
+/** `one`'s snapshots on a timer (`box.snapshots.schedule({ cron: "0 3 * * *", keep: 7 })`), by any words for how many are kept. */
+const timerOf = (one: Record<string, Call>): Call => (first, second, options) => {
+  const { schedule, cron = schedule, keepLast, retain, retention, keep = keepLast ?? retain ?? retention, ...rest } = (typeof first === "string" ? { cron: first, ...(second as object) } : { ...(first as object) }) as Record<string, unknown>;
+  return one["update"]!({ snapshotSchedule: { ...rest, ...(cron === undefined ? {} : { cron }), ...(keep === undefined ? {} : { keep }) } }, typeof first === "string" ? options : second);
 };
 
 /** `client`, whose calls of one database are `/v2/databases/{name}`'s: the API finds whose it is, as a name is one machine's in its project. */
@@ -174,7 +188,8 @@ export interface SearchIndex {
 /** The domains of machine `id`: one is added at the machine's own path, which moves no name that serves another. */
 function domainsOf({ transport, at }: Handles, id: string): object {
   const own = `/v2/${at}/${encodeURIComponent(id)}/domains`;
-  const add = async (named: string | object, options?: RequestOptions) => {
+  const add = async (named: string | object, options: RequestOptions & Record<string, unknown> = {}) => {
+    const { idempotencyKey, signal, ...more } = options;
     const { Domains } = await import("./domains.js");
     const routed = new Proxy(transport, {
       get: (t, k) => {
@@ -183,7 +198,7 @@ function domainsOf({ transport, at }: Handles, id: string): object {
         return typeof its === "function" ? (its.bind(t) as unknown) : its;
       },
     });
-    return new Domains(routed).create({ ...(typeof named === "string" ? { hostname: named } : named), sandboxId: id } as never, options);
+    return new Domains(routed).create({ ...(typeof named === "string" ? { hostname: named } : named), ...more, sandboxId: id } as never, { ...(idempotencyKey && { idempotencyKey }), ...(signal && { signal }) });
   };
   // Those of this one: each its name, and whether it works.
   const list = async (query: object = {}, options?: RequestOptions) => {
@@ -306,6 +321,9 @@ const searched = (client: Handles, id: string): Call => async (first, second, op
 };
 
 /** A file's mode in machine `id`, `"755"`; a number is its bits, `0o755`. */
+/** Another name of a file: what it leads to, then where it is, as `ln -s` takes them. */
+const symlinkOf = (client: Handles, id: string): Call => (target, path, options) => acts(client, id, "files/symlink", typeof target === "object" && target ? (target as object) : { target, path }, (typeof target === "object" ? path : options) as RequestOptions);
+
 const chmodOf = (client: Handles, id: string): Call => (path, mode, options) => {
   if (typeof mode === "number" && !(Number.isInteger(mode) && mode >= 0 && mode <= 0o777)) throw new TypeError(`mode ${mode} is more than a file's bits: 0o755, or "755"`);
   return acts(client, id, "files/chmod", { path, mode: typeof mode === "number" ? mode.toString(8).padStart(3, "0") : mode }, options as RequestOptions);
@@ -340,6 +358,18 @@ export async function appended(client: object, id: string, path: string, data: u
   let raw = "";
   for (const b of bytes) raw += String.fromCharCode(b);
   return (await acts(client as Handles, id, "files/append", { path, data: btoa(raw) }, options as RequestOptions)) as never;
+}
+
+/** A name of one file that holds a folder. */
+const ARCHIVE = /\.(tar|tar\.gz|tgz)$/i;
+
+/** The folder at `path` as the one archive `here`, on this computer: gzip, but by a name that ends in `.tar`. */
+async function archived(files: object, path: string, here: string, options?: unknown): Promise<string> {
+  const { rename, writeFile } = native<typeof import("node:fs/promises")>("node:fs/promises", "an archive is written on this computer, and there is none to write here: downloadFolder(path) gives its bytes");
+  const part = `${here}.${process.pid}.part`;
+  await writeFile(part, (await (files as Record<string, Call>)["downloadFolder"]!(path, { gzip: !/\.tar$/i.test(here) }, options)) as Uint8Array);
+  await rename(part, here);
+  return here;
 }
 
 /** The folder at `path` written at `here` on this computer: into a new folder or an empty one alone, as what runs in a machine may
@@ -552,6 +582,7 @@ function processDoes(client: Handles, id: string, word: string): Call | undefine
   const asked = (process: unknown): string => (typeof process === "object" && process ? (process as { id: string }).id : String(process));
   const does = meaning("processes", word);
   if (does === "input") return (process, data, options) => c["writeProcess"]!(id, asked(process), text(data), options);
+  if (does === "shut") return (process, options) => c["writeProcess"]!(id, asked(process), { eof: true }, options);
   if (does === "follow") return (process, query, options) => {
     const [ends, rest] = until(query);
     return ends(c["followProcess"]!(id, asked(process), rest, options) as Stream<unknown, unknown>);
@@ -617,9 +648,9 @@ function hiding<T>(it: T, hides: Hides = {}): T {
 }
 
 /** What a process writes, line by line, while it runs. */
-async function* linesOf(client: Handles, id: string, process: string): AsyncGenerator<string> {
+async function* linesOf(client: Handles, id: string, process: string, only: object = {}): AsyncGenerator<string> {
   let rest = "";
-  for await (const chunk of (client as unknown as Record<string, Call>)["followProcess"]!(id, process) as AsyncIterable<{ text?: string }>) {
+  for await (const chunk of (client as unknown as Record<string, Call>)["followProcess"]!(id, process, only) as AsyncIterable<{ text?: string }>) {
     const lines = (rest + (chunk.text ?? "")).split("\n");
     rest = lines.pop()!;
     yield* lines;
@@ -635,14 +666,19 @@ export function doing<T extends { id: string }>(client: object, id: string, it: 
   // What it wrote so far, awaited; looped over, each line as it comes.
   const logs = (query?: unknown, ...args: unknown[]) => {
     const { follow, ...asks } = (query ?? {}) as { follow?: boolean };
-    const each = { [Symbol.asyncIterator]: () => linesOf(c, id, it.id) };
+    const each = { [Symbol.asyncIterator]: () => linesOf(c, id, it.id, asks) };
     if (follow) return each;
     const said = processDoes(c, id, "logs")!(it.id, asks, ...args) as Promise<unknown>;
     said.catch(() => undefined);
     return Object.assign(said, each);
   };
   return beside(it, {
-    ...Object.fromEntries(["write", "sendStdin", "writeStdin", "sendInput", "writeInput", "send", "kill", "stop", "terminate", "wait"].map((w) => [w, call(w)])),
+    ...Object.fromEntries(["write", "sendStdin", "writeStdin", "sendInput", "writeInput", "send", "kill", "stop", "terminate", "wait", "closeStdin", "endStdin"].map((w) => [w, call(w)])),
+    // Its input, as a program's own is written to and ended.
+    stdin: { value: Object.assign((...args: unknown[]) => processDoes(c, id, "write")!(it.id, ...args), { write: (data: unknown) => processDoes(c, id, "write")!(it.id, data), end: async (data?: unknown) => {
+      if (data !== undefined) await processDoes(c, id, "write")!(it.id, data);
+      return processDoes(c, id, "closeStdin")!(it.id);
+    }, close: () => processDoes(c, id, "closeStdin")!(it.id) }) },
     logs: { value: logs },
     ...((it as { state?: string }).state === "running" ? { stdout: { get: () => logs({ follow: true }) } } : {}),
     running: { get: () => (it as { state?: string }).state === "running" },
@@ -668,7 +704,10 @@ export function alike<T>(input: { count?: number }, made: T, one: (it: T) => obj
 
 /** What a list does, done by the one `whole` answers. */
 const waysOf = (whole: () => unknown[]): Record<string, PropertyDescriptor> =>
-  Object.fromEntries((["map", "forEach", "filter", "find", "some", "every", "slice"] as const).map((way) => [way, { value: (...args: unknown[]) => (whole()[way] as Call)(...args) }]));
+  Object.fromEntries((["map", "flatMap", "forEach", "filter", "find", "findLast", "findIndex", "some", "every", "slice", "reduce", "at", "join", "includes", "concat", "sort", "reverse"] as const).map((way) => [way, {
+      // In another order it is a list of its own: the answer keeps the one it came in.
+      value: (...args: unknown[]) => ((way === "sort" || way === "reverse" ? [...whole()] : whole()) as unknown as Record<string, Call>)[way]!(...args),
+    }]));
 
 /** A piece of an output, by every word for its text. */
 export const worded = <T>(one: T): T => {
@@ -714,9 +753,17 @@ function answered<T>(it: T, by: Transport): T {
   // A query's row says each column by its place too (`rows[0][0]`).
   const { rows, columns } = (it ?? {}) as { rows?: unknown[]; columns?: unknown };
   if (Array.isArray(rows) && Array.isArray(columns)) for (const row of rows) if (typeof row === "object" && row) beside(row, Object.fromEntries(Object.values(row).map((value, i) => [i, { value }])));
+  // A key just made is its secret, by any name for it.
+  const { secret, object } = (it ?? {}) as { secret?: string; object?: string };
+  if (object === "key" && secret !== undefined) beside(it as T & object, { key: { value: secret }, value: { value: secret }, token: { value: secret } });
   const { charged } = (it ?? {}) as { charged?: string };
   if (typeof charged === "string" && "finalThrough" in (it as object)) beside(it as T & object, Object.fromEntries(TOTALS.map((name) => [name, { value: charged }])));
-  if (typeof periodSpent === "string" && "meters" in (it as object)) return beside(it as T & object, Object.fromEntries(TOTALS.map((name) => [name, { value: periodSpent }]))) as T;
+  if (typeof periodSpent === "string" && "meters" in (it as object)) {
+    const { lines = [] } = it as { lines?: { charged?: string }[] };
+    for (const line of lines) beside(line, Object.fromEntries(["cost", "amount", "spend", "total"].map((name) => [name, { value: line.charged }])));
+    Object.defineProperty(it, Symbol.iterator, { configurable: true, enumerable: false, value: () => lines[Symbol.iterator]() });
+    return beside(it as T & object, Object.fromEntries([...TOTALS.map((name) => [name, { value: periodSpent }]), ...["items", "products", "breakdown"].map((name) => [name, { value: lines }])])) as T;
+  }
   const { items, chunks, next, latest, memoryLimitBytes, run, process } = (it ?? {}) as { items?: unknown[]; chunks?: Output["chunks"]; next?: string; latest?: { cpuPercent: number; memoryBytes: number }; memoryLimitBytes?: number; run?: unknown; process?: unknown };
   // How it does, by the other word for it.
   const its = it as unknown as { state?: unknown } | null;
@@ -752,7 +799,7 @@ function answered<T>(it: T, by: Transport): T {
     for (const run of items as { object?: string; id: string; job: string; succeeded?: boolean; endedAt?: string; exitCode?: number; lastLines?: string }[])
       if (run?.object === "job.run") {
         const wrote: PropertyDescriptor = { value: (query?: object, options?: RequestOptions) => jobDoes(by, "output")!(run.job, run.id, query, options) };
-        beside(run, { output: wrote, logs: wrote, error: { get: () => (run.succeeded || !run.endedAt ? undefined : run.lastLines || (run.exitCode === undefined ? "it was ended before its command was done" : `exit code ${run.exitCode}`)) } });
+        beside(run, { output: wrote, logs: wrote, status: { value: (run as { state?: string }).state }, error: { get: () => (run.succeeded || !run.endedAt ? undefined : run.lastLines || (run.exitCode === undefined ? "it was ended before its command was done" : `exit code ${run.exitCode}`)) } });
       }
     // A process is named by its id.
     for (const p of items as { object?: string; id: string }[]) if (p?.object === "process") beside(p, { pid: { get: () => p.id } });
@@ -828,6 +875,30 @@ async function uploaded(files: Record<string, Call>, here: string, there: string
   return files["uploadFolder"]!(there, await packed(here, said), options);
 }
 
+/** `upload("#file", "./data.csv")`: a page's field given files, each by its path here, by its path in the browser, or as `{ name, buffer }`. */
+async function uploadedInto(one: Record<string, Call>, args: unknown[]): Promise<unknown> {
+  const files = one["files"] as unknown as Record<string, Call>;
+  const plain = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v) && !("buffer" in v) && !(v instanceof Blob);
+  const [first, ...rest] = args, alone = args.length === 1 || (!plain(first) && plain(rest[0]) && !("files" in rest[0]));
+  const { selector, text, files: given, file, path, ...more } = (plain(first) ? first : alone ? { files: first } : { selector: first, ...(plain(rest[0]) ? rest[0] : { files: rest[0] }) }) as Record<string, unknown>;
+  const each = [given ?? file ?? path].flat().filter((f) => f !== undefined);
+  if (!each.length) throw new TypeError('upload takes the field and its file: upload("#file", "./data.csv")');
+  const here = (at: string) => native<typeof import("node:fs")>("node:fs", "upload reads a file of this computer, and there is none here: give its bytes, { name, buffer }").statSync(at, { throwIfNoEntry: false });
+  // A machine's own words for a file and where it goes (`upload("./a.csv", "/srv/a.csv")`).
+  if (typeof selector === "string" && each.length === 1 && String(each[0]).startsWith("/") && !here(String(each[0])) && here(selector)) return files["upload"]!(selector, each[0], more);
+  const there: string[] = [];
+  for (const f of each) {
+    const said = typeof f === "string" ? f : undefined;
+    if (said !== undefined && said.startsWith("/") && !here(said)) { there.push(said); continue; }
+    if (said !== undefined && !here(said)?.isFile()) throw new TypeError(`no file is at ${said} on this computer, so nothing was sent`);
+    const its = f as { name?: string; buffer?: unknown };
+    const name = (said ?? its.name ?? "file").split(/[\\/]/).at(-1)!, to = `/tmp/uploads/${crypto.randomUUID()}/${name}`;
+    await files["write"]!(to, said !== undefined ? await native<typeof import("node:fs/promises")>("node:fs/promises", "").readFile(said) : f instanceof Blob ? new Uint8Array(await f.arrayBuffer()) : its.buffer);
+    there.push(to);
+  }
+  return one["act"]!([{ type: "upload", ...(selector === undefined ? {} : { selector }), ...(text === undefined ? {} : { text }), files: there }], ...(plain(rest[1]) ? [rest[1]] : []));
+}
+
 /** What `word` does to a machine's files, by our calls: a copy of one here, a move, whether one is there, a delete of the one
  * named. */
 function fileDoes(files: Record<string, Call>, word: string): Call | undefined {
@@ -845,6 +916,11 @@ function fileDoes(files: Record<string, Call>, word: string): Call | undefined {
     return async (path, given, options) => {
       const link = (await files["link"]!(path, typeof given === "number" ? { expiresInSeconds: given } : given, options)) as { url: string };
       return does === "url" ? link.url : link;
+    };
+  if (does === "archive")
+    return async (path, to, options) => {
+      if (typeof to === "string") return archived(files, path as string, to, options);
+      return files["downloadFolder"]!(path, { gzip: true, ...(to as object | undefined) }, options);
     };
   if (does === "rename") return (from, to, options) => files["rename"]!(typeof from === "object" ? from : { from, to }, typeof from === "object" ? to : options);
   if (does === "exists") return async (path) => ((await files["stat"]!(path)) as { exists: boolean }).exists;
@@ -870,7 +946,7 @@ function fileDoes(files: Record<string, Call>, word: string): Call | undefined {
     } catch (e) {
       await rm(part, { force: true });
       // A folder comes whole, each file of it in its place.
-      if ((e as { details?: { reason?: string } }).details?.reason === "is_a_directory") return unpacked(files, path as string, to, options);
+      if ((e as { details?: { reason?: string } }).details?.reason === "is_a_directory") return (ARCHIVE.test(to) ? archived : unpacked)(files, path as string, to, options);
       throw e;
     }
     return at;
@@ -921,6 +997,12 @@ const DONE = ["ack", "acknowledge", "done", "complete", "delete"], BACK = ["nack
 function carriedBy(client: Handles, one: Record<string, Call>, id: string, word: string): Call | undefined {
   const call = askedBy(client, one, id, word), does = word.toLowerCase();
   if (!call) return undefined;
+  // Each key as it comes, for one that loops over them.
+  if (does === "scan" || does === "scaniter")
+    return (...args) => {
+      const all = call(...args) as Promise<string[]>;
+      return Object.assign(all, { [Symbol.asyncIterator]: async function* () { yield* await all; } });
+    };
   // How many wait, by the name of a list of numbers.
   if (does === "stats") return async (...args) => counted(await call(...args));
   // Its variables, and those it is to have beside them.
@@ -929,6 +1011,11 @@ function carriedBy(client: Handles, one: Record<string, Call>, id: string, word:
       update: { value: (env: object, options?: object) => one["update"]!({ env }, options) },
       set: { value: envSet(one) },
     });
+  // A list of what a database holds, called or by its own words (`db.tables.list()`, `db.extensions.enable("vector")`).
+  if (["tables", "connections", "extensions"].includes(does)) {
+    const on = (...args: unknown[]) => askedBy(client, one, id, "enableExtension")!(...args);
+    return Object.assign((...args: unknown[]) => call(...args), { list: call, all: call, ...(does === "extensions" ? { enable: on, create: on, add: on, install: on } : {}) });
+  }
   // What is opened is the page, which does what its browser does.
   if (["open", "goto", "navigate", "visit"].includes(does) && client.at === "browsers")
     return async (...args) => {
@@ -949,6 +1036,14 @@ function askedBy(client: Handles, one: Record<string, Call>, id: string, word: s
   const row = CARRIED.find(([at, words]) => at.includes(client.at) && words.includes(word.toLowerCase()));
   if (!row) return undefined;
   const [, , method, path, always, all, field] = row;
+  // A key pressed in the field it is for (`page.press("#email", "Enter")`): that field is waited for and given the keys.
+  if (path === ":act" && always["type"] === "key")
+    return async (...args: unknown[]) => {
+      const [at, keys] = args, into = typeof at === "string" && typeof keys === "string";
+      return one["act"]!(into ? [{ type: "wait", selector: at }, { type: "evaluate", expression: `document.querySelector(${JSON.stringify(at)})?.focus()` }, { type: "key", keys }] : [{ type: "key", ...(typeof at === "object" && at ? at : { keys: at }) }], args[into ? 2 : 1]);
+    };
+  // Files put in a page's field: those of this computer are sent to the browser first, a path only it has is taken as it is.
+  if (path === ":act" && always["type"] === "upload") return async (...args: unknown[]) => uploadedInto(one, args);
   // A command of Redis's, its arguments in its own order: the API reads them.
   if (path.startsWith("redis/"))
     return async (...args: unknown[]) => (await client.transport.request<Record<string, unknown>>("POST", `/v2/${client.at}/${encodeURIComponent(id)}/${path.slice(6).toLowerCase()}`, { body: { args }, idempotent: method === "GET", runs: true }))[field];
@@ -972,6 +1067,12 @@ function askedBy(client: Handles, one: Record<string, Call>, id: string, word: s
     const also = args[n] as object | undefined;
     if ([":fork", ":update"].includes(path) && names.length && typeof also === "object" && also && Object.keys(also).some((k) => !["idempotencyKey", "signal"].includes(k))) Object.assign(its, args[n++]);
     // Harm: `purge("msg_1")` names one message, and read as an option it would end every one.
+    // What is sent takes its other fields beside it (`send(body, { delay: 30 })`, `users.create("reader", { role: "readonly" })`).
+    if (names.length && method === "POST" && !path.startsWith(":") && typeof args[n] === "object" && args[n] && !Array.isArray(args[n]) && Object.keys(args[n] as object).some((k) => !["idempotencyKey", "signal"].includes(k))) {
+      const { signal, idempotencyKey, ...fields } = args[n] as Record<string, unknown>;
+      Object.assign(its, fields);
+      args = [...args.slice(0, n), signal || idempotencyKey ? { signal, idempotencyKey } : undefined];
+    }
     const rest = args[n];
     if (rest !== undefined && (typeof rest !== "object" || rest === null || Object.keys(rest).some((k) => !["idempotencyKey", "signal"].includes(k)))) throw new TypeError(`${word} takes ${names.join(", ") || "nothing"}, and no more${path === ":act" ? "; did you mean act([...])" : ""}`);
     if (args.length > n + 1) throw new TypeError(`${word} takes ${names.join(", ") || "nothing"}, and no more${path === ":act" ? "; did you mean act([...])" : ""}`);
@@ -1029,6 +1130,32 @@ function spanOf(by: unknown): unknown {
   return units.length ? units.reduce((sum, k) => sum + (said[k] as number) * each[k]!, 0) : said["seconds"];
 }
 
+/** What was published on `channel`: its text, by every name for it. */
+interface Published { channel: string; data: string; message: string; pattern?: string }
+
+/** Each message published on `channels` of a store from now on, until the loop over them ends. */
+async function* published(one: Record<string, Call>, began: (stop: () => Promise<unknown>) => unknown, like: boolean, channels: string[]): AsyncGenerator<Published, undefined, unknown> {
+  const listens = (await one["exec"]!(["valkey-cli", "-s", "/run/valkey/valkey.sock", "--json", like ? "PSUBSCRIBE" : "SUBSCRIBE", ...channels], { wait: false })) as { follow: () => AsyncIterable<{ stream?: string; text: string }>; signal: Call };
+  const stop = async () => { await (listens.signal("SIGTERM") as Promise<unknown>).catch(() => undefined); };
+  began(stop);
+  let left = "";
+  try {
+    for await (const c of listens.follow()) {
+      if (c.stream === "stderr") throw new Error(c.text.trim());
+      const lines = (left + c.text).split("\n");
+      left = lines.pop()!;
+      for (const line of lines.filter(Boolean)) {
+        const said = JSON.parse(line) as string[], data = said.at(-1)!;
+        if (said[0] === "message") yield { channel: said[1]!, data, message: data };
+        else if (said[0] === "pmessage") yield { pattern: said[1]!, channel: said[2]!, data, message: data };
+      }
+    }
+  } finally {
+    await stop();
+  }
+  return undefined;
+}
+
 /** A program on a terminal of machine `one`, its own shell's when none is named: written to, read, and heard as it writes. */
 const terminalOf = (client: Handles, one: Record<string, Call>, id: string): Call => async (first: unknown = {}, options?: unknown) => {
   const { cols = 80, rows = 24, shell = "bash", command, cmd = command, onData, onOutput = onData, ...rest } = (typeof first === "string" ? { cmd: first } : first) as Record<string, unknown>;
@@ -1074,7 +1201,155 @@ const terminalOf = (client: Handles, one: Record<string, Call>, id: string): Cal
 };
 
 /** A function called and not waited for: `call.result()` is what it answered, once it has, and throws where it failed. */
+/** What a tunnel is asked: which port inside, and which on this computer. */
+export interface TunnelOptions { port?: number; remotePort?: number; localPort?: number; onError?: (why: string) => void }
+
+/** A port of the machine that `read` answers, on this computer, each connection a WebSocket of its own to it. */
+export async function tunnelled(transport: Transport, read: Promise<{ id: string }>, asked: number | TunnelOptions = {}, more: number | TunnelOptions = {}): Promise<import("./tunnel.js").Tunnel> {
+  const { port, remotePort = port, localPort, onError = () => undefined } = { ...(typeof asked === "number" ? { remotePort: asked } : asked), ...(typeof more === "number" ? { localPort: more } : more) };
+  const { id } = await read, product = BY_ID[id.split("_")[0]!];
+  if (!product) throw new TypeError(`${id} is nothing that runs`);
+  const at = `/v2/${product.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, [own, client] = PORTS[at.slice(4)] ?? [], to = remotePort ?? own;
+  if (to === undefined) throw new TypeError("a tunnel takes the port inside: tunnel(3000)");
+  // Its password is read where a client of its needs one, and a key that may not read it has the tunnel all the same.
+  const { password } = client && to === own ? await transport.request<{ password?: string }>("GET", `${at}/${id}/connection`).catch(() => ({ password: undefined })) : { password: undefined };
+  const { opened } = await import("./tunnel.js");
+  return opened(() => transport.upgraded(`${at}/${id}/tunnel`), to, localPort, password ? (here) => client!.replace("{password}", encodeURIComponent(password)).replace("{address}", `127.0.0.1:${here}`) : undefined, onError);
+}
+
 /** A collection of a document database by its shell's own words, each one command sent with no driver. */
+/** Several statements in one transaction: those `work` gives to `tx.query` are sent together as it ends, and all take effect or none; where it throws, nothing is sent. */
+export async function transacted(one: object, work: (tx: InTransaction) => unknown, options?: RequestOptions): Promise<any> {
+  const statements: object[] = [];
+  let results: Record<string, unknown>[] | undefined;
+  const query = (sql: string, params?: unknown, ...more: unknown[]) => {
+    if (typeof sql !== "string") throw new TypeError('query takes one statement\'s SQL, and its values: query("update t set a = $1", [1])');
+    const at = statements.push({ sql, ...(params === undefined ? {} : { params: Array.isArray(params) ? params : [params, ...more] }) }) - 1;
+    return new Proxy({}, {
+      get: (_, name) => {
+        if (typeof name === "symbol" || name === "then") return undefined;
+        if (!results) throw new Error("a transaction's statements are sent together as its function ends, so none has answered yet: read what it said after that; one that needs another's rows first is one statement (update ... from, with ... as), or a transaction of your own client at the address connection() answers");
+        return results[at]![name];
+      },
+    });
+  };
+  const did = await work({ query, execute: query, run: query, sql: query, rollback: () => void (statements.length = 0) });
+  if (statements.length) ({ results } = await (one as { transaction: (all: object[], more?: object, o?: RequestOptions) => Promise<{ results: Record<string, unknown>[] }> }).transaction(statements, {}, options));
+  return did ?? { results: results ?? [] };
+}
+
+/** A lock taken: `release()` gives it back, `extend()` keeps it as long again. */
+export type Lock = { name: string; ms: number; release: () => Promise<void>; extend: (ttl?: number | string) => Promise<void> };
+
+const TAKE = "if redis.call('get',KEYS[1])==ARGV[1] or redis.call('set',KEYS[1],ARGV[1],'NX','PX',ARGV[2]) then return redis.call('pexpire',KEYS[1],ARGV[2]) end return 0";
+const KEEP = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('pexpire',KEYS[1],ARGV[2]) end return 0";
+const GIVE = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0";
+
+/** How many milliseconds `said` is: a number of seconds, or a text with its unit. */
+function msOf(said: number | string): number {
+  const [, n, unit] = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h)?$/.exec(String(said).trim()) ?? [];
+  const ms = Number(n) * ({ ms: 1, m: 60_000, h: 3_600_000 }[unit ?? ""] ?? 1000);
+  if (!(ms >= 1)) throw new TypeError(`ttl is how many seconds the lock holds at most, 30 when left out, not ${JSON.stringify(said)}`);
+  return Math.floor(ms);
+}
+
+/** A piece of work that one program at a time does, by a store (`await cache.lock("work", { ttl: 30 })`). It ends by itself after its ttl, so a program that died holds nobody up. */
+export async function locked(transport: Transport, id: string, name: string, given: { ttl?: number | string; timeout?: number | string; wait?: number; signal?: AbortSignal } = {}): Promise<Lock> {
+  let ms = msOf(given.ttl ?? given.timeout ?? 30);
+  const token = crypto.randomUUID(), ends = given.wait === undefined ? Infinity : Date.now() + given.wait * 1000;
+  const run = async (script: string) => {
+    const ran = await transport.request<{ exitCode: number; stdout: string; stderr: string }>("POST", `/v2/key-value-stores/${encodeURIComponent(id)}/command`, { body: { command: ["EVAL", script, "1", `lock:${name}`, token, String(ms)] }, idempotent: true, runs: true });
+    if (ran.exitCode !== 0) throw new Error(ran.stderr || ran.stdout);
+    return ran.stdout.trim().endsWith("1");
+  };
+  while (!(await run(TAKE))) {
+    const left = Math.min(250, ends - Date.now());
+    if (left <= 0) throw new Error(`the lock ${name} was held by another for all of the ${given.wait} s it was waited for`);
+    given.signal?.throwIfAborted();
+    await new Promise((after) => setTimeout(after, left));
+  }
+  const held = (did: boolean) => { if (!did) throw new Error(`the lock ${name} was no longer held: its ${ms / 1000} s had passed, and another may have done the same work meanwhile; give it a longer ttl, or extend() it as the work goes on`); };
+  return { name, ms, release: async () => held(await run(GIVE)), extend: async (ttl) => { if (ttl !== undefined) ms = msOf(ttl); held(await run(KEEP)); } };
+}
+
+/** A message of a topic's; `encoding` is `base64` where its value is no text. */
+export type TopicMessage = { partition: number; offset: number; timestamp: string; key: string | null; value: string | null; encoding?: "base64"; headers?: Record<string, string> };
+/** Where a read of a topic begins, and what ends it: `limit` messages, or none for `timeoutMs`. */
+export type TopicReads = { from?: string | number; fromBeginning?: boolean; cursor?: string; partition?: number; limit?: number; timeoutMs?: number; signal?: AbortSignal };
+/** A stream's topic, with no Kafka client. */
+export interface StreamTopic {
+  readonly name: string;
+  produce(value: unknown, more?: string | { key?: string; partition?: number; headers?: Record<string, string> }): Promise<{ topic: string; count: number; partition?: number; offset?: number }>;
+  produceMany(messages: unknown[]): Promise<{ topic: string; count: number }>;
+  messages(reads?: TopicReads): Promise<TopicMessage[]>;
+  consume(reads?: TopicReads): AsyncGenerator<TopicMessage, void>;
+  consume(handle: (message: TopicMessage) => unknown, reads?: TopicReads): Promise<void>;
+  get(): Promise<{ name: string; partitions: number }>;
+  create(partitions?: number | { partitions?: number }): Promise<{ name: string; created: boolean }>;
+  delete(): Promise<boolean>;
+}
+/** A stream's topics. */
+export interface StreamTopics {
+  (): Promise<{ name: string; partitions: number }[]>;
+  list(): Promise<{ name: string; partitions: number }[]>;
+  topic(name: string): StreamTopic;
+  get(name: string): Promise<{ name: string; partitions: number }>;
+  create(name: string | { name: string; partitions?: number }, partitions?: number | { partitions?: number }): Promise<{ name: string; created: boolean }>;
+  delete(name: string): Promise<boolean>;
+}
+/** How a lock is asked for: `ttl`, how long it holds at most, in seconds or as `"30s"`; `wait`, how many seconds for another to be done. */
+export type LockAsk = { ttl?: number | string; wait?: number; signal?: AbortSignal };
+/** What a transaction's function gives its statements to. */
+export type InTransaction = { query(sql: string, params?: unknown[]): any; execute(sql: string, params?: unknown[]): any; run(sql: string, params?: unknown[]): any; sql(sql: string, params?: unknown[]): any; rollback(): void };
+
+/** A topic of a stream's, by a Kafka client's own words, each one call sent with no client of Kafka's. */
+function topicOf(client: Handles, id: string, name: string): Record<string, Call> {
+  type Message = { partition: number; offset: number; key: string | null; value: string | null };
+  const at = `/v2/streams/${encodeURIComponent(id)}/topics/${encodeURIComponent(name)}`;
+  const ask = <T>(method: "GET" | "POST" | "DELETE", path: string, sent: { body?: object; query?: Record<string, any>; signal?: AbortSignal } = {}) => client.transport.request<T>(method, at + path, { ...sent, idempotent: true, runs: true });
+  const produce = (value: any, more?: unknown) => {
+    const many = Array.isArray(value) ? value : typeof value === "object" && value !== null && Array.isArray(value.messages) && Object.keys(value).length === 1 ? value.messages : undefined;
+    // A message said whole (`{ key, value }`), or its value and what goes beside it.
+    const whole = more === undefined && typeof value === "object" && value !== null && "value" in value && Object.keys(value).every((k) => ["key", "value", "partition", "headers"].includes(k));
+    return ask("POST", "/messages", { body: many ? { messages: many } : whole ? value : { value, ...(typeof more === "string" ? { key: more } : (more as object)) } });
+  };
+  const messages = async (asks: Record<string, any> = {}) => (await ask<{ items: Message[] }>("GET", "/messages", { query: asks })).items;
+  const consume = (first?: unknown, second?: unknown) => {
+    const handle = [first, second].find((x) => typeof x === "function") as ((message: Message) => unknown) | undefined;
+    const { signal, limit, maxMessages, timeout, timeoutSeconds, waitSeconds, timeoutMs, ...asks } = ([first, second].find((x) => typeof x === "object" && x !== null) ?? {}) as { signal?: AbortSignal } & Record<string, any>;
+    const most: number | undefined = limit ?? maxMessages, ends: number | undefined = timeoutMs === undefined ? (timeoutSeconds ?? timeout ?? waitSeconds) : timeoutMs / 1000;
+    const each = (async function* () {
+      let query = asks, left = most ?? Infinity, quiet = ends ?? Infinity;
+      while (left > 0 && !signal?.aborted) {
+        const wait = Math.max(0, Math.min(20, Math.ceil(quiet)));
+        const { items, next } = await ask<{ items: Message[]; next: string }>("GET", "/messages", { query: { ...query, limit: Math.min(left, 100), waitSeconds: wait }, ...(signal && { signal }) });
+        query = { ...(asks["partition"] !== undefined && { partition: asks["partition"] }), cursor: next };
+        yield* items;
+        left -= items.length;
+        quiet = items.length ? (ends ?? Infinity) : quiet - wait;
+        if (!items.length && quiet <= 0) return;
+      }
+    })();
+    return handle ? (async () => { for await (const message of each) await handle(message); })() : each;
+  };
+  const its: Record<string, any> = {
+    produce, send: produce, publish: produce, push: produce, produceMany: (all: unknown[]) => produce(all), sendMany: (all: unknown[]) => produce(all), produceBatch: (all: unknown[]) => produce(all),
+    messages, read: messages, fetch: messages, getMessages: messages, listMessages: messages, consume, subscribe: consume, listen: consume, poll: consume,
+    get: () => ask("GET", ""), create: (o?: number | { partitions?: number }) => ask("POST", "", { body: typeof o === "number" ? { partitions: o } : (o ?? {}) }), delete: async () => (await ask<{ deleted: boolean }>("DELETE", "")).deleted,
+  };
+  return Object.assign(its, { name });
+}
+
+/** A stream's topics (`stream.topics.create("orders", { partitions: 3 })`). */
+function topicsOf(client: Handles, id: string): Call {
+  const list = async () => (await client.transport.request<{ items: object[] }>("GET", `/v2/streams/${encodeURIComponent(id)}/topics`, { idempotent: true, runs: true })).items;
+  const topic = (name: string) => topicOf(client, id, name);
+  return Object.assign(() => list(), {
+    list, topic, get: (name: string) => topic(name)["get"]!(), delete: (name: string) => topic(name)["delete"]!(),
+    create: (first: string | { name: string; partitions?: number }, more?: number | { partitions?: number }) => { const { name, ...rest } = typeof first === "string" ? { name: first } : first; return topic(name)["create"]!(more ?? rest); },
+  }) as unknown as Call;
+}
+
 function collectionOf(client: Handles, id: string, name: string, database?: string): object {
   type Answer = { documents: any[]; n?: number; modified?: number; insertedIds?: unknown[]; truncated: boolean };
   // What JSON has no type for goes as extended JSON.
@@ -1148,6 +1423,18 @@ function answers(client: Handles, id: string, its: Record<string, unknown>): obj
   return Object.defineProperties(its, Object.fromEntries([["result", result], ["output", result], ["get", result], ["wait", read]].map(([name, value]) => [name, { value, enumerable: false, configurable: true, writable: true }])));
 }
 
+/** A field of a machine's that others call: what starts it, a page's address. Undefined where it does nothing by that name. */
+export function calledAs(one: object, name: "start" | "url"): Call | undefined {
+  const [client, id] = (one as { [ONE]: [Handles, string] })[ONE], its = one as Record<string, Call>;
+  // `service.start()` wakes it, and `sandbox.start("npm run dev")` begins that command in it.
+  if (name === "start")
+    return (command?: unknown, given: unknown = {}, options?: unknown) => {
+      const { background = true, wait = !background, ...input } = given as Record<string, unknown>;
+      return command === undefined ? client.transport.request("POST", `/v2/${client.at}/${encodeURIComponent(id)}:resume`, { idempotent: true }) : its["exec"]!(command, { ...input, wait }, options);
+    };
+  return client.at === "browsers" ? askedBy(client, its, id, "currentUrl") : undefined;
+}
+
 /** What `word` does on one machine `one` of `client`, or a step of its screen, by the call of ours that does it. */
 function does(client: Handles, one: Record<string, Call>, id: string, word: string): object | undefined {
   const what = meaning("machine", word), of = (...ats: string[]) => ats.includes(client.at);
@@ -1180,7 +1467,7 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
     const path = typeof to === "object" && to ? (to as { path?: string }).path : (to as string | undefined);
     return one["screenshot"]!({ format: "pdf", ...(path === undefined ? {} : { path }) });
   };
-  if (what === "kept" && typeof one["snapshot"] === "function") return Object.assign(keptOf(client, id), { list: keptOf(client, id), create: one["snapshot"].bind(one) });
+  if (what === "kept" && typeof one["snapshot"] === "function") return Object.assign(keptOf(client, id), { list: keptOf(client, id), create: one["snapshot"].bind(one), schedule: timerOf(one) });
   // The volumes one holds: `container.volumes.attach("assets", "/data")`.
   const [attach, detach] = word === "volumes" ? ["attachvolume", "detachvolume"].map((does) => carriedBy(client, one, id, does)) : [];
   if (attach) return { attach, mount: attach, add: attach, detach, unmount: detach };
@@ -1232,6 +1519,9 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
   if (what === "called" && of("functions")) return (call: string) => client.transport.request<Record<string, unknown>>("GET", `/v2/functions/${encodeURIComponent(id)}/invocations/${encodeURIComponent(call)}`).then((its) => answers(client, id, its));
   const carried = carriedBy(client, one, id, word);
   if (carried) return carried;
+  // It, read again; or null where there is none of its name.
+  if (id && (word === "get" || word === "fetch")) return () => one["refresh"]!();
+  if (id && /^(find|getOrNull|getOrNone|getIfExists)$/.test(word)) return () => (one["refresh"]!() as Promise<unknown>).catch((e: { status?: number }) => { if (e.status === 404) return null; throw e; });
   // Its time limit pauses it, disk and memory kept: moved later, or set from now.
   if ((what === "extend" || what === "limit") && of("sandboxes", "browsers", "desktops")) {
     const field = what === "extend" ? "extendSeconds" : "timeoutSeconds";
@@ -1255,7 +1545,35 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
   if (what === "input") return processDoes(client, id, word);
   // A new page is the browser's one, at the size it is asked for.
   // Messages one after another as they come, looped over or each handled: done with where its handler ends well, given back where it throws.
+  if (what === "tunnel") return (asked?: number | TunnelOptions, more?: number | TunnelOptions) => tunnelled(client.transport, client.transport.request("GET", `/v2/${client.at}/${encodeURIComponent(id)}`), asked, more);
   if (what === "collection" && of("postgres", "document-databases")) return (name: string, options?: { database?: string }) => collectionOf(client, id, name, options?.database);
+  // What is published while it listens, looped over or each handled (`cache.subscribe("news")`).
+  if (/^p?subscribe$/i.test(word) && of("key-value-stores"))
+    return (channels: string | string[], ...more: unknown[]) => {
+      let end: () => Promise<unknown> = async () => undefined;
+      const each = published(one, (stop) => (end = stop), word.toLowerCase() === "psubscribe" || [channels].flat().some((c) => c.includes("*")), [channels].flat());
+      const handle = more.find((m) => typeof m === "function") as ((message: Published) => unknown) | undefined;
+      if (!handle) return each;
+      const done = (async () => { for await (const message of each) await handle(message); })();
+      const stop = async () => { await end(); await done.catch(() => undefined); };
+      return Object.assign(Promise.resolve({ unsubscribe: stop, close: stop, stop, done }), { unsubscribe: stop, close: stop, stop, done });
+    };
+  if (what === "lock" && of("key-value-stores"))
+    return async (name: string, ...more: unknown[]) => {
+      const work = more.find((m) => typeof m === "function") as (() => unknown) | undefined, lock = await locked(client.transport, id, name, more.find((m) => typeof m === "object") as object | undefined);
+      if (!work) return lock;
+      // Harm: what went wrong in the work is what its owner has to see, never that its lock had ended too.
+      const did = await (async () => work())().catch(async (why: unknown) => { await lock.release().catch(() => undefined); throw why; });
+      await lock.release();
+      return did;
+    };
+  if (what === "topic" && of("streams")) return (name: string) => topicOf(client, id, name);
+  if (what === "topics" && of("streams")) return topicsOf(client, id);
+  if (what === "consume" && of("streams"))
+    return (first: string | { topic: string }, ...more: unknown[]) => {
+      const { topic, ...asks } = typeof first === "string" ? { topic: first } : first;
+      return topicOf(client, id, topic)["consume"]!(...(typeof first === "string" ? more : [asks, ...more]));
+    };
   if (what === "consume" && of("queues"))
     return (first?: unknown, second?: object) => {
       const [handle, given] = typeof first === "function" ? [first as (message: unknown) => unknown, second] : [undefined, first as object | undefined];
@@ -1286,6 +1604,16 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
 export interface Hears {
   onStdout?: ((text: string) => unknown) | undefined;
   onStderr?: ((text: string) => unknown) | undefined;
+  /** An error is thrown for a command that ends in another code than 0, with what it wrote. */
+  check?: boolean | undefined;
+}
+
+/** What a command came to, asked with `check`: an error where it ended in another code than 0, as `child_process` says one. */
+export async function passed<T>(ran: Promise<T>): Promise<T> {
+  const its = (await ran) as T & { state?: string; exitCode?: number; stdout?: string; stderr?: string };
+  if (its.exitCode === 0 || its.state === "running" || its.state === "starting") return its;
+  const wrote = (its.stderr || its.stdout || "").trimEnd().slice(-2000);
+  throw Object.assign(new Error(`The command ${its.exitCode === undefined ? `ended with no exit code (${its.state ?? "cut"})` : `ended with exit code ${its.exitCode}`}${wrote && `: ${wrote}`}`), { code: its.exitCode, exitCode: its.exitCode, stdout: its.stdout, stderr: its.stderr });
 }
 
 /** What `exec` answers when it is heard ([`Hears`]), once the command ends: what `follow` starts, with all it wrote. */
@@ -1333,7 +1661,7 @@ export async function deployed(t: Transport, first: unknown, more: object = {}, 
 }
 
 /** `input` without what hears it. */
-export const unheard = <T extends object>(input: T): T => ({ ...input, onStdout: undefined, onStderr: undefined });
+export const unheard = <T extends object>(input: T): T => ({ ...input, onStdout: undefined, onStderr: undefined, check: undefined });
 
 /** What answers a name none of our classes has: undefined, as ever, but for another cloud's word for one of ours, which is
  * the one thing it means, never one that deletes; one that means none, or more than one, throws what to write. */
@@ -1417,7 +1745,7 @@ const UNKNOWN: object = new Proxy({}, {
         return endEach((o as Handles).transport, (o as Handles).at, labels ?? label, options);
       };
     if (name === "createMany" && typeof one === "function" && calls(o, "create"))
-      return (a: unknown, b?: unknown, c?: unknown) => typeof a === "number" ? (o as Record<string, Call>)["create"]!({ ...(b as object | undefined), count: a }, c) : typeof b === "number" ? (o as Record<string, Call>)["create"]!({ ...(a as object), count: b }, c) : (o as Record<string, Call>)["create"]!(a, b);
+      return (a: unknown, b?: unknown, c?: unknown) => Array.isArray(a) ? Promise.all(a.map((its) => (o as Record<string, Call>)["create"]!(typeof its === "string" ? { ...(b as object | undefined), name: its } : { ...(b as object | undefined), ...(its as object) }, c))) : typeof a === "number" ? (o as Record<string, Call>)["create"]!({ ...(b as object | undefined), count: a }, c) : typeof b === "number" ? (o as Record<string, Call>)["create"]!({ ...(a as object), count: b }, c) : (o as Record<string, Call>)["create"]!(a, b);
     if (name === "resources" && calls(o, "ciRunners")) return resourcesOf((o as unknown as Handles).transport);
     // What a job's runs say: by its id of a client of jobs, by itself of one.
     if (["Jobs", "CronJobs", "Job", "CronJob"].includes(o.constructor.name) && !(name in Object.prototype) && !(/^Jobs?$/.test(o.constructor.name) && /^run/.test(name))) {
@@ -1431,6 +1759,8 @@ const UNKNOWN: object = new Proxy({}, {
     const filed = group && calls(o, "stat") ? meaning("files", name) : undefined;
     if (group && filed === "chmod") return chmodOf(...group);
     if (group && filed === "chown") return chownOf(...group);
+    if (group && filed === "copy") return (from: string, to: string, options?: unknown) => acts(...group, "files/copy", { from, to }, options as RequestOptions);
+    if (group && filed === "symlink") return symlinkOf(...group);
     if (group && filed === "search") return searched(...group);
     if (group && filed === "append") return (path: string, data: unknown, options?: unknown) => appended(...group, path, data, options);
     if (group && filed === "watch") return watched(group[0][ONE](group[1]) as unknown as Record<string, Call>);
@@ -1473,6 +1803,12 @@ const UNKNOWN: object = new Proxy({}, {
       const of = (at: string) => does(client, client[ONE](at) as unknown as Record<string, Call>, at, name)!;
       if (it) return typeof it === "function" ? (at: string, ...args: unknown[]) => (of(at) as Call)(...args) : under(of, who);
     }
+    // Someone new comes in by an invitation (`members.invite("sam@example.com", { role: "viewer" })`).
+    if (o.constructor.name === "Members" && /^(invite|invites|add|create|inviteMember)$/.test(name))
+      return async (first: unknown, second: object = {}) => {
+        const { email, emails = email, ...rest } = (typeof first === "string" || Array.isArray(first) ? { emails: first, ...second } : { ...(first as object), ...second }) as Record<string, unknown>;
+        return new (await import("./invitations.js")).Invitations((o as Handles).transport).create({ ...rest, emails: [emails].flat() } as never);
+      };
     // A volume's files, by the calls of a machine's: each is made on whatever it is mounted in.
     const kept = /^Volumes?$/.test(o.constructor.name) ? name.replace(/(?<=.)Files?$/, "") : "", ofFile = kept !== name;
     if (kept && (name === "files" || ["read", "write", "writeall", "list", "stat", "exists", "mkdir", "upload", "download", "append", ...(ofFile ? ["remove"] : [])].includes(meaning("files", kept) ?? ""))) {
@@ -1524,7 +1860,7 @@ const UNKNOWN: object = new Proxy({}, {
     }
     const on = o as Record<string, Call & Record<string, Call>>;
     // Its files, asked of the machine itself, and a file of SQL run in its database.
-    if ((name === "upload" || name === "download") && typeof one !== "function" && !calls(o, "write") && typeof (o as { files?: unknown }).files === "object") return (...args: unknown[]) => (on["files"] as Record<string, Call>)[name]!(...args);
+    if ((name === "upload" || name === "download") && !(name === "upload" && /^Browsers?$/.test(o.constructor.name)) && typeof one !== "function" && !calls(o, "write") && typeof (o as { files?: unknown }).files === "object") return (...args: unknown[]) => (on["files"] as Record<string, Call>)[name]!(...args);
     if (/^(runFile|runSqlFile|queryFile|executeFile)$/.test(name) && calls(o, "query")) return async (...args: string[]) => on["query"]!(...args.slice(0, -1), native<typeof import("node:fs")>("node:fs", `${name} reads a file of SQL on this computer, and there is none here: query(sql) runs its text`).readFileSync(args.at(-1)!, "utf8"));
     // How many there are, and its memory, by the names other clouds give them.
     if (typeof one !== "function" && "info" in o) {
@@ -1682,6 +2018,16 @@ export class One<H> extends Promise<H> {
   /** @internal What `name` is on the one it reads, asked by its id. */
   static its(of: One<object>, name: string): unknown {
     const one = (of.#bare ??= of.#make(of.#info));
+    const [client, id] = ((one as unknown as Record<symbol, unknown>)[ONE] ?? []) as [Handles?, string?];
+    // A field that others call, asked before it is read: `get("shop").start()`, `rt.database("db1").connectionString()`.
+    const asks = !client || !isField(one, name) ? undefined : name === "start" || (name === "url" && client.at === "browsers") ? calledAs(one, name) : name === "connectionString" ? (does(client, one as unknown as Record<string, Call>, id!, name) as Call | undefined) : undefined;
+    if (asks) {
+      if (!of.#carries && !of.#read) Promise.prototype.then.call(of, undefined, () => undefined);
+      of.#carries = true;
+      // Awaited uncalled, it is the field.
+      const read = (yes: (v: unknown) => unknown, no: (why: unknown) => unknown) => (name === "connectionString" ? (asks() as Promise<unknown>) : client!.transport.request<Record<string, unknown>>("GET", `/v2/${client!.at}/${encodeURIComponent(id!)}`).then((its) => its[name])).then(yes, no);
+      return Object.assign((...args: unknown[]) => asks(...args), { then: read });
+    }
     if (isField(one, name)) throw new TypeError(`${name} is read from the ${one.constructor.name} that get answers: (await ...get(id)).${name}`);
     let what: unknown;
     try {
@@ -1772,6 +2118,8 @@ export async function living<T extends object>(asked: Promise<T>, one: (item: T)
   const it = await asked;
   // Words its handle knows by what they mean (`fn.invoke()`, `db.backups`), read of it as they are asked.
   const words = ["env", "invoke", "call", "backups", "restart", "metrics"].map((word): [string, PropertyDescriptor] => [word, { get: () => { try { return (one(it) as Record<string, unknown>)[word]; } catch { return undefined; } } }]);
+  const { copies } = (it ?? {}) as { copies?: number };
+  for (const word of copies === undefined ? [] : ["replicas", "instances", "numReplicas"]) words.push([word, { value: copies }]);
   return it && typeof it === "object" ? beside(carrying(it, one), Object.fromEntries(words)) : it;
 }
 
@@ -2535,6 +2883,24 @@ export class Transport {
     // the machine's server.
     this.#own = options.fetch;
     this.#fetch = this.#own ? web(this.#own) : (kept() ?? web((url, init) => fetch(url, init)));
+  }
+
+  /** @internal A WebSocket at `path`, as the connection it is, and its first bytes. */
+  async upgraded(path: string): Promise<[any, Uint8Array]> {
+    if (this.#keyId) this.#apiKey = await assumeJobKey(this.#keyId, { baseUrl: this.baseUrl, fetch: this.#own });
+    const { upgraded } = await import("./kept.js");
+    const said = await upgraded(new URL(this.baseUrl + path), asSent({
+      "runtime-version": API_VERSION, "x-runtime-client": this.#client, authorization: this.#apiKey ? `Bearer ${this.#apiKey}` : undefined, "runtime-project": this.#project || undefined,
+      connection: "Upgrade", upgrade: "websocket", "sec-websocket-version": "13", "sec-websocket-key": btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))),
+    }));
+    if (Array.isArray(said)) return said;
+    let error: ErrorBody | undefined;
+    try {
+      error = (JSON.parse(said.body) as { error?: ErrorBody }).error;
+    } catch {
+      // What answered is no server of ours.
+    }
+    throw errorOf(said.status, error ?? ({ code: "internal", message: `${this.baseUrl} opened no tunnel: it answered ${said.status}.` } as ErrorBody), undefined);
   }
 
   /** @internal The folder `at` put online by this package's own `up`, under this client's key. What its create is given goes on its standard

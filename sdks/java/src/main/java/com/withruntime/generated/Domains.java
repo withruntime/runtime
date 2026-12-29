@@ -26,6 +26,12 @@ public final class Domains {
     /** The port to serve, 1 to 65535; the one its `url` opens when omitted. */
     public Long port;
 
+    /** Where to send visitors on to, path kept: `shop.example.com`. Empty ends it. */
+    public String redirectTo;
+
+    /** 301, 302, 307 or 308. Default: 308. */
+    public Long redirectStatus;
+
     public DomainCreate hostname(String v) {
       this.hostname = v;
       return this;
@@ -41,12 +47,24 @@ public final class Domains {
       return this;
     }
 
+    public DomainCreate redirectTo(String v) {
+      this.redirectTo = v;
+      return this;
+    }
+
+    public DomainCreate redirectStatus(Long v) {
+      this.redirectStatus = v;
+      return this;
+    }
+
     static DomainCreate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       DomainCreate o = new DomainCreate();
       o.hostname = KitJson.asString(m.get("hostname"));
       o.sandboxId = KitJson.asString(m.get("sandboxId"));
       o.port = KitJson.asLong(m.get("port"));
+      o.redirectTo = KitJson.asString(m.get("redirectTo"));
+      o.redirectStatus = KitJson.asLong(m.get("redirectStatus"));
       return o;
     }
 
@@ -55,6 +73,32 @@ public final class Domains {
       if (hostname != null) m.put("hostname", hostname);
       if (sandboxId != null) m.put("sandboxId", sandboxId);
       if (port != null) m.put("port", port);
+      if (redirectTo != null) m.put("redirectTo", redirectTo);
+      if (redirectStatus != null) m.put("redirectStatus", redirectStatus);
+      return m;
+    }
+  }
+
+  /** A domain's certificate. */
+  public static final class DomainCertificate {
+    /** `ready` once it is issued; one is asked for when the name is proved. */
+    public String status;
+
+    public DomainCertificate status(String v) {
+      this.status = v;
+      return this;
+    }
+
+    static DomainCertificate of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      DomainCertificate o = new DomainCertificate();
+      o.status = KitJson.asString(m.get("status"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (status != null) m.put("status", status);
       return m;
     }
   }
@@ -67,14 +111,20 @@ public final class Domains {
     /** The token the TXT record at `_runtime-challenge.&lt;hostname&gt;` holds as `runtime-verify=&lt;token&gt;`. */
     public String token;
 
-    /** When the TXT record was last found to hold the token; none until it is. */
+    /** When the TXT record last held the token. */
     public String verifiedAt;
 
     /** When the TXT record was last looked up. */
     public String checkedAt;
 
-    /** What the last lookup found wrong; none when it proved the name. */
+    /** What the last lookup found wrong. */
     public String checkError;
+
+    /** The hostname it sends visitors on to. */
+    public String redirectTo;
+
+    /** By which status. */
+    public Long redirectStatus;
 
     public DomainSettings port(Long v) {
       this.port = v;
@@ -101,6 +151,16 @@ public final class Domains {
       return this;
     }
 
+    public DomainSettings redirectTo(String v) {
+      this.redirectTo = v;
+      return this;
+    }
+
+    public DomainSettings redirectStatus(Long v) {
+      this.redirectStatus = v;
+      return this;
+    }
+
     static DomainSettings of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       DomainSettings o = new DomainSettings();
@@ -109,6 +169,8 @@ public final class Domains {
       o.verifiedAt = KitJson.asString(m.get("verifiedAt"));
       o.checkedAt = KitJson.asString(m.get("checkedAt"));
       o.checkError = KitJson.asString(m.get("checkError"));
+      o.redirectTo = KitJson.asString(m.get("redirectTo"));
+      o.redirectStatus = KitJson.asLong(m.get("redirectStatus"));
       return o;
     }
 
@@ -119,6 +181,8 @@ public final class Domains {
       if (verifiedAt != null) m.put("verifiedAt", verifiedAt);
       if (checkedAt != null) m.put("checkedAt", checkedAt);
       if (checkError != null) m.put("checkError", checkError);
+      if (redirectTo != null) m.put("redirectTo", redirectTo);
+      if (redirectStatus != null) m.put("redirectStatus", redirectStatus);
       return m;
     }
   }
@@ -131,14 +195,20 @@ public final class Domains {
     /** The token the TXT record at `_runtime-challenge.&lt;hostname&gt;` holds as `runtime-verify=&lt;token&gt;`. */
     public String token;
 
-    /** When the TXT record was last found to hold the token; none until it is. */
+    /** When the TXT record last held the token. */
     public String verifiedAt;
 
     /** When the TXT record was last looked up. */
     public String checkedAt;
 
-    /** What the last lookup found wrong; none when it proved the name. */
+    /** What the last lookup found wrong. */
     public String checkError;
+
+    /** The hostname it sends visitors on to. */
+    public String redirectTo;
+
+    /** By which status. */
+    public Long redirectStatus;
 
     /** Its ID. */
     public String id;
@@ -152,7 +222,7 @@ public final class Domains {
     /** What it serves. */
     public String sandboxId;
 
-    /** Its state: `ready` once every serving host routes it. */
+    /** `ready` once every host routes it. */
     public String state;
 
     /** Turned off by Runtime. */
@@ -161,8 +231,11 @@ public final class Domains {
     /** When it was added. */
     public String createdAt;
 
-    /** The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`&lt;sandbox hex&gt;.runtimehost.com`), which follows it wherever it runs. */
+    /** The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs. */
     public List<Map<String, String>> records;
+
+    /** Its certificate. */
+    public DomainCertificate certificate;
 
     /** When it was deleted: a delete's answer, its state `deleted`. */
     public String deletedAt;
@@ -189,6 +262,16 @@ public final class Domains {
 
     public Domain checkError(String v) {
       this.checkError = v;
+      return this;
+    }
+
+    public Domain redirectTo(String v) {
+      this.redirectTo = v;
+      return this;
+    }
+
+    public Domain redirectStatus(Long v) {
+      this.redirectStatus = v;
       return this;
     }
 
@@ -232,6 +315,11 @@ public final class Domains {
       return this;
     }
 
+    public Domain certificate(DomainCertificate v) {
+      this.certificate = v;
+      return this;
+    }
+
     public Domain deletedAt(String v) {
       this.deletedAt = v;
       return this;
@@ -245,6 +333,8 @@ public final class Domains {
       o.verifiedAt = KitJson.asString(m.get("verifiedAt"));
       o.checkedAt = KitJson.asString(m.get("checkedAt"));
       o.checkError = KitJson.asString(m.get("checkError"));
+      o.redirectTo = KitJson.asString(m.get("redirectTo"));
+      o.redirectStatus = KitJson.asLong(m.get("redirectStatus"));
       o.id = KitJson.asString(m.get("id"));
       o.object = KitJson.asString(m.get("object"));
       o.hostname = KitJson.asString(m.get("hostname"));
@@ -253,6 +343,7 @@ public final class Domains {
       o.disabled = (m.get("disabled") instanceof Boolean b ? b : null);
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.records = (m.get("records") == null ? null : KitJson.array(m.get("records")).stream().map(i0 -> KitJson.asStringMap(i0)).toList());
+      o.certificate = (m.get("certificate") == null ? null : DomainCertificate.of(m.get("certificate")));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       return o;
     }
@@ -264,6 +355,8 @@ public final class Domains {
       if (verifiedAt != null) m.put("verifiedAt", verifiedAt);
       if (checkedAt != null) m.put("checkedAt", checkedAt);
       if (checkError != null) m.put("checkError", checkError);
+      if (redirectTo != null) m.put("redirectTo", redirectTo);
+      if (redirectStatus != null) m.put("redirectStatus", redirectStatus);
       if (id != null) m.put("id", id);
       if (object != null) m.put("object", object);
       if (hostname != null) m.put("hostname", hostname);
@@ -272,6 +365,7 @@ public final class Domains {
       if (disabled != null) m.put("disabled", disabled);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (records != null) m.put("records", records);
+      if (certificate != null) m.put("certificate", certificate.toMap());
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       return m;
     }

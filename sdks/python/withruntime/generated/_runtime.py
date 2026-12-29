@@ -270,7 +270,13 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("allowhosts", "hosts", ""),
     ("alloweddomains", "hosts", ""),
     ("scopes", "actions", ""),
+    ("scope", "actions", ""),
+    ("permission", "actions", ""),
     ("permissions", "actions", ""),
+    ("redirect", "redirect_to", ""),
+    ("redirectsto", "redirect_to", ""),
+    ("statuscode", "redirect_status", ""),
+    ("redirectcode", "redirect_status", ""),
     ("deletionprotection", "delete_protection", " (true turns it on)"),
     ("terminationprotection", "delete_protection", " (true turns it on)"),
     ("cron", "schedule", ""),
@@ -388,10 +394,10 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
 
 # What another cloud's word asks of one of a product: the products, the words in lower case, the method and the path past its id
 # (``:act`` is a verb of ours), what that verb is always given, the word's own arguments in order, and the answer's field that is asked.
-_CARRIED: Any = [[["key-value-stores"],["get","getkey"],"GET","keys/{key}",{},["key"],"value"],[["key-value-stores"],["set","setkey","put"],"PUT","keys/{key}",{},["key","value","ttl"],"written"],[["key-value-stores"],["del","delkey","deletekey"],"DELETE","keys/{key}",{},["key"],"deleted"],[["key-value-stores"],["incr","increment","incrby"],"POST","keys/{key}/incr",{},["key","by"],"value"],[["key-value-stores"],["decr","decrement","decrby"],"POST","keys/{key}/decr",{},["key","by"],"value"],[["key-value-stores"],["keys","listkeys","getkeys","allkeys","scan"],"GET","keys",{},["match"],"items"],[["key-value-stores"],["ttl","timetolive"],"GET","redis/TTL",{},["key"],"value"],[["key-value-stores"],["pttl"],"GET","redis/PTTL",{},["key"],"value"],[["key-value-stores"],["type","keytype"],"GET","redis/TYPE",{},["key"],"value"],[["key-value-stores"],["exists","has","keyexists"],"GET","redis/EXISTS",{},["keys"],"value"],[["key-value-stores"],["strlen"],"GET","redis/STRLEN",{},["key"],"value"],[["key-value-stores"],["mget","getmany"],"GET","redis/MGET",{},["keys"],"value"],[["key-value-stores"],["mset","setmany"],"POST","redis/MSET",{},["pairs"],"value"],[["key-value-stores"],["append"],"POST","redis/APPEND",{},["key","value"],"value"],[["key-value-stores"],["setnx"],"POST","redis/SETNX",{},["key","value"],"value"],[["key-value-stores"],["setex"],"POST","redis/SETEX",{},["key","seconds","value"],"value"],[["key-value-stores"],["getdel"],"POST","redis/GETDEL",{},["key"],"value"],[["key-value-stores"],["getset"],"POST","redis/GETSET",{},["key","value"],"value"],[["key-value-stores"],["incrbyfloat"],"POST","redis/INCRBYFLOAT",{},["key","by"],"value"],[["key-value-stores"],["expire"],"POST","redis/EXPIRE",{},["key","seconds"],"value"],[["key-value-stores"],["pexpire"],"POST","redis/PEXPIRE",{},["key","milliseconds"],"value"],[["key-value-stores"],["persist"],"POST","redis/PERSIST",{},["key"],"value"],[["key-value-stores"],["hget"],"GET","redis/HGET",{},["key","field"],"value"],[["key-value-stores"],["hmget"],"GET","redis/HMGET",{},["key","values"],"value"],[["key-value-stores"],["hgetall","hashgetall"],"GET","redis/HGETALL",{},["key"],"value"],[["key-value-stores"],["hkeys"],"GET","redis/HKEYS",{},["key"],"value"],[["key-value-stores"],["hvals"],"GET","redis/HVALS",{},["key"],"value"],[["key-value-stores"],["hlen"],"GET","redis/HLEN",{},["key"],"value"],[["key-value-stores"],["hexists"],"GET","redis/HEXISTS",{},["key","field"],"value"],[["key-value-stores"],["hset","hmset","hashset"],"POST","redis/HSET",{},["key","pairs"],"value"],[["key-value-stores"],["hdel"],"POST","redis/HDEL",{},["key","values"],"value"],[["key-value-stores"],["hincrby"],"POST","redis/HINCRBY",{},["key","field","by"],"value"],[["key-value-stores"],["lpush"],"POST","redis/LPUSH",{},["key","values"],"value"],[["key-value-stores"],["rpush"],"POST","redis/RPUSH",{},["key","values"],"value"],[["key-value-stores"],["lpop"],"POST","redis/LPOP",{},["key","count?"],"value"],[["key-value-stores"],["rpop"],"POST","redis/RPOP",{},["key","count?"],"value"],[["key-value-stores"],["lrem"],"POST","redis/LREM",{},["key","count","value"],"value"],[["key-value-stores"],["ltrim"],"POST","redis/LTRIM",{},["key","start","stop"],"value"],[["key-value-stores"],["lrange"],"GET","redis/LRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["llen"],"GET","redis/LLEN",{},["key"],"value"],[["key-value-stores"],["lindex"],"GET","redis/LINDEX",{},["key","index"],"value"],[["key-value-stores"],["sadd"],"POST","redis/SADD",{},["key","values"],"value"],[["key-value-stores"],["srem"],"POST","redis/SREM",{},["key","values"],"value"],[["key-value-stores"],["spop"],"POST","redis/SPOP",{},["key","count?"],"value"],[["key-value-stores"],["smembers"],"GET","redis/SMEMBERS",{},["key"],"value"],[["key-value-stores"],["sismember"],"GET","redis/SISMEMBER",{},["key","member"],"value"],[["key-value-stores"],["scard"],"GET","redis/SCARD",{},["key"],"value"],[["key-value-stores"],["sinter"],"GET","redis/SINTER",{},["keys"],"value"],[["key-value-stores"],["sunion"],"GET","redis/SUNION",{},["keys"],"value"],[["key-value-stores"],["sdiff"],"GET","redis/SDIFF",{},["keys"],"value"],[["key-value-stores"],["zadd"],"POST","redis/ZADD",{},["key","scored"],"value"],[["key-value-stores"],["zrem"],"POST","redis/ZREM",{},["key","values"],"value"],[["key-value-stores"],["zincrby"],"POST","redis/ZINCRBY",{},["key","by","member"],"value"],[["key-value-stores"],["zrange"],"GET","redis/ZRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrevrange"],"GET","redis/ZREVRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrangebyscore"],"GET","redis/ZRANGEBYSCORE",{},["key","min","max"],"value"],[["key-value-stores"],["zcount"],"GET","redis/ZCOUNT",{},["key","min","max"],"value"],[["key-value-stores"],["zscore"],"GET","redis/ZSCORE",{},["key","member"],"value"],[["key-value-stores"],["zrank"],"GET","redis/ZRANK",{},["key","member"],"value"],[["key-value-stores"],["zcard"],"GET","redis/ZCARD",{},["key"],"value"],[["key-value-stores"],["publish"],"POST","redis/PUBLISH",{},["channel","value"],"value"],[["key-value-stores"],["dbsize"],"GET","redis/DBSIZE",{},[],"value"],[["key-value-stores"],["ping"],"GET","redis/PING",{},[],"value"],[["queues"],["push","send","add","publish","enqueue","sendmessage","addmessage"],"POST","messages",{},["body","ttl?"],""],[["queues"],["sendmany","sendbatch","sendmessages","sendmessagebatch","pushmany","pushbatch","pushall","addmany","addbulk","publishmany","publishbatch","enqueuemany","enqueuebatch"],"POST","messages/batch",{},["messages","ttl?"],"items"],[["queues"],["purge","clear","empty","flush","drain","purgemessages","clearmessages"],"DELETE","messages",{},[],"deleted"],[["queues"],["receive","pop","take","pull","claim","dequeue","receivemessage","receivemessages"],"POST","messages/receive",{},["limit"],"items"],[["queues"],["messages","peek","listmessages","getmessages"],"GET","messages",{},["limit"],"items"],[["queues"],["count","depth","length","size","stats","messagecount","pending","waiting"],"GET","messages/count",{},[],"count"],[["queues"],["nack","release","giveback","returnmessage","requeue","reject","unack","retrymessage"],"POST","messages/{message}/release",{},["message","delaySeconds?"],"returned"],[["queues"],["extendmessage","extendvisibility","changevisibility","changemessagevisibility","extendlease","touch","heartbeat"],"POST","messages/{message}/extend",{},["message","visibilityTimeoutSeconds"],"extended"],[["queues"],["ack","acknowledge","done","complete","deletemessage"],"DELETE","messages/{message}",{},["message"],"deleted"],[["search"],["add","adddocument","adddocuments","indexdocument","upsert"],"POST","indexes/{index}/documents",{},["index","document"],""],[["search"],["query","find","searchindex"],"POST","indexes/{index}/search",{},["index","query","limit?"],"items"],[["search"],["indexes","indices","listindexes"],"GET","indexes",{},[],"items"],[["sandboxes","browsers","desktops"],["clone","duplicate","copy","clones"],"POST",":fork",{},["name"],""],[["postgres","mysql","document-databases","key-value-stores","containers"],["clone","duplicate","copy","clones","branch","branches"],"POST",":fork",{},["name"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["waitforport","waitport","waituntilport"],"POST","ports/{port}/wait",{},["port","timeout?"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["killport","stopport","freeport"],"POST","ports/{port}/stop",{},["port"],""],[["sandboxes","containers","web-services","workers","functions"],["env","envvars","environment","getenv","listenv","variables"],"GET","env",{},[],"env"],[["volumes"],["attach","mount"],"POST","attach",{},["to","path"],""],[["volumes"],["detach","unmount"],"POST","detach",{},["from"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["attachvolume","mountvolume","addvolume"],"POST","volumes/attach",{},["volume","path"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["detachvolume","unmountvolume","removevolume"],"POST","volumes/detach",{},["volume"],""],[["volumes"],["resize","grow","expand"],"POST",":update",{},["size"],""],[["web-services","workers","containers"],["rollback","rollback","revert","previousversion"],"POST",":update",{"rollback":True},[],""],[["cron-jobs"],["disable","deactivate","suspend"],"POST",":pause",{},[],""],[["cron-jobs"],["enable","activate","unpause"],"POST",":resume",{},[],""],[["postgres"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as schema, table_name as name, case table_type when 'BASE TABLE' then 'table' else lower(table_type) end as type from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') order by 1, 2"},[],"rows"],[["mysql"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as `schema`, table_name as `name`, if(table_type = 'BASE TABLE', 'table', lower(table_type)) as `type` from information_schema.tables where table_schema not in ('information_schema', 'mysql', 'performance_schema', 'sys') order by 1, 2"},[],"rows"],[["web-services","workers","containers"],["deploy","deploys","deployments","redeploy","release","releases","versions","revisions"],"POST",":update",{},["image"],""],[["browsers"],["type","typetext","write"],"POST",":act",{"type":"type"},["selector?","text"],""],[["desktops"],["type","typetext","write"],"POST",":act",{"type":"type"},["text"],""],[["browsers","desktops"],["press","key","presskey"],"POST",":act",{"type":"key"},["keys"],""],[["browsers","desktops"],["click","leftclick"],"POST",":act",{"type":"click"},["x","y"],""],[["browsers","desktops"],["doubleclick","dblclick"],"POST",":act",{"type":"click","count":2},["x","y"],""],[["browsers","desktops"],["rightclick"],"POST",":act",{"type":"click","button":"right"},["x","y"],""],[["browsers","desktops"],["hover"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers"],["fill"],"POST",":act",{"type":"type","clear":True},["selector","text"],""],[["browsers","desktops"],["move","movemouse"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers","desktops"],["mousedown"],"POST",":act",{"type":"mouseDown"},[],""],[["browsers","desktops"],["mouseup"],"POST",":act",{"type":"mouseUp"},[],""],[["browsers","desktops"],["scroll"],"POST",":act",{"type":"scroll"},[],""],[["browsers","desktops"],["drag"],"POST",":act",{"type":"drag"},["x","y","toX","toY"],""],[["browsers","desktops"],["goto","navigate","open","visit"],"POST",":act",{"type":"goto"},["url"],""],[["browsers"],["setviewport","viewport","setviewportsize","emulate"],"POST",":act",{"type":"viewport"},["width","height"],""],[["browsers","desktops"],["evaluate","eval","evaluatescript","executescript"],"POST",":act",{"type":"evaluate"},["expression"],"value"],[["web-services","workers"],["scale","setcopies","setreplicas"],"POST",":update",{},["copies"],""],[["postgres","mysql"],["sql","runsql","runquery","executesql"],"POST",":query",{},["sql"],""],[["postgres"],["createuser","adduser","makeuser"],"POST","users",{},["name"],""],[["browsers"],["title","gettitle","pagetitle"],"POST",":act",{"type":"wait","ms":0},["url?"],"title"],[["browsers"],["text","gettext","innertext","pagetext","textcontent"],"GET","text",{},["selector?","url?"],"value"],[["browsers"],["content","html","gethtml","getcontent","pagecontent","pagehtml","source","pagesource"],"GET","html",{},["selector?","url?"],"value"],[["browsers"],["waitforloadstate","waitforload","waitfornavigation","waituntilloaded"],"POST",":act",{"type":"evaluate","expression":"new Promise(r => document.readyState === 'complete' ? r() : addEventListener('load', () => r(), { once: true }))"},[],""],[["browsers"],["cookies","getcookies"],"POST",":act",{"type":"cookies"},["url?"],"value"],[["browsers"],["setcookies","setcookie","addcookies","addcookie"],"POST",":act",{"type":"setCookies"},["cookies"],""],[["browsers"],["currenturl","pageurl"],"POST",":act",{"type":"wait","ms":0},[],"url"]]
+_CARRIED: Any = [[["key-value-stores"],["get","getkey"],"GET","keys/{key}",{},["key"],"value"],[["key-value-stores"],["set","setkey","put"],"PUT","keys/{key}",{},["key","value","ttl"],"written"],[["key-value-stores"],["del","delkey","deletekey"],"DELETE","keys/{key}",{},["key"],"deleted"],[["key-value-stores"],["incr","increment","incrby"],"POST","keys/{key}/incr",{},["key","by"],"value"],[["key-value-stores"],["decr","decrement","decrby"],"POST","keys/{key}/decr",{},["key","by"],"value"],[["key-value-stores"],["keys","listkeys","getkeys","allkeys","scan","scaniter"],"GET","keys",{},["match"],"items"],[["key-value-stores"],["ttl","timetolive"],"GET","redis/TTL",{},["key"],"value"],[["key-value-stores"],["pttl"],"GET","redis/PTTL",{},["key"],"value"],[["key-value-stores"],["type","keytype"],"GET","redis/TYPE",{},["key"],"value"],[["key-value-stores"],["exists","has","keyexists"],"GET","redis/EXISTS",{},["keys"],"value"],[["key-value-stores"],["strlen"],"GET","redis/STRLEN",{},["key"],"value"],[["key-value-stores"],["mget","getmany"],"GET","redis/MGET",{},["keys"],"value"],[["key-value-stores"],["mset","setmany"],"POST","redis/MSET",{},["pairs"],"value"],[["key-value-stores"],["append"],"POST","redis/APPEND",{},["key","value"],"value"],[["key-value-stores"],["setnx"],"POST","redis/SETNX",{},["key","value"],"value"],[["key-value-stores"],["setex"],"POST","redis/SETEX",{},["key","seconds","value"],"value"],[["key-value-stores"],["getdel"],"POST","redis/GETDEL",{},["key"],"value"],[["key-value-stores"],["getset"],"POST","redis/GETSET",{},["key","value"],"value"],[["key-value-stores"],["incrbyfloat"],"POST","redis/INCRBYFLOAT",{},["key","by"],"value"],[["key-value-stores"],["expire"],"POST","redis/EXPIRE",{},["key","seconds"],"value"],[["key-value-stores"],["pexpire"],"POST","redis/PEXPIRE",{},["key","milliseconds"],"value"],[["key-value-stores"],["persist"],"POST","redis/PERSIST",{},["key"],"value"],[["key-value-stores"],["hget"],"GET","redis/HGET",{},["key","field"],"value"],[["key-value-stores"],["hmget"],"GET","redis/HMGET",{},["key","values"],"value"],[["key-value-stores"],["hgetall","hashgetall"],"GET","redis/HGETALL",{},["key"],"value"],[["key-value-stores"],["hkeys"],"GET","redis/HKEYS",{},["key"],"value"],[["key-value-stores"],["hvals"],"GET","redis/HVALS",{},["key"],"value"],[["key-value-stores"],["hlen"],"GET","redis/HLEN",{},["key"],"value"],[["key-value-stores"],["hexists"],"GET","redis/HEXISTS",{},["key","field"],"value"],[["key-value-stores"],["hset","hmset","hashset"],"POST","redis/HSET",{},["key","pairs"],"value"],[["key-value-stores"],["hdel"],"POST","redis/HDEL",{},["key","values"],"value"],[["key-value-stores"],["hincrby"],"POST","redis/HINCRBY",{},["key","field","by"],"value"],[["key-value-stores"],["lpush"],"POST","redis/LPUSH",{},["key","values"],"value"],[["key-value-stores"],["rpush"],"POST","redis/RPUSH",{},["key","values"],"value"],[["key-value-stores"],["lpop"],"POST","redis/LPOP",{},["key","count?"],"value"],[["key-value-stores"],["rpop"],"POST","redis/RPOP",{},["key","count?"],"value"],[["key-value-stores"],["lrem"],"POST","redis/LREM",{},["key","count","value"],"value"],[["key-value-stores"],["ltrim"],"POST","redis/LTRIM",{},["key","start","stop"],"value"],[["key-value-stores"],["lrange"],"GET","redis/LRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["llen"],"GET","redis/LLEN",{},["key"],"value"],[["key-value-stores"],["lindex"],"GET","redis/LINDEX",{},["key","index"],"value"],[["key-value-stores"],["sadd"],"POST","redis/SADD",{},["key","values"],"value"],[["key-value-stores"],["srem"],"POST","redis/SREM",{},["key","values"],"value"],[["key-value-stores"],["spop"],"POST","redis/SPOP",{},["key","count?"],"value"],[["key-value-stores"],["smembers"],"GET","redis/SMEMBERS",{},["key"],"value"],[["key-value-stores"],["sismember"],"GET","redis/SISMEMBER",{},["key","member"],"value"],[["key-value-stores"],["scard"],"GET","redis/SCARD",{},["key"],"value"],[["key-value-stores"],["sinter"],"GET","redis/SINTER",{},["keys"],"value"],[["key-value-stores"],["sunion"],"GET","redis/SUNION",{},["keys"],"value"],[["key-value-stores"],["sdiff"],"GET","redis/SDIFF",{},["keys"],"value"],[["key-value-stores"],["zadd"],"POST","redis/ZADD",{},["key","scored"],"value"],[["key-value-stores"],["zrem"],"POST","redis/ZREM",{},["key","values"],"value"],[["key-value-stores"],["zincrby"],"POST","redis/ZINCRBY",{},["key","by","member"],"value"],[["key-value-stores"],["zrange"],"GET","redis/ZRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrevrange"],"GET","redis/ZREVRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrangebyscore"],"GET","redis/ZRANGEBYSCORE",{},["key","min","max"],"value"],[["key-value-stores"],["zcount"],"GET","redis/ZCOUNT",{},["key","min","max"],"value"],[["key-value-stores"],["zscore"],"GET","redis/ZSCORE",{},["key","member"],"value"],[["key-value-stores"],["zrank"],"GET","redis/ZRANK",{},["key","member"],"value"],[["key-value-stores"],["zcard"],"GET","redis/ZCARD",{},["key"],"value"],[["key-value-stores"],["publish"],"POST","redis/PUBLISH",{},["channel","value"],"value"],[["key-value-stores"],["dbsize"],"GET","redis/DBSIZE",{},[],"value"],[["key-value-stores"],["ping"],"GET","redis/PING",{},[],"value"],[["queues"],["push","send","add","publish","enqueue","sendmessage","addmessage"],"POST","messages",{},["body","ttl?"],""],[["queues"],["sendmany","sendbatch","sendmessages","sendmessagebatch","pushmany","pushbatch","pushall","addmany","addbulk","publishmany","publishbatch","enqueuemany","enqueuebatch"],"POST","messages/batch",{},["messages","ttl?"],"items"],[["queues"],["purge","clear","empty","flush","drain","purgemessages","clearmessages"],"DELETE","messages",{},[],"deleted"],[["queues"],["receive","pop","take","pull","claim","dequeue","receivemessage","receivemessages"],"POST","messages/receive",{},["limit"],"items"],[["queues"],["messages","peek","listmessages","getmessages"],"GET","messages",{},["limit"],"items"],[["queues"],["count","depth","length","size","stats","messagecount","pending","waiting"],"GET","messages/count",{},[],"count"],[["queues"],["nack","release","giveback","returnmessage","requeue","reject","unack","retrymessage"],"POST","messages/{message}/release",{},["message","delaySeconds?"],"returned"],[["queues"],["extendmessage","extendvisibility","changevisibility","changemessagevisibility","extendlease","touch","heartbeat"],"POST","messages/{message}/extend",{},["message","visibilityTimeoutSeconds"],"extended"],[["queues"],["ack","acknowledge","done","complete","deletemessage"],"DELETE","messages/{message}",{},["message"],"deleted"],[["streams"],["produce","publish","send","sendmessage","addmessage"],"POST","topics/{topic}/messages",{},["topic","value","key?"],""],[["streams"],["producemany","producebatch","publishmany","publishbatch","sendmany","sendbatch","sendmessages"],"POST","topics/{topic}/messages",{},["topic","messages"],""],[["streams"],["messages","read","fetch","readmessages","getmessages","listmessages"],"GET","topics/{topic}/messages",{},["topic"],"items"],[["streams"],["listtopics","gettopics"],"GET","topics",{},[],"items"],[["streams"],["createtopic","maketopic","addtopic"],"POST","topics",{},["name","partitions?"],""],[["streams"],["deletetopic","droptopic","removetopic"],"DELETE","topics/{topic}",{},["topic"],"deleted"],[["search"],["add","adddocument","adddocuments","indexdocument","upsert"],"POST","indexes/{index}/documents",{},["index","document"],""],[["search"],["query","find","searchindex"],"POST","indexes/{index}/search",{},["index","query","limit?"],"items"],[["search"],["indexes","indices","listindexes"],"GET","indexes",{},[],"items"],[["sandboxes","browsers","desktops"],["clone","duplicate","copy","clones"],"POST",":fork",{},["name"],""],[["postgres","mysql","document-databases","key-value-stores","containers"],["clone","duplicate","copy","clones","branch","branches"],"POST",":fork",{},["name"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["waitforport","waitport","waituntilport"],"POST","ports/{port}/wait",{},["port","timeout?"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["killport","stopport","freeport"],"POST","ports/{port}/stop",{},["port"],""],[["sandboxes","containers","web-services","workers","functions"],["env","envvars","environment","getenv","listenv","variables"],"GET","env",{},[],"env"],[["volumes"],["attach","mount"],"POST","attach",{},["to","path"],""],[["volumes"],["detach","unmount"],"POST","detach",{},["from"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["attachvolume","mountvolume","addvolume"],"POST","volumes/attach",{},["volume","path"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["detachvolume","unmountvolume","removevolume"],"POST","volumes/detach",{},["volume"],""],[["volumes"],["resize","grow","expand"],"POST",":update",{},["size"],""],[["web-services","workers","containers"],["rollback","rollback","revert","previousversion"],"POST",":update",{"rollback":True},[],""],[["cron-jobs"],["disable","deactivate","suspend"],"POST",":pause",{},[],""],[["cron-jobs"],["enable","activate","unpause"],"POST",":resume",{},[],""],[["postgres"],["tables","listtables","gettables"],"POST",":query",{"sql":"select t.table_schema as schema, t.table_name as name, case t.table_type when 'BASE TABLE' then 'table' else lower(t.table_type) end as type, s.n_live_tup as \"rowCount\" from information_schema.tables t left join pg_stat_user_tables s on s.schemaname = t.table_schema and s.relname = t.table_name where t.table_schema not in ('pg_catalog', 'information_schema') order by 1, 2"},[],"rows"],[["mysql"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as `schema`, table_name as `name`, if(table_type = 'BASE TABLE', 'table', lower(table_type)) as `type`, table_rows as `rowCount` from information_schema.tables where table_schema not in ('information_schema', 'mysql', 'performance_schema', 'sys') order by 1, 2"},[],"rows"],[["postgres"],["connections","listconnections","activeconnections","activity","clients"],"POST",":query",{"sql":"select pid, usename as \"user\", datname as \"database\", application_name as \"application\", host(client_addr) as \"clientAddr\", state, query, backend_start as \"startedAt\" from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() order by backend_start"},[],"rows"],[["mysql"],["connections","listconnections","activeconnections","processlist","clients"],"POST",":query",{"sql":"select id as `pid`, user as `user`, db as `database`, host as `clientAddr`, lower(command) as `state`, info as `query`, time as `seconds` from information_schema.processlist where id <> connection_id() and user not in ('event_scheduler', 'system user') order by id"},[],"rows"],[["postgres","mysql"],["slowqueries","slowestqueries","topqueries","querystats"],"GET","slow-queries",{},["limit?"],"rows"],[["postgres"],["extensions","listextensions"],"POST",":query",{"sql":"select name, installed_version as \"version\", installed_version is not null as enabled, comment as description from pg_available_extensions order by installed_version is null, name"},[],"rows"],[["postgres"],["enableextension","createextension","addextension","installextension"],"POST","extensions",{},["name"],""],[["web-services","workers","containers"],["deploy","deploys","deployments","redeploy","release","releases","versions","revisions"],"POST",":update",{},["image"],""],[["browsers"],["type","typetext","write"],"POST",":act",{"type":"type"},["selector?","text"],""],[["desktops"],["type","typetext","write"],"POST",":act",{"type":"type"},["text"],""],[["browsers","desktops"],["press","key","presskey"],"POST",":act",{"type":"key"},["keys"],""],[["browsers","desktops"],["click","leftclick"],"POST",":act",{"type":"click"},["x","y"],""],[["browsers","desktops"],["doubleclick","dblclick"],"POST",":act",{"type":"click","count":2},["x","y"],""],[["browsers","desktops"],["rightclick"],"POST",":act",{"type":"click","button":"right"},["x","y"],""],[["browsers","desktops"],["hover"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers"],["fill"],"POST",":act",{"type":"type","clear":True},["selector","text"],""],[["browsers","desktops"],["move","movemouse"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers","desktops"],["mousedown"],"POST",":act",{"type":"mouseDown"},[],""],[["browsers","desktops"],["mouseup"],"POST",":act",{"type":"mouseUp"},[],""],[["browsers","desktops"],["scroll"],"POST",":act",{"type":"scroll"},[],""],[["browsers","desktops"],["drag"],"POST",":act",{"type":"drag"},["x","y","toX","toY"],""],[["browsers","desktops"],["goto","navigate","open","visit"],"POST",":act",{"type":"goto"},["url"],""],[["browsers"],["setviewport","viewport","setviewportsize","emulate"],"POST",":act",{"type":"viewport"},["width","height"],""],[["browsers","desktops"],["evaluate","eval","evaluatescript","executescript"],"POST",":act",{"type":"evaluate"},["expression"],"value"],[["web-services","workers"],["scale","setcopies","setreplicas"],"POST",":update",{},["copies"],""],[["postgres","mysql"],["sql","runsql","runquery","executesql"],"POST",":query",{},["sql"],""],[["postgres"],["createuser","adduser","makeuser"],"POST","users",{},["name"],""],[["browsers"],["title","gettitle","pagetitle"],"POST",":act",{"type":"wait","ms":0},["url?"],"title"],[["browsers"],["text","gettext","innertext","pagetext","textcontent"],"GET","text",{},["selector?","url?"],"value"],[["browsers"],["content","html","gethtml","getcontent","pagecontent","pagehtml","source","pagesource"],"GET","html",{},["selector?","url?"],"value"],[["browsers"],["waitforload","waitforloadstate","waitfornavigation","waituntilloaded"],"POST",":act",{"type":"evaluate","expression":"new Promise((r) => document.readyState === 'complete' ? r(true) : addEventListener('load', () => r(true)))"},[],""],[["browsers"],["cookies","getcookies"],"POST",":act",{"type":"cookies"},["url?"],"value"],[["browsers"],["setcookies","setcookie","addcookies","addcookie"],"POST",":act",{"type":"setCookies"},["cookies"],""],[["browsers"],["upload","uploadfile","uploadfiles","setinputfiles","attachfile","attachfiles","setfiles","fileupload"],"POST",":act",{"type":"upload"},["selector","files"],""],[["browsers"],["select","selectoption","selectoptions","choose","selectdropdown"],"POST",":act",{"type":"select"},["selector","options"],""],[["browsers"],["check","tick","checkbox"],"POST",":act",{"type":"check"},["selector"],""],[["browsers"],["uncheck","untick"],"POST",":act",{"type":"uncheck"},["selector"],""],[["browsers"],["currenturl","getcurrenturl","pageurl"],"POST",":act",{"type":"wait","ms":0},[],"url"]]
 
 # What another cloud's word, in lower case, does to a machine, its processes, its files, its ports or a job's runs, by its name here.
-_SAID: Any = {"machine":{"restart":"restart","reboot":"restart","rotatepassword":"repassword","resetpassword":"repassword","regeneratepassword":"repassword","newpassword":"repassword","changepassword":"repassword","renewpassword":"repassword","rollpassword":"repassword","generatepassword":"repassword","rotatecredentials":"repassword","resetcredentials":"repassword","regeneratecredentials":"repassword","waituntilrunning":"waits","waitforrunning":"waits","waituntilready":"waits","waitforready":"waits","waituntilstarted":"waits","waituntil":"waits","waitforstate":"waits","waituntilonline":"waits","waitforonline":"waits","waituntillive":"waits","waituntilhealthy":"waits","waitforhealthy":"waits","autoscale":"autoscale","setautoscaling":"autoscale","rename":"rename","setname":"rename","importcsv":"load","loadcsv":"load","import":"load","importdata":"load","importfile":"load","uploadcsv":"load","copyfrom":"load","importfrom":"load","importtable":"load","events":"events","getevents":"events","listevents":"events","history":"events","ports":"ports","previews":"ports","links":"ports","snapshots":"kept","sessions":"sessions","shells":"sessions","shell":"session","session":"session","createsession":"session","opensession":"session","code":"code","codeinterpreter":"code","interpreter":"code","index":"index","pdf":"pdf","printtopdf":"pdf","savepdf":"pdf","exportpdf":"pdf","expose":"open","exposeport":"open","openport":"open","shareport":"open","port":"open","unexpose":"close","unexposeport":"close","closeport":"close","url":"url","geturl":"url","previewurl":"url","getpreviewurl":"url","ssh":"ssh","sshcommand":"sshcommand","getsshcommand":"sshcommand","git":"git","gitclone":"clone","clonerepo":"clone","clonerepository":"clone","chmod":"chmod","process":"process","getprocess":"process","stop":"pause","usage":"usage","cost":"usage","costs":"usage","getusage":"usage","getcost":"usage","connectionstring":"connection","getconnectionstring":"connection","dsn":"connection","command":"command","sendcommand":"command","runcommand":"command","executecommand":"command","extend":"extend","settimeout":"limit","setenv":"setenv","setenvs":"setenv","setenvvar":"setenv","setenvvars":"setenv","setvariable":"setenv","setvariables":"setenv","updateenv":"setenv","addenv":"setenv","download":"download","upload":"upload","keepalive":"idles","keeprunning":"idles","setidletimeout":"idles","setidlepause":"idles","invoke":"invoke","call":"invoke","spawn":"spawn","invokeasync":"spawn","callasync":"spawn","enqueue":"spawn","invokelater":"spawn","submit":"spawn","invocation":"called","getinvocation":"called","getcall":"called","watch":"watch","search":"search","grep":"search","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","collection":"collection","getcollection":"collection","consume":"consume","listen":"consume","subscribe":"consume","poll":"consume","newpage":"newpage","createpage":"newpage","openpage":"newpage","newtab":"newpage","terminals":"terminals","ptys":"terminals","terminal":"terminal","pty":"terminal","openterminal":"terminal","createterminal":"terminal","createpty":"terminal"},"read":{"idletimeout":"idlePauseSeconds","idletimeoutseconds":"idlePauseSeconds","sleepafter":"idlePauseSeconds","sleepafterseconds":"idlePauseSeconds","idleseconds":"idlePauseSeconds","autopauseseconds":"idlePauseSeconds","autopauseafter":"idlePauseSeconds","pauseafter":"idlePauseSeconds","autosleepafter":"idlePauseSeconds","deletionprotection":"deleteProtection","terminationprotection":"deleteProtection","historyretentiondays":"restoreHistoryDays","historydays":"restoreHistoryDays","backupretentiondays":"restoreHistoryDays","expiresat":"deleteAt","endsat":"deleteAt","nextrunat":"schedule.nextRunAt","nextrun":"schedule.nextRunAt","nextruntime":"schedule.nextRunAt","time":"createdAt","timestamp":"createdAt","kind":"object","resourcetype":"object","allowedhosts":"hosts","dnsrecords":"records","instances":"copies","replicas":"copies","mininstances":"copies","minreplicas":"copies","mincopies":"copies","maxinstances":"maxCopies","maxreplicas":"maxCopies","address":"doors.0.address","host":"connectionString.host","hostname":"connectionString.host","port":"connectionString.port","username":"connectionString.username","user":"connectionString.username","database":"connectionString.database","dbname":"connectionString.database","databasename":"connectionString.database"},"ports":{"create":"open","expose":"open","open":"open","share":"open","publish":"open","add":"open","list":"list","ls":"list","all":"list","close":"close","unexpose":"close","unshare":"close","unpublish":"close","url":"url","wait":"waits","waitfor":"waits","waituntilready":"waits"},"processes":{"write":"input","stdin":"input","input":"input","send":"input","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","stream":"follow","streamoutput":"follow","streamlogs":"follow","followlogs":"follow","followoutput":"follow","tail":"follow","log":"output","logs":"output","readoutput":"output","getoutput":"output","kill":"signal","stop":"signal","terminate":"signal","wait":"wait","get":"get","start":"start","run":"start","spawn":"start","exec":"start","create":"start","launch":"start","list":"list","ls":"list","ps":"list"},"files":{"writefiles":"writeall","writemany":"writeall","writeall":"writeall","chmod":"chmod","setpermissions":"chmod","chown":"chown","setowner":"chown","append":"append","appendfile":"append","watch":"watch","watchdir":"watch","watchfiles":"watch","search":"search","grep":"search","find":"search","move":"rename","mv":"rename","rename":"rename","read":"read","readbytes":"read","getbytes":"read","get":"read","cat":"read","list":"list","ls":"list","stat":"stat","info":"stat","exists":"exists","mkdir":"mkdir","makedir":"mkdir","url":"url","geturl":"url","downloadurl":"url","getdownloadurl":"url","createdownloadurl":"url","signedurl":"url","getsignedurl":"url","createsignedurl":"url","presignedurl":"url","getpresignedurl":"url","presign":"url","share":"share","createlink":"share","sharelink":"share","getlink":"share","downloadlink":"share","delete":"remove","remove":"remove","rm":"remove","unlink":"remove","download":"download","downloadfile":"download","upload":"upload","put":"upload","push":"upload","write":"write"},"folders":{"make":"mkdir","create":"mkdir","new":"mkdir","download":"download","delete":"remove","remove":"remove","rm":"remove"},"runs":{"logs":"output","log":"output","output":"output","latestoutput":"output","lastoutput":"output","latestlogs":"output","lastlogs":"output","getlogs":"output","getoutput":"output","readlogs":"output"},"spent":{"cost":"charged","costusd":"charged","total":"charged","totalusd":"charged","totalcost":"charged","totalcostusd":"charged","amount":"charged","spent":"charged"},"noun":{"file":"files","files":"files","dir":"folders","directory":"folders","directories":"folders","folder":"folders","folders":"folders","process":"processes","processes":"processes","link":"ports","links":"ports","preview":"ports","previews":"ports","port":"ports","ports":"ports","domain":"domains","domains":"domains","network":"network"}}
+_SAID: Any = {"machine":{"restart":"restart","reboot":"restart","rotatepassword":"repassword","resetpassword":"repassword","regeneratepassword":"repassword","newpassword":"repassword","changepassword":"repassword","renewpassword":"repassword","rollpassword":"repassword","generatepassword":"repassword","rotatecredentials":"repassword","resetcredentials":"repassword","regeneratecredentials":"repassword","waituntilrunning":"waits","waitforrunning":"waits","waituntilready":"waits","waitforready":"waits","waituntilstarted":"waits","waituntil":"waits","waitforstate":"waits","waituntilonline":"waits","waitforonline":"waits","waituntillive":"waits","waituntilhealthy":"waits","waitforhealthy":"waits","autoscale":"autoscale","setautoscaling":"autoscale","rename":"rename","setname":"rename","importcsv":"load","loadcsv":"load","import":"load","importdata":"load","importfile":"load","uploadcsv":"load","copyfrom":"load","importfrom":"load","importtable":"load","events":"events","getevents":"events","listevents":"events","history":"events","ports":"ports","previews":"ports","links":"ports","snapshots":"kept","sessions":"sessions","shells":"sessions","shell":"session","session":"session","createsession":"session","opensession":"session","code":"code","codeinterpreter":"code","interpreter":"code","index":"index","pdf":"pdf","printtopdf":"pdf","savepdf":"pdf","exportpdf":"pdf","expose":"open","exposeport":"open","openport":"open","shareport":"open","port":"open","unexpose":"close","unexposeport":"close","closeport":"close","url":"url","geturl":"url","previewurl":"url","getpreviewurl":"url","publicurl":"url","getpublicurl":"url","ssh":"ssh","tunnel":"tunnel","portforward":"tunnel","forwardport":"tunnel","opentunnel":"tunnel","createtunnel":"tunnel","sshcommand":"sshcommand","getsshcommand":"sshcommand","git":"git","gitclone":"clone","clonerepo":"clone","clonerepository":"clone","chmod":"chmod","process":"process","getprocess":"process","stop":"pause","usage":"usage","cost":"usage","costs":"usage","getusage":"usage","getcost":"usage","connectionstring":"connection","getconnectionstring":"connection","dsn":"connection","command":"command","sendcommand":"command","runcommand":"command","executecommand":"command","extend":"extend","extendtimeout":"extend","settimeout":"limit","setenv":"setenv","setenvs":"setenv","setenvvar":"setenv","setenvvars":"setenv","setvariable":"setenv","setvariables":"setenv","updateenv":"setenv","addenv":"setenv","download":"download","upload":"upload","keepalive":"idles","keeprunning":"idles","setidletimeout":"idles","setidlepause":"idles","invoke":"invoke","call":"invoke","spawn":"spawn","invokeasync":"spawn","callasync":"spawn","enqueue":"spawn","invokelater":"spawn","submit":"spawn","invocation":"called","getinvocation":"called","getcall":"called","watch":"watch","search":"search","grep":"search","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","collection":"collection","getcollection":"collection","consume":"consume","listen":"consume","subscribe":"consume","poll":"consume","topic":"topic","gettopic":"topic","topics":"topics","lock":"lock","acquirelock":"lock","createlock":"lock","getlock":"lock","mutex":"lock","newpage":"newpage","createpage":"newpage","openpage":"newpage","newtab":"newpage","terminals":"terminals","ptys":"terminals","terminal":"terminal","pty":"terminal","openterminal":"terminal","createterminal":"terminal","createpty":"terminal"},"read":{"idletimeout":"idlePauseSeconds","idletimeoutseconds":"idlePauseSeconds","sleepafter":"idlePauseSeconds","sleepafterseconds":"idlePauseSeconds","idleseconds":"idlePauseSeconds","autopauseseconds":"idlePauseSeconds","autopauseafter":"idlePauseSeconds","pauseafter":"idlePauseSeconds","autosleepafter":"idlePauseSeconds","deletionprotection":"deleteProtection","terminationprotection":"deleteProtection","historyretentiondays":"restoreHistoryDays","historydays":"restoreHistoryDays","backupretentiondays":"restoreHistoryDays","expiresat":"deleteAt","endsat":"deleteAt","nextrunat":"schedule.nextRunAt","nextrun":"schedule.nextRunAt","nextruntime":"schedule.nextRunAt","time":"createdAt","timestamp":"createdAt","kind":"object","resourcetype":"object","allowedhosts":"hosts","dnsrecords":"records","instances":"copies","replicas":"copies","mininstances":"copies","minreplicas":"copies","mincopies":"copies","maxinstances":"maxCopies","maxreplicas":"maxCopies","address":"doors.0.address","broker":"doors.0.address","brokers":"doors.0.address","brokerurl":"doors.0.address","brokeraddress":"doors.0.address","bootstrapservers":"doors.0.address","bootstrapserver":"doors.0.address","message":"reason","total":"charged","cost":"charged","totalcost":"charged","totalusd":"charged","key":"secret","value":"secret","token":"secret","apikey":"secret","memorylimit":"memoryLimitBytes","memorytotal":"memoryLimitBytes","disklimit":"diskLimitBytes","disktotal":"diskLimitBytes","disksize":"diskLimitBytes","host":"connectionString.host","hostname":"connectionString.host","port":"connectionString.port","username":"connectionString.username","user":"connectionString.username","database":"connectionString.database","dbname":"connectionString.database","databasename":"connectionString.database"},"ports":{"create":"open","expose":"open","open":"open","share":"open","publish":"open","add":"open","list":"list","ls":"list","all":"list","close":"close","unexpose":"close","unshare":"close","unpublish":"close","url":"url","wait":"waits","waitfor":"waits","waituntilready":"waits"},"processes":{"write":"input","stdin":"input","input":"input","send":"input","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","closestdin":"shut","endstdin":"shut","closeinput":"shut","endinput":"shut","stream":"follow","streamoutput":"follow","streamlogs":"follow","followlogs":"follow","followoutput":"follow","tail":"follow","log":"output","logs":"output","readoutput":"output","getoutput":"output","kill":"signal","stop":"signal","terminate":"signal","wait":"wait","get":"get","start":"start","run":"start","spawn":"start","exec":"start","create":"start","launch":"start","list":"list","ls":"list","ps":"list"},"files":{"writefiles":"writeall","writemany":"writeall","writeall":"writeall","chmod":"chmod","setpermissions":"chmod","chown":"chown","setowner":"chown","symlink":"symlink","createsymlink":"symlink","symlinkto":"symlink","ln":"symlink","downloadarchive":"archive","archive":"archive","downloadtar":"archive","downloadtarball":"archive","append":"append","appendfile":"append","watch":"watch","watchdir":"watch","watchfiles":"watch","search":"search","grep":"search","find":"search","move":"rename","mv":"rename","rename":"rename","copy":"copy","cp":"copy","duplicate":"copy","copyfile":"copy","read":"read","readbytes":"read","getbytes":"read","get":"read","cat":"read","list":"list","ls":"list","stat":"stat","info":"stat","exists":"exists","mkdir":"mkdir","makedir":"mkdir","url":"url","geturl":"url","downloadurl":"url","getdownloadurl":"url","createdownloadurl":"url","signedurl":"url","getsignedurl":"url","createsignedurl":"url","presignedurl":"url","getpresignedurl":"url","presign":"url","share":"share","createlink":"share","sharelink":"share","getlink":"share","downloadlink":"share","delete":"remove","remove":"remove","rm":"remove","unlink":"remove","download":"download","downloadfile":"download","upload":"upload","put":"upload","push":"upload","write":"write"},"folders":{"make":"mkdir","create":"mkdir","new":"mkdir","download":"download","delete":"remove","remove":"remove","rm":"remove"},"runs":{"logs":"output","log":"output","output":"output","latestoutput":"output","lastoutput":"output","latestlogs":"output","lastlogs":"output","getlogs":"output","getoutput":"output","readlogs":"output"},"spent":{"cost":"charged","costusd":"charged","total":"charged","totalusd":"charged","totalcost":"charged","totalcostusd":"charged","amount":"charged","spent":"charged"},"noun":{"file":"files","files":"files","dir":"folders","directory":"folders","directories":"folders","folder":"folders","folders":"folders","process":"processes","processes":"processes","link":"ports","links":"ports","preview":"ports","previews":"ports","port":"ports","ports":"ports","domain":"domains","domains":"domains","network":"network"}}
 
 # Each call that deletes, and each product's client by what its ids begin with.
 _ENDS = ("delete", "remove",)
@@ -499,6 +505,23 @@ class _Domains:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._t, name)
+
+
+class _Held:
+    """What a database holds, called or by its own words (``db.tables.list()``, ``db.extensions.enable("vector")``)."""
+
+    def __init__(self, held: Any, enable: Any = None) -> None:
+        self._held = held
+        if enable is not None:
+            self.enable = self.create = self.add = self.install = enable
+
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        return self._held(*args, **given)
+
+    def list(self, *args: Any, **given: Any) -> Any:
+        return self._held(*args, **given)
+
+    all = list
 
 
 def _then(answer: Any, does: Any) -> Any:
@@ -901,6 +924,206 @@ class _Title(str):
         return self._of.title()
 
 
+# Each product's own port, and what a client of its connects with where that port is on this computer.
+_PORTS: Any = {"functions":[8080,None],"web-services":[8080,None],"sites":[8080,None],"browsers":[9222,None],"desktops":[6080,None],"containers":[80,None],"postgres":[5432,"postgresql://postgres:{password}@{address}/postgres"],"mysql":[3306,"mysql://root:{password}@{address}/"],"key-value-stores":[6379,"redis://default:{password}@{address}"],"document-databases":[27017,"mongodb://app:{password}@{address}/"],"search":[9200,"http://runtime:{password}@{address}"],"queues":[6379,"redis://default:{password}@{address}"],"streams":[9092,None],"analytics-databases":[8123,"http://admin:{password}@{address}"],"workflows":[5432,None],"auth":[8080,None]}
+
+
+class Tunnel:
+    """A port of a machine's on this computer, at 127.0.0.1 alone: each connection to it is one WebSocket to the API, opened with it
+    and closed with it, so listening alone keeps nothing awake. ``with db.tunnel() as t`` closes it at its end."""
+
+    host = "127.0.0.1"
+    # The most sent before the other side says it took it, less a piece.
+    _WINDOW = (1 << 20) - (128 << 10)
+
+    def __init__(self, transport: Any, path: str, remote_port: int, local_port: Optional[int], url: Optional[str]) -> None:
+        self._t, self._path, self.remote_port, self._over = transport, path, remote_port, threading.Event()
+        try:
+            self._server = socket.create_server((self.host, remote_port if local_port is None else local_port))
+        except OSError:
+            # The number it was asked by is its own; one it was not is any free one.
+            if local_port is not None:
+                raise
+            self._server = socket.create_server((self.host, 0))
+        self.port = self.local_port = int(self._server.getsockname()[1])
+        self.address = self.local_address = f"{self.host}:{self.port}"
+        self.url = url and url.replace("{address}", self.address)
+        self.error: Optional[str] = None
+        self._open: Set[Any] = set()
+        self._http = httpx.Client(timeout=httpx.Timeout(CALL_TIMEOUT_MS / 1000, pool=None), limits=httpx.Limits(max_connections=None, max_keepalive_connections=0))
+        threading.Thread(target=self._takes, daemon=True).start()
+
+    def __repr__(self) -> str:
+        return f"Tunnel({self.address} -> {self.remote_port})"
+
+    def _takes(self) -> None:
+        while True:
+            try:
+                here, _ = self._server.accept()
+            except OSError:
+                return
+            self._open.add(here)
+            threading.Thread(target=self._carries, args=(here,), daemon=True).start()
+
+    def _carries(self, here: Any) -> None:
+        t, headers = self._t, {"runtime-version": API_VERSION, "x-runtime-client": self._t.client, "authorization": f"Bearer {self._t.api_key}", **({"runtime-project": self._t.project} if self._t.project else {})}
+        headers.update({"connection": "Upgrade", "upgrade": "websocket", "sec-websocket-version": "13", "sec-websocket-key": base64.b64encode(os.urandom(16)).decode()})
+        try:
+            with self._http.stream("GET", t.base_url + self._path, headers=headers) as res:
+                if res.status_code != 101:
+                    raise _error(res.status_code, res.read(), res.headers)
+                self._both(here, res.extensions["network_stream"])
+        except Exception as e:
+            if not self._over.is_set():
+                self.error = str(e)
+                warnings.warn(f"the tunnel to port {self.remote_port}: {e}", RuntimeWarning, 1)
+        finally:
+            self._open.discard(here)
+            with contextlib.suppress(OSError):
+                here.shutdown(socket.SHUT_RDWR)
+            here.close()
+
+    def _both(self, here: Any, there: Any) -> None:
+        gate, writes, count = threading.Condition(), threading.Lock(), {"sent": 0, "took": 0, "over": False}
+
+        def send(op: int, payload: bytes) -> None:
+            n = len(payload)
+            size = bytes([0x80 | n]) if n < 126 else b"\xfe" + n.to_bytes(2, "big") if n < 1 << 16 else b"\xff" + n.to_bytes(8, "big")
+            # Its mask is all zeros: its bytes go as they are, as TLS hides them already.
+            with writes:
+                there.write(bytes([0x80 | op]) + size + b"\0\0\0\0" + payload, timeout=None)
+
+        def out() -> None:
+            try:
+                while True:
+                    data = here.recv(60 << 10)
+                    with gate:
+                        while count["sent"] - count["took"] > self._WINDOW and not count["over"]:
+                            gate.wait()
+                        if count["over"]:
+                            return
+                        count["sent"] += len(data)
+                    send(2, b"\x64\0\0\0\x01" + data if data else b"\x65\0\0\0\x01")
+                    if not data:
+                        return
+            except Exception:
+                with contextlib.suppress(Exception):
+                    send(2, b"\x63\0\0\0\x01")
+        send(2, b"\x6f\0\0\0\x01" + f"tcp {self.remote_port}".encode())
+        threading.Thread(target=out, daemon=True).start()
+        held = b""
+        try:
+            while True:
+                piece = there.read(1 << 16, timeout=None)
+                if not piece:
+                    raise ConnectionError("the API ended the connection")
+                held += piece
+                while len(held) >= 2:
+                    short = held[1] & 0x7F
+                    size = 0 if short < 126 else 2 if short == 126 else 8
+                    n = int.from_bytes(held[2:2 + size], "big") if size else short
+                    if len(held) < 2 + size + n:
+                        break
+                    op, frame, held = held[0] & 0x0F, held[2 + size:2 + size + n], held[2 + size + n:]
+                    if op == 8:
+                        raise ConnectionError("the API ended the connection")
+                    if op == 9:
+                        send(10, frame)
+                    if op != 2:
+                        continue
+                    kind, payload = frame[0], frame[5:]
+                    if kind == 0x64:
+                        here.sendall(payload)
+                    elif kind == 0x65:
+                        with contextlib.suppress(OSError):
+                            here.shutdown(socket.SHUT_WR)
+                    elif kind == 0x61:
+                        with gate:
+                            count["took"] = int.from_bytes(payload[:8], "big")
+                            gate.notify_all()
+                    elif kind == 0x63:
+                        why = payload.decode()
+                        if why == "closed":
+                            raise ConnectionError(f"nothing answers on port {self.remote_port} inside: what is to be reached there listens on 127.0.0.1 or 0.0.0.0")
+                        if why not in ("", "done"):
+                            raise ConnectionError(f"port {self.remote_port} is Runtime's own" if why == "reserved" else why)
+                        return
+        except OSError as e:
+            # Its own end here, not the other's.
+            if isinstance(e, ConnectionError) and e.errno is None:
+                raise
+        finally:
+            with gate:
+                count["over"] = True
+                gate.notify_all()
+
+    def close(self) -> None:
+        self._over.set()
+        # A close alone leaves a thread that waits in accept where it is.
+        with contextlib.suppress(OSError):
+            self._server.shutdown(socket.SHUT_RDWR)
+        self._server.close()
+        for here in list(self._open):
+            with contextlib.suppress(OSError):
+                here.shutdown(socket.SHUT_RDWR)
+        self._http.close()
+
+    stop = close
+
+    def wait(self, timeout: Optional[float] = None) -> bool:
+        """Until it is closed, by another thread or by Ctrl-C."""
+        return self._over.wait(timeout)
+
+    def __enter__(self) -> "Tunnel":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.close()
+
+
+class _Opening:
+    """A tunnel of an async client's: awaited, or entered (``async with db.tunnel() as t``)."""
+
+    def __init__(self, opens: Any) -> None:
+        self._opens = opens
+
+    def __await__(self) -> Any:
+        return self._opens.__await__()
+
+    async def __aenter__(self) -> Tunnel:
+        self._tunnel: Tunnel = await self._opens
+        return self._tunnel
+
+    async def __aexit__(self, *_: Any) -> None:
+        self._tunnel.close()
+
+
+def _tunnelled(client: Any, id: str, port: Optional[int] = None, local_port: Optional[int] = None, *, remote_port: Optional[int] = None) -> Any:
+    """A port of the machine ``id`` on this computer."""
+    t, is_async = client._transport, isinstance(client._transport, AsyncTransport)
+
+    def steps() -> Any:
+        its = (yield t.request("GET", f"/v2/{client._at}/{quoted(id)}"))["id"]
+        product = _BY_ID.get(its.partition("_")[0])
+        if not product:
+            raise TypeError(f"{its} is nothing that runs")
+        at = product.replace("_", "-")
+        own, url = _PORTS.get(at) or (None, None)
+        to = remote_port or port or own
+        if to is None:
+            raise TypeError("a tunnel takes the port inside: tunnel(3000)")
+        password = None
+        if url and to == own:
+            # A key that may not read the password has the tunnel all the same.
+            try:
+                password = (yield t.request("GET", f"/v2/{at}/{its}/connection")).get("password")
+            except RuntimeApiError:
+                pass
+        return Tunnel(t, f"/v2/{at}/{its}/tunnel", to, local_port, url.replace("{password}", urllib.parse.quote(password, safe="")) if url and password else None)
+    made = _undone(steps(), is_async)
+    return _Opening(made) if is_async else made
+
+
 def _extended(v: Any) -> Any:
     """What JSON has no type for, as extended JSON."""
     if isinstance(v, datetime.datetime):
@@ -965,6 +1188,297 @@ class _Found:
     async def __aiter__(self) -> Any:
         for one in await _now(self.to_list()) if not self._of._is_async else await self.to_list():
             yield one
+
+
+_NOT_YET = "a transaction's statements are sent together as its block ends, so none has answered yet: read what it said after the block; one that needs another's rows first is one statement (update ... from, with ... as), or a transaction of your own client at the address connection() answers"
+
+
+class _Later:
+    """What one statement of a transaction answers, once its block has ended."""
+
+    def __init__(self, of: "_Transaction", at: int) -> None:
+        self._of, self._i = of, at
+
+    def _said(self) -> Any:
+        if self._of.results is None:
+            raise RuntimeError(_NOT_YET)
+        return self._of.results[self._i]
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self._said(), name)
+
+    def __iter__(self) -> Any:
+        return iter(self._said())
+
+    def __len__(self) -> int:
+        return len(self._said())
+
+    def __getitem__(self, at: Any) -> Any:
+        return self._said()[at]
+
+    def __await__(self) -> Any:
+        return self
+        yield
+
+
+class _Transaction:
+    """``with db.transaction() as tx:``: the statements given to ``tx.query`` are sent together as the block ends, and all take effect or none. A
+    block that raises sends nothing."""
+
+    def __init__(self, call: Any, given: Dict[str, Any]) -> None:
+        self._call, self._given, self._all, self.results = call, given, [], None  # type: Any, Dict[str, Any], List[Any], Any
+
+    def query(self, sql: str, params: Any = None, *more: Any) -> _Later:
+        if not isinstance(sql, str):
+            raise TypeError("query takes one statement's SQL, and its values: query(\"update t set a = $1\", [1])")
+        self._all.append({"sql": sql, **({} if params is None else {"params": [*params, *more] if isinstance(params, (list, tuple)) else [params, *more]})})
+        return _Later(self, len(self._all) - 1)
+
+    execute = run = sql = query
+
+    def rollback(self) -> None:
+        """Nothing given so far is sent."""
+        self._all.clear()
+
+    def _keep(self, said: Any) -> None:
+        self.results = said.results
+
+    def __enter__(self) -> "_Transaction":
+        return self
+
+    def __exit__(self, kind: Any, why: Any, trace: Any) -> None:
+        if kind is None and self._all:
+            self._keep(self._call(statements=self._all, **self._given))
+
+    async def __aenter__(self) -> "_Transaction":
+        return self
+
+    async def __aexit__(self, kind: Any, why: Any, trace: Any) -> None:
+        if kind is None and self._all:
+            self._keep(await self._call(statements=self._all, **self._given))
+
+
+def _in_one(call: Any) -> Any:
+    """``transaction`` as a block where it is given no statements, and as the one call where it is."""
+    @functools.wraps(call)
+    def transaction(*args: Any, **given: Any) -> Any:
+        own = 2 if hasattr(args[0], "_at") else 1
+        if len(args) == own + 1 and isinstance(args[own], (list, tuple)):
+            return call(*args[:own], statements=list(args[own]), **given)
+        return _Transaction(functools.partial(call, *args), given) if len(args) == own and "statements" not in given else call(*args, **given)
+    return transaction
+
+
+class _Lock:
+    """A piece of work that one program at a time does, by a store: ``with cache.lock("work", ttl=30):``. It ends by itself after ``ttl`` seconds,
+    so a program that died holds nobody up; ``extend()`` keeps it that long again."""
+
+    _TAKE = "if redis.call('get',KEYS[1])==ARGV[1] or redis.call('set',KEYS[1],ARGV[1],'NX','PX',ARGV[2]) then return redis.call('pexpire',KEYS[1],ARGV[2]) end return 0"
+    _KEEP = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('pexpire',KEYS[1],ARGV[2]) end return 0"
+    _GIVE = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end return 0"
+
+    def __init__(self, client: Any, id: str, name: str, ttl: Any = None, wait: Optional[float] = None, *, timeout: Any = None, blocking_timeout: Optional[float] = None, blocking: bool = True) -> None:
+        said = ttl if ttl is not None else timeout if timeout is not None else 30
+        parts = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(ms|s|m|h)?", str(said).strip())
+        self.ttl = float(parts[1]) * {"ms": 0.001, "m": 60, "h": 3600}.get(parts[2] or "s", 1) if parts else 0
+        if self.ttl <= 0:
+            raise TypeError(f"ttl is how many seconds the lock holds at most, 30 when left out, not {said!r}")
+        self.name, self._at, self._token, self.held = name, (client, id), uuid.uuid4().hex, False
+        self._wait = 0 if not blocking else wait if wait is not None else blocking_timeout
+
+    def _run(self, script: str) -> Any:
+        return _then(_acts(*self._at, "command", {"command": ["EVAL", script, "1", f"lock:{self.name}", self._token, str(max(1, int(self.ttl * 1000)))]}), lambda ran: _passed(ran).stdout.strip().endswith("1"))
+
+    def _tries(self) -> Any:
+        ends = None if self._wait is None else time.monotonic() + self._wait
+        while not (yield self._run(self._TAKE)):
+            left = 0.25 if ends is None else min(0.25, ends - time.monotonic())
+            if left <= 0:
+                return False
+            yield left
+        self.held = True
+        return True
+
+    def acquire(self) -> Any:
+        """Taken: True, or False where another held it for as long as it was waited for."""
+        its = self._tries()
+        if isinstance(self._at[0]._transport, AsyncTransport):
+            async def later() -> bool:
+                import asyncio
+                sent = None
+                while True:
+                    try:
+                        step = its.send(sent)
+                    except StopIteration as done:
+                        return bool(done.value)
+                    sent = await (asyncio.sleep(step) if isinstance(step, float) else step)
+            return later()
+        sent = None
+        while True:
+            try:
+                step = its.send(sent)
+            except StopIteration as done:
+                return bool(done.value)
+            sent = time.sleep(step) if isinstance(step, float) else step
+
+    def _held(self, did: bool) -> None:
+        if not did:
+            self.held = False
+            raise RuntimeError(f"the lock {self.name!r} was no longer held: its {self.ttl:g} s had passed, and another may have done the same work meanwhile; give it a longer ttl, or extend() it as the work goes on")
+
+    def extend(self, ttl: Optional[float] = None) -> Any:
+        self.ttl = self.ttl if ttl is None else ttl
+        return _then(self._run(self._KEEP), self._held)
+
+    def release(self) -> Any:
+        return _then(self._run(self._GIVE), lambda did: (self._held(did), setattr(self, "held", False))[1])
+
+    def _taken(self, did: bool) -> "_Lock":
+        if not did:
+            raise TimeoutError(f"the lock {self.name!r} was held by another for all of the {self._wait:g} s it was waited for")
+        return self
+
+    def __enter__(self) -> "_Lock":
+        return self._taken(self.acquire())
+
+    def __exit__(self, kind: Any, why: Any, trace: Any) -> None:
+        try:
+            self.release()
+        except Exception:
+            # Harm: what went wrong in the work is what its owner has to see, never that its lock had ended too.
+            if kind is None:
+                raise
+
+    async def __aenter__(self) -> "_Lock":
+        return self._taken(await self.acquire())
+
+    async def __aexit__(self, kind: Any, why: Any, trace: Any) -> None:
+        try:
+            await self.release()
+        except Exception:
+            if kind is None:
+                raise
+
+
+class _Topic:
+    """A topic of a stream's, by a Kafka client's own words, each one call sent with no client of Kafka's."""
+
+    def __init__(self, client: Any, id: str, name: str) -> None:
+        self.name, self._client, self._path = name, client, f"/v2/streams/{quoted(id)}/topics/{quoted(name)}"
+
+    def _ask(self, method: str, path: str = "/messages", **sent: Any) -> Any:
+        return self._client._transport.request(method, self._path + path, **sent, idempotent=True, runs=True)
+
+    def produce(self, value: Any = None, key: Any = None, **given: Any) -> Any:
+        """One message, a text or any JSON, or ``messages=[...]``, several at once."""
+        its = {**({} if "messages" in given else {"value": value}), **({} if key is None else {"key": key}), **{k: v for k, v in given.items() if v is not None}}
+        return _then(self._ask("POST", body=its), _as_said)
+
+    def produce_many(self, messages: Any) -> Any:
+        return self.produce(messages=list(messages))
+
+    def messages(self, **given: Any) -> Any:
+        """Those there are, from the beginning or where ``from_``, ``offset`` or ``cursor`` says."""
+        return _then(self._ask("GET", query={k: v for k, v in given.items() if v is not None}), lambda answer: _as_said(answer["items"]))
+
+    def consume(self, handle: Any = None, **given: Any) -> Any:
+        """Its messages one after another as they come, looped over or each handled: ``limit`` of them, or until none has come for ``timeout`` seconds, or
+        for ever."""
+        most = next((int(given.pop(k)) for k in ("limit", "max_messages", "count", "max") if given.get(k) is not None), None)
+        waits = [float(given.pop(k)) / (1000 if k.endswith("ms") else 1) for k in ("timeout", "timeout_seconds", "wait", "wait_seconds", "timeout_ms", "consumer_timeout_ms") if given.get(k) is not None]
+
+        def steps() -> Any:
+            query, left, quiet = {k: v for k, v in given.items() if v is not None}, most, waits[0] if waits else None
+            while left is None or left > 0:
+                wait = 20 if quiet is None else max(0, min(20, int(-(-quiet // 1))))
+                answer = yield self._ask("GET", query={**query, "limit": 100 if left is None else min(left, 100), "wait_seconds": wait})
+                query = {**{k: v for k, v in given.items() if k == "partition" and v is not None}, "cursor": answer["next"]}
+                for message in answer["items"]:
+                    yield _One(message)
+                if answer["items"]:
+                    left, quiet = None if left is None else left - len(answer["items"]), waits[0] if waits else None
+                elif quiet is not None:
+                    quiet -= wait
+                    if quiet <= 0:
+                        return
+        if isinstance(self._client._transport, AsyncTransport):
+            async def comes() -> Any:
+                its, sent = steps(), None
+                while True:
+                    try:
+                        step = its.send(sent)
+                    except StopIteration:
+                        return
+                    sent = None
+                    if isinstance(step, _One):
+                        yield step
+                    else:
+                        sent = await step
+
+            async def handled() -> None:
+                async for message in comes():
+                    did = handle(message)
+                    if inspect.isawaitable(did):
+                        await did
+            return comes() if handle is None else handled()
+
+        def come() -> Any:
+            its, sent = steps(), None
+            while True:
+                try:
+                    step = its.send(sent)
+                except StopIteration:
+                    return
+                sent = None
+                if type(step) is _One:
+                    yield step
+                else:
+                    sent = step
+        if handle is None:
+            return come()
+        for message in come():
+            handle(message)
+
+    send = publish = push = produce
+    send_many = publish_many = produce_batch = produce_many
+    read = fetch = get_messages = list_messages = messages
+    subscribe = listen = poll = consume
+
+    def get(self) -> Any:
+        return _then(self._ask("GET", ""), _as_said)
+
+    def create(self, partitions: Optional[int] = None) -> Any:
+        return _then(self._ask("POST", "", body={} if partitions is None else {"partitions": partitions}), _as_said)
+
+    def delete(self) -> Any:
+        return _then(self._ask("DELETE", ""), lambda answer: answer["deleted"])
+
+
+class _Topics:
+    """A stream's topics (``stream.topics.create("orders", partitions=3)``)."""
+
+    def __init__(self, client: Any, id: str) -> None:
+        self._client, self._id = client, id
+
+    def __call__(self) -> Any:
+        return self.list()
+
+    def list(self) -> Any:
+        return _then(self._client._transport.request("GET", f"/v2/streams/{quoted(self._id)}/topics", idempotent=True, runs=True), lambda answer: _as_said(answer["items"]))
+
+    def topic(self, name: str) -> _Topic:
+        return _Topic(self._client, self._id, name)
+
+    def create(self, name: str, partitions: Optional[int] = None) -> Any:
+        return self.topic(name).create(partitions)
+
+    def get(self, name: str) -> Any:
+        return self.topic(name).get()
+
+    def delete(self, name: str) -> Any:
+        return self.topic(name).delete()
 
 
 class _Collection:
@@ -1145,6 +1659,8 @@ def _carried(one: Any, word: str) -> Any:
         return None
     _, _, method, path, always, every, field = row
     names = [n for n in every if not n.endswith("?")]
+    if path == ":act" and always.get("type") == "upload":
+        return functools.partial(_uploaded_into, one)
     if path.startswith("redis/"):
         # A command of Redis's, its arguments in its own order: the API reads them.
         def redis(*args: Any, **given: Any) -> Any:
@@ -1153,6 +1669,10 @@ def _carried(one: Any, word: str) -> Any:
         return redis
 
     def call(*args: Any, **given: Any) -> Any:
+        # A key pressed in the field it is for (``page.press("#email", "Enter")``): that field is waited for and given the keys.
+        if path == ":act" and always.get("type") == "key" and len(args) == 2 and isinstance(args[1], str):
+            into, keys = args
+            return _then(one.act([{"type": "wait", "selector": into}, {"type": "evaluate", "expression": f"document.querySelector({json.dumps(into)})?.focus()"}, {"type": "key", "keys": keys}]), lambda answer: _page(one, answer))
         names = [n.rstrip("?") for i, n in enumerate(every) if not n.endswith("?") or len(args) > i]
         # Harm: `purge("msg_1")` names one message, and taken with it unread it would end every one.
         if len(args) > len(names) or method == "DELETE" and not names and given:
@@ -1201,10 +1721,27 @@ def _appended(client: Any, id: str, path: str, data: Any, **given: Any) -> Any:
 
 def _passed(ran: Any) -> Any:
     """``exec(check=True)``: a command that did not end in 0 is an error, as ``subprocess.run`` says it."""
-    if ran.exit_code != 0:
+    if ran.exit_code != 0 and getattr(ran, "state", "") not in ("running", "starting"):
         import subprocess
         raise subprocess.CalledProcessError(-1 if ran.exit_code is None else ran.exit_code, ran.command, ran.stdout, ran.stderr)
     return ran
+
+
+# A name of one file that holds a folder.
+_ARCHIVE = re.compile(r"\.(tar|tar\.gz|tgz)$", re.I)
+
+
+def _archived(files: Any, path: str, here: Any, **given: Any) -> Any:
+    """The folder at ``path`` as the one archive ``here``, on this computer: gzip, but by a name that ends in ``.tar``."""
+    at = os.fspath(here)
+
+    def write(data: bytes) -> str:
+        part = f"{at}.{os.getpid()}.part"
+        with open(part, "wb") as f:
+            f.write(data)
+        os.replace(part, at)
+        return at
+    return _then(files.download_folder(path, **{"gzip": not at.lower().endswith(".tar"), **given}), write)
 
 
 def _unpacked(files: Any, path: str, here: Any, **given: Any) -> Any:
@@ -1522,11 +2059,33 @@ def _lines_of(process: Any, follow: Optional[bool] = None, timeout: Any = None, 
     return said
 
 
+class _Input:
+    """A process's input, as ``subprocess`` gives a program's own: ``p.stdin.write(...)``, ``p.stdin.close()``."""
+
+    def __init__(self, of: Any) -> None:
+        self._of = of
+
+    def __call__(self, *args: Any, **given: Any) -> Any:
+        return _input(self._of.write)(*args, **given)
+
+    write = __call__
+
+    def flush(self) -> None:
+        """What is written is sent at once."""
+
+    def close(self) -> Any:
+        return self._of.write(data=b"", eof=True)
+
+
 def _process(of: Any, word: str) -> Any:
     """What ``word`` does to a machine's processes, or to one of them, by our calls."""
     one, does = isinstance(of, OfProcess), _SAID["processes"].get(word)
+    if one and word == "stdin":
+        return _Input(of)
     if does == "input":
         return _input(of.write)
+    if does == "shut":
+        return lambda *process, **given: of.write(*process, data=b"", eof=True, **given)
     if does == "signal" and not one:
         def signal(process: Any = None, *args: Any, port: Optional[int] = None, **given: Any) -> Any:
             if isinstance(process, int):
@@ -1578,6 +2137,43 @@ def _packed(here: Any) -> Any:
     return data
 
 
+def _uploaded_into(one: Any, *args: Any, selector: Any = None, files: Any = None, file: Any = None, path: Any = None, text: Any = None) -> Any:
+    """``upload("#file", "./data.csv")``: a page's field given files, each by its path here, by its path in the browser, or as
+    ``{"name": ..., "buffer": ...}``."""
+    given = files if files is not None else file if file is not None else path
+    if len(args) > 2:
+        raise TypeError('upload takes the field and its file: upload("#file", "./data.csv")')
+    if len(args) == 2 or given is not None:
+        selector, given = (args[0] if args else selector), (args[1] if len(args) == 2 else given)
+    elif args:
+        given = args[0]
+    each = list(given) if isinstance(given, (list, tuple)) else [given]
+    if given is None or not each:
+        raise TypeError('upload takes the field and its file: upload("#file", "./data.csv")')
+    # A machine's own words for a file and where it goes (``upload("./a.csv", "/srv/a.csv")``).
+    if len(each) == 1 and isinstance(selector, (str, os.PathLike)) and str(each[0]).startswith("/") and not os.path.exists(str(each[0])) and os.path.exists(selector):
+        return _upload(one.files, selector, str(each[0]))
+    sent: list[Any] = []
+    for f in each:
+        here = isinstance(f, (str, os.PathLike))
+        if here and str(f).startswith("/") and not os.path.exists(f):
+            sent.append((str(f), None))
+            continue
+        if here and not os.path.isfile(f):
+            raise FileNotFoundError(f"no file is at {f} on this computer, so nothing was sent")
+        name = f if here else f.get("name") if isinstance(f, dict) else getattr(f, "name", None)
+        base = str(name or "file").replace("\\", "/").rsplit("/", 1)[-1]
+        sent.append((f"/tmp/uploads/{uuid.uuid4()}/{base}", f if here else f["buffer"] if isinstance(f, dict) else f))
+
+    def steps() -> Any:
+        for there, data in sent:
+            if data is not None:
+                yield _upload(one.files, data, there) if isinstance(data, (str, os.PathLike)) else one.files.write(there, data)
+        step = {"type": "upload", "selector": selector, "text": text, "files": [there for there, _ in sent]}
+        return _page(one, (yield one.act([{k: v for k, v in step.items() if v is not None}])))
+    return _undone(steps(), inspect.iscoroutinefunction(type(one).act))
+
+
 def _upload(files: Any, here: Any, there: str, **given: Any) -> Any:
     """The file or the folder at ``here``, on this computer, written at ``there``."""
     data: Any = _packed(here) if os.path.isdir(here) else open(here, "rb")
@@ -1615,6 +2211,18 @@ def _file(files: Any, word: str) -> Any:
         return _chmod(files._c, files._id)
     if does == "chown":
         return _chown(files._c, files._id)
+    if does == "copy":
+        return lambda source, destination: _acts(files._c, files._id, "files/copy", {"from": source, "to": destination})
+    if does == "symlink":
+        def symlink(target: str, path: str, **given: Any) -> Any:
+            """Another name of a file: what it leads to, then where it is, as ``os.symlink`` takes them."""
+            return _acts(files._c, files._id, "files/symlink", {"target": target, "path": path, **given})
+        return symlink
+    if does == "archive":
+        def archive(path: str, to: Any = None, **given: Any) -> Any:
+            """The folder at ``path`` as one archive: its bytes, or the file ``to`` on this computer."""
+            return files.download_folder(path, **{"gzip": True, **given}) if to is None else _archived(files, path, to, **given)
+        return archive
     if word in ("replace", "replaceinfile", "edit", "replacetext"):
         def replace(path: str, old: str, new: str) -> Any:
             """``new`` where the file at ``path`` has ``old``, everywhere in it."""
@@ -1674,7 +2282,7 @@ def _file(files: Any, word: str) -> Any:
                 with contextlib.suppress(OSError):
                     os.remove(part)
                 if folder(why):
-                    whole: str = await _unpacked(files, path, to)
+                    whole: str = await (_archived if _ARCHIVE.search(at) else _unpacked)(files, path, to)
                     return whole
                 raise
         if isinstance(files._c._transport, AsyncTransport):
@@ -1685,7 +2293,7 @@ def _file(files: Any, word: str) -> Any:
             with contextlib.suppress(OSError):
                 os.remove(part)
             if folder(why):
-                return _unpacked(files, path, to)
+                return (_archived if _ARCHIVE.search(at) else _unpacked)(files, path, to)
             raise
     return download
 
@@ -1793,7 +2401,11 @@ def _does(one: Any, word: str) -> Any:
 
         def kept(**given: Any) -> Any:
             return store(client._transport).list(sandbox=id, **given)
-        kept.list, kept.create = kept, one.snapshot  # type: ignore[attr-defined]
+        def schedule(cron: Any = None, *, keep: Any = None, keep_last: Any = None, retain: Any = None, **when: Any) -> Any:
+            many = next((n for n in (keep, keep_last, retain) if n is not None), None)
+            cron = when.pop("schedule", cron)
+            return one.update(snapshot_schedule={**when, **({"cron": cron} if cron else {}), **({} if many is None else {"keep": many})})
+        kept.list, kept.create, kept.schedule = kept, one.snapshot, schedule  # type: ignore[attr-defined]
         return kept
     # The volumes one holds: `container.volumes.attach("assets", "/data")`.
     if word == "volumes" and (attach := _carried(one, "attachvolume")) is not None:
@@ -1850,8 +2462,24 @@ def _does(one: Any, word: str) -> Any:
     if does == "called" and client._at == "functions":
         return lambda call: _then(client._transport.request("GET", f"/v2/functions/{quoted(id)}/invocations/{quoted(call)}"), lambda its: _Called(client, id, its))
     carried = _carried(one, word)
+    if carried is not None and word in ("tables", "connections", "extensions"):
+        return _Held(carried, _carried(one, "enableextension") if word == "extensions" else None)
     if carried is not None:
         return carried
+    # It, read again; or None where there is none of its name.
+    if id and word in ("get", "fetch"):
+        return one.refresh
+    if id and word in ("find", "getornone", "getornull", "getifexists"):
+        def found() -> Any:
+            def steps() -> Any:
+                try:
+                    return (yield one.refresh())
+                except RuntimeApiError as e:
+                    if e.status == 404:
+                        return None
+                    raise
+            return _undone(steps(), isinstance(client._transport, AsyncTransport))
+        return found
     if client._at in ("sandboxes", "browsers", "desktops") and does in ("extend", "limit"):
         # Its time limit pauses it, disk and memory kept: moved later, or set from now.
         field = "extend_seconds" if does == "extend" else "timeout_seconds"
@@ -1883,8 +2511,20 @@ def _does(one: Any, word: str) -> Any:
     if does == "input":
         return _input(one.processes.write)
     # A new page is the browser's one, at the size it is asked for.
+    if does == "tunnel":
+        return functools.partial(_tunnelled, client, id)
     if does == "collection" and client._at in ("postgres", "document-databases"):
         return functools.partial(_Collection, client, id)
+    if word in ("subscribe", "psubscribe") and client._at == "key-value-stores":
+        return functools.partial(_published, one, word == "psubscribe")
+    if does == "lock" and client._at == "key-value-stores":
+        return functools.partial(_Lock, client, id)
+    if does == "topic" and client._at == "streams":
+        return functools.partial(_Topic, client, id)
+    if does == "topics" and client._at == "streams":
+        return _Topics(client, id)
+    if does == "consume" and client._at == "streams":
+        return lambda topic, *args, **given: _Topic(client, id, topic).consume(*args, **given)
     if does == "consume" and client._at == "queues":
         return functools.partial(_consume, one)
     if word == "context" and client._at == "browsers":
@@ -1900,6 +2540,43 @@ def _does(one: Any, word: str) -> Any:
         opens = _terminal(one)
         return types.SimpleNamespace(create=opens, open=opens, start=opens)
     return _grouped(one, word)
+
+
+def _published(one: Any, like: bool, *channels: Any) -> Any:
+    """Each message published on ``channels`` of a store from now on, until the loop over them ends
+    (``for message in cache.subscribe("news"): print(message.data)``)."""
+    names = [n for c in channels for n in (c if isinstance(c, (list, tuple)) else [c])]
+    like = like or any("*" in n for n in names)
+    command = ["valkey-cli", "-s", "/run/valkey/valkey.sock", "--json", "PSUBSCRIBE" if like else "SUBSCRIBE", *names]
+
+    def read(left: str, chunk: Any) -> Any:
+        if getattr(chunk, "stream", None) == "stderr":
+            raise RuntimeError(chunk.text.strip())
+        *lines, left = (left + (chunk.text or "")).split("\n")
+        said = [json.loads(line) for line in lines if line]
+        return left, [_One({"channel": m[-2], "data": m[-1], "message": m[-1], **({"pattern": m[1]} if m[0] == "pmessage" else {})}) for m in said if m[0] in ("message", "pmessage")]
+
+    def now() -> Any:
+        listens, left = one.exec(command, wait=False), ""
+        try:
+            for chunk in listens.follow():
+                left, said = read(left, chunk)
+                yield from said
+        finally:
+            with contextlib.suppress(RuntimeApiError):
+                listens.signal("SIGTERM")
+
+    async def later() -> Any:
+        listens, left = await one.exec(command, wait=False), ""
+        try:
+            async for chunk in listens.follow():
+                left, said = read(left, chunk)
+                for message in said:
+                    yield message
+        finally:
+            with contextlib.suppress(RuntimeApiError):
+                await listens.signal("SIGTERM")
+    return later() if inspect.iscoroutinefunction(type(one).exec) else now()
 
 
 def _terminal(one: Any) -> Any:
@@ -2211,6 +2888,17 @@ def _known(self: Any, name: str, said: str) -> Any:
     """What ``name``, which ``self`` has not, is of what it has: the one thing of ours another cloud's word means, never
     one that deletes. None when it means none, or more than one."""
     word, kind = _plain(name), type(self).__name__.replace("Async", "")
+    # Someone new comes in by an invitation (``members.invite("sam@example.com", role="viewer")``).
+    if kind == "Members" and word in ("invite", "invites", "add", "create", "invitemember"):
+        def invite(email: Any = None, *, emails: Any = None, **given: Any) -> Any:
+            from . import invitations
+            of: Any = invitations.AsyncInvitations if isinstance(self._transport, AsyncTransport) else invitations.Invitations
+            who = emails if emails is not None else email
+            return of(self._transport).create(emails=[who] if isinstance(who, str) else list(who or ()), **given)
+        return invite
+    # What each of everything that runs is (``for r in rt.resources.list(): r.type``).
+    if word == "type" and "info" in vars(self) and getattr(self._c._transport, "each", False):
+        return self.object
     if kind == "UsageClient" and re.fullmatch("(set|update)(spend|spending|monthly)?(limit|budget|cap)", word):
         raise AttributeError(f"{name}: What the organization may spend in a month is set in the console, under Billing, by an owner or a Billing member signed in: no key raises or lowers it. What a key may spend is its own: spendCap and spendCapWindowSeconds, at its create.")
     if kind in ("Domain", "DomainItem") and word in ("healthy", "active", "verified"):
@@ -2259,7 +2947,7 @@ def _known(self: Any, name: str, said: str) -> Any:
             return of(self._transport).snapshot(getattr(its, "id", its), **{**given, **({} if name is None else {"name": name})})
         return snapshot
     # Its files, asked of the machine itself, and a file of SQL run in its database.
-    if word in ("upload", "download") and hasattr(self, "files") and hasattr(type(self), "exec"):
+    if word in ("upload", "download") and hasattr(self, "files") and hasattr(type(self), "exec") and not (word == "upload" and getattr(getattr(self, "_c", self), "_at", None) == "browsers"):
         return getattr(self.files, word)
     if word in ("runfile", "runsqlfile", "queryfile", "executefile") and hasattr(type(self), "query"):
         def ran(path: Any, *more: Any) -> Any:
@@ -2380,6 +3068,8 @@ def _known(self: Any, name: str, said: str) -> Any:
 
         def deploy(first: Any = None, folder: Any = None, **given: Any) -> Any:
             # Its name, then its folder (`sites.publish("home", "./site")`).
+            if folder is None and isinstance(first, str) and "name" not in given and not os.path.exists(first):
+                folder = next((given.pop(k) for k in ("path", "dir", "directory", "folder", "source", "context") if k in given), None)
             if folder is not None:
                 return up(folder, **{"name": first, **given})
             # A new version of one that runs, by the image it names; a folder of this computer's is `up`'s.
@@ -2410,7 +3100,7 @@ def _known(self: Any, name: str, said: str) -> Any:
             return _within(client.follow_process(id, "start", **{k: v for k, v in given.items() if k != "timeout"}), given.get("timeout")) if follow else client.process_output(id, "start", **given)
         return logs if client is self else functools.partial(logs, self.id)
     # A file's bytes, or the path of one here and where it goes; never a path written as a file's text.
-    if (word == "upload" or word in ("uploaddir", "uploaddirectory") and not hasattr(type(self), "_one")) and hasattr(type(self), "write"):
+    if (word == "upload" and getattr(self, "_at", None) != "browsers" or word in ("uploaddir", "uploaddirectory") and not hasattr(type(self), "_one")) and hasattr(type(self), "write"):
         def upload(*args: Any, **given: Any) -> Any:
             if len(args) == 2 and hasattr(type(self), "stat") and isinstance(args[1], str) and isinstance(args[0], (str, os.PathLike)) and os.path.exists(args[0]):
                 return _upload(self, args[0], args[1], **given)
@@ -2474,8 +3164,18 @@ def _known(self: Any, name: str, said: str) -> Any:
         if word in ("deleteall", "deletemany", "deletewhere", "removeall") and "info" not in vars(self):
             return _end_each(self)
         if word == "createmany":
-            def many(count: int = 1, *args: Any, **given: Any) -> Any:
-                return getattr(self, "create")(*args, count=count, **given)
+            def many(count: Any = 1, *args: Any, **given: Any) -> Any:
+                if isinstance(count, int):
+                    return getattr(self, "create")(*args, count=count, **given)
+                each = [{**given, **({"name": its} if isinstance(its, str) else its)} for its in count]
+                if isinstance(self._transport, AsyncTransport):
+                    async def later() -> Any:
+                        import asyncio
+                        return await asyncio.gather(*(getattr(self, "create")(*args, **its) for its in each))
+                    return later()
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(min(len(each), 16) or 1) as pool:
+                    return list(pool.map(lambda its: getattr(self, "create")(*args, **its), each))
             return many
         if word == "domains":
             return _Under(lambda id: _Domains(self, id), said)
@@ -2674,7 +3374,7 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
             given.pop(k, None)
     if f.__name__ == "exec" and "check" in given:
         checked = given.pop("check")
-        return lambda **more: _then(f(*args, **more), _passed if checked else lambda ran: ran)
+        return lambda **more: _then(getattr(client, "exec")(*args[1:], **more), _passed if checked else lambda ran: ran)
     if f.__name__ == "rename" and len(args) == 3 and hasattr(type(client), "stat"):
         return functools.partial(client.rename, from_=args[1], to=args[2])
     if f.__name__ == "write" and len(args) == 2 and isinstance(args[1], (list, dict)) and hasattr(type(client), "stat"):
@@ -2699,6 +3399,8 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
         return functools.partial(_dumped, at, id, given.pop("path") if "path" in given else args[most])
     if f.__name__ == "spawn" and getattr(getattr(client, "_c", None), "_at", "") == "functions" and "cmd" not in given and not (len(args) > 1 and isinstance(args[1], (str, list, tuple))):
         return lambda data=None, *, timeout=None, **more: _spawned(client._c, client.id, args[1] if len(args) > 1 else more if data is None else data, timeout)
+    if f.__name__ == "fork" and args and isinstance(args[-1], int) and not isinstance(args[-1], bool) and "count" not in given:
+        return functools.partial(getattr(client, "fork"), *args[1:-1], count=args[-1])
     if f.__name__ == "load":
         return _csv(client, args[1:], given)
     if f.__name__ == "download_folder" and len(args) == most + 1 == 3 and hasattr(type(client), "stat"):
@@ -2761,6 +3463,51 @@ def _of_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
         return None
     named = next((k for k in given if _plain(k) in _COSTS), None)
     return named and functools.partial(args[0].export, resource_id=[given.pop(named)], **given)
+
+
+class When(str):
+    """A time as the API says it, in ISO 8601: a text, which a datetime is compared with and taken from (``s.created_at >= since``)."""
+
+    @property
+    def datetime(self) -> datetime.datetime:
+        """It as a datetime, in UTC."""
+        return datetime.datetime.fromisoformat(re.sub(r"\.(\d{1,6})\d*", lambda m: "." + m.group(1).ljust(6, "0"), str(self)).replace("Z", "+00:00"))
+
+    def _with(self, other: Any) -> Any:
+        return other if other.tzinfo else other.replace(tzinfo=datetime.timezone.utc)
+
+    def __sub__(self, other: Any) -> Any:
+        if isinstance(other, datetime.timedelta):
+            return self.datetime - other
+        return self.datetime - (other.datetime if isinstance(other, When) else self._with(other)) if isinstance(other, (When, datetime.datetime)) else NotImplemented
+
+    def __rsub__(self, other: Any) -> Any:
+        return self._with(other) - self.datetime if isinstance(other, datetime.datetime) else NotImplemented
+
+    def __add__(self, other: Any) -> Any:
+        return self.datetime + other if isinstance(other, datetime.timedelta) else str.__add__(self, other)
+
+    def __lt__(self, other: Any) -> Any:
+        return self.datetime < self._with(other) if isinstance(other, datetime.datetime) else str.__lt__(self, other)
+
+    def __le__(self, other: Any) -> Any:
+        return self.datetime <= self._with(other) if isinstance(other, datetime.datetime) else str.__le__(self, other)
+
+    def __gt__(self, other: Any) -> Any:
+        return self.datetime > self._with(other) if isinstance(other, datetime.datetime) else str.__gt__(self, other)
+
+    def __ge__(self, other: Any) -> Any:
+        return self.datetime >= self._with(other) if isinstance(other, datetime.datetime) else str.__ge__(self, other)
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_") or name not in ("timestamp", "strftime", "astimezone", "isoformat", "date", "time", "year", "month", "day", "hour", "minute", "second", "tzinfo", "timetuple", "weekday"):
+            raise AttributeError(name)
+        return getattr(self.datetime, name)
+
+
+def when(said: Any) -> Any:
+    """``said``, a time of an answer's; none, or what is no text, as it is."""
+    return When(said) if type(said) is str else said
 
 
 def _worded(f: Any) -> Any:
@@ -2859,6 +3606,8 @@ def read(handle: Any, name: str) -> Any:
             if name in ("url", "port") and args and isinstance(args[0], int) and hasattr(type(handle), "exec"):
                 links = _Links(handle._c, handle.id)
                 return (links.url if name == "url" else links.create)(*args, **given)
+            if name == "url" and not args and not given and handle._c._at == "browsers":
+                return _carried(handle, "currenturl")()
             if name == "run" and not args and not given and hasattr(type(handle._c), "trigger"):
                 return handle._c.trigger(handle.id)
             if args or given or name in ("start", "run", "schedule", "ready"):
@@ -2978,7 +3727,7 @@ def told(cls: C_) -> C_:
         if isinstance(f, classmethod):
             setattr(cls, name, classmethod(_worded(f.__func__)))
         elif inspect.isfunction(f) and (f.__code__.co_kwonlyargcount or f.__code__.co_flags & inspect.CO_VARKEYWORDS):
-            setattr(cls, name, _worded(f))
+            setattr(cls, name, _in_one(_worded(f)) if name == "transaction" else _worded(f))
     setattr(cls, "__getattr__", _missing)
     # A client of one answer, called, is that answer; an answer that is one list is looped over as it is.
     if cls.__name__.endswith("Client") and "get" in vars(cls) and _own(inspect.unwrap(vars(cls)["get"]))[1:2] != ("id",):
@@ -2994,6 +3743,9 @@ def told(cls: C_) -> C_:
         setattr(cls, "__iter__", lambda self: iter(self.rows))
         setattr(cls, "__len__", lambda self: len(self.rows))
         setattr(cls, "__getitem__", lambda self, at: self.rows[at])
+    # What was used, by product.
+    if cls.__name__ == "Usage":
+        setattr(cls, "__iter__", lambda self: iter(self.lines or []))
     if cls.__name__ == "Forked":
         setattr(cls, "__iter__", lambda self: iter(self.sandboxes))
         setattr(cls, "__len__", lambda self: len(self.sandboxes))

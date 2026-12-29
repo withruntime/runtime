@@ -16,7 +16,7 @@ const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
 const LACKS = [
   new RegExp(`(?<![\\w$])(${NAME})(?!\\w)["'\`)\\]]*(?:\\s+(?:environment|env|variable|var|is|are|was|has|must|not|been|be|and|or|config\\w*|value|setting|to|a|["'\`]?${NAME}["'\`]?)\\b,?)*[\\s:]+["'\`]?(?:[Rr]equired|[Mm]issing|not set|not defined|not configured|not provided|not found|undefined|unset|empty|be set|be provided|be defined|be configured)`, "g"),
   // As a schema says it (zod), after the name.
-  new RegExp(`(?<![\\w$])(${NAME})["'\`]?:\\s*(?:Too (?:small|short)|Required|Invalid (?:input|type|url|string)|String must contain at least|[Ee]xpected \\w+, received undefined)|(?<![\\w$])(${NAME}) must (?:be|have|contain) at least \\d+ char`, "g"),
+  new RegExp(`(?<![\\w$])(${NAME})["'\`]?:\\s*(?:Too (?:small|short)|Required|Invalid (?:input|type|url|string)|String must contain (?:at least|exactly)|[Ee]xpected \\w+, received undefined)|(?<![\\w$])(${NAME}) must (?:be|have|contain) (?:at least |exactly |precisely |an? )?\\d+[- ](?:char|byte|hex)`, "g"),
   new RegExp(`(?:[Mm]issing|[Rr]equired?s?|[Ss]et|[Pp]rovide|[Dd]efine|[Cc]onfigure|[Nn]eeds?)\\b[^\\n]{0,60}?(?<![\\w$])(${NAME})(?!\\w)`, "g"),
 ];
 /** A line that lacks nothing: it goes on without. */
@@ -26,6 +26,9 @@ const shapedFor = (said: string, name: string, value: string | undefined) => {
   // Laravel's own key says its shape before it.
   if (name === "APP_KEY" && /\bartisan\b|\blaravel\b/i.test(said) && value && /^[0-9a-f]{64}$/.test(value)) return `base64:${Buffer.from(value, "hex").toString("base64")}`;
   const line = said.split("\n").find((l) => l.includes(name) && /\b(fernet|base-?64)\b/i.test(l));
+  // As long as it says it must be, no longer: a cipher's key of 32 characters is not one of 64.
+  const long = Number(said.split("\n").filter((l) => l.includes(name) && !/\bat least\b|minimum|decode|\bor more\b/i.test(l)).map((l) => /\b(\d+)[- ](?:hex(?:adecimal)? )?(?:char|byte)/i.exec(l.slice(l.indexOf(name)))?.[1]).find(Boolean));
+  if (!line && value && long >= 16 && long < value.length && /^[0-9a-f]{64}$/.test(value)) return value.slice(0, long);
   return line && value && /^[0-9a-f]{64}$/.test(value) ? Buffer.from(value, "hex").toString("base64").replace(/[+/]/g, (c) => (/fernet|url/i.test(line) ? (c === "+" ? "-" : "_") : c)) : value;
 };
 /** Settings no value made here stands in for: a store's address, with the store behind it, and what its machine or `up` says itself. */

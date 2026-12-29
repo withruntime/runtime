@@ -18,6 +18,16 @@ type DomainCreate struct {
 	SandboxID string `json:"sandboxId"`
 	// Port The port to serve, 1 to 65535; the one its `url` opens when omitted.
 	Port *int64 `json:"port,omitzero"`
+	// RedirectTo Where to send visitors on to, path kept: `shop.example.com`. Empty ends it.
+	RedirectTo *string `json:"redirectTo,omitzero"`
+	// RedirectStatus 301, 302, 307 or 308. Default: 308.
+	RedirectStatus *int64 `json:"redirectStatus,omitzero"`
+}
+
+// DomainCertificate A domain's certificate.
+type DomainCertificate struct {
+	// Status `ready` once it is issued; one is asked for when the name is proved.
+	Status string `json:"status"`
 }
 
 // DomainSettings A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts.
@@ -26,12 +36,16 @@ type DomainSettings struct {
 	Port int64 `json:"port"`
 	// Token The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
 	Token string `json:"token"`
-	// VerifiedAt When the TXT record was last found to hold the token; none until it is.
+	// VerifiedAt When the TXT record last held the token.
 	VerifiedAt *string `json:"verifiedAt,omitzero"`
 	// CheckedAt When the TXT record was last looked up.
 	CheckedAt *string `json:"checkedAt,omitzero"`
-	// CheckError What the last lookup found wrong; none when it proved the name.
+	// CheckError What the last lookup found wrong.
 	CheckError *string `json:"checkError,omitzero"`
+	// RedirectTo The hostname it sends visitors on to.
+	RedirectTo *string `json:"redirectTo,omitzero"`
+	// RedirectStatus By which status.
+	RedirectStatus *int64 `json:"redirectStatus,omitzero"`
 }
 
 // DomainInfo A custom domain: your own hostname serving a port of anything you run.
@@ -45,14 +59,16 @@ type DomainInfo struct {
 	Hostname string `json:"hostname"`
 	// SandboxID What it serves.
 	SandboxID string `json:"sandboxId"`
-	// State Its state: `ready` once every serving host routes it.
+	// State `ready` once every host routes it.
 	State string `json:"state"`
 	// Disabled Turned off by Runtime.
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
-	// Records The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs.
+	// Records The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs.
 	Records []map[string]string `json:"records,omitzero"`
+	// Certificate Its certificate.
+	Certificate *DomainCertificate `json:"certificate,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }

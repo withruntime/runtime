@@ -3,6 +3,7 @@
 
 import { authorsOf } from "./authors.js";
 import { cloudOf, functionsOf } from "./clouds.js";
+import { renderOf } from "./hosts.js";
 import { languageOf } from "./languages.js";
 import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
 
@@ -392,13 +393,9 @@ if __name__ == "__main__":
         if ours: call_command("migrate", run_syncdb=True, interactive=False, verbosity=0)
 `;
 
-/** What a Render blueprint, `text`, says of its first web service: its Dockerfile and the folder it is built in, or its
- * start and the folder that is run from, each path from the repository's top. */
-export function renderOf(text: string): { dockerfile?: string; context?: string; start?: string; root?: string } {
-  const first = /^\s*-\s*type:\s*web\b[^]*?(?=^\s*-\s*type:|(?![^]))/m.exec(text.replace(/^\s*#.*$/gm, ""))?.[0] ?? "";
-  const of = (key: string) => new RegExp(`^\\s*(?:-\\s*)?${key}:\\s*["']?(.+?)["']?\\s*$`, "m").exec(first)?.[1]?.replace(/^\.\//, "").replace(/\/$/, "");
-  const [dockerfile, context, start, root] = [of("dockerfilePath"), of("dockerContext"), of("startCommand"), of("rootDir")];
-  return { ...(dockerfile && { dockerfile }), ...(context && { context: context === "" ? "." : context }), ...(start && { start }), ...(root && root !== "." && { root }) };
+/** The image that the Dockerfile `dockerfile` builds in the folder `context`, each a path from the top; it opens `port` where it names none. */
+export function imageOf(dockerfile: string, context: string, read: (file: string) => string, port = portOf(read(dockerfile))): Project {
+  return service(`build:\n      context: ${context || "."}\n      dockerfile: ${context && context !== "." && dockerfile.startsWith(`${context}/`) ? dockerfile.slice(context.length + 1) : dockerfile}`, port);
 }
 
 /** The project in a folder of `files`, each read by `read`; undefined when nothing here says how it runs. `shares`: the port of
@@ -432,10 +429,7 @@ export function projectOf(files: string[], read: (file: string) => string, share
   const told = /^web:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1];
   // What it tells another cloud, it has told: Render's file names its image's Dockerfile and folder, or its start.
   const render = renderOf(has("render.yaml") ? read("render.yaml") : "");
-  if (render.dockerfile && has(render.dockerfile)) {
-    const port = /^\s*EXPOSE\s+(\d+)/im.exec(read(render.dockerfile))?.[1] ?? "10000";
-    return service(`build:\n      context: ${render.context ?? "."}\n      dockerfile: ${render.context && render.context !== "." && render.dockerfile.startsWith(`${render.context}/`) ? render.dockerfile.slice(render.context.length + 1) : render.dockerfile}`, port);
-  }
+  if (render.dockerfile && has(render.dockerfile)) return imageOf(render.dockerfile, render.context ?? ".", read, /^\s*EXPOSE\s+(\d+)/im.exec(read(render.dockerfile))?.[1] ?? "10000");
   const web = told ?? (render.start && !render.root ? render.start : undefined);
   // A language the machine does not hold comes with its own official image. Laravel's package.json only builds its pages' assets.
   // A library has nothing to run: a Go module with no `package main`, a gem with no app beside it.
@@ -564,8 +558,9 @@ const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
 
 /** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. `stored`:
  * the same beside the databases it needs and has no Compose file for, as one never put online runs. `above`: it is built of files over
- * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it, `author`: the page on which its author does, `source`: the file for a machine that did not run, before it is run from its source. `under`: the file over it that runs its databases alone; `kept`: that file's own way, for what is online so. */
-export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string; deploy?: string; under?: string; kept?: true; topped?: true };
+ * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it, `author`: the page on which its author does, `source`: the file for a machine that did not run, before it is run from its source. `under`: the file over it that runs its databases alone; `kept`: that file's own way, for what is online so. `host`: another host's file that says how
+ * its program runs ([`waysThere`]), `release` what that host runs before each release, `view` the folder as that file has it. */
+export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string; deploy?: string; under?: string; kept?: true; topped?: true; host?: string; release?: string; view?: [files: string[], read: (file: string) => string] };
 
 /** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place: pages whose data is beside their folder.
  * That folder sent alone, its build finds no such file. */

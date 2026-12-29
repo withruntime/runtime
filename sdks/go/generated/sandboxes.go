@@ -185,27 +185,27 @@ type Packages struct {
 type SandboxSettings struct {
 	// Vcpu Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
 	Vcpu *int64 `json:"vcpu,omitzero"`
-	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
+	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
 	MemoryGb *float64 `json:"memoryGB,omitzero"`
-	// DiskGb Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
+	// DiskGb Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1.
 	DiskGb *float64 `json:"diskGB,omitzero"`
-	// Cpu What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes.
+	// Cpu `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes.
 	Cpu *string `json:"cpu,omitzero"`
 	// Image The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted.
 	Image *string `json:"image,omitzero"`
 	// Secrets The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. Each here is a text: its name, `name=value`, or all of it as JSON.
 	Secrets []string `json:"secrets,omitzero"`
-	// Start The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
+	// Start The command it keeps running, from each fresh boot. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`).
 	Start *MachineStart `json:"start,omitzero"`
-	// User Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+	// User Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
 	User *string `json:"user,omitzero"`
-	// Doors Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
+	// Doors Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items.
 	Doors []Door `json:"doors,omitzero"`
-	// Schedule When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says.
+	// Schedule When it runs on its own: a fork runs its `run` at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says.
 	Schedule *Schedule `json:"schedule,omitzero"`
 	// HealthCheck A path a new version answers before it serves.
 	HealthCheck *HealthCheck `json:"healthCheck,omitzero"`
-	// Copies How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
+	// Copies How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16.
 	Copies *int64 `json:"copies,omitzero"`
 	// MaxCopies It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16.
 	MaxCopies *int64 `json:"maxCopies,omitzero"`
@@ -230,7 +230,7 @@ type SandboxCreate struct {
 	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
 	Labels map[string]string `json:"labels,omitzero"`
-	// Count How many alike to make at once, all or none. Over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100.
+	// Count How many alike to make at once, all or none. Over 1 answers `{ sandboxes: [...] }`; its `name` is then each one's, with its number (`web-1`, `web-2`). Not with `volumes`, `schedule` or `git`. At least 1. At most 100.
 	Count *int64 `json:"count,omitzero"`
 	// GetOrCreate With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner.
 	GetOrCreate *bool `json:"getOrCreate,omitzero"`
@@ -297,6 +297,20 @@ type MachineReady struct {
 	WaitedMs int64 `json:"waitedMs"`
 }
 
+// SnapshotSchedule Snapshots on a timer. One asleep stays asleep.
+type SnapshotSchedule struct {
+	// Cron `0 3 * * *`: 03:00 each night. An hour apart at least.
+	Cron *string `json:"cron,omitzero"`
+	// Timezone The cron's (`Europe/Paris`); UTC when omitted.
+	Timezone *string `json:"timezone,omitzero"`
+	// EverySeconds In place of `cron`, 3600 (an hour) to 31536000 (a year); 0 turns it off. At least 0. At most 31536000.
+	EverySeconds *int64 `json:"everySeconds,omitzero"`
+	// Keep The newest it made that are kept, 1 to 365. At least 1. At most 365. Default: 7.
+	Keep *int64 `json:"keep,omitzero"`
+	// NextAt When the next is made.
+	NextAt *string `json:"nextAt,omitzero"`
+}
+
 // V1Limit A time limit in 1.0's words (its `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: one v2 sets only pauses.
 type V1Limit struct {
 	// EndsAt When it ends this run; none while it is not running.
@@ -360,20 +374,22 @@ type SandboxInfo struct {
 	OnlyAnswers *bool `json:"onlyAnswers,omitzero"`
 	// PreviousImage After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer.
 	PreviousImage *string `json:"previousImage,omitzero"`
-	// Refused What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
+	// Refused What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it.
 	Refused map[string]string `json:"refused,omitzero"`
-	// Password For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
+	// Password The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again.
 	Password *string `json:"password,omitzero"`
-	// ConnectionString Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
+	// ConnectionString Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it.
 	ConnectionString *string `json:"connectionString,omitzero"`
 	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
 	Url *string `json:"url,omitzero"`
 	// CdpUrl A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
 	CdpUrl *string `json:"cdpUrl,omitzero"`
-	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted.
+	// DeleteAt When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted.
 	DeleteAt *string `json:"deleteAt,omitzero"`
-	// DeletePausedAfterSeconds Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted.
+	// DeletePausedAfterSeconds Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept.
 	DeletePausedAfterSeconds *int64 `json:"deletePausedAfterSeconds,omitzero"`
+	// SnapshotSchedule Its snapshots on a timer.
+	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
 	// TimeoutSeconds Seconds it runs before it pauses, from each wake; none on one with no time limit.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 	// PausesAt When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit.
@@ -464,9 +480,9 @@ type RunScreenshot struct {
 
 // Action One step: the mouse, typed text, a key chord, a wait, or a page to open.
 type Action struct {
-	// Type `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `mouseDown`, `mouseUp`; `drag` from `x`,`y` to `toX`,`toY`; `scroll` by `dx`,`dy` wheel clicks; `type` `text`; `key` the chords in `keys`; `wait` `ms`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page `width` by `height` from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets `cookies`.
+	// Type `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box.
 	Type string `json:"type"`
-	// X Pixels from the left. At least 0. At most 16384.
+	// X From the left. At least 0. At most 16384.
 	X *int64 `json:"x,omitzero"`
 	// Y From the top. At least 0. At most 16384.
 	Y *int64 `json:"y,omitzero"`
@@ -478,37 +494,41 @@ type Action struct {
 	Button *string `json:"button,omitzero"`
 	// Count 2 a double click. At least 1. At most 3. Default: 1.
 	Count *int64 `json:"count,omitzero"`
-	// Dx Clicks right (negative: left). At least -100. At most 100.
+	// Dx Clicks right. At least -100. At most 100.
 	Dx *int64 `json:"dx,omitzero"`
-	// Dy Clicks down (negative: up). At least -100. At most 100.
+	// Dy Clicks down. At least -100. At most 100.
 	Dy *int64 `json:"dy,omitzero"`
-	// Selector What on its page, by CSS (`#email`), waited for 10 s.
+	// Selector By CSS (`#email`), waited for 10 s.
 	Selector *string `json:"selector,omitzero"`
-	// Role Or by role (`button`), with `name`.
+	// Role Or by role (`button`) and `name`.
 	Role *string `json:"role,omitzero"`
 	// Name What `role`'s says.
 	Name *string `json:"name,omitzero"`
-	// Clear Replace what is there.
+	// Clear Replace its text.
 	Clear *bool `json:"clear,omitzero"`
-	// Text What `type` types, or the words a `click` presses (`Save`). At most 8192 characters.
+	// Text What `type` types or `click` presses (`Save`). At most 8192 characters.
 	Text *string `json:"text,omitzero"`
 	// Keys A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters.
 	Keys *string `json:"keys,omitzero"`
-	// Ms How long to wait. At least 0. At most 10000.
+	// Ms How long. At least 0. At most 10000.
 	Ms *int64 `json:"ms,omitzero"`
 	// Url A page's address. At most 8192 characters.
 	Url *string `json:"url,omitzero"`
-	// Width A `viewport`'s (a phone's 390 by 844); 0: its own. At least 0. At most 4096.
+	// Width A `viewport`'s; 0: its own. At least 0. At most 4096.
 	Width *int64 `json:"width,omitzero"`
 	// Height Its height. At least 0. At most 4096.
 	Height *int64 `json:"height,omitzero"`
-	// Mobile As a phone: touch, its name.
+	// Mobile As a phone.
 	Mobile *bool `json:"mobile,omitzero"`
-	// Scale Its picture's scale. At least 1. At most 4.
+	// Scale Its picture's. At least 1. At most 4.
 	Scale *int64 `json:"scale,omitzero"`
 	// Cookies `[{ name, value, domain }]`.
 	Cookies *any `json:"cookies,omitzero"`
-	// Expression JavaScript; a promise is awaited. At most 65536 characters.
+	// Files Paths in the machine.
+	Files []string `json:"files,omitzero"`
+	// Options By value or label.
+	Options []string `json:"options,omitzero"`
+	// Expression JavaScript; promises awaited. At most 65536 characters.
 	Expression *string `json:"expression,omitzero"`
 }
 
@@ -1212,14 +1232,6 @@ type SnapshotRequest struct {
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 }
 
-// SnapshotSchedule A volume's snapshots on a timer: one every `everySeconds`, each as `:snapshot` makes one, the newest `keep` of them kept and the oldest past that deleted as its delete does. Snapshots made otherwise are never counted or deleted.
-type SnapshotSchedule struct {
-	// EverySeconds Seconds between its snapshots, 3600 (an hour) to 31536000 (a year); 0 in an update turns the schedule off. The first is this long after it is set. At least 0. At most 31536000.
-	EverySeconds int64 `json:"everySeconds"`
-	// Keep How many of its newest scheduled snapshots are kept, 1 to 365. At least 1. At most 365.
-	Keep int64 `json:"keep"`
-}
-
 // Stored Stored data: a snapshot, an image or a volume.
 type Stored struct {
 	// ID Its ID.
@@ -1296,6 +1308,8 @@ type MachineUpdate struct {
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeletePausedAfterSeconds Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000.
 	DeletePausedAfterSeconds *int64 `json:"deletePausedAfterSeconds,omitzero"`
+	// SnapshotSchedule Its snapshots on a timer (`{ "cron": "0 3 * * *", "keep": 7 }`). A database keeps its history instead.
+	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
 	// TimeoutSeconds Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 	// ExtendSeconds Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400.

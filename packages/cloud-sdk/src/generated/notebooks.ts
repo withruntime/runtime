@@ -8,6 +8,7 @@ import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
+import type { SnapshotSchedule } from "./sandboxes.js";
 import type { V1Limit } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
@@ -472,17 +473,17 @@ export class Notebook {
     return this.info.vcpu;
   }
 
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
 
-  /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
+  /** `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes. */
   get cpu(): "standard" | "max" | (string & {}) | undefined {
     return this.info.cpu;
   }
@@ -492,17 +493,17 @@ export class Notebook {
     return this.info.image;
   }
 
-  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
 
-  /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+  /** Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
 
-  /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+  /** How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
   }
@@ -637,17 +638,17 @@ export class Notebook {
     return this.info.previousImage;
   }
 
-  /** What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it. */
+  /** What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it. */
   get refused(): Record<string, string> | undefined {
     return this.info.refused;
   }
 
-  /** For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`. */
+  /** The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it. */
+  /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -662,14 +663,19 @@ export class Notebook {
     return this.info.cdpUrl;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while it is paused), finally: it can't be undone, as its delete can't; none: kept until deleted. */
+  /** When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
 
-  /** Seconds a pause of its caller's or its own idling may last until Runtime deletes it; none: a paused one is kept until deleted. */
+  /** Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept. */
   get deletePausedAfterSeconds(): number | undefined {
     return this.info.deletePausedAfterSeconds;
+  }
+
+  /** Its snapshots on a timer. */
+  get snapshotSchedule(): SnapshotSchedule | undefined {
+    return this.info.snapshotSchedule;
   }
 
   /** Seconds it runs before it pauses, from each wake; none on one with no time limit. */
@@ -1223,6 +1229,12 @@ export interface Notebook {
   readonly maxInstances: Notebook["maxCopies"];
   readonly maxReplicas: Notebook["maxCopies"];
   readonly address: any;
+  readonly broker: any;
+  readonly brokers: any;
+  readonly brokerUrl: any;
+  readonly brokerAddress: any;
+  readonly bootstrapServers: any;
+  readonly bootstrapServer: any;
   readonly host: any;
   readonly hostname: any;
   readonly port: any;

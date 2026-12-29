@@ -135,8 +135,8 @@ Every class above with `files` has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec
 - `Sandbox` also has `Previews.Create`.
 - `FunctionMachine` also has `Invocations.Create`, `Invocations.Get`.
 - `Job` also has `Run`.
-- `PostgresMachine` also has `Query`, `Dump`, `Load`, `Connection`.
-- `MySQL` also has `Query`, `Dump`, `Connection`.
+- `PostgresMachine` also has `Query`, `Transaction`, `Dump`, `Load`, `Connection`.
+- `MySQL` also has `Query`, `Transaction`, `Dump`, `Connection`.
 - `KeyValueStore` also has `Connection`.
 - `DocumentDatabase` also has `Query`, `Connection`.
 - `SearchMachine` also has `Connection`.

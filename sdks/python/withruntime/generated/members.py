@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -65,12 +65,12 @@ class Member:
             email=d["email"] if "email" in d else unsaid(),
             via=open_enum(d["via"], ("invitation", "sign-up", "directory",)) if "via" in d else unsaid(),
             two_step=d["twoStep"] if "twoStep" in d else unsaid(),
-            joined_at=d["joinedAt"] if "joinedAt" in d else unsaid(),
+            joined_at=when(d["joinedAt"]) if "joinedAt" in d else unsaid(),
             state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
             role=open_enum(d["role"], ("owner", "admin", "developer", "billing", "viewer",)) if d.get("role") is not None else None,
             role_id=d.get("roleId"),
             project_id=d.get("projectId"),
-            last_sign_in_at=d.get("lastSignInAt"),
+            last_sign_in_at=when(d.get("lastSignInAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -160,7 +160,7 @@ class MemberRemoved:
             id=d["id"] if "id" in d else unsaid(),
             object=open_enum(d["object"], ("member",)) if "object" in d else unsaid(),
             state=open_enum(d["state"], ("active", "deleted",)) if "state" in d else unsaid(),
-            deleted_at=d["deletedAt"] if "deletedAt" in d else unsaid(),
+            deleted_at=when(d["deletedAt"]) if "deletedAt" in d else unsaid(),
             email=d.get("email"),
             keys_revoked=d.get("keysRevoked"),
         )

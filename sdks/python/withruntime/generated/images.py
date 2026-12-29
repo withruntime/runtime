@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 from .sandboxes import SnapshotSchedule
 from .sandboxes import Stored
 from .sandboxes import RegistryAuth
@@ -293,7 +293,7 @@ class ImageLogLine:
     def from_dict(cls, d: Dict[str, Any]) -> "ImageLogLine":
         return cls(
             seq=d["seq"] if "seq" in d else unsaid(),
-            at=d["at"] if "at" in d else unsaid(),
+            at=when(d["at"]) if "at" in d else unsaid(),
             stream=open_enum(d["stream"], ("build", "system",)) if "stream" in d else unsaid(),
             text=d["text"] if "text" in d else unsaid(),
         )

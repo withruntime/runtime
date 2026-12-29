@@ -29,6 +29,9 @@ public final class Previews {
     /** The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is. */
     public String host;
 
+    /** Asked of whoever opens it, 8 to 128 characters. A browser shows a box for it; a program sends it as Basic auth under any user name. The preview is then `private`, and its `url` alone is what to share. Omitted, kept as it is; empty takes it off, as making it `public` does. A change ends every link and every browser let in before. */
+    public String password;
+
     /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
     public Long ttlSeconds;
 
@@ -52,6 +55,11 @@ public final class Previews {
       return this;
     }
 
+    public PreviewCreate password(String v) {
+      this.password = v;
+      return this;
+    }
+
     public PreviewCreate ttlSeconds(Long v) {
       this.ttlSeconds = v;
       return this;
@@ -64,6 +72,7 @@ public final class Previews {
       o.visibility = KitJson.asString(m.get("visibility"));
       o.embedOrigins = KitJson.asStringList(m.get("embedOrigins"));
       o.host = KitJson.asString(m.get("host"));
+      o.password = KitJson.asString(m.get("password"));
       o.ttlSeconds = KitJson.asLong(m.get("ttlSeconds"));
       return o;
     }
@@ -74,6 +83,7 @@ public final class Previews {
       if (visibility != null) m.put("visibility", visibility);
       if (embedOrigins != null) m.put("embedOrigins", embedOrigins);
       if (host != null) m.put("host", host);
+      if (password != null) m.put("password", password);
       if (ttlSeconds != null) m.put("ttlSeconds", ttlSeconds);
       return m;
     }
@@ -116,6 +126,9 @@ public final class Previews {
 
     /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
     public String host;
+
+    /** true: whoever opens it is asked for its password. */
+    public Boolean hasPassword;
 
     /** When it was created. */
     public String createdAt;
@@ -183,6 +196,11 @@ public final class Previews {
       return this;
     }
 
+    public Preview hasPassword(Boolean v) {
+      this.hasPassword = v;
+      return this;
+    }
+
     public Preview createdAt(String v) {
       this.createdAt = v;
       return this;
@@ -208,6 +226,7 @@ public final class Previews {
       o.tokenExpiresAt = KitJson.asString(m.get("tokenExpiresAt"));
       o.embedOrigins = KitJson.asStringList(m.get("embedOrigins"));
       o.host = KitJson.asString(m.get("host"));
+      o.hasPassword = (m.get("hasPassword") instanceof Boolean b ? b : null);
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       return o;
@@ -227,6 +246,7 @@ public final class Previews {
       if (tokenExpiresAt != null) m.put("tokenExpiresAt", tokenExpiresAt);
       if (embedOrigins != null) m.put("embedOrigins", embedOrigins);
       if (host != null) m.put("host", host);
+      if (hasPassword != null) m.put("hasPassword", hasPassword);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       return m;

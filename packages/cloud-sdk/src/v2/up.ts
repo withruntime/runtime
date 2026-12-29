@@ -24,6 +24,7 @@ import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
+import { joinedOf, waysThere } from "./hosts.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
 import { commandsOf, document } from "./table.js";
@@ -773,7 +774,13 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   if (whole && over) whole.under = over;
   // One that is new is tried first by its pages and its program together; last here, so all that is online, or copied from it, is looked for as ever.
   const topped = whole || start ? undefined : toppedOf(parts[0], own, read, given);
-  const found = whole ? [whole, ...parts] : said, ways: Way[] = found.length && (!found[0]!.at || !start) ? [...found, ...(topped ? [topped] : [])] : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
+  // So is what a file for another host says of it: before every other but its pages and its program together.
+  const hosted = start ? [] : waysThere(own, read, given, parts[0]);
+  // With its pages where they are in a folder beside it: that program behind them.
+  const join_ = (there?: [stores: string, program: string]) => joinedOf(hosted[0], folders, every, read, given, there, over !== undefined), joined = whole && join_();
+  if (joined && over) joined.under = over;
+  if (joined) hosted.push(joined);
+  const found = whole ? [whole, ...parts] : said, ways: Way[] = (found.length || hosted.length) && (!found[0]?.at || !start) ? [...found, ...(topped ? [topped] : []), ...hosted] : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
   // What answers no visitor, as its owner says.
   if (by.fields["worker"] === true) {
     const { worker: _, ...others } = by.fields;
@@ -798,14 +805,14 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     }) as Promise<Thing | undefined>));
     for (const [n, one] of there.entries()) for (const w of ways) if (!made && one && product(w) === others[n]) {
       const marks = one["labels"] as Thing | undefined, is = marks?.[FOLDER];
-      if (is !== undefined && ((w.topped && keysOf(one).includes("topped")) || (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks)))) made = one;
+      if (is !== undefined && (!w.host || madeBy(w, one)) && ((w.topped && keysOf(one).includes("topped")) || (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks)))) made = one;
     }
   }
   // A copy cut short is finished first, by whichever command comes next: it still runs what it woke with, and reaches nothing.
   const cut = copyOf(made?.["labels"]), from = cut?.closed ? cut.of : made ? undefined : source, copied_ = from !== undefined;
   if (from !== undefined) {
     if (!name) throw new Error("a copy needs a name of its own: --name");
-    const both = topped && ((await callRoute(t, routes["containers.get"]!, { id: from }).catch(() => undefined)) as Thing | undefined), as = topped && both && keysOf(both).includes("topped") ? topped : ways[0]!;
+    const both = topped && ((await callRoute(t, routes["containers.get"]!, { id: from }).catch(() => undefined)) as Thing | undefined), its = await Promise.all(hosted.map((w) => callRoute(t, routes[`${product(w)}.get`]!, { id: from }).catch(() => undefined))), as = topped && both && keysOf(both).includes("topped") ? topped : hosted.find((w, i) => its[i] && madeBy(w, its[i] as Thing)) ?? ways[0]!;
     const at = as.at, under = at ? `${at}/` : "";
     made = await copied(t, routes, { product: product(as), source: from, name, made, labels: { folder: FOLDER, product: PRODUCT, keys: KEYS }, folder: by.label?.(at) ?? folderOf(join(dir, at)), files: own.filter((f) => f.startsWith(under)).map((f) => f.slice(under.length)), read: (f) => read(under + f), say });
   }
@@ -817,7 +824,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   }
   const marks = made?.["labels"] as Thing | undefined, is = marks?.[FOLDER];
   let its: Way | undefined;
-  if (is !== undefined) for (const w of ways.filter((w) => HOW.every((k) => Boolean(w[k]) === keysOf(made).includes(k)))) if (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks)) { its = w; break; }
+  if (is !== undefined) for (const w of ways.filter((w) => madeBy(w, made))) if (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks)) { its = w; break; }
   // Its owner's word that this is the project it runs, kept, so said once on a computer.
   if (same && !its && !by.label && typeof is === "string") keep(join(dir, ways[0]!.at), is);
   // A Node project that runs in a container of its own already goes on in it, at the port it shares: its links and its domains are there.
@@ -831,15 +838,17 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     const top = its.at && `${its.at}/`, visited = projectOf(own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), undefined, true);
     if (visited?.kind === "app") its.project = visited;
   }
-  const tried = made ? [its ?? ways.find((w) => HOW.every((k) => Boolean(w[k]) === keysOf(made).includes(k))) ?? ways[0]!] : [...(topped ? [topped] : []), ...ways.filter((w) => !w.kept && w !== topped)];
+  const ahead = [topped, joined, whole, hosted[0]].filter((w): w is Way => w !== undefined);
+  const tried = made ? [its ?? ways.find((w) => madeBy(w, made)) ?? ways[0]!] : [...ahead, ...ways.filter((w) => !w.kept && !w.host && !ahead.includes(w))];
   // Beside the databases it needs, where it was never put online. One that is so there goes on so, whatever its code says since; any other goes on as it is.
   if (!made) for (const w of tried) w.project = { ...(w.stored ?? w.project), ...(w.project.left && { left: w.project.left }) };
   else if (((made["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") === "containers" && /\.up$/.test((made["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] ?? "") && its && !own.some((f) => posix.dirname(f) === (its.at || ".") && COMPOSE.test(posix.basename(f)))) {
     const at = (f: string) => callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${homeOf(made, name)}/${f}`] }).then((r) => String((r as Thing)["stdout"]));
-    const program = await at("compose.override.yaml"), top = its.at && `${its.at}/`;
+    const program = await at("compose.override.yaml"), top = its.at && `${its.at}/`, [files, reads] = its.view ?? [own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f: string) => read(top + f)];
     if (its === whole) its.project = wholeOf(folders, every, read, given, [await at("compose.yaml"), program], over !== undefined)?.project ?? its.project;
+    else if (its === joined) its.project = join_([await at("compose.yaml"), program])?.project ?? its.project;
     else if (its === topped) its.project = toppedOf(parts[0], own, read, given, [await at("compose.yaml"), program])?.project ?? its.project;
-    else if (/^  runtime-app:$/m.test(program)) its.project = storedOf(its.project, own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), given, [await at("compose.yaml"), program]).stored ?? its.project;
+    else if (/^  runtime-app:$/m.test(program)) its.project = storedOf(its.project, files, reads, given, [await at("compose.yaml"), program]).stored ?? its.project;
   }
   // How its owner says that what is refused is this same project's, which nothing on this computer does; an `origin` says it by itself.
   const orSame = by.label || originOf(join(dir, tried[0]!.at)) ? "" : ` Only if it is this same project, put online from another computer or folder, say so once: npx withruntime up ${quoted(realpathSync(dir))} --name ${name} --same`;
@@ -848,7 +857,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   // what this command put there. The last stays as it failed, to be mended.
   for (const [n, way] of tried.entries()) {
     const both = way.project.kind === "compose" ? way.project.whole : undefined;
-    const others = ways.filter((w) => w !== way && w.at && w.at !== both?.front && w.at !== both?.back).map((w) => `  npx withruntime up ${by.as(w.at)} --name ${nameOf(`${top}-${w.at}`)}`);
+    const others = ways.filter((w) => w !== way && !w.host && w.at && w.at !== way.at && w.at !== both?.front && w.at !== both?.back).map((w) => `  npx withruntime up ${by.as(w.at)} --name ${nameOf(`${top}-${w.at}`)}`);
     const top_ = way.under ? `The ${way.under} at the top of ${by.as("")} runs its databases alone` : `Nothing at the top of ${by.as("")} says how it runs`;
     if (way.topped) say(`Its ${both!.front} and the program at its top run together, at one address.`);
     else if (both) say(`${top_}: running its ${both.front} and its ${both.back} together, at one address.`);
@@ -857,10 +866,11 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     const from = way.above ? dir : join(dir, way.at), before = way.at && !way.above ? `${way.at}/` : "", its = own.filter((f) => f.startsWith(before)).map((f) => f.slice(before.length));
     const kept: Kept = { made, mine: [], copied: copied_ }, keys = keysOf(made), had = new Set([...given, ...keys]), lacks: Record<string, string> = {};
     if (way.cloud) say(`Its ${way.cloud} says how its pages are built: doing as it says.`);
+    if (way.host) say(`Its ${way.host} says how it runs on another host: doing as it says.`);
     if (way.source && !made) say(`Its ${way.source} did not run as it is, for the cause said above: run from its own source instead. Once that file is mended, give it a name of its own with --name, or delete this one first.`);
     if (way.deploy) say(`${n ? "It is run by the Compose file its author deploys it with" : "Nothing at its top says how it runs: running the Compose file its author deploys it with"}, ${way.deploy}.`);
     if (way.author) say(`Its ${way.author} says how it is run: doing as it says.`);
-    for (const k of HOW) if (way[k] && !keys.includes(k)) keys.push(k);
+    for (const k of [...HOW.filter((k) => way[k]), ...(way.host ? [`host:${way.host}`] : [])]) if (!keys.includes(k)) keys.push(k);
     // What an `up` before found it lacks is so still. What its own words say now, it is given all at once, and run again where it is, until they say nothing new.
     let [code, more] = [0, [] as Mend[]];
     for (;;) {
@@ -877,6 +887,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
       more = [];
       kept.ran = true;
     }
+    if (code === 0 && way.release) say(`Its ${way.host} runs this before each release there, and up does not, as it may change your data: ${way.release}`);
     if (code === 0 && (way.at || way.of) && others.length) say(`Other folders of it run too, each by its own command:\n${others.join("\n")}`);
     if (code <= 0 || n === tried.length - 1) return Math.abs(code);
     say(`${way.of ?? (way.at || "It")} did not run${way.of || way.at ? "" : " so"}; its machine is deleted again.`);
@@ -891,6 +902,8 @@ const KEYS_OF_OWNER = /(^|\/)\.(envrc|env|dev\.vars)(\.[\w-]+)*$|(^|\/)[^/]*(ser
 const homeOf = (made: Thing | undefined, name: string) => /^\/srv\/[\w.-]+$/.exec(String((made?.["start"] as Thing | undefined)?.["cwd"]))?.[0] ?? `/srv/${name}`;
 /** The keys by which a machine keeps which of a folder's ways it was made by. */
 const HOW = ["cloud", "author", "source", "deploy", "under", "topped"] as const;
+/** Whether `made` was made by this way of its folder: by another host's file, that very one. */
+const madeBy = (w: Way, made: Thing | undefined) => HOW.every((k) => Boolean(w[k]) === keysOf(made).includes(k)) && w.host === keysOf(made).find((k) => k.startsWith("host:"))?.slice(5);
 /** What `one` ends with where a rule mends it; how much of its words is read. */
 const [MENDED, HEARD] = [-2, 100_000];
 /** Whether what is written is `up`'s own word, which is no project's: "set JWT_SECRET, as nothing here did" lacks nothing. Of it a project said what

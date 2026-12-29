@@ -12,6 +12,16 @@ export interface DomainCreate {
   sandboxId: string;
   /** The port to serve, 1 to 65535; the one its `url` opens when omitted. */
   port?: number;
+  /** Where to send visitors on to, path kept: `shop.example.com`. Empty ends it. */
+  redirectTo?: string;
+  /** 301, 302, 307 or 308. Default: 308. */
+  redirectStatus?: number;
+}
+
+/** A domain's certificate. */
+export interface DomainCertificate {
+  /** `ready` once it is issued; one is asked for when the name is proved. */
+  status: "making" | "ready" | (string & {});
 }
 
 /** A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts. */
@@ -20,12 +30,16 @@ export interface DomainSettings {
   port: number;
   /** The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`. */
   token: string;
-  /** When the TXT record was last found to hold the token; none until it is. */
+  /** When the TXT record last held the token. */
   verifiedAt?: string;
   /** When the TXT record was last looked up. */
   checkedAt?: string;
-  /** What the last lookup found wrong; none when it proved the name. */
+  /** What the last lookup found wrong. */
   checkError?: string;
+  /** The hostname it sends visitors on to. */
+  redirectTo?: string;
+  /** By which status. */
+  redirectStatus?: number;
 }
 
 /** A custom domain: your own hostname serving a port of anything you run. */
@@ -38,14 +52,16 @@ export interface DomainInfo extends DomainSettings {
   hostname: string;
   /** What it serves. */
   sandboxId: string;
-  /** Its state: `ready` once every serving host routes it. */
+  /** `ready` once every host routes it. */
   state: "making" | "ready" | "deleted" | (string & {});
   /** Turned off by Runtime. */
   disabled: boolean;
   /** When it was added. */
   createdAt: string;
-  /** The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs. */
+  /** The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs. */
   records?: Record<string, string>[];
+  /** Its certificate. */
+  certificate?: DomainCertificate;
   /** When it was deleted: a delete's answer, its state `deleted`. */
   deletedAt?: string;
 }
@@ -100,7 +116,7 @@ export class Domain {
     return this.info.token;
   }
 
-  /** When the TXT record was last found to hold the token; none until it is. */
+  /** When the TXT record last held the token. */
   get verifiedAt(): string | undefined {
     return this.info.verifiedAt;
   }
@@ -110,9 +126,19 @@ export class Domain {
     return this.info.checkedAt;
   }
 
-  /** What the last lookup found wrong; none when it proved the name. */
+  /** What the last lookup found wrong. */
   get checkError(): string | undefined {
     return this.info.checkError;
+  }
+
+  /** The hostname it sends visitors on to. */
+  get redirectTo(): string | undefined {
+    return this.info.redirectTo;
+  }
+
+  /** By which status. */
+  get redirectStatus(): number | undefined {
+    return this.info.redirectStatus;
   }
 
   /** Always `domain`. */
@@ -125,7 +151,7 @@ export class Domain {
     return this.info.sandboxId;
   }
 
-  /** Its state: `ready` once every serving host routes it. */
+  /** `ready` once every host routes it. */
   get state(): "making" | "ready" | "deleted" | (string & {}) {
     return this.info.state;
   }
@@ -140,9 +166,14 @@ export class Domain {
     return this.info.createdAt;
   }
 
-  /** The DNS records to set, each its `type`, `name` and `value`: the TXT record that proves the name, and the CNAME that sends visitors here, to the name of what it serves (`<sandbox hex>.runtimehost.com`), which follows it wherever it runs. */
+  /** The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs. */
   get records(): Record<string, string>[] | undefined {
     return this.info.records;
+  }
+
+  /** Its certificate. */
+  get certificate(): DomainCertificate | undefined {
+    return this.info.certificate;
   }
 
   /** When it was deleted: a delete's answer, its state `deleted`. */

@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 from .sandboxes import NetworkRules
 from .sandboxes import SandboxInfo
 
@@ -280,9 +280,9 @@ class AgentInfo(Answer):
             idle_pause_seconds=d.get("idlePauseSeconds"),
             max_cost=d.get("maxCost"),
             max_concurrent=d.get("maxConcurrent"),
-            created_at=d.get("createdAt"),
-            updated_at=d.get("updatedAt"),
-            deleted_at=d.get("deletedAt"),
+            created_at=when(d.get("createdAt")),
+            updated_at=when(d.get("updatedAt")),
+            deleted_at=when(d.get("deletedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:

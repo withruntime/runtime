@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 
 
 @told
@@ -53,8 +53,8 @@ class TunnelPeer:
             public_key=d["publicKey"] if "publicKey" in d else unsaid(),
             address=d["address"] if "address" in d else unsaid(),
             routes=d["routes"] if "routes" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
-            rotated_at=d.get("rotatedAt"),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
+            rotated_at=when(d.get("rotatedAt")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -216,7 +216,7 @@ class Tunnel:
             object=open_enum(d["object"], ("tunnel",)) if "object" in d else unsaid(),
             state=open_enum(d["state"], ("making", "ready", "deleted",)) if "state" in d else unsaid(),
             disabled=d["disabled"] if "disabled" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
             gateway_public_key=d.get("gatewayPublicKey"),
         )
 

@@ -10,7 +10,7 @@ from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, N
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
-                       told, unsaid)
+                       told, unsaid, when)
 from .sandboxes import OutputChunk
 
 
@@ -80,15 +80,15 @@ class JobRunInfo(Answer):
             object=open_enum(d["object"], ("job.run",)) if "object" in d else unsaid(),
             job=d["job"] if "job" in d else unsaid(),
             state=open_enum(d["state"], ("starting", "running", "paused", "deleted", "error",)) if "state" in d else unsaid(),
-            at=d["at"] if "at" in d else unsaid(),
+            at=when(d["at"]) if "at" in d else unsaid(),
             attempt=d["attempt"] if "attempt" in d else unsaid(),
             manual=d["manual"] if "manual" in d else unsaid(),
-            created_at=d["createdAt"] if "createdAt" in d else unsaid(),
+            created_at=when(d["createdAt"]) if "createdAt" in d else unsaid(),
             succeeded=d["succeeded"] if "succeeded" in d else unsaid(),
             index=d.get("index"),
-            started_at=d.get("startedAt"),
+            started_at=when(d.get("startedAt")),
             late_ms=d.get("lateMs"),
-            ended_at=d.get("endedAt"),
+            ended_at=when(d.get("endedAt")),
             exit_code=d.get("exitCode"),
             output_bytes=d.get("outputBytes"),
             last_lines=d.get("lastLines"),
