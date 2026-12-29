@@ -13,6 +13,8 @@ export type Knows = { files: string[]; read: (file: string) => string; given: (n
 const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
 const LACKS = [
   new RegExp(`(?<![\\w$])(${NAME})(?!\\w)["'\`)\\]]*(?:\\s+(?:environment|env|variable|var|is|are|was|has|must|not|been|be|and|or|config\\w*|value|setting|to|a|["'\`]?${NAME}["'\`]?)\\b,?)*[\\s:]+["'\`]?(?:[Rr]equired|[Mm]issing|not set|not defined|not configured|not provided|not found|undefined|unset|empty|be set|be provided|be defined|be configured)`, "g"),
+  // As a schema says it (zod), after the name.
+  new RegExp(`(?<![\\w$])(${NAME})["'\`]?:\\s*(?:Too (?:small|short)|Required|Invalid (?:input|type|url|string)|String must contain at least|[Ee]xpected \\w+, received undefined)|(?<![\\w$])(${NAME}) must (?:be|have|contain) at least \\d+ char`, "g"),
   new RegExp(`(?:[Mm]issing|[Rr]equired?s?|[Ss]et|[Pp]rovide|[Dd]efine|[Cc]onfigure|[Nn]eeds?)\\b[^\\n]{0,60}?(?<![\\w$])(${NAME})(?!\\w)`, "g"),
 ];
 /** A line that lacks nothing: it goes on without. */
@@ -29,12 +31,14 @@ const NOT_MADE = /(^|_)(DATABASE|DB|POSTGRES|PG|MYSQL|MARIADB|MONGO(DB)?|REDIS|S
 export function lacksOf(said: string, { files, read, given }: Pick<Knows, "files" | "read" | "given">): string[] {
   const names = new Set<string>();
   for (const line of said.split("\n")) if (!ASIDE_LINE.test(line)) {
-    for (const how of LACKS) for (const [all, k] of line.matchAll(how)) for (const n of new Set([k!, ...(all.match(new RegExp(`(?<![\\w$])${NAME}(?!\\w)`, "g")) ?? [])])) names.add(n);
+    for (const how of LACKS) for (const [all, one, other] of line.matchAll(how)) for (const n of new Set([one ?? other!, ...(all.match(new RegExp(`(?<![\\w$])${NAME}(?!\\w)`, "g")) ?? [])])) names.add(n);
   }
+  // Pydantic's own words, on two lines: a field's name, then that it is required.
+  for (const [, k] of said.matchAll(/^(\w+)\n\s+Field required \[type=missing/gm)) names.add(k!.toUpperCase());
   const its = [...names].filter((n) => !given(n) && !NOT_MADE.test(n));
   if (!its.length) return [];
   const code = files.filter((f) => !/(^|\/)(node_modules|dist|build)\/|\.(md|mdx|lock)$|lock\.(json|yaml)$/.test(f)).map(read).join("\n");
-  return its.filter((n) => new RegExp(`(?<!\\w)${n}(?!\\w)`).test(code));
+  return its.filter((n) => new RegExp(`(?<!\\w)${n}(?!\\w)`, "i").test(code));
 }
 
 /** A value a program starts with, by its setting's name: random where it guards something, else plain. None for a name no rule here knows, nor for a
@@ -70,6 +74,8 @@ export function serveOf(said: string): string | undefined {
 
 /** The newest Python that every package it names is made for, where the one here is not, by uv's own words. */
 export function pythonFor(said: string): string | undefined {
+  // Packages of an older day build by what Python itself held until 3.12, and by its insides until 3.11.
+  if (/No module named '?(distutils|imp)\b|`distutils` was removed/.test(said)) return "3.11";
   const tags = /only found wheels for `[^`]+` [^\n]*Python ABI tags?: ([`cp\d, ]+)/.exec(said)?.[1], [, least] = /does not satisfy Python>=3\.(\d+)/.exec(said) ?? [], [, under] = /does not satisfy Python(?:>=[\d.]+,)?<3\.(\d+)/.exec(said) ?? [];
   const minor = tags ? Math.max(...[...tags.matchAll(/cp3(\d+)/g)].map(([, m]) => Number(m)), 0) : under ? Number(under) - 1 : Number(least ?? 0);
   return minor >= 8 && minor <= 14 ? `3.${minor}` : undefined;
@@ -77,6 +83,46 @@ export function pythonFor(said: string): string | undefined {
 
 const TOOLS = "streamlit|gunicorn|uvicorn|gradio|hypercorn", START = /^( +CMD (?:exec )?\/bin\/(?:app|program))$/m;
 const packageOf = (module: string) => NAMED[module] ?? module.replaceAll("_", "-");
+/** The port a program listens at in place of the one it is told, as its machine saw: the one most like a page's, where it has more. */
+export function portOf(said: string): string | undefined {
+  const line = /^It listens on (.+?)(?: alone, which only its own machine reaches)?, and nothing answers on port \d+: have it listen/m.exec(said)?.[1];
+  const ports = [...(line ?? "").matchAll(/:(\d{2,5})\b/g)].map(([, p]) => p!).filter((p) => !/^(22|53|5432|3306|6379|27017|11211)$/.test(p));
+  return ports.find((p) => /^(3|5|7|8)\d{3}$/.test(p)) ?? ports[0];
+}
+
+/** Hands what comes to a web service's port on to the one its program chose, once that answers. */
+export const RELAY = `# Put here by \`npx withruntime up\`: hands what comes to port 8080 on to the port this project's own program chose.
+import asyncio, sys
+
+async def pipe(r, w):
+    try:
+        while b := await r.read(65536):
+            w.write(b)
+            await w.drain()
+    except OSError:
+        pass
+    finally:
+        w.close()
+
+async def each(r, w):
+    try:
+        a, b = await asyncio.open_connection("localhost", int(sys.argv[1]))
+    except OSError:
+        return w.close()
+    await asyncio.gather(pipe(r, b), pipe(a, w))
+
+async def main():
+    while True:
+        try:
+            (await asyncio.open_connection("localhost", int(sys.argv[1])))[1].close()
+            break
+        except OSError:
+            await asyncio.sleep(0.2)
+    await (await asyncio.start_server(each, "0.0.0.0", 8080)).serve_forever()
+
+asyncio.run(main())
+`;
+export const RELAYED = /^python3 \.runtime-relay\.py \d+ & /;
 /** `project` changed as `key` says, a mend it was given now or at an `up` before; undefined where it is not a project that takes it (its owner has said since how it runs). */
 export function mended(project: Project, key: string, files: string[]): Project | undefined {
   const [rule, of = ""] = key.split(":"), text = textOf(project), build = project.kind === "compose" ? undefined : project.build;
@@ -86,6 +132,7 @@ export function mended(project: Project, key: string, files: string[]): Project 
   }
   if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
   if (project.kind !== "app") return undefined;
+  if (rule === "port") return /^\d{2,5}$/.test(of) ? { ...project, web: `python3 .runtime-relay.py ${of} & ${project.web ?? (files.includes("package.json") ? "npm start" : "python3 app.py")}` } : undefined;
   // Its packages are installed anew by that Python, once.
   if (rule === "runs") return /^3\.(8|9|1[0-4])$/.test(of) ? ({ ...project, build: [build, `echo ${of} > .python-version`, `{ [ "$(cat /app/.python-version 2> /dev/null)" = ${of} ] || rm -rf /app/.venv; }`].filter(Boolean).join(" && ") }) : undefined;
   if (rule === "tool") return project.web && new RegExp(`^(${TOOLS}) `).exec(project.web)?.[1] === of ? { ...project, web: `uv run --no-project --python python3 --with ${of} ${project.web}` } : undefined;
@@ -99,12 +146,13 @@ export function mended(project: Project, key: string, files: string[]): Project 
 export function mendsOf(project: Project, said: string, knows: Knows, had: Set<string>): Mend[] {
   const plain = said.replace(/\x1b\[[0-9;]*m/g, ""), own = project.kind === "compose" && textOf(project) === undefined, { files } = knows;
   // Its own Compose file says its programs' settings itself: only one it takes from outside can be given.
-  const stack = own ? files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)).map(knows.read).join("\n") : "", takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack);
+  const stack = own ? files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)).map(knows.read).join("\n") : "", takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack) || /^\s*env_file:[^\n]*(\n\s*-[^\n]*)*?\.env\b(?!\.)/m.test(stack);
   const unset = own ? (/^Its Compose file does not start without a value for ([\w, ]+):/m.exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];
   const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k))])];
   const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : [[k, v]]; })), names = Object.keys(env);
-  const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain);
+  const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain);
   const all: (Mend | "" | false | undefined)[] = [
+    port && { key: `port:${port}`, said: `It serves at port ${port} of its own choice, and only its own machine may ask there: what comes to its address is handed on to it.` },
     names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: made up, so that it starts. What needs your own works once you give it: --env ${names[0]}=...` },
     /\berror TS\d+/.test(plain) && { key: "types", said: "Its types do not check, which its pages do not need: built all the same." },
     /libGL\.so|libgthread|libglib-2/.test(plain) && /\bcv2\b/.test(plain) && { key: "cv2", said: "Its OpenCV draws on a screen, which no server has: the one made for servers takes its place." },

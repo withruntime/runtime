@@ -1,6 +1,7 @@
 /* What a folder is, read from its own files ([`projectOf`]). Its packages and the start it names are runtime-app's, in
    the machine; only a start it does not name is told here, as the `web:` line its author would write. */
 
+import { authorsOf } from "./authors.js";
 import { cloudOf } from "./clouds.js";
 import { languageOf } from "./languages.js";
 import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
@@ -13,7 +14,7 @@ import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
  * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`wholeOf`]), it at
  * `port`, `serves` the pages' own server's. `app`:
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. */
-export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true };
+export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true; once?: string; settings?: [example: string, to: string][] };
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides.
@@ -71,7 +72,7 @@ const READS_JS: [name: string, starts: RegExp][] = [
 ];
 /** Whether the code of a program answers visitors: it listens, or its framework does. One lone page that says a bot is up answers none: a host
  * that puts to sleep what nobody visits made its author add it (`keep_alive.py`). Anything more, or not known, does. */
-function answers(code: string): boolean {
+export function answers(code: string): boolean {
   if (!/\.listen\(|\bserve\(|createServer\(|\b(FastAPI|Flask|Starlette|Quart|Sanic|Bottle|Dash|FastMCP|\w*HTTPServer|TCPServer|TCPSite)\(|run_app\(|\buvicorn\b|\bgunicorn\b|\b(import|from) (streamlit|gradio|django|tornado|flask_\w+)\b|(run|start)_webhook|webhookCallback|\bexport default \{/.test(code)) return false;
   const paths = [...code.matchAll(/(?:@\w+\.(?:route|get|post|put|delete|api_route|websocket)|\b\w*(?:app|server|router|routes|fastify|api)\w*\.(?:get|post|put|patch|delete|use|route|all|register|include_router|mount))\(\s*(?:["'`]([^"'`]*))?/gi)].map(([, p]) => p ?? "?");
   const bare = !paths.length && /createServer\(|HTTPServer\(/.test(code) && !/["'](express|fastify|koa|hono|polka|restify|elysia|ws|socket\.io|@(nestjs|hapi|apollo|trpc|hono)\/[\w-]+)["']|\b(req|request)\.(url|path)\b|\bself\.path\b/.test(code);
@@ -468,8 +469,8 @@ const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
 
 /** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. `stored`:
  * the same beside the databases it needs and has no Compose file for, as one never put online runs. `above`: it is built of files over
- * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it. */
-export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string };
+ * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it, `author`: the page on which its author does, `source`: the file for a machine that did not run, before it is run from its source. */
+export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string };
 
 /** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place: pages whose data is beside their folder.
  * That folder sent alone, its build finds no such file. */
@@ -492,7 +493,25 @@ function partsAbove(at: string, files: string[], read: (file: string) => string)
  * in it that runs by itself ([`inside`]), one that holds its pages before one that serves them and one for another screen
  * last; then the one folder that holds a page as it stands, as GitHub Pages serves a `docs` (of 64 strangers' projects, 20 hold such a page
  * and 4 a folder that runs). `given`: the names the command gives a value. */
-export function waysOf(files: string[], read: (file: string) => string, given: string[] = []): Way[] {
+export function waysOf(files: string[], read: (file: string) => string, given: string[] = [], kept?: string): Way[] {
+  // A file made for a machine goes first; one that does not build is no reason not to run what it was made of (28 Dec: of 403 strangers' projects that
+  // did not come online, 109 hold one).
+  const its = files.filter((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile)$/.test(f));
+  if (its.length && !its.some((f) => f.includes("override"))) return [...toldOf(files, read, given, kept), ...toldOf(files.filter((f) => !its.includes(f)), read, given, kept).filter((w) => !w.at && !w.of && !w.cloud && runsAlone(w.project)).slice(0, 2).map((w) => ({ ...w, source: its[0]! }))];
+  return toldOf(files, read, given, kept);
+}
+/** A program or pages that a project's own source makes, with no file made for a machine. */
+const runsAlone = (p: Project) => (p.kind === "compose" ? p.text !== undefined && !p.worker : p.kind === "app" ? !p.worker : p.build !== undefined);
+/** The ways that its files say, and before a guess its author's page. */
+function toldOf(files: string[], read: (file: string) => string, given: string[], kept?: string): Way[] {
+  const ways = guessesOf(files, read, given), first = ways[0], said = first?.cloud ? undefined : authorsOf(files, read, first, kept);
+  if (!said) return ways;
+  // What its author says of the same folder and way is no other way; a store it needs is beside it the same.
+  const own = said.at ? files.filter((f) => f.startsWith(`${said.at}/`)).map((f) => f.slice(said.at.length + 1)) : files, same = ways.find((w) => w.at === said.at && JSON.stringify(w.project) === JSON.stringify(said.project));
+  return same ? [same, ...ways.filter((w) => w !== same)] : [{ at: said.at, project: said.project, author: said.by, ...storedOf(said.project, own, (f) => read(said.at ? `${said.at}/${f}` : f), given) }, ...ways];
+}
+/** The ways that its files say, where its author's page is not read. */
+function guessesOf(files: string[], read: (file: string) => string, given: string[]): Way[] {
   const ways = foundOf(files, read, given), told = files.some((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile|Procfile)$/.test(f)) ? undefined : cloudOf(files, read), first = ways[0], pagesAlone = ways.every((w) => w.project.kind === "site");
   if (!told || !(pagesAlone || (told.first && first!.at === "" && first!.project.kind === "app" && !first!.project.worker))) return ways;
   // Told how by its own file for another cloud: before a guess of its pages, after a program of its own. One that has a program is never shown as its documentation alone.
@@ -691,6 +710,8 @@ function memberOf(files: string[], read: (file: string) => string, top: { packag
   };
   visit(first.at);
   const manager = /^pnpm@[\d.]+/.exec(top.packageManager ?? "")?.[0] ?? "pnpm@10";
+  // What its build adds is added by the manager that holds its workspace: bun resolves no `workspace:*` of pnpm's.
+  if (pnpm && first.its.build) first.its.build = first.its.build.replace(/\bbun add( -d)? /g, (_, d?: string) => `CI=1 npx -y ${manager} add${d ? " -D" : ""} `);
   const whole = [pnpm ? `CI=1 npx -y ${manager} install --no-frozen-lockfile` : install, ...needed.map((d) => `(cd ${d} && npm run build)`), ...(first.its.build?.includes(OLD) ? [`(cd ${first.at} && ${first.its.build.slice(first.its.build.indexOf(OLD))})`] : []), "rm -f package.json"].join(" && ");
   return first.its.kind === "site" ? { kind: "site", build: whole, from: first.at } : { kind: "app", build: whole, web: `cd ${first.at} && ${first.its.web ?? "npm start"}` };
 }
