@@ -19,6 +19,7 @@ import { MAKE_TABLES, TABLELESS } from "./tables.js";
 import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
+import { forCpus, leavesOpen } from "./torch.js";
 import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED, warningPnpm } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
@@ -839,7 +840,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     let [code, more] = [0, [] as Mend[]];
     for (;;) {
       const project = keys.reduce((p, k) => mended(p, k, its) ?? p, way.project), origin = new URL(String(kept.made?.["url"] ?? "http://localhost:8080")).origin;
-      const mends = (said: string, moved?: "any" | "only") => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => had.has(k), holds: (k) => kept.inside?.includes(k) ?? false, origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim(), ...(moved && { moved }) }, had)).length > 0;
+      const mends = (said: string, moved?: "any" | "only") => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => had.has(k), holds: (k) => kept.inside?.includes(k) ?? false, origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim(), ...(moved && { moved }), ...(kept.changed && { changed: kept.changed }) }, had)).length > 0;
       code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above && { above: way.at }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, plain, keys, lacks, mends: (last, moved) => mends(last ?? said(), moved), undo: n < tried.length - 1 }, say));
       if (code !== MENDED) break;
       for (const m of more) {
@@ -897,7 +898,7 @@ async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
 /** How what is `made` was mended, and by which way of its folder it runs, as its label keeps it. */
 const keysOf = (made: Thing | undefined) => String((made?.["labels"] as Thing | undefined)?.[MENDS] ?? "").split(" ").filter(Boolean);
 /** What a way made and holds from one run of it to the next: its machine, and all that this `up` made for it. */
-type Kept = { made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean; inside?: string[] };
+type Kept = { made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean; inside?: string[]; changed?: string[] };
 
 /** The Compose `text` made of what a project says, for its owner to read: each password of the project's own settings, `held`, said by its name, which
  * Compose itself fills in from the .env beside it. One inside an address has no name of its own. */
@@ -1093,6 +1094,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   for (const f of sent) if (holdsSources(f) && lstatSync(join(dir, f)).isFile()) {
     const is = (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"), to = near(f, is);
     if (to !== is) sentAs.set(f, Buffer.from(to, "latin1"));
+  }
+  let light = false;
+  if (kind === "compose" && !keys.includes("torch") && leavesOpen(own, read)) for (const f of sent) if (/(docker|container)file/i.test(f) && lstatSync(join(dir, f)).isFile()) {
+    const to = forCpus(f, (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"));
+    if (to !== undefined) sentAs.set(f, Buffer.from(to, "latin1")), (light = true);
   }
   /** Each hidden key with its placeholder, read of the machine's own environment, which holds a change within 5 seconds. */
   async function placeholders(): Promise<{ name: string; value: string; placeholder: string }[]> {
@@ -1308,6 +1314,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   await put(sent.filter((f) => !later.includes(f)));
   for (const [f, text] of Object.entries(aside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(near(f, text)) });
   if (mirrored.size) say(`Its files fetch packages from ${[...mirrored].sort().join(", ")}, near their author and far from here: fetched from where those have them. Your folder stays as it is.`);
+  if (light) say("Its PyTorch is installed as the build for CPUs: the usual one brings 5 GB for a graphics card, which this machine has none of. Your folder stays as it is.");
+  kept.changed = [...(mirrored.size ? ["mirrors"] : []), ...(light ? ["torch"] : [])];
   // A web app's own build is always given its commit; an image's only where it asks, since each new commit makes such an image anew.
   const commits = stamped.flatMap((r, n) => { const its = commitOf(join(dir, r)); return its ? [{ ...its, to: quoted(posix.join(srv, r)), from: `${at}.git${n || ""}` }] : []; }), [commit] = commits;
   for (const c of commits) await call("write", { id: name, path: c.from, data: c.pack });
@@ -1387,7 +1395,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const looked = async (...of: string[]) => JSON.parse(String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...of] }))["stdout"])) as Look;
   if (code !== 0) {
     if (kind === "compose") for (const [service, [, why, logs]] of Object.entries((await looked().catch(() => undefined))?.left ?? {})) say(`${service}: ${why}. Its last lines:\n${logs}`);
-    if (mirrored.size && mends(undefined, unmet() ? "any" : "only")) return MENDED;
+    if (kept.changed.length && mends(undefined, unmet() ? "any" : "only")) return MENDED;
     return failed(Number(code ?? 1));
   }
 

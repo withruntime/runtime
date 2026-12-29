@@ -4,11 +4,12 @@
    fetched by a name it alone gives. What is changed is kept with the machine by its `key`, so each later `up` of the project begins with it. */
 import type { Project } from "./project.js";
 import { NAMED, KNOWN } from "./project.js";
+import { NEEDS_CARD } from "./torch.js";
 
 /** One mend: what is changed of how it runs, by its `key`, or the settings made up for it, and what its owner is told. */
 export type Mend = { key?: string; env?: Record<string, string>; said: string };
 /** What is known of the project: its files' text, the settings it was given, its address, a new random value, and the day of its last commit. */
-export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; holds?: (name: string) => boolean; origin: string; draw: () => string; day?: string; moved?: "any" | "only" };
+export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; holds?: (name: string) => boolean; origin: string; draw: () => string; day?: string; moved?: "any" | "only"; changed?: string[] };
 
 const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
 const LACKS = [
@@ -170,6 +171,8 @@ export function mended(project: Project, key: string, files: string[]): Project 
   if (rule === "built") { const its = text && /^[A-Z][A-Z0-9_]*$/.test(of) ? builtWith(text, [of], true) : text; return its && its !== text ? withText(project, its) : undefined; }
   // The mirrors its files name are asked as they are ([`nearer`]).
   if (rule === "mirrors") return project;
+  // Its PyTorch is the one its files name as they are ([`forCpus`]).
+  if (rule === "torch") return project.kind === "compose" ? project : undefined;
   if (rule === "pnpm") return project.kind === "compose" && !text?.includes("dockerfile_inline") && files.some((f) => OWN_IMAGE.test(f)) ? project : undefined;
   if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
   if (project.kind !== "app") return undefined;
@@ -192,9 +195,11 @@ const UNFETCHED = /\b(404|403|410)\b|not found in (?:the )?(?:package )?(?:regis
 /** All that mends `project`, which said `said` and did not come online, that `had` holds not yet: none where no rule knows. */
 export function mendsOf(project: Project, said: string, knows: Knows, had: Set<string>): Mend[] {
   const plain = said.replace(/\x1b\[[0-9;]*m/g, "");
+  const changed = (k: string) => knows.changed?.includes(k) && !had.has(k);
+  if (changed("torch") && (NEEDS_CARD.test(plain) || (knows.moved === "only" && !changed("mirrors")))) return [{ key: "torch", said: "It did not come online with PyTorch's build for CPUs: built again with the one its files name." }];
   // Its build failed with its packages fetched from their sources, and says that one was not to be had: from its author's mirrors after all. Of one online already
   // (`only`) nothing but that is changed, whatever it says.
-  const as: Mend[] = knows.moved && !had.has("mirrors") ? [{ key: "mirrors", said: "Its build did not end well with its packages fetched from their sources: built again with the mirrors its files name." }] : [];
+  const as: Mend[] = knows.moved && changed("mirrors") ? [{ key: "mirrors", said: "Its build did not end well with its packages fetched from their sources: built again with the mirrors its files name." }] : [];
   if (knows.moved === "only" || (as.length && UNFETCHED.test(plain))) return as;
   const own = project.kind === "compose" && textOf(project) === undefined, { files } = knows;
   // Its own Compose file says its programs' settings itself: only one it takes from outside can be given.
