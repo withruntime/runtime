@@ -13,6 +13,8 @@ type Sdk = {
   unset?: string[];
   // Harm: a package before `from` calls its maker whatever address it is given, and would hand it the Runtime key.
   least?: { package: string; from: [number, number] };
+  // Harm: a framework that takes its address in its code alone calls its maker with the Runtime key, wherever the variables point.
+  coded?: { package: string; is: RegExp; says: RegExp; how: string };
 };
 
 export const SDKS: Sdk[] = [
@@ -35,6 +37,7 @@ export const SDKS: Sdk[] = [
     guide: "switch-from-browserbase",
     is: /browserbase|stagehand/,
     set: (api, key) => ({ BROWSERBASE_BASE_URL: `${api}/browserbase`, BROWSERBASE_API_KEY: key }),
+    coded: { package: "@browserbasehq/stagehand", is: /stagehand/, says: /BROWSERBASE_BASE_URL|disableAPI|disable_api/, how: "Stagehand calls Browserbase unless its code names the address: baseUrl: process.env.BROWSERBASE_BASE_URL in Stagehand 4, disableAPI: true in Stagehand 3" },
   },
   {
     name: "Kernel",
@@ -71,23 +74,47 @@ const json = (file: string) => {
   }
 };
 
-export function used(dir: string): Sdk[] {
+function named(dir: string): string[] {
   const names = new Set<string>(), p = json(join(dir, "package.json"));
   for (const k of ["dependencies", "devDependencies", "optionalDependencies"]) for (const n of Object.keys(obj(p[k]))) names.add(n);
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^(requirements.*\.(txt|in)|pyproject\.toml|Pipfile|setup\.py|environment\.ya?ml)$/.test(f)) : [];
   for (const line of files.flatMap((f) => read(join(dir, f)).split("\n"))) names.add(line.replace(/(^|\s)#.*/, "").toLowerCase());
-  return SDKS.filter((s) => [...names].some((n) => s.is.test(n)));
+  return [...names];
+}
+
+export function used(dir: string): Sdk[] {
+  const names = named(dir);
+  return SDKS.filter((s) => names.some((n) => s.is.test(n)));
+}
+
+const has = (dir: string, name: string): string => {
+  let at = resolve(dir);
+  while (!existsSync(join(at, "node_modules", name, "package.json")) && dirname(at) !== at) at = dirname(at);
+  return join(at, "node_modules", name, "package.json");
+};
+
+const LOOKED = 5_000;
+function says(dir: string, word: RegExp): boolean {
+  const left = [resolve(dir)];
+  for (let files = 0; left.length && files < LOOKED; ) {
+    const at = left.pop()!;
+    for (const e of readdirSync(at, { withFileTypes: true })) {
+      if (e.isDirectory() && !/^(node_modules|dist|build|venv|__pycache__|\..*)$/.test(e.name)) left.push(join(at, e.name));
+      else if (e.isFile() && /\.([cm]?[jt]sx?|py)$/.test(e.name) && files++ < LOOKED && word.test(read(join(at, e.name)))) return true;
+    }
+  }
+  return false;
 }
 
 export function tooOld(s: Sdk, dir: string): string | undefined {
+  const c = s.coded;
+  if (c && (named(dir).some((n) => c.is.test(n)) || existsSync(has(dir, c.package))) && !says(dir, c.says)) return `${c.how}. No file here does, so no key is given to it. See https://withruntime.com/docs/${s.guide}`;
   if (!s.least) return undefined;
   const { package: name, from } = s.least;
-  let at = resolve(dir);
-  while (!existsSync(join(at, "node_modules", name, "package.json")) && dirname(at) !== at) at = dirname(at);
-  const has = str(json(join(at, "node_modules", name, "package.json"))["version"]);
-  const [major = 0, minor = 0] = (has ?? "").split(".").map(Number);
+  const version = str(json(has(dir, name))["version"]);
+  const [major = 0, minor = 0] = (version ?? "").split(".").map(Number);
   if (major > from[0] || (major === from[0] && minor >= from[1])) return undefined;
-  return `${has ? `${name} ${has} calls` : `${name} is not installed here, and before ${from.join(".")} it calls`} its own maker whatever address it is given. Run npm install ${name}@latest, then this again.`;
+  return `${version ? `${name} ${version} calls` : `${name} is not installed here, and before ${from.join(".")} it calls`} its own maker whatever address it is given. Run npm install ${name}@latest, then this again.`;
 }
 
 export const lines = (sdks: Sdk[], api: string): string =>
@@ -118,9 +145,11 @@ const ran = (command: string[], env: NodeJS.ProcessEnv, cwd: string) =>
 // Harm: a sandbox's links end with the key that made them, so this key lasts past the command, as what it left running does.
 async function keyOf(t: Transport, api: string, env: NodeJS.ProcessEnv): Promise<string> {
   const file = switchFile(api, env), saved = read(file).trim();
+  const org = async (by: Transport) => str(obj(await by.request("GET", "/v2/me"))["orgId"]);
   if (saved) {
-    const works = await new Transport({ baseUrl: api, apiKey: saved }).request("GET", "/v2/me").then(() => true, (e: { status?: unknown }) => e.status !== 401);
-    if (works) return saved;
+    // Harm: a key kept from another organization's login would run this one's code there, on its bill.
+    const [its, now] = await Promise.all([org(new Transport({ baseUrl: api, apiKey: saved })).catch((e: { status?: unknown }) => { if (e.status !== 401) throw e; }), org(t)]);
+    if (its && its === now) return saved;
   }
   const secret = str(obj(await t.request("POST", "/v2/keys", { body: { name: "switch", actions: ACTIONS } }))["secret"]);
   if (!secret) throw new Error("no key was made for this program");
@@ -134,6 +163,11 @@ export async function switched(t: Transport, api: string, argv: string[], dir = 
   if (!command.length) {
     if (!found.length) {
       say(`This folder names no SDK that runs on Runtime Cloud unchanged: ${SDKS.map((s) => s.name).join(", ")}. For another cloud's: https://withruntime.com/docs/sdks`);
+      return 2;
+    }
+    const uncoded = found.filter((s) => s.coded).map((s) => tooOld(s, dir)).find(Boolean);
+    if (uncoded) {
+      say(`runtime: ${uncoded}`);
       return 2;
     }
     say(`This project uses ${found.map((s) => s.name).join(" and ")}, and runs on Runtime Cloud as it is. Try it, with the command you start it by:\n\n  npx withruntime switch -- <command>\n\nTo keep it there, set these where it runs:\n`);

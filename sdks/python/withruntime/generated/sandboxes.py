@@ -5261,11 +5261,11 @@ class Machines(Generic[M_]):
 
     def read(self, id: str, *, path: str, **given: NoReturn) -> bytes:
         """Returns a file's bytes."""
-        return self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, idempotent=True)
+        return self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, packs=True, idempotent=True)
 
     def read_stream(self, id: str, *, path: str, **given: NoReturn) -> Iterator[bytes]:
         """Yields a file's bytes as they come, never held whole, so a file of any size: one read of one version of it. A connection lost once it began raises StreamCutError, never a short end."""
-        return chunks(lambda: self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, idempotent=True, events=True))
+        return chunks(lambda: self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, packs=True, idempotent=True, events=True))
 
     def write(self, id: str, data: Data, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
@@ -6040,11 +6040,11 @@ class AsyncMachines(Generic[AsyncM_]):
 
     async def read(self, id: str, *, path: str, **given: NoReturn) -> bytes:
         """Returns a file's bytes."""
-        return await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, idempotent=True)
+        return await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, packs=True, idempotent=True)
 
     def read_stream(self, id: str, *, path: str, **given: NoReturn) -> AsyncIterator[bytes]:
         """Yields a file's bytes as they come, never held whole, so a file of any size: one read of one version of it. A connection lost once it began raises StreamCutError, never a short end."""
-        return async_chunks(lambda: self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, idempotent=True, events=True))
+        return async_chunks(lambda: self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, packs=True, idempotent=True, events=True))
 
     async def write(self, id: str, data: Data, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
         """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""

@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.withruntime/runtime",
-  "title": "Runtime Cloud",
+  "title": "Runtime Cloud: deploy apps, databases, AI agent sandboxes, browsers, CI",
   "description": "Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: sandboxes, browsers, CI, apps.",
   "websiteUrl": "https://withruntime.com/docs/mcp",
   "repository": {
@@ -10,13 +10,13 @@
     "source": "github",
     "subfolder": "packages/cloud-sdk"
   },
-  "version": "1.74.1",
+  "version": "1.74.3",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "withruntime",
-      "version": "1.74.1",
+      "version": "1.74.3",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }]

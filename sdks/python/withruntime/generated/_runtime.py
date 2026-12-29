@@ -3418,8 +3418,8 @@ class _Request:
         # A list's parameter, once for each item.
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
-                        # Never zstd, which httpx asks for by itself where `zstandard` is installed: it fails at a file sent as
-                        # several frames, as an older machine sends one over 1 MiB.
+                        # Never httpx's own zstd, which fails at a file sent as several frames, as an older machine sends one over
+                        # 1 MiB: a file read whole asks for it below, and is unpacked here.
                         "accept-encoding": "gzip, deflate", "runtime-version": API_VERSION, "x-runtime-client": t.client}
         # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
         # every project.
@@ -3435,6 +3435,9 @@ class _Request:
             self.headers["content-type"] = "application/json"
         self.raw = raw
         self.t = t
+        self.unpack = _unpacker() if packs and raw and not events else None
+        if self.unpack:
+            self.headers["accept-encoding"] = "zstd, gzip, deflate"
         self.pack = _packer() if packs and data is not None and len(data) >= PACK else None
 
     @property
@@ -3463,13 +3466,17 @@ class _Request:
             return packed(self.data, self.pack)
         return self.data if self.data is None or isinstance(self.data, bytes) and len(self.data) <= PIECE else pieces(self.data)
 
+    def packed(self, res: httpx.Response) -> Optional[_Unpacks]:
+        """What unpacks ``res``, a file sent packed."""
+        return _Unpacks(self.unpack) if self.unpack and res.is_success and res.headers.get("content-encoding") == "zstd" else None
+
     def live(self, res: httpx.Response) -> bool:
         """Whether ``res`` is its events, to be read as they come."""
         return self.events and res.is_success and (self.raw or "ndjson" in res.headers.get("content-type", ""))
 
-    def answer(self, res: httpx.Response) -> Any:
+    def answer(self, res: httpx.Response, file: Optional[_Unpacks] = None) -> Any:
         if self.raw:
-            return res.content
+            return b"".join(file.out) if file else res.content
         said = json.loads(res.content) if res.content else None
         if isinstance(said, dict) and isinstance(said.get("rows"), list) and isinstance(said.get("columns"), list):
             said["rows"] = [_Row(row) if isinstance(row, dict) else row for row in said["rows"]]
@@ -3650,6 +3657,40 @@ class _AsyncPieces:
         disk = isinstance(self.data, _File)
         while piece := (await anyio.to_thread.run_sync(next, pieces, None) if disk else next(pieces, None)):
             yield piece
+
+
+def _unpacker() -> Optional[Callable[[], Any]]:
+    """What makes an unpacker of one zstd frame: Python's own from 3.14, or `zstandard` where it is installed."""
+    try:
+        return cast(Callable[[], Any], importlib.import_module("compression.zstd").ZstdDecompressor)
+    except ImportError:
+        pass
+    try:
+        one: Any = importlib.import_module("zstandard").ZstdDecompressor
+        return (lambda: one().decompressobj()) if hasattr(one().decompressobj(), "unused_data") else None
+    except ImportError:
+        return None
+
+
+class _Unpacks:
+    """A packed answer's bytes, of one frame or several: an older machine sends one a MiB."""
+
+    def __init__(self, new: Callable[[], Any]) -> None:
+        self.new = new
+        self.z: Any = None
+        self.out: List[bytes] = []
+
+    def came(self, piece: bytes) -> None:
+        while piece:
+            self.z = self.z or self.new()
+            self.out.append(self.z.decompress(piece))
+            piece = self.z.unused_data if self.z.eof else b""
+            if self.z.eof:
+                self.z = None
+
+    def ended(self) -> None:
+        if self.z is not None:
+            raise httpx.RemoteProtocolError("the file's answer ended before its end")
 
 
 def _packer() -> Optional[Callable[[bytes], bytes]]:
@@ -4116,8 +4157,14 @@ class Transport(_Base):
                 # Built, then sent: the key is in no frame's variables, which an error reporter keeps when a connection fails.
                 # Of its events its head alone, its body read as it comes.
                 res = self.http.send(self.http.build_request(method, r.url, content=r.content(_Pieces, _Packed), headers=r.attempt_headers(),
-                                                             timeout=r.timeout), stream=events)
-                if events and not r.live(res):
+                                                             timeout=r.timeout), stream=events or r.unpack is not None)
+                file = r.packed(res)
+                if file:
+                    with contextlib.closing(res):
+                        for piece in res.iter_raw():
+                            file.came(piece)
+                        file.ended()
+                elif r.unpack or events and not r.live(res):
                     res.read()
             except httpx.TransportError as e:
                 # A lost connection or a timeout may have run the call: sent
@@ -4137,9 +4184,9 @@ class Transport(_Base):
             # Its machine is on this one's own server, no line between them to save.
             if res.status_code == 411 and r.plain():
                 continue
-            error = r.error(res)
+            error = None if file else r.error(res)
             if error is None:
-                return r.answer(res)
+                return r.answer(res, file)
             attempt = r.follow(error, attempt)
             # A sign-up's first machine waits for its person's card: sent once more once it is added.
             if error.code == CARD_REQUIRED and not carded:
@@ -4201,8 +4248,17 @@ class AsyncTransport(_Base):
         while True:
             try:
                 res = await self.http.send(self.http.build_request(method, r.url, content=r.content(_AsyncPieces, _AsyncPacked),
-                                                                   headers=r.attempt_headers(), timeout=r.timeout), stream=events)
-                if events and not r.live(res):
+                                                                   headers=r.attempt_headers(), timeout=r.timeout),
+                                           stream=events or r.unpack is not None)
+                file = r.packed(res)
+                if file:
+                    try:
+                        async for piece in res.aiter_raw():
+                            file.came(piece)
+                        file.ended()
+                    finally:
+                        await res.aclose()
+                elif r.unpack or events and not r.live(res):
                     await res.aread()
             except httpx.TransportError as e:
                 silences += _silent(e)
@@ -4218,9 +4274,9 @@ class AsyncTransport(_Base):
             # Its machine is on this one's own server, no line between them to save.
             if res.status_code == 411 and r.plain():
                 continue
-            error = r.error(res)
+            error = None if file else r.error(res)
             if error is None:
-                return r.answer(res)
+                return r.answer(res, file)
             attempt = r.follow(error, attempt)
             if error.code == CARD_REQUIRED and not carded:
                 carded = True

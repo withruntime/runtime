@@ -10,7 +10,7 @@
    computer itself). */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { byProxy } from "../generated/kept.js";
 import { keyFile as keyFileOf, keySafe, savedKey } from "../generated/runtime.js";
@@ -318,13 +318,14 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
 export function logout(baseUrl: string, o: { env?: NodeJS.ProcessEnv; say?: (line: string) => void } = {}): number {
   const say = o.say ?? ((line: string) => process.stderr.write(`${line}\n`));
   forget(baseUrl, o.env);
-  rmSync(switchFile(baseUrl, o.env), { force: true });
+  const switched = switchFile(baseUrl, o.env), too = existsSync(switched) ? ` So is ${switched}: the key it held, named switch, works until it is revoked too.` : "";
+  rmSync(switched, { force: true });
   if (savedKey(baseUrl, o.env) === undefined) {
-    say("runtime logout: no key is saved for this API.");
+    say(`runtime logout: no key is saved for this API.${too && ` ${switched} is deleted: the key it held, named switch, works until it is revoked.`}`);
     return 0;
   }
   const file = keyFile(baseUrl, o.env);
   rmSync(file, { force: true });
-  say(`Logged out: ${file} is deleted. The key works until it is revoked with runtime keys delete <id>.`);
+  say(`Logged out: ${file} is deleted. The key works until it is revoked with runtime keys delete <id>.${too}`);
   return 0;
 }
