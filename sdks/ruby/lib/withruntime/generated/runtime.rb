@@ -236,6 +236,7 @@ module Withruntime
     ["services", "web_services", ""],
     ["webs", "web_services", ""],
     ["web", "web_services", ""],
+    ["static", "sites", ""],
     ["staticsites", "sites", ""],
     ["static-sites", "sites", ""],
     ["databases", "postgres", " (or mysql, document_databases, key_value_stores)"],

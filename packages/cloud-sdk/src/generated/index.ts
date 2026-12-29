@@ -282,6 +282,7 @@ export interface Runtime {
   readonly services: WebServices;
   readonly webs: WebServices;
   readonly web: WebServices;
+  readonly static: Sites;
   readonly staticSites: Sites;
   readonly runners: CiRunners;
   readonly runner: CiRunners;

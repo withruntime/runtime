@@ -73,6 +73,10 @@ export interface Worker {
   detachVolume(...args: any[]): Promise<any>;
   unmountVolume(...args: any[]): Promise<any>;
   removeVolume(...args: any[]): Promise<any>;
+  rollback(...args: any[]): Promise<any>;
+  rollBack(...args: any[]): Promise<any>;
+  revert(...args: any[]): Promise<any>;
+  previousVersion(...args: any[]): Promise<any>;
   deploy(...args: any[]): Promise<any>;
   deploys(...args: any[]): Promise<any>;
   deployments(...args: any[]): Promise<any>;

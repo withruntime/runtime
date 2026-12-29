@@ -42,7 +42,7 @@ export interface MachineStart {
 export interface Door {
   /** The port in it. At least 1. At most 65535. */
   port: number;
-  /** What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls`, a server reached over TLS by the door's name (redis-cli `--tls --sni` and the host of its `address`); `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS (`ssl-mode=VERIFY_IDENTITY` passes); `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw` with its own certificate. `mysql`, `ssh` and `raw` have a port of their own; each other is at its `address`, on its engine's port (5432, 6379, 9092, 27017, 9200, 8443). */
+  /** What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (redis-cli `--tls --sni` and the host of its `address`), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw` with its own certificate. `mysql`, `ssh` and `raw` have a port of their own; each other is on its engine's. */
   protocol?: "postgres" | "tls" | "kafka" | "mongodb" | "opensearch" | "clickhouse" | "mysql" | "ssh" | "raw" | (string & {});
   /** A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters. */
   name?: string;
@@ -174,11 +174,11 @@ export interface SandboxSettings {
   user?: string;
   /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own `postgres`, `tls`, `kafka`, `mongodb` or `mysql` door; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   doors?: Door[];
-  /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end; it is left as it is. Runs never overlap, and times missed make one run: the first of them, as soon as one can start; the rest are skipped. A failed run is run again as its `retry` says. Never when omitted. */
+  /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap, and times missed make one run, as soon as one can start. A failed run is run again as its `retry` says. Never when omitted. */
   schedule?: Schedule | string;
-  /** How many copies of it run behind its one URL and doors, 1 to 16, each made from it with its own memory and disk, a request going to one that answers; a copy that stops is made again. 1 when omitted. At least 1. At most 16. */
+  /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
   copies?: number;
-  /** Runtime makes it a password at create (`RUNTIME_PASSWORD`, /run/secrets/RUNTIME_PASSWORD), shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
+  /** Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
   makePassword?: boolean;
 }
 
@@ -190,7 +190,7 @@ export type SandboxSettingsGiven = Omit<SandboxSettings, "secrets"> & {
 
 /** What to create. */
 export interface SandboxCreate extends SandboxSettings {
-  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own network, made with the first thing that joins it (a sandbox, a CI runner, a build, a browser and a desktop join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items. */
+  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own (a sandbox, a CI runner, a build, a browser and a desktop join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items. */
   networks?: string[];
   /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
   volumes?: VolumeMount[];
@@ -230,7 +230,7 @@ export interface SandboxCreate extends SandboxSettings {
   deletePausedAfterSeconds?: number;
   /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. What ends it for good is `deleteAfterSeconds`. At least 0. At most 86400. */
   timeoutSeconds?: number;
-  /** Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256 files, and its request at most 4 MiB. The program of an app, a worker or a function starts again, once, on them, before its first call. Binary files and big trees go by write and uploadFolder. At most 256. */
+  /** Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and its request at most 4 MiB. The program of an app, a worker or a function starts again on them before its first call. Binary files and big trees go by write and uploadFolder. At most 256. */
   files?: Record<string, string>;
   /** A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`. */
   git?: GitClone | string;
@@ -340,7 +340,7 @@ export interface SandboxInfo extends SandboxSettings {
   password?: string;
   /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it. */
   connectionString?: string;
-  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A public one's (`public`) is its plain address, for anyone until it is made private. Another port is shared with previews.create. */
+  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's, and none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
   url?: string;
   /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
   cdpUrl?: string;
@@ -1126,7 +1126,7 @@ export interface ForkRequest {
   deleteAfterSeconds?: number;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
-  /** A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh as after a power cut (no memory), with its own identity. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` with `details.earliest` and `details.latest`. When omitted, its memory and disk as they are now. */
+  /** A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh, with its own identity. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` with `details.earliest` and `details.latest`. When omitted, its memory and disk as they are now. */
   at?: string;
   /** Where each may connect out from its first moment; as its source when omitted. No `headers`: set them on the copy. */
   network?: NetworkRules;
@@ -1224,15 +1224,15 @@ export interface MachineUpdate {
   name?: string;
   /** Its labels, in place of its own; those under `runtime.` are kept. */
   labels?: Record<string, string>;
-  /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening means almost no CPU, nothing sent, no API call or door open in it (a command counts while its call waits on it), and no outbound connection it opened still open. */
+  /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening: almost no CPU, nothing sent, no API call, door or outbound connection open. */
   idlePauseSeconds?: number;
-  /** Its vCPUs, grown while it runs; a running one's vCPUs only grow. Its size after is held to 1 to 8 GB of memory per vCPU and at least the least memory the price card sells, and refused out of it, naming the nearest sizes in it. At least 1. At most 32. */
+  /** Its vCPUs, grown while it runs; a running one's vCPUs only grow. One out of 1 to 8 GB of memory per vCPU is refused, naming the nearest. At least 1. At most 32. */
   vcpu?: number;
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells, grown while it runs; a running one's memory only grows. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU, grown while it runs; a running one's only grows. At least 0. */
   memoryGB?: number;
   /** Its disk in GB (10^9 bytes), at most 8 GB per GB of memory; a disk only grows, its file system with it. One that runs grows at its next wake: until then its answer's `refused.diskGB` says so. Pause it, and once it is `paused` the next call wakes it grown, its programs running on. At least 1. */
   diskGB?: number;
-  /** Who its commands run as from now when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Running ones keep theirs. */
+  /** Who its commands run as from now when a call names no `user`, as a create's `user`. Running ones keep theirs. */
   user?: string;
   /** Environment variables to set, each over its own value, the others kept: each process, command and terminal started after the answer has them (a paused one's, from its wake); processes already running keep what they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered. */
   env?: Record<string, string>;
@@ -1250,10 +1250,14 @@ export interface MachineUpdate {
   timeoutSeconds?: number;
   /** Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400. */
   extendSeconds?: number;
-  /** Text files to write in it before it answers, over what is there, each path to its text, as a create's `files` are: at most 256, and its request at most 4 MiB. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. Binary files and big trees go by write and uploadFolder. At most 256. */
+  /** Text files to write in it before it answers, over what is there, each path to its text, as a create's `files`. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. At most 256. */
   files?: Record<string, string>;
-  /** true ends its start and begins it again, once, after everything else this update changes is in it: a new `env`, a bigger `memoryGB` its program sizes itself by, `files`. It answers once the start serves again, or runs when it names no ready check, or within 60 seconds, its `start` saying how it runs. A start that finished (exited 0) runs again. A paused one restarts at its wake. Refused 400 on one with no `start`, and on a site, which serves its files as written. */
+  /** true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site. */
   restart?: boolean;
+  /** As its create's `copies`. At least 1. At most 16. */
+  copies?: number;
+  /** true, alone: a web service, a worker or a container goes back to the version before its last new `image`, its disk, `start` and `env` as they ran. Again, it goes forward. */
+  rollback?: boolean;
   /** true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
   deleteProtection?: boolean;
   /** Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then. */

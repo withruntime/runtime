@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
 import { STREAMS } from "../generated/routes.js";
-import { CARRIED, ELSEWHERE, OWN_HOSTS, Stream, Transport, apiUrl, callRoute, cardWait, meaning, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, OWN_HOSTS, Stream, Transport, apiUrl, callRoute, cardWait, endEach, meaning, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
@@ -1089,7 +1089,7 @@ function worded(commands: Command[], argv: string[]): string[] {
   const waits = argv.findIndex((a, i) => a === "--wait" && i < end);
   if (waits > 0 && end < argv.length && (first === "run" || (second === "run" && /^(jobs|cronJobs)$/.test(productOf(commands, first) ?? "")))) return worded(commands, argv.filter((_, i) => i !== waits));
   // Kept of a machine there is, named by its id (`snapshot create ID --name ready`).
-  if (/^(snapshots?|backups?)$/.test(first) && /^(create|new|take)$/.test(verb) && /^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "")) return ["sandboxes", "snapshot", ...rest];
+  if (/^(snapshots?|backups?)$/.test(first) && /^(create|new|take)$/.test(verb) && (/^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "") || (bareWords(rest, 1) && rest.some((a) => /^--name(=|$)/.test(a))))) return ["sandboxes", "snapshot", ...rest];
   // The links to a machine's ports, and what happened to it: each of its own product's.
   if (/^(ports?|previews?|links?|events?)$/.test(first) && /^[a-z]+_\w+$/.test(second)) return worded(commands, ["sandboxes", first, second, ...rest]);
   // `ports close box 3000`, never one that names a public port of its own.
@@ -1215,6 +1215,7 @@ function worded(commands: Command[], argv: string[]): string[] {
   // A copy of it, by its name.
   if (verb === "fork" && bare && rest.length === 2) return [first, "fork", rest[0]!, "--name", rest[1]!];
   // What it is called; `rename` with two paths is a file's.
+  if (verb === "scale" && bare && rest.length === 2 && /^\d+$/.test(rest[1]!)) return [first, "update", rest[0]!, "--copies", rest[1]!];
   if (verb === "rename" && bare && !rest[1]!.includes("/")) return [first, "update", rest[0]!, "--name", ...rest.slice(1)];
   // What it does and to what, in one word (`sandbox rm-file box /tmp/a`).
   const [, does = "", noun = ""] = /^([a-z]+)-([a-z]+)$/.exec(verb) ?? [];
@@ -1245,6 +1246,8 @@ function built(rest: string[]): string[] {
   return out;
 }
 
+const EACH = "deleteAll";
+
 /** The API's command argv names (a shortcut by its name, a verb by its product and verb), and what follows it; an
  * argv that names none is refused, with the verbs its product has. */
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
@@ -1270,6 +1273,11 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
     const at: Route = { method: "POST", path: "/v2/functions/{id}/invoke", params: ["id"], query: [], body: "json", whole: "data", raw: true, idempotent: false, runs: null };
     const flag = (name: string): Flag => ({ flag: name, field: "data", type: "json", list: false, required: false, doc: "The JSON it is sent" });
     return { c: { name: "functions.invoke", product, verb: "invoke", doc: "Sends a function JSON and prints its answer.", args: ["id"], flags: [flag("data")], stdin: false, bare: "data", at }, rest: argv.slice(2).map((a) => a.replace(/^(--(payload|body|json|input)|-d)(?==|$)/, "--data")) };
+  }
+  // Those that carry a label, each by its own delete.
+  if (product && /^(delete|rm|remove|destroy)$/.test(second ?? "") && argv.slice(2).some((a) => /^(--labels?(=|$)|-l$)/.test(a)) && commands.some((x) => x.name === `${product}.exec`)) {
+    const label: Flag = { flag: "label", field: "label", type: "string", list: true, required: true, doc: "KEY=VALUE, whole: each it names is deleted for good" };
+    return { c: { name: `${product}.${EACH}`, product, verb: EACH, doc: "Deletes every one that carries the label.", args: [], flags: [label], stdin: false }, rest: argv.slice(2).map((a) => a.replace(/^(--labels|-l)(?==|$)/, "--label")) };
   }
   const brief = commands.find((x) => x.shortcut && x.name === first);
   const [c, words] = brief ? [brief, 0] : ((product && verbOf(commands, product, second, argv[2])) || [undefined, 0]);
@@ -1392,6 +1400,11 @@ export async function main(argv: string[]): Promise<number> {
         }
       }
       return code;
+    }
+    if (c.verb === EACH) {
+      const all = await endEach(t, kebab(c.product), args["label"]);
+      print(all);
+      return all.items.some((one) => one.error) ? 1 : 0;
     }
     if (isLogs(c)) return logs(t, routes[c.name]!, args).then(() => 0);
     if (here.count || (here.ids && c.verb !== "create")) {

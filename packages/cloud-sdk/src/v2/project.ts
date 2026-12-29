@@ -644,7 +644,8 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   // A library's build writes modules for other programs and no page: what shows it is its documentation or an example, in a folder of it.
   const made = runsOf(p.scripts?.["build"] ?? "", p.scripts ?? {}, [], read), modules = LIBRARY.test(made) && !SITES.some(uses) && !/\b(vite|webpack|parcel|rsbuild|farm|eleventy|hugo)\b(?! build --(mode|config) \S*lib)/.test(made) && !files.some((f) => /(^|\/)index\.html?$/.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|examples?|playground|docs?|website)\//.test(f));
   // A library has a main file too, and it opens nothing: begun, it ends (28 Dec: 3 of 20 strangers' projects ran one of their workspace's libraries).
-  const opens = main && (/(^|\/)server\.[cm]?[jt]s$/.test(main) || (!modules && Object.keys(p.dependencies ?? {}).some((d) => /^(express|fastify|koa|hono|polka|restify|elysia|@hapi\/hapi)$/.test(d))) || begunBy(main, files, read).some((f) => OPENS.test(read(f))));
+  // An editor's language server (`server.ts` too) is asked by that editor, over its own pipe.
+  const opens = main && !uses("vscode-languageserver") && (/(^|\/)server\.[cm]?[jt]s$/.test(main) || (!modules && Object.keys(p.dependencies ?? {}).some((d) => /^(express|fastify|koa|hono|polka|restify|elysia|@hapi\/hapi)$/.test(d))) || begunBy(main, files, read).some((f) => OPENS.test(read(f))));
   const run = opens && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
   if (shares && (web || (start ? !dev : run))) return image(["FROM node:22", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`, `CMD ${web ?? begins ?? (start ? "npm start" : run)}`], shares);
   // A top that is a site or a program itself runs as it is, whatever packages are beside it: many keep pnpm's settings in a workspace file.
@@ -658,10 +659,12 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
     const its = typeof works === "string" ? works : start && !dev && !/\b(nodemon|ts-node-dev)\b/.test(runs) ? begins ?? "npm start" : reads && `${/\.[cm]?ts$/.test(reads) ? "bun" : "node"} ${reads}`;
     if (its) return { kind: "app", worker: true, ...(build && { build }), web: its, ...(migrate && { migrate }) };
   }
-  if (web || (start && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(!web && begins && { web: begins }), ...(migrate && { migrate }) };
+  // Next.js told to write plain pages has no server, and its `next start` refuses to begin: they are a site's.
+  const plain = uses("next") && /(^|[{,])\s*output:\s*["']export/m.test(text("next.config.js", "next.config.mjs", "next.config.ts"));
+  if (web || (start && !(plain && /\bnext start\b/.test(runs)) && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(!web && begins && { web: begins }), ...(migrate && { migrate }) };
   const app = (web: string): Project => ({ kind: "app", build, web, ...(migrate && { migrate }) });
   // A library made to be used in Next.js names it too, and holds none of its pages.
-  if (uses("next") && files.some((f) => /^(src\/)?(app|pages)\/.*\.(jsx?|tsx?|mdx?)$/.test(f)) && !/output:\s*["']export/.test(text("next.config.js", "next.config.mjs", "next.config.ts"))) return app("node_modules/.bin/next start");
+  if (uses("next") && files.some((f) => NEXTS.test(f)) && !plain) return app("node_modules/.bin/next start");
   if (uses("nuxt")) return app("node .output/server/index.mjs");
   if (uses("@astrojs/node")) return app("HOST=0.0.0.0 node dist/server/entry.mjs");
   if (astro) return app("if [ -f dist/server/entry.mjs ]; then HOST=0.0.0.0 exec node dist/server/entry.mjs; else exec python3 -m http.server $PORT -d dist; fi");
@@ -730,6 +733,8 @@ function begunBy(file: string, files: string[], read: (file: string) => string):
 }
 /** What builds a library: its modules, never a page. */
 const LIBRARY = /(^|[\s;&|/])(tsc|tsup|tsdown|unbuild|rollup|microbundle|esbuild|swc|babel|pkgroll|bunchee|father|tshy|ng-packagr|zshy|svelte-package|bun build|obuild|vp pack)(?=\s|$)/m;
+/** A page of Next.js's own. */
+const NEXTS = /^(src\/)?(app|pages)\/.*\.(jsx?|tsx?|mdx?)$/;
 const SITES = ["next", "nuxt", "@sveltejs/kit", ...PAGES];
 
 /** The one package of a workspace that people open, where its top says no start: its web app before its others, never a library, a
@@ -749,7 +754,7 @@ function memberOf(files: string[], read: (file: string) => string, top: { packag
   const found = all.flatMap(({ at, p }) => {
     if (uses(p).some((d) => /^(electron|expo|react-native|@tauri-apps\/cli|@capacitor\/core|vscode)$/.test(d))) return [];
     const own = files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), its = nodeOf(own, (f) => read(`${at}/${f}`));
-    const pages = its?.kind === "site" && its.build && (own.includes("index.html") || uses(p).some((d) => PAGES.includes(d)));
+    const pages = its?.kind === "site" && its.build && (own.includes("index.html") || uses(p).some((d) => PAGES.includes(d)) || (uses(p).includes("next") && own.some((f) => NEXTS.test(f))));
     return its?.kind === "app" || pages ? [{ at, its: its as { kind: "app" | "site"; build?: string; web?: string } }] : [];
     // Its documentation is what people open where nothing else is (a library's own site).
   }).sort((a, b) => Number(/(^|\/)docs$/.test(a.at)) - Number(/(^|\/)docs$/.test(b.at)) || rankOf(a.at) - rankOf(b.at) || Number(b.at.startsWith("apps/")) - Number(a.at.startsWith("apps/")) || a.at.localeCompare(b.at));
