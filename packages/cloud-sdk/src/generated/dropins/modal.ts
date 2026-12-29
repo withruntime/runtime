@@ -265,7 +265,7 @@ export class ModalClient {
   readonly sandboxes: ModalClientSandboxes;
   readonly volumes: ModalClientVolumes;
   constructor(...given: unknown[]) {
-    this.#k = client({}, given);
+    this.#k = client("modal", {}, given);
     this.apps = new ModalClientApps(this.#k);
     this.images = new ModalClientImages(this.#k);
     this.secrets = new ModalClientSecrets();

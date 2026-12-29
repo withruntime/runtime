@@ -168,7 +168,7 @@ export class Sandbox {
     return new SandboxFiles(this.#k, this.id);
   }
   static async create(template?: string | { timeoutMs?: number; metadata?: Record<string, string>; envs?: Record<string, string>; [option: string]: unknown }, opts: { timeoutMs?: number; metadata?: Record<string, string>; envs?: Record<string, string>; [option: string]: unknown } = {}): Promise<Sandbox> {
-    const k = client();
+    const k = client("e2b");
     if (typeof template === "object") {
       opts = template;
       template = undefined;
@@ -194,24 +194,24 @@ export class Sandbox {
     }
   }
   static async connect(sandboxId: string): Promise<Sandbox> {
-    const k = client();
+    const k = client("e2b");
     const answer = await k.sandboxes.get(sandboxId, {
     });
     return new Sandbox(k, answer.id);
   }
   static async kill(sandboxId: string): Promise<boolean> {
-    const k = client();
+    const k = client("e2b");
     await k.sandboxes.delete(sandboxId);
     return true;
   }
   static async setTimeout(sandboxId: string, timeoutMs: number): Promise<void> {
-    const k = client();
+    const k = client("e2b");
     await k.sandboxes.update(sandboxId, {
       deleteAfterSeconds: Math.ceil(timeoutMs / 1000),
     });
   }
   static async getInfo(sandboxId: string): Promise<SandboxInfo> {
-    const k = client();
+    const k = client("e2b");
     const answer = await k.sandboxes.get(sandboxId, {
     });
     return new SandboxInfo(k, {

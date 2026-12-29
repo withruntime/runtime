@@ -43,7 +43,7 @@ export class Snapshot {
     this.sizeBytes = v.sizeBytes ?? 0;
   }
   static async list(): Promise<{ snapshots: Snapshot[] }> {
-    const k = client();
+    const k = client("vercel");
     const answer = { items: await k.snapshots.list({
     }).all() };
     return { snapshots: answer.items.map((item) => new Snapshot(k, {
@@ -65,7 +65,7 @@ export class Sandbox {
   }
 
   static async create(o: { timeout?: number; resources?: { vcpus?: number; [option: string]: unknown }; ports?: number[]; source?: { type?: string; snapshotId?: string; [option: string]: unknown }; image?: string; [option: string]: unknown } = {}): Promise<Sandbox> {
-    const k = client();
+    const k = client("vercel");
     refuseOthers("vercel", "Sandbox.create", o, ["image", "ports", "resources.vcpus", "source.snapshotId", "source.type", "timeout"]);
     const answer = await k.sandboxes.create({
       ...(o.source?.snapshotId !== undefined ? { from: o.source?.snapshotId } : {}),
@@ -87,7 +87,7 @@ export class Sandbox {
     }
   }
   static async get(o: { name: string; [option: string]: unknown }): Promise<Sandbox> {
-    const k = client();
+    const k = client("vercel");
     refuseOthers("vercel", "Sandbox.get", o, ["name"]);
     const answer = await k.sandboxes.get(o.name, {
     });

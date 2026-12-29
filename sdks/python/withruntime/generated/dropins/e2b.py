@@ -8,8 +8,10 @@ import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, _given, _Held, aio, art, image_ref, port_url, port_url_async, refuse_others, rt,
+    Process, Refused, _copy, _given, _Held, aio, image_ref, port_url, port_url_async, refuse_others,
 )
+
+rt, art = _copy("e2b")
 
 class _Enum(str):
     @property

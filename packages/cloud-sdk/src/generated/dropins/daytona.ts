@@ -177,7 +177,7 @@ export class Daytona {
   readonly #k: Runtime;
   readonly v2: DaytonaV2;
   constructor(...given: unknown[]) {
-    this.#k = client({}, given);
+    this.#k = client("daytona", {}, given);
     this.v2 = new DaytonaV2(this.#k);
   }
   async create(params: { image?: string; envVars?: Record<string, string>; labels?: Record<string, string>; resources?: { cpu?: number; memory?: number; disk?: number; [option: string]: unknown }; [option: string]: unknown } = {}): Promise<Sandbox> {

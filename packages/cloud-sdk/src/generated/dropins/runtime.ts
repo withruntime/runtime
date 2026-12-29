@@ -44,15 +44,17 @@ export function refuseOthers(rival: string, method: string, bag: unknown, known:
 }
 
 /** The Runtime client the rival's options name: by the Runtime key among what a rival's client is `given`, one of a
- * platform's customers', by which all it hands out goes too; else by RUNTIME_API_KEY. A rival's own key is never read. */
-export function client(o: RuntimeOptions = {}, given: unknown[] = []): Runtime {
+ * platform's customers', by which all it hands out goes too; else by RUNTIME_API_KEY. A rival's own key is never read. Its
+ * calls are sent under `copy`'s name, so we know who still uses which. */
+export function client(copy: string, o: RuntimeOptions = {}, given: unknown[] = []): Runtime {
   const key = (v: unknown, deep: number): string | undefined => {
     if (typeof v === "string") return v.startsWith("rtkey_") ? v : undefined;
     if (typeof v === "object" && v !== null && deep < 4) for (const x of Object.values(v)) if ((o.apiKey ??= key(x, deep + 1))) return o.apiKey;
     return undefined;
   };
   key(given, 0);
-  return new Runtime({ ...(o.apiKey ? { apiKey: o.apiKey } : {}), ...(o.baseUrl ? { baseUrl: o.baseUrl } : {}) });
+  const as = { client: `dropin-${copy}`, ...(o.apiKey ? { apiKey: o.apiKey } : {}), ...(o.baseUrl ? { baseUrl: o.baseUrl } : {}) };
+  return new Runtime(as);
 }
 
 /** What a sandbox starts from for a rival's image: its `imageId` when it has one (an image or a snapshot of Runtime's),

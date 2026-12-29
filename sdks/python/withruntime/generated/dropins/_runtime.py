@@ -95,6 +95,17 @@ def art() -> AsyncRuntime:
     return using.client(AsyncRuntime) if using else _client(AsyncRuntime)
 
 
+def _copy(name: str) -> Tuple[Callable[[], Runtime], Callable[[], AsyncRuntime]]:
+    """`rt` and `art` for the copy `name`: its calls are sent under its own name, so we know who still uses which."""
+    def named(get: Any) -> Any:
+        def one() -> Any:
+            c = get()
+            c.transport.client = f"dropin-{name}"
+            return c
+        return one
+    return named(rt), named(art)
+
+
 class Refused(Exception):
     """A rival's method Runtime does not serve: its name and why, raised before anything is sent."""
 

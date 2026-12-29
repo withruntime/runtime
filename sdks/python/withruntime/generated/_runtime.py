@@ -2037,7 +2037,7 @@ class _Request:
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
                         # Never zstd, which httpx asks for by itself where `zstandard` is installed: it fails at a file sent as
                         # several frames, as an older machine sends one over 1 MiB.
-                        "accept-encoding": "gzip, deflate", "runtime-version": API_VERSION, "x-runtime-client": "python"}
+                        "accept-encoding": "gzip, deflate", "runtime-version": API_VERSION, "x-runtime-client": t.client}
         # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
         # every project.
         if t.project:
@@ -2173,6 +2173,9 @@ def _token_of(status: int, content: bytes) -> str:
 
 
 class _Base:
+    # The name each call is sent under (the client header): this SDK's, or that of what rides it.
+    client = "python"
+
     def __init__(self, api_key: Optional[str], base_url: Optional[str], max_retries: int,
                  project: Optional[str]) -> None:
         # A bearer key, acting in ``project`` (default RUNTIME_PROJECT).

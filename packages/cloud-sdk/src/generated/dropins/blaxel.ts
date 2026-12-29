@@ -52,7 +52,7 @@ export class SandboxInstance {
     return new SandboxInstanceFs(this.#k, this.id);
   }
   static async create(o: { name?: string; image?: string; memory?: number; labels?: Record<string, string>; ports?: { target: number; protocol?: string }[]; [option: string]: unknown } = {}): Promise<SandboxInstance> {
-    const k = client();
+    const k = client("blaxel");
     refuseOthers("blaxel", "SandboxInstance.create", o, ["image", "labels", "memory", "name", "ports"]);
     const answer = await k.sandboxes.create({
       ...(o.name !== undefined ? { name: o.name } : {}),
@@ -73,7 +73,7 @@ export class SandboxInstance {
     }
   }
   static async createIfNotExists(o: { name?: string; image?: string; memory?: number; labels?: Record<string, string>; ports?: { target: number; protocol?: string }[]; [option: string]: unknown } = {}): Promise<SandboxInstance> {
-    const k = client();
+    const k = client("blaxel");
     refuseOthers("blaxel", "SandboxInstance.createIfNotExists", o, ["image", "labels", "memory", "name", "ports"]);
     const answer = await k.sandboxes.create({
       ...(o.name !== undefined ? { name: o.name } : {}),
@@ -88,13 +88,13 @@ export class SandboxInstance {
     return new SandboxInstance(k, answer.id);
   }
   static async get(name: string): Promise<SandboxInstance> {
-    const k = client();
+    const k = client("blaxel");
     const answer = await k.sandboxes.get(name, {
     });
     return new SandboxInstance(k, answer.id);
   }
   static async delete(name: string): Promise<void> {
-    const k = client();
+    const k = client("blaxel");
     await k.sandboxes.delete(name);
   }
   async delete(): Promise<void> {

@@ -115,7 +115,7 @@ export class Sandbox {
 }
 
 export function getSandbox(binding: unknown, id: string, o: { sleepAfter?: string; labels?: Record<string, string>; [option: string]: unknown } = {}): Sandbox {
-  const k = client();
+  const k = client("cloudflare");
   refuseOthers("cloudflare", "getSandbox", o, []);
   return new Sandbox(k, {
     id: id,
