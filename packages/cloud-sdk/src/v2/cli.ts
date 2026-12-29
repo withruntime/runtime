@@ -19,6 +19,7 @@ import { obj, str } from "./json.js";
 import { serveMcp } from "./mcp.js";
 import { cp, folder, tarOf } from "./cp.js";
 import { privateOf, up } from "./up.js";
+import { switched } from "./switch.js";
 import { login, logout, openBrowser, savedKey, sitePage, waitsForCard } from "./login.js";
 
 /** This package's version, from its package.json. */
@@ -41,6 +42,7 @@ const OWN: Record<string, [string, string]> = {
   logout: ["logout", "Deletes the key runtime login saved."],
   mcp: ["mcp", "Serves Runtime Cloud's MCP tools over stdio."],
   ssh: ["ssh <id> [command]", "Opens a shell in a sandbox in this terminal, or runs a command in it."],
+  switch: ["switch -- <command>", "Runs a program written for E2B, Daytona, Modal Sandboxes, Browserbase, Kernel or Vercel Sandbox on Runtime Cloud, unchanged: your own command, on this computer, its SDK pointed here for this run alone, with a key that holds only what those SDKs need. It changes no file of yours. With no command it says what this folder uses, and what to set to keep it."],
   up: ["up [folder, Git address or app]", "Runs the project in a folder (this one when none is named), at a Git address such as github.com/owner/project, or an open-source app by its name (n8n, umami: withruntime.com/deploy), and prints its address: a Compose file, a Dockerfile, an app or a site. Run again, it deploys what changed. --same: what has its name was put online from another computer or folder, and is this same project. --plain NAME: the app holds the key NAME itself, not a placeholder of it; --plain none: no key."],
 };
 
@@ -961,6 +963,7 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
   logout: (baseUrl) => logout(baseUrl),
   mcp: (baseUrl) => serveMcp(baseUrl),
   ssh: (baseUrl, rest) => keyed(baseUrl, () => ssh(baseUrl, rest[0], rest.slice(1))),
+  switch: (baseUrl, rest) => keyed(baseUrl, () => switched(new Transport({ baseUrl }), baseUrl, rest)),
   up: (baseUrl, rest) => keyed(baseUrl, () => up(baseUrl, rest)),
   version: () => {
     process.stdout.write(`runtime ${version()}\n`);

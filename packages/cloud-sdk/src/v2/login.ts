@@ -27,7 +27,10 @@ export function keyFile(baseUrl: string, env: NodeJS.ProcessEnv = process.env): 
   return keyFileOf(baseUrl, env)!;
 }
 
-function save(file: string, key: string): void {
+/** Where the key `runtime switch` gives another cloud's SDK is kept, beside the login's. */
+export const switchFile = (baseUrl: string, env?: NodeJS.ProcessEnv): string => `${keyFile(baseUrl, env)}.switch`;
+
+export function save(file: string, key: string): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   // Written whole under a new name, then moved over: never a half-written key, always mode 600.
   const part = `${file}.${process.pid}`;
@@ -314,6 +317,7 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
 export function logout(baseUrl: string, o: { env?: NodeJS.ProcessEnv; say?: (line: string) => void } = {}): number {
   const say = o.say ?? ((line: string) => process.stderr.write(`${line}\n`));
   forget(baseUrl, o.env);
+  rmSync(switchFile(baseUrl, o.env), { force: true });
   if (savedKey(baseUrl, o.env) === undefined) {
     say("runtime logout: no key is saved for this API.");
     return 0;
