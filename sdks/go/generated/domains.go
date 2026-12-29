@@ -59,6 +59,8 @@ type DomainInfo struct {
 
 // DomainListQuery is what List takes in its query.
 type DomainListQuery struct {
+	// SandboxID Only those of what has this ID or name.
+	SandboxID *string
 	// Cursor Where the page starts: a page's `next`.
 	Cursor *string
 	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
@@ -67,6 +69,9 @@ type DomainListQuery struct {
 
 func (q DomainListQuery) values() url.Values {
 	v := url.Values{}
+	if q.SandboxID != nil {
+		v.Set("sandboxId", *q.SandboxID)
+	}
 	if q.Cursor != nil {
 		v.Set("cursor", *q.Cursor)
 	}
@@ -78,7 +83,7 @@ func (q DomainListQuery) values() url.Values {
 
 // DomainGetQuery is what Get takes in its query.
 type DomainGetQuery struct {
-	// Wait Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
 	Wait *float64
 	// IfState The state the caller last read, which `wait` waits for it to leave.
 	IfState *string
@@ -109,7 +114,7 @@ func (c *Domains) Create(ctx context.Context, in DomainCreate, opts *RequestOpti
 	return newDomain(c, out), nil
 }
 
-// List Lists the org's custom domains, oldest first.
+// List Lists the org's custom domains, or those of one thing you run, oldest first.
 func (c *Domains) List(ctx context.Context, q DomainListQuery, opts *RequestOptions) (*Page[DomainInfo], error) {
 	out := new(Page[DomainInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/domains", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

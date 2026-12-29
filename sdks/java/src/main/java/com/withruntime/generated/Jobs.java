@@ -132,6 +132,9 @@ public final class Jobs {
     /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
     public String maxCost;
 
+    /** How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16. */
+    public Long copies;
+
     public JobSettings schedule(JobSchedule v) {
       this.schedule = v;
       return this;
@@ -187,6 +190,11 @@ public final class Jobs {
       return this;
     }
 
+    public JobSettings copies(Long v) {
+      this.copies = v;
+      return this;
+    }
+
     static JobSettings of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       JobSettings o = new JobSettings();
@@ -201,6 +209,7 @@ public final class Jobs {
       o.user = KitJson.asString(m.get("user"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       o.maxCost = KitJson.asString(m.get("maxCost"));
+      o.copies = KitJson.asLong(m.get("copies"));
       return o;
     }
 
@@ -217,6 +226,7 @@ public final class Jobs {
       if (user != null) m.put("user", user);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       if (maxCost != null) m.put("maxCost", maxCost);
+      if (copies != null) m.put("copies", copies);
       return m;
     }
   }
@@ -249,6 +259,9 @@ public final class Jobs {
 
     /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
     public String maxCost;
+
+    /** How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16. */
+    public Long copies;
 
     /** When it runs; once, now, when omitted. */
     public JobSchedule schedule;
@@ -307,6 +320,11 @@ public final class Jobs {
       return this;
     }
 
+    public JobCreate copies(Long v) {
+      this.copies = v;
+      return this;
+    }
+
     public JobCreate schedule(JobSchedule v) {
       this.schedule = v;
       return this;
@@ -339,6 +357,7 @@ public final class Jobs {
       o.user = KitJson.asString(m.get("user"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       o.maxCost = KitJson.asString(m.get("maxCost"));
+      o.copies = KitJson.asLong(m.get("copies"));
       o.schedule = (m.get("schedule") == null ? null : JobSchedule.of(m.get("schedule")));
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.name = KitJson.asString(m.get("name"));
@@ -357,6 +376,7 @@ public final class Jobs {
       if (user != null) m.put("user", user);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       if (maxCost != null) m.put("maxCost", maxCost);
+      if (copies != null) m.put("copies", copies);
       if (schedule != null) m.put("schedule", schedule.toMap());
       if (run != null) m.put("run", run.toMap());
       if (name != null) m.put("name", name);
@@ -399,6 +419,9 @@ public final class Jobs {
 
     /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
     public String maxCost;
+
+    /** How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16. */
+    public Long copies;
 
     /** Its ID. */
     public String id;
@@ -485,6 +508,11 @@ public final class Jobs {
       return this;
     }
 
+    public Job copies(Long v) {
+      this.copies = v;
+      return this;
+    }
+
     public Job id(String v) {
       this.id = v;
       return this;
@@ -549,6 +577,7 @@ public final class Jobs {
       o.user = KitJson.asString(m.get("user"));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       o.maxCost = KitJson.asString(m.get("maxCost"));
+      o.copies = KitJson.asLong(m.get("copies"));
       o.id = KitJson.asString(m.get("id"));
       o.object = KitJson.asString(m.get("object"));
       o.name = KitJson.asString(m.get("name"));
@@ -575,6 +604,7 @@ public final class Jobs {
       if (user != null) m.put("user", user);
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       if (maxCost != null) m.put("maxCost", maxCost);
+      if (copies != null) m.put("copies", copies);
       if (id != null) m.put("id", id);
       if (object != null) m.put("object", object);
       if (name != null) m.put("name", name);
@@ -591,7 +621,7 @@ public final class Jobs {
 
   /** What get takes in its query. */
   public static final class JobGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */

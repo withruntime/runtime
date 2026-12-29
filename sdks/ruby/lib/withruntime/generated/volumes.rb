@@ -7,6 +7,29 @@ require_relative "sandboxes"
 require_relative "snapshots"
 
 module Withruntime
+  # Where a new volume goes.
+  # - +to+: What it is attached to, by ID or name: anything you run in its project.
+  # - +path+: Where that mounts it, such as `/data`.
+  VolumeAttach = Struct.new(:to, :path, keyword_init: true) do
+    include Told
+
+    def self.from(h)
+      return nil if h.nil?
+
+      new(
+        to: h["to"],
+        path: h["path"],
+      )
+    end
+
+    def to_wire
+      {
+        "to" => self.to,
+        "path" => self.path,
+      }.compact
+    end
+  end
+
   # A volume's settings.
   # - +snapshot_schedule+: Its snapshots on a timer; off when omitted.
   VolumeSettings = Struct.new(:snapshot_schedule, keyword_init: true) do
@@ -35,8 +58,9 @@ module Withruntime
   # - +from+: A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
   # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
+  # - +attach+: What to attach it to once it is made, as an update's `attachedTo` does.
   # - +scratch+: Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
-  VolumeCreate = Struct.new(:snapshot_schedule, :name, :labels, :size_mib, :from, :delete_after_seconds, :delete_protection, :scratch, keyword_init: true) do
+  VolumeCreate = Struct.new(:snapshot_schedule, :name, :labels, :size_mib, :from, :delete_after_seconds, :delete_protection, :attach, :scratch, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -50,6 +74,7 @@ module Withruntime
         from: h["from"],
         delete_after_seconds: h["deleteAfterSeconds"],
         delete_protection: h["deleteProtection"],
+        attach: VolumeAttach.from(h["attach"]),
         scratch: h["scratch"],
       )
     end
@@ -63,6 +88,7 @@ module Withruntime
         "from" => self.from,
         "deleteAfterSeconds" => self.delete_after_seconds,
         "deleteProtection" => self.delete_protection,
+        "attach" => self.attach,
         "scratch" => self.scratch,
       }.compact
     end
@@ -290,8 +316,8 @@ module Withruntime
     end
 
     # Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(snapshot_schedule: nil, name: nil, labels: nil, size_mib: nil, from: nil, delete_after_seconds: nil, delete_protection: nil, scratch: nil, idempotency_key: nil, **given)
-      Volume.new(self, Stored.from(@transport.request("POST", "/v2/volumes", body: Withruntime.fields({ "snapshotSchedule" => snapshot_schedule, "name" => name, "labels" => labels, "sizeMiB" => size_mib, "from" => from, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "scratch" => scratch }, given), idempotency_key: idempotency_key, idempotent: true)))
+    def create(snapshot_schedule: nil, name: nil, labels: nil, size_mib: nil, from: nil, delete_after_seconds: nil, delete_protection: nil, attach: nil, scratch: nil, idempotency_key: nil, **given)
+      Volume.new(self, Stored.from(@transport.request("POST", "/v2/volumes", body: Withruntime.fields({ "snapshotSchedule" => snapshot_schedule, "name" => name, "labels" => labels, "sizeMiB" => size_mib, "from" => from, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "attach" => attach, "scratch" => scratch }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists the project's volumes, newest first.

@@ -9,10 +9,11 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import Door
 from .sandboxes import Schedule
+from .sandboxes import HealthCheck
 from .sandboxes import MachineStartState
 from .sandboxes import MachineReady
 from .sandboxes import V1Limit
@@ -312,7 +313,7 @@ class Notebook:
 
     @property
     def user(self) -> Optional[str]:
-        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -322,7 +323,7 @@ class Notebook:
 
     @property
     def copies(self) -> Optional[int]:
-        """How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`."""
+        """How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`."""
         return read(self, "copies")
 
     @property
@@ -344,6 +345,11 @@ class Notebook:
     def schedule(self) -> Optional["Schedule"]:
         """When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule."""
         return read(self, "schedule")
+
+    @property
+    def health_check(self) -> Optional["HealthCheck"]:
+        """The path each new version answers before it serves; none when its port alone says it is ready."""
+        return read(self, "health_check")
 
     @property
     def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]:
@@ -588,8 +594,7 @@ class Notebook:
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
-        keep(self, self._c.restore(self.id, idempotency_key=idempotency_key, **given))
-        return self
+        return kept_or_new(self, self._c.restore(self.id, idempotency_key=idempotency_key, **given))
 
     def snapshot(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -606,12 +611,12 @@ class Notebook:
         keep(self, self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
+    def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
-        return self._c.screenshot(self.id, format=format, quality=quality, **given)
+        return self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, **given)
 
     def act(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -949,13 +954,13 @@ class Notebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Notebook, self))
 
-    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
+    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
-        return self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality}, given), idempotent=True)
+        return self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page}, given), idempotent=True)
 
     def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1247,7 +1252,7 @@ class AsyncNotebook:
 
     @property
     def user(self) -> Optional[str]:
-        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
         return read(self, "user")
 
     @property
@@ -1257,7 +1262,7 @@ class AsyncNotebook:
 
     @property
     def copies(self) -> Optional[int]:
-        """How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`."""
+        """How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`."""
         return read(self, "copies")
 
     @property
@@ -1279,6 +1284,11 @@ class AsyncNotebook:
     def schedule(self) -> Optional["Schedule"]:
         """When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule."""
         return read(self, "schedule")
+
+    @property
+    def health_check(self) -> Optional["HealthCheck"]:
+        """The path each new version answers before it serves; none when its port alone says it is ready."""
+        return read(self, "health_check")
 
     @property
     def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]:
@@ -1523,8 +1533,7 @@ class AsyncNotebook:
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
-        keep(self, await self._c.restore(self.id, idempotency_key=idempotency_key, **given))
-        return self
+        return kept_or_new(self, await self._c.restore(self.id, idempotency_key=idempotency_key, **given))
 
     async def snapshot(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1541,12 +1550,12 @@ class AsyncNotebook:
         keep(self, await self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
+    async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
-        return await self._c.screenshot(self.id, format=format, quality=quality, **given)
+        return await self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, **given)
 
     async def act(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1884,13 +1893,13 @@ class AsyncNotebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncNotebook, self))
 
-    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, **given: NoReturn) -> None:
+    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
-        return await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality}, given), idempotent=True)
+        return await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page}, given), idempotent=True)
 
     async def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.

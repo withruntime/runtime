@@ -8,7 +8,7 @@ import { NAMED, KNOWN } from "./project.js";
 /** One mend: what is changed of how it runs, by its `key`, or the settings made up for it, and what its owner is told. */
 export type Mend = { key?: string; env?: Record<string, string>; said: string };
 /** What is known of the project: its files' text, the settings it was given, its address, a new random value, and the day of its last commit. */
-export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; holds?: (name: string) => boolean; origin: string; draw: () => string; day?: string };
+export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; holds?: (name: string) => boolean; origin: string; draw: () => string; day?: string; moved?: "any" | "only" };
 
 const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
 const LACKS = [
@@ -36,7 +36,11 @@ export function lacksOf(said: string, { files, read, given }: Pick<Knows, "files
     for (const how of LACKS) for (const [all, one, other] of line.matchAll(how)) for (const n of new Set([one ?? other!, ...(all.match(new RegExp(`(?<![\\w$])${NAME}(?!\\w)`, "g")) ?? [])])) names.add(n);
   }
   // Pydantic's own words, on two lines: a field's name, then that it is required.
-  for (const [, k] of said.matchAll(/^(\w+)\n\s+Field required \[type=missing/gm)) names.add(k!.toUpperCase());
+  for (const [, k] of said.matchAll(/^(\w+)\n\s+(?:Field required \[type=missing|Input should be a valid \w+[^\n]*input_value='')/gm)) names.add(k!.toUpperCase());
+  // A SvelteKit build ends at each name its code takes from its settings at build time and nothing sets, one file at a time: all of them at once.
+  if (/\$?env\/static\/(public|private)/.test(said) && /missing export|is not exported/i.test(said)) for (const f of files) if (/(?<!\.(test|spec))\.([cm]?[jt]s|svelte)$/.test(f)) {
+    for (const [, of] of read(f).matchAll(/import\s*\{([^}]*)\}\s*from\s*["']\$env\/static\/(?:public|private)["']/g)) for (const [k] of of!.matchAll(/(?<!\bas\s+)\b[A-Z][A-Z0-9_]*\b/g)) names.add(k);
+  }
   const its = [...names].filter((n) => !given(n) && !NOT_MADE.test(n));
   if (!its.length) return [];
   const code = files.filter((f) => !/(^|\/)(node_modules|dist|build)\/|\.(md|mdx|lock)$|lock\.(json|yaml)$/.test(f)).map(read).join("\n");
@@ -50,7 +54,7 @@ export function madeUpFor(name: string, origin: string, draw: () => string): str
   if (/(EXPIR\w*|TTL|SECONDS|MINUTES|TIMEOUT|LIMIT|COUNT|SIZE|MAX|ROUNDS)$/.test(name)) return "3600";
   if (/(^|_)(ENABLED?|DEBUG|DISABLED?|ALLOW(ED)?|SKIP|INSECURE|TRUST(ED)?|BYPASS|PORT)(_|$)/.test(name) && !/(ORIGINS?|HOSTS?)$/.test(name)) return undefined;
   if (/(URL|URI|ENDPOINT|ORIGINS?|WEBHOOK|SITE|(URL|API)_BASE)$/.test(name)) return origin;
-  if (/(HOST|HOSTNAME|DOMAIN)$/.test(name)) return new URL(origin).hostname;
+  if (/(HOST|HOSTNAME|DOMAIN)S?$/.test(name)) return new URL(origin).hostname;
   if (/(SECRET|TOKENS?|KEYS?|PASS|PASSWORD|PASSPHRASE|SALT|PEPPER|HASH|CREDENTIALS?)(_|$)/.test(name)) return draw();
   if (/(EMAIL|MAIL|FROM|SENDER)(_|$)/.test(name)) return "admin@example.com";
   if (/(USER|USERNAME|LOGIN|ADMIN|OWNER)$/.test(name)) return "admin";
@@ -164,6 +168,8 @@ export function mended(project: Project, key: string, files: string[]): Project 
     return !its || its === (build ?? text) ? undefined : build ? ({ ...project, build: its } as Project) : withText(project, its);
   }
   if (rule === "built") { const its = text && /^[A-Z][A-Z0-9_]*$/.test(of) ? builtWith(text, [of], true) : text; return its && its !== text ? withText(project, its) : undefined; }
+  // The mirrors its files name are asked as they are ([`nearer`]).
+  if (rule === "mirrors") return project;
   if (rule === "pnpm") return project.kind === "compose" && !text?.includes("dockerfile_inline") && files.some((f) => OWN_IMAGE.test(f)) ? project : undefined;
   if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
   if (project.kind !== "app") return undefined;
@@ -180,14 +186,24 @@ export function mended(project: Project, key: string, files: string[]): Project 
   return rule === "python" && (KNOWN.has(of) || Object.hasOwn(NAMED, of)) ? lists(`printf '\\n%s\\n' ${packageOf(of)} >> requirements.txt`) : undefined;
 }
 
+/** What a package's manager says of one it could not fetch, or whose bytes are not its lock's. */
+const UNFETCHED = /\b(404|403|410)\b|not found in (?:the )?(?:package )?(?:registry|index)|no matching (?:version|distribution)|no version (?:is )?matching|could not (?:find|resolve|fetch|transfer)|failed to (?:fetch|download|resolve)|unable to (?:locate|fetch|resolve)|integrity|(?:hash|checksum)(?:es)?\b.{0,20}\b(?:mismatch|do not match|failed)|EINTEGRITY|ETARGET/i;
+
 /** All that mends `project`, which said `said` and did not come online, that `had` holds not yet: none where no rule knows. */
 export function mendsOf(project: Project, said: string, knows: Knows, had: Set<string>): Mend[] {
-  const plain = said.replace(/\x1b\[[0-9;]*m/g, ""), own = project.kind === "compose" && textOf(project) === undefined, { files } = knows;
+  const plain = said.replace(/\x1b\[[0-9;]*m/g, "");
+  // Its build failed with its packages fetched from their sources, and says that one was not to be had: from its author's mirrors after all. Of one online already
+  // (`only`) nothing but that is changed, whatever it says.
+  const as: Mend[] = knows.moved && !had.has("mirrors") ? [{ key: "mirrors", said: "Its build did not end well with its packages fetched from their sources: built again with the mirrors its files name." }] : [];
+  if (knows.moved === "only" || (as.length && UNFETCHED.test(plain))) return as;
+  const own = project.kind === "compose" && textOf(project) === undefined, { files } = knows;
   // Its own Compose file says its programs' settings itself: only one it takes from outside can be given.
   const stack = own ? files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)).map(knows.read).join("\n") : "", takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack) || /^\s*env_file:[^\n]*(\n\s*-[^\n]*)*?\.env\b(?!\.)/m.test(stack);
+  // One its file hands on by another name from outside (`SERVICE_TOKEN: ${MIND_TOKEN}`) is given by that.
+  const from = (k: string) => { const all = [...stack.matchAll(new RegExp(`^\\s*(?:-\\s*)?["']?${k}["']?\\s*[:=]\\s*["']?\\$\\{(\\w+)(?::?-)?\\}["']?\\s*$`, "gm"))].map(([, name]) => name!); return all.length ? [...new Set(all)].filter((n) => !knows.given(n)) : [k]; };
   const unset = own ? (/^Its Compose file does not start without a value for ([\w, ]+):/m.exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];
-  const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k))])];
-  const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(files.includes("artisan") ? `${plain}\nlaravel` : plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : [[k, v]]; })), names = Object.keys(env);
+  const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k) || !from(k).includes(k))])];
+  const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(files.includes("artisan") ? `${plain}\nlaravel` : plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : from(k).map((n) => [n, v]); })), names = Object.keys(env);
   const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)'/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain), listed = module && listedFor(module, knows);
   const all: (Mend | "" | false | undefined)[] = [
     port && { key: `port:${port}`, said: `It serves at port ${port} of its own choice, and only its own machine may ask there: what comes to its address is handed on to it.` },

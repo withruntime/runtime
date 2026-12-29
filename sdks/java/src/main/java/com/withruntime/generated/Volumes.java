@@ -18,6 +18,40 @@ public final class Volumes {
     this.t = t;
   }
 
+  /** Where a new volume goes. */
+  public static final class VolumeAttach {
+    /** What it is attached to, by ID or name: anything you run in its project. */
+    public String to;
+
+    /** Where that mounts it, such as `/data`. */
+    public String path;
+
+    public VolumeAttach to(String v) {
+      this.to = v;
+      return this;
+    }
+
+    public VolumeAttach path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    static VolumeAttach of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      VolumeAttach o = new VolumeAttach();
+      o.to = KitJson.asString(m.get("to"));
+      o.path = KitJson.asString(m.get("path"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (to != null) m.put("to", to);
+      if (path != null) m.put("path", path);
+      return m;
+    }
+  }
+
   /** A volume's settings. */
   public static final class VolumeSettings {
     /** Its snapshots on a timer; off when omitted. */
@@ -65,6 +99,9 @@ public final class Volumes {
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
     public Boolean deleteProtection;
 
+    /** What to attach it to once it is made, as an update's `attachedTo` does. */
+    public VolumeAttach attach;
+
     /** Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so. */
     public Boolean scratch;
 
@@ -103,6 +140,11 @@ public final class Volumes {
       return this;
     }
 
+    public VolumeCreate attach(VolumeAttach v) {
+      this.attach = v;
+      return this;
+    }
+
     public VolumeCreate scratch(Boolean v) {
       this.scratch = v;
       return this;
@@ -118,6 +160,7 @@ public final class Volumes {
       o.from = KitJson.asString(m.get("from"));
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.attach = (m.get("attach") == null ? null : VolumeAttach.of(m.get("attach")));
       o.scratch = (m.get("scratch") instanceof Boolean b ? b : null);
       return o;
     }
@@ -131,6 +174,7 @@ public final class Volumes {
       if (from != null) m.put("from", from);
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (attach != null) m.put("attach", attach.toMap());
       if (scratch != null) m.put("scratch", scratch);
       return m;
     }
@@ -309,7 +353,7 @@ public final class Volumes {
 
   /** What get takes in its query. */
   public static final class VolumeGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */

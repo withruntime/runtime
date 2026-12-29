@@ -289,10 +289,13 @@ export interface Runtime {
   readonly services: WebServices;
   readonly webs: WebServices;
   readonly web: WebServices;
+  readonly apps: WebServices;
   readonly static: Sites;
   readonly staticSites: Sites;
   readonly runners: CiRunners;
+  readonly ci: CiRunners;
   readonly runner: CiRunners;
+  readonly workspaces: DevEnvironments;
   readonly cronjobs: CronJobs;
   readonly cron: CronJobs;
   readonly crons: CronJobs;
@@ -315,8 +318,10 @@ export interface Runtime {
   readonly clickhouse: AnalyticsDatabases;
   readonly apiKeys: Keys;
   readonly whoami: MeClient;
+  readonly account: MeClient;
   readonly billing: UsageClient;
   readonly links: Previews;
+  readonly ips: EgressIps;
 }
 
 export default Runtime;

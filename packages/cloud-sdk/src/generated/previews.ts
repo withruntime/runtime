@@ -60,7 +60,7 @@ export type PreviewListQuery = {
 
 /** What get takes in its query. */
 export type PreviewGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -228,4 +228,12 @@ export class Previews {
   delete(name: string, options?: RequestOptions): Promise<PreviewInfo> {
     return this.transport.request<PreviewInfo>("DELETE", `/v2/previews/${encodeURIComponent(name)}`, { options, idempotent: true, hides: {"token":true} });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface Preview {
+  readonly time: Preview["createdAt"];
+  readonly timestamp: Preview["createdAt"];
+  readonly kind: Preview["object"];
+  readonly resourceType: Preview["object"];
 }

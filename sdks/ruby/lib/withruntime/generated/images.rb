@@ -111,6 +111,7 @@ module Withruntime
   # - +labels+: Labels to find it by.
   # - +image+: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
   # - +pull_secret+: The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission.
+  # - +registry_auth+: A private `image`'s registry login, for this pull alone, stored nowhere.
   # - +dockerfile+: A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
   # - +recipe+: Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
   # - +files+: The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
@@ -123,7 +124,7 @@ module Withruntime
   # - +build+: What its build runs on.
   # - +delete_after_seconds+: Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-  ImageCreate = Struct.new(:name, :labels, :image, :pull_secret, :dockerfile, :recipe, :files, :context, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
+  ImageCreate = Struct.new(:name, :labels, :image, :pull_secret, :registry_auth, :dockerfile, :recipe, :files, :context, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -134,6 +135,7 @@ module Withruntime
         labels: h["labels"],
         image: h["image"],
         pull_secret: h["pullSecret"],
+        registry_auth: RegistryAuth.from(h["registryAuth"]),
         dockerfile: h["dockerfile"],
         recipe: ImageRecipe.from(h["recipe"]),
         files: h["files"]&.map { |i| ImageFile.from(i) },
@@ -155,6 +157,7 @@ module Withruntime
         "labels" => self.labels,
         "image" => self.image,
         "pullSecret" => self.pull_secret,
+        "registryAuth" => self.registry_auth,
         "dockerfile" => self.dockerfile,
         "recipe" => self.recipe,
         "files" => self.files,
@@ -408,8 +411,8 @@ module Withruntime
     end
 
     # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(name: nil, labels: nil, image: nil, pull_secret: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
-      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "image" => image, "pullSecret" => pull_secret, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
+    def create(name: nil, labels: nil, image: nil, pull_secret: nil, registry_auth: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.

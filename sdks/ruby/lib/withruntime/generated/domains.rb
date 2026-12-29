@@ -243,9 +243,9 @@ module Withruntime
       Domain.new(self, DomainInfo.from(@transport.request("POST", "/v2/domains", body: Withruntime.fields({ "hostname" => hostname, "sandboxId" => sandbox_id, "port" => port }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Lists the org's custom domains, oldest first.
-    def list(cursor: nil, limit: nil, **given)
-      Withruntime.page(@transport.request("GET", "/v2/domains", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| DomainInfo.from(i) }
+    # Lists the org's custom domains, or those of one thing you run, oldest first.
+    def list(sandbox_id: nil, cursor: nil, limit: nil, **given)
+      Withruntime.page(@transport.request("GET", "/v2/domains", query: Withruntime.fields({ "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(sandbox_id: sandbox_id, cursor: c, limit: limit, **given) }) { |i| DomainInfo.from(i) }
     end
 
     # Returns a custom domain and the DNS records it needs.

@@ -20,16 +20,17 @@ const lands = (to: string, name: string) => (/(^|\/)\.{0,2}$/.test(to) ? posix.j
 type At = { exists: boolean; type?: string; mode?: string; symlinkTarget?: string };
 
 /** `runtime cp <from> <to>`, one of the two `<sandbox>:<path>`: a file with its mode, a folder's contents, or `-`, what is piped to this or to the next. */
-export async function cp(t: Transport, routes: Record<string, Route>, args: string[]): Promise<number> {
+export async function cp(t: Transport, routes: Record<string, Route>, args: string[], of: "sandbox" | "volume" = "sandbox"): Promise<number> {
   // A folder is copied whole with no word for it, which `scp` and `cp` want one for.
   args = args.filter((a) => !/^(-[rRap]+|--recursive|--archive)$/.test(a));
   const [from, to] = args.map((a) => /^([^/:\\]{2,}):(.*)$/s.exec(a));
   if (args.length !== 2 || !from === !to) {
-    process.stderr.write("Usage: runtime cp <from> <to>, one of the two <sandbox>:<path>\n");
+    process.stderr.write(`Usage: runtime ${of === "volume" ? "volume " : ""}cp <from> <to>, one of the two <${of}>:<path>\n`);
     return 2;
   }
   const id = (from ?? to)![1]!;
-  const call = (verb: string, a: Record<string, unknown>) => callRoute(t, routes[`sandboxes.${verb}`]!, { id, ...a });
+  const route = (verb: string) => { const its = routes[`sandboxes.${verb}`]!; return of === "volume" ? { ...its, path: its.path.replace("/v2/sandboxes/", "/v2/volumes/") } : its; };
+  const call = (verb: string, a: Record<string, unknown>) => callRoute(t, route(verb), { id, ...a });
   /** What is at `path` there, a link followed to what it points to. */
   const look = async (path: string): Promise<[string, At]> => {
     for (let hop = 0; hop < 16; hop++) {
@@ -64,7 +65,7 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
   if (!at.exists) throw new Error(`${args[0]}: no such file or folder.`);
   if (args[1] === "-") {
     if (at.type === "directory") throw new Error(`${args[0]} is a folder: name a folder here for it to go to.`);
-    for await (const part of chunks(() => callRoute(t, routes["sandboxes.read"]!, { id, path }, undefined, true) as Promise<Live>)) if (!process.stdout.write(part)) await once(process.stdout, "drain");
+    for await (const part of chunks(() => callRoute(t, route("read"), { id, path }, undefined, true) as Promise<Live>)) if (!process.stdout.write(part)) await once(process.stdout, "drain");
     return 0;
   }
   const name = posix.basename(asked).replace(/^\.\.?$/, "");
@@ -84,7 +85,7 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
   // Beside its name until it is whole, or into what is there when that is no file (`/dev/stdout`).
   const into = existsSync(here) && !statSync(here).isFile() ? here : `${here}.part-${process.pid}`;
   try {
-    await writeFile(into, chunks(() => callRoute(t, routes["sandboxes.read"]!, { id, path }, undefined, true) as Promise<Live>));
+    await writeFile(into, chunks(() => callRoute(t, route("read"), { id, path }, undefined, true) as Promise<Live>));
     if (into !== here) renameSync(into, here);
   } catch (e) {
     if (into !== here) rmSync(into, { force: true });

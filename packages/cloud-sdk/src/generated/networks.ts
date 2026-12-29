@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated, told } from "./runtime.js";
+import { Paginated, told, named } from "./runtime.js";
 
 /** A private network to make. */
 export interface NetworkCreate {
@@ -60,6 +60,7 @@ export class Networks {
 
   /** Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network. */
   create(input: NetworkCreate, options?: RequestOptions): Promise<Network> {
+    if (typeof input === "string") return named(this, "create", arguments);
     return this.transport.request<Network>("POST", `/v2/networks`, { body: input, options, idempotent: true });
   }
 

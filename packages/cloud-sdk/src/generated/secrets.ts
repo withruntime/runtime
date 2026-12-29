@@ -106,7 +106,7 @@ export type SecretListQuery = {
 
 /** What get takes in its query. */
 export type SecretGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -258,4 +258,11 @@ export class Secrets {
   delete(name: string, options?: RequestOptions): Promise<SecretInfo> {
     return this.transport.request<SecretInfo>("DELETE", `/v2/secrets/${encodeURIComponent(name)}`, { options, idempotent: true });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface Secret {
+  readonly kind: Secret["object"];
+  readonly resourceType: Secret["object"];
+  readonly allowedHosts: Secret["hosts"];
 }

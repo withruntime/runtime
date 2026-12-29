@@ -11,6 +11,7 @@ import com.withruntime.generated.Sandboxes.JobRetry;
 import com.withruntime.generated.Sandboxes.VolumeMount;
 import com.withruntime.generated.Sandboxes.JobError;
 import com.withruntime.generated.Sandboxes.Schedule;
+import com.withruntime.generated.Sandboxes.HealthCheck;
 import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.MachineStartState;
@@ -88,7 +89,7 @@ public final class Notebooks {
 
   /** What get takes in its query. */
   public static final class NotebookGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */
@@ -523,6 +524,12 @@ public final class Notebooks {
     /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
     public Long quality;
 
+    /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+    public String url;
+
+    /** A browser's alone: its whole page, not only what its window shows. */
+    public Boolean fullPage;
+
     public NotebookScreenshotQuery format(String v) {
       this.format = v;
       return this;
@@ -533,10 +540,22 @@ public final class Notebooks {
       return this;
     }
 
+    public NotebookScreenshotQuery url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    public NotebookScreenshotQuery fullPage(Boolean v) {
+      this.fullPage = v;
+      return this;
+    }
+
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (format != null) q.put("format", String.valueOf(format));
       if (quality != null) q.put("quality", String.valueOf(quality));
+      if (url != null) q.put("url", String.valueOf(url));
+      if (fullPage != null) q.put("fullPage", String.valueOf(fullPage));
       return q;
     }
   }

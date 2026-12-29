@@ -36,6 +36,9 @@ public final class JobRuns {
     /** Its attempt at that time, from 1. */
     public Long attempt;
 
+    /** Which of its job's `copies` it is, from 0; none for a job of one. */
+    public Long index;
+
     /** Someone asked for it (`run`), rather than its schedule. */
     public Boolean manual;
 
@@ -93,6 +96,11 @@ public final class JobRuns {
       return this;
     }
 
+    public JobRun index(Long v) {
+      this.index = v;
+      return this;
+    }
+
     public JobRun manual(Boolean v) {
       this.manual = v;
       return this;
@@ -147,6 +155,7 @@ public final class JobRuns {
       o.state = KitJson.asString(m.get("state"));
       o.at = KitJson.asString(m.get("at"));
       o.attempt = KitJson.asLong(m.get("attempt"));
+      o.index = KitJson.asLong(m.get("index"));
       o.manual = (m.get("manual") instanceof Boolean b ? b : null);
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.startedAt = KitJson.asString(m.get("startedAt"));
@@ -167,6 +176,7 @@ public final class JobRuns {
       if (state != null) m.put("state", state);
       if (at != null) m.put("at", at);
       if (attempt != null) m.put("attempt", attempt);
+      if (index != null) m.put("index", index);
       if (manual != null) m.put("manual", manual);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (startedAt != null) m.put("startedAt", startedAt);
@@ -290,7 +300,7 @@ public final class JobRuns {
 
   /** What get takes in its query. */
   public static final class JobRunGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */

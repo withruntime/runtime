@@ -5,6 +5,7 @@ import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime
 import { One, Paginated, told, imageOf, text, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
+import type { RegistryAuth } from "./sandboxes.js";
 import type { MachineStart } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
 
@@ -62,6 +63,8 @@ export interface ImageCreate {
   image?: string;
   /** The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission. */
   pullSecret?: string;
+  /** A private `image`'s registry login, for this pull alone, stored nowhere. */
+  registryAuth?: RegistryAuth;
   /** A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`. */
   dockerfile?: string;
   /** Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`. */
@@ -116,7 +119,7 @@ export interface ImageLogs {
 
 /** What get takes in its query. */
 export type ImageGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -344,4 +347,14 @@ export class Images {
   update(id: string, input: StoredUpdate = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/images/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface Image {
+  readonly expiresAt: Image["deleteAt"];
+  readonly endsAt: Image["deleteAt"];
+  readonly time: Image["createdAt"];
+  readonly timestamp: Image["createdAt"];
+  readonly kind: Image["object"];
+  readonly resourceType: Image["object"];
 }

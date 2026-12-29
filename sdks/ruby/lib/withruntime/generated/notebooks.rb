@@ -272,7 +272,7 @@ module Withruntime
       @info.image
     end
 
-    # Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
+    # Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`.
     def user
       @info.user
     end
@@ -282,7 +282,7 @@ module Withruntime
       @info.doors
     end
 
-    # How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`.
+    # How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`.
     def copies
       @info.copies
     end
@@ -305,6 +305,11 @@ module Withruntime
     # When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule.
     def schedule
       @info.schedule
+    end
+
+    # The path each new version answers before it serves; none when its port alone says it is ready.
+    def health_check
+      @info.health_check
     end
 
     # Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
@@ -549,8 +554,8 @@ module Withruntime
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     #
     # @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
-    def screenshot(format: nil, quality: nil, **given)
-      @c.screenshot(@info.id, format: format, quality: quality, **given)
+    def screenshot(format: nil, quality: nil, url: nil, full_page: nil, **given)
+      @c.screenshot(@info.id, format: format, quality: quality, url: url, full_page: full_page, **given)
     end
 
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -895,9 +900,9 @@ module Withruntime
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     #
     # @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
-    def screenshot(id, format: nil, quality: nil, **given)
+    def screenshot(id, format: nil, quality: nil, url: nil, full_page: nil, **given)
       Withruntime.deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
-      @transport.request("GET", "/v2/notebooks/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality }, given), idempotent: true)
+      @transport.request("GET", "/v2/notebooks/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality, "url" => url, "fullPage" => full_page }, given), idempotent: true)
     end
 
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.

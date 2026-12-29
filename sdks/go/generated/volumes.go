@@ -10,6 +10,14 @@ import (
 	"strconv"
 )
 
+// VolumeAttach Where a new volume goes.
+type VolumeAttach struct {
+	// To What it is attached to, by ID or name: anything you run in its project.
+	To string `json:"to"`
+	// Path Where that mounts it, such as `/data`.
+	Path string `json:"path"`
+}
+
 // VolumeSettings A volume's settings.
 type VolumeSettings struct {
 	// SnapshotSchedule Its snapshots on a timer; off when omitted.
@@ -31,6 +39,8 @@ type VolumeCreate struct {
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
+	// Attach What to attach it to once it is made, as an update's `attachedTo` does.
+	Attach *VolumeAttach `json:"attach,omitzero"`
 	// Scratch Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
 	Scratch *bool `json:"scratch,omitzero"`
 }
@@ -94,7 +104,7 @@ func (q VolumeListQuery) values() url.Values {
 
 // VolumeGetQuery is what Get takes in its query.
 type VolumeGetQuery struct {
-	// Wait Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
 	Wait *float64
 	// IfState The state the caller last read, which `wait` waits for it to leave.
 	IfState *string

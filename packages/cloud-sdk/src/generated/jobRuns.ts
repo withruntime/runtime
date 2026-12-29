@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Listed, Got, Transport } from "./runtime.js";
-import { One, Paginated, told, chunks } from "./runtime.js";
+import { One, Paginated, told, chunks, running } from "./runtime.js";
 import type { OutputChunk } from "./sandboxes.js";
 
 /** One run of a job: a fresh copy of it made at one of its times, deleted when its command ended. */
@@ -19,6 +19,8 @@ export interface JobRunInfo {
   at: string;
   /** Its attempt at that time, from 1. */
   attempt: number;
+  /** Which of its job's `copies` it is, from 0; none for a job of one. */
+  index?: number;
   /** Someone asked for it (`run`), rather than its schedule. */
   manual: boolean;
   /** When it was made. */
@@ -65,7 +67,7 @@ export type JobRunListQuery = {
 
 /** What get takes in its query. */
 export type JobRunGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -125,6 +127,11 @@ export class JobRun {
   /** Its attempt at that time, from 1. */
   get attempt(): number {
     return this.info.attempt;
+  }
+
+  /** Which of its job's `copies` it is, from 0; none for a job of one. */
+  get index(): number | undefined {
+    return this.info.index;
   }
 
   /** Someone asked for it (`run`), rather than its schedule. */
@@ -227,4 +234,12 @@ export class JobRuns {
   output(id: string, query: JobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
     return this.transport.request<JobRunOutput>("GET", `/v2/job-runs/${encodeURIComponent(id)}/output`, { query: { ...query }, options, idempotent: true });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface JobRun {
+  readonly time: JobRun["createdAt"];
+  readonly timestamp: JobRun["createdAt"];
+  readonly kind: JobRun["object"];
+  readonly resourceType: JobRun["object"];
 }

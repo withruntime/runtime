@@ -326,9 +326,9 @@ module Withruntime
     # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
     #
     # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
-    def screenshot(id, format: nil, quality: nil, **given)
+    def screenshot(id, format: nil, quality: nil, url: nil, full_page: nil, **given)
       Withruntime.deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-      @transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality }, given), idempotent: true)
+      @transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality, "url" => url, "fullPage" => full_page }, given), idempotent: true)
     end
 
     # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.

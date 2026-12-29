@@ -2,9 +2,10 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, EventStream, text, Transport } from "./runtime.js";
+import { One, Paginated, told, EventStream, pictured, running, text, Transport } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
+import type { HealthCheck } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
 import type { V1Limit } from "./sandboxes.js";
@@ -43,7 +44,7 @@ export type DevEnvironmentGetRunQuery = {
 
 /** What get takes in its query. */
 export type DevEnvironmentGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -170,6 +171,10 @@ export type DevEnvironmentScreenshotQuery = {
   format?: "png" | "jpeg" | "pdf" | (string & {});
   /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
   quality?: number;
+  /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+  url?: string;
+  /** A browser's alone: its whole page, not only what its window shows. */
+  fullPage?: boolean;
 };
 
 /** A devenvironment's run. */
@@ -483,7 +488,7 @@ export class DevEnvironment {
     return this.info.image;
   }
 
-  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
@@ -493,7 +498,7 @@ export class DevEnvironment {
     return this.info.doors;
   }
 
-  /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+  /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
   }
@@ -516,6 +521,11 @@ export class DevEnvironment {
   /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
   get schedule(): Schedule | undefined {
     return this.info.schedule;
+  }
+
+  /** The path each new version answers before it serves; none when its port alone says it is ready. */
+  get healthCheck(): HealthCheck | undefined {
+    return this.info.healthCheck;
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
@@ -763,7 +773,9 @@ export class DevEnvironment {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   async restore(options?: RequestOptions): Promise<this> {
-    this.info = await this.#c.restore(this.id, options);
+    const now = await this.#c.restore(this.id, options);
+    if (now.id !== this.id) return new (this.constructor as new (client: unknown, info: unknown) => this)(this.#c, now);
+    this.info = now;
     return this;
   }
 
@@ -1144,6 +1156,7 @@ export class DevEnvironments {
    * @deprecated Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
    */
   screenshot(id: string, query: DevEnvironmentScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
+    if (typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
     return this.transport.request<void>("GET", `/v2/dev-environments/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, options, idempotent: true });
   }
 
@@ -1171,4 +1184,41 @@ export class DevEnvironments {
       options,
     );
   }
+}
+
+/** What it says by other words for its fields. */
+export interface DevEnvironment {
+  readonly idleTimeout: DevEnvironment["idlePauseSeconds"];
+  readonly idleTimeoutSeconds: DevEnvironment["idlePauseSeconds"];
+  readonly sleepAfter: DevEnvironment["idlePauseSeconds"];
+  readonly sleepAfterSeconds: DevEnvironment["idlePauseSeconds"];
+  readonly idleSeconds: DevEnvironment["idlePauseSeconds"];
+  readonly autoPauseSeconds: DevEnvironment["idlePauseSeconds"];
+  readonly historyRetentionDays: DevEnvironment["restoreHistoryDays"];
+  readonly historyDays: DevEnvironment["restoreHistoryDays"];
+  readonly backupRetentionDays: DevEnvironment["restoreHistoryDays"];
+  readonly expiresAt: DevEnvironment["deleteAt"];
+  readonly endsAt: DevEnvironment["deleteAt"];
+  readonly nextRunAt: any;
+  readonly nextRun: any;
+  readonly nextRunTime: any;
+  readonly time: DevEnvironment["createdAt"];
+  readonly timestamp: DevEnvironment["createdAt"];
+  readonly kind: DevEnvironment["object"];
+  readonly resourceType: DevEnvironment["object"];
+  readonly instances: DevEnvironment["copies"];
+  readonly replicas: DevEnvironment["copies"];
+  readonly minInstances: DevEnvironment["copies"];
+  readonly minReplicas: DevEnvironment["copies"];
+  readonly minCopies: DevEnvironment["copies"];
+  readonly maxInstances: DevEnvironment["maxCopies"];
+  readonly maxReplicas: DevEnvironment["maxCopies"];
+  readonly address: any;
+  readonly host: any;
+  readonly hostname: any;
+  readonly port: any;
+  readonly username: any;
+  readonly database: any;
+  readonly dbname: any;
+  readonly databaseName: any;
 }

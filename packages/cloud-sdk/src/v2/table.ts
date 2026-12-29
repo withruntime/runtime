@@ -49,6 +49,8 @@ export interface Command {
   shortcut?: Shortcut;
   /** The route it is called at in place of its own: a domain added at its service's (`service domain add ID HOST`). */
   at?: Partial<Route>;
+  /** A machine's call of files that is made of a volume's, whatever it is mounted in. */
+  volume?: true;
 }
 
 export interface Step {

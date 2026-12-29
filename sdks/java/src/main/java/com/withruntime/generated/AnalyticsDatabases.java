@@ -13,7 +13,9 @@ import com.withruntime.generated.Sandboxes.JobRetry;
 import com.withruntime.generated.Sandboxes.VolumeMount;
 import com.withruntime.generated.Sandboxes.JobError;
 import com.withruntime.generated.Sandboxes.Schedule;
+import com.withruntime.generated.Sandboxes.HealthCheck;
 import com.withruntime.generated.Sandboxes.SandboxRun;
+import com.withruntime.generated.Sandboxes.RegistryAuth;
 import com.withruntime.generated.Sandboxes.HostHeaders;
 import com.withruntime.generated.Sandboxes.NetworkRules;
 import com.withruntime.generated.Sandboxes.GitClone;
@@ -115,7 +117,7 @@ public final class AnalyticsDatabases {
 
   /** What get takes in its query. */
   public static final class AnalyticsDatabaseGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */
@@ -550,6 +552,12 @@ public final class AnalyticsDatabases {
     /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
     public Long quality;
 
+    /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+    public String url;
+
+    /** A browser's alone: its whole page, not only what its window shows. */
+    public Boolean fullPage;
+
     public AnalyticsDatabaseScreenshotQuery format(String v) {
       this.format = v;
       return this;
@@ -560,10 +568,22 @@ public final class AnalyticsDatabases {
       return this;
     }
 
+    public AnalyticsDatabaseScreenshotQuery url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    public AnalyticsDatabaseScreenshotQuery fullPage(Boolean v) {
+      this.fullPage = v;
+      return this;
+    }
+
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (format != null) q.put("format", String.valueOf(format));
       if (quality != null) q.put("quality", String.valueOf(quality));
+      if (url != null) q.put("url", String.valueOf(url));
+      if (fullPage != null) q.put("fullPage", String.valueOf(fullPage));
       return q;
     }
   }
@@ -757,7 +777,7 @@ public final class AnalyticsDatabases {
     return Stored.of(t.request("POST", "/v2/analytics-databases/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/analytics-databases/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

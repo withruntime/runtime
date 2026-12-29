@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, Transport } from "./runtime.js";
-import { told } from "./runtime.js";
+import { told, named } from "./runtime.js";
 
 /** A session to make. */
 export interface SessionCreate {
@@ -56,6 +56,7 @@ export class Sessions {
 
   /** Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`. */
   create(input: SessionCreate, options?: RequestOptions): Promise<SessionCreated> {
+    if (typeof input === "string") return named(this, "create", arguments);
     return this.transport.request<SessionCreated>("POST", `/v2/sessions`, { body: input, options, idempotent: true, hides: {"token":true} });
   }
 

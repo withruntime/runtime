@@ -52,6 +52,8 @@ type JobSettings struct {
 	Volumes []VolumeMount `json:"volumes,omitzero"`
 	// MaxCost The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
 	MaxCost *string `json:"maxCost,omitzero"`
+	// Copies How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16.
+	Copies *int64 `json:"copies,omitzero"`
 }
 
 // JobCreate A job to create: its run is required.
@@ -94,7 +96,7 @@ type JobInfo struct {
 
 // JobGetQuery is what Get takes in its query.
 type JobGetQuery struct {
-	// Wait Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
 	Wait *float64
 	// IfState The state the caller last read, which `wait` waits for it to leave.
 	IfState *string

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, alike, Transport } from "./runtime.js";
+import { One, EventStream, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -14,7 +14,7 @@ import type { Connection } from "./postgres.js";
 export type { MachineGetRunQuery as AnalyticsDatabaseGetRunQuery } from "./machines.js";
 /** What get takes in its query. */
 export type AnalyticsDatabaseGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -79,6 +79,7 @@ export class AnalyticsDatabases extends Machines {
   /** Creates an analytics database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<AnalyticsDatabase>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
+    if (typeof input === "string") return named(this, "create", arguments);
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/analytics-databases`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new AnalyticsDatabase(this, it));
   }
 

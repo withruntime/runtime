@@ -67,7 +67,8 @@ module Withruntime
   # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
-  JobSettings = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, keyword_init: true) do
+  # - +copies+: How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16.
+  JobSettings = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :copies, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -85,6 +86,7 @@ module Withruntime
         user: h["user"],
         volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
         max_cost: h["maxCost"],
+        copies: h["copies"],
       )
     end
 
@@ -101,6 +103,7 @@ module Withruntime
         "user" => self.user,
         "volumes" => self.volumes,
         "maxCost" => self.max_cost,
+        "copies" => self.copies,
       }.compact
     end
   end
@@ -115,11 +118,12 @@ module Withruntime
   # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
+  # - +copies+: How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16.
   # - +schedule+: When it runs; once, now, when omitted.
   # - +run+: The command each run runs; the run ends when it ends.
   # - +name+: Its name, unique in its project.
   # - +labels+: Labels to find it by; each run carries them.
-  JobCreate = Struct.new(:retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :schedule, :run, :name, :labels, keyword_init: true) do
+  JobCreate = Struct.new(:retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :copies, :schedule, :run, :name, :labels, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -135,6 +139,7 @@ module Withruntime
         user: h["user"],
         volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
         max_cost: h["maxCost"],
+        copies: h["copies"],
         schedule: JobSchedule.from(h["schedule"]),
         run: SandboxRun.from(h["run"]),
         name: h["name"],
@@ -153,6 +158,7 @@ module Withruntime
         "user" => self.user,
         "volumes" => self.volumes,
         "maxCost" => self.max_cost,
+        "copies" => self.copies,
         "schedule" => self.schedule,
         "run" => self.run,
         "name" => self.name,
@@ -173,6 +179,7 @@ module Withruntime
   # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
   # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
   # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
+  # - +copies+: How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16.
   # - +id+: Its ID.
   # - +object+: Always `job`.
   # - +name+: Its name, unique in its project.
@@ -183,7 +190,7 @@ module Withruntime
   # - +created_at+: When it was created.
   # - +revision+: Its revision, changed by every change to it.
   # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
-  JobInfo = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :id, :object, :name, :state, :labels, :next_run_at, :last_error, :created_at, :revision, :deleted_at, keyword_init: true) do
+  JobInfo = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :copies, :id, :object, :name, :state, :labels, :next_run_at, :last_error, :created_at, :revision, :deleted_at, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -201,6 +208,7 @@ module Withruntime
         user: h["user"],
         volumes: h["volumes"]&.map { |i| VolumeMount.from(i) },
         max_cost: h["maxCost"],
+        copies: h["copies"],
         id: h["id"],
         object: h["object"],
         name: h["name"],
@@ -227,6 +235,7 @@ module Withruntime
         "user" => self.user,
         "volumes" => self.volumes,
         "maxCost" => self.max_cost,
+        "copies" => self.copies,
         "id" => self.id,
         "object" => self.object,
         "name" => self.name,
@@ -307,6 +316,11 @@ module Withruntime
     # The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
     def max_cost
       @info.max_cost
+    end
+
+    # How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`.
+    def copies
+      @info.copies
     end
 
     # Always `job`.
@@ -392,8 +406,8 @@ module Withruntime
     # Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def update(schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, idempotency_key: nil, **given)
-      @info = @c.update(@info.id, schedule: schedule, run: run, retry: binding.local_variable_get(:retry), secrets: secrets, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, image: image, user: user, volumes: volumes, max_cost: max_cost, idempotency_key: idempotency_key, **given)
+    def update(schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, copies: nil, idempotency_key: nil, **given)
+      @info = @c.update(@info.id, schedule: schedule, run: run, retry: binding.local_variable_get(:retry), secrets: secrets, vcpu: vcpu, memory_gb: memory_gb, disk_gb: disk_gb, image: image, user: user, volumes: volumes, max_cost: max_cost, copies: copies, idempotency_key: idempotency_key, **given)
       self
     end
 
@@ -419,10 +433,10 @@ module Withruntime
     # Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def create(retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, schedule: nil, run: nil, name: nil, labels: nil, idempotency_key: nil, **given)
+    def create(retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, copies: nil, schedule: nil, run: nil, name: nil, labels: nil, idempotency_key: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
       Withruntime.needs(given, run: run)
-      Job.new(self, JobInfo.from(@transport.request("POST", "/v2/jobs", body: Withruntime.fields({ "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost, "schedule" => schedule, "run" => run, "name" => name, "labels" => labels }, given), idempotency_key: idempotency_key, idempotent: true)))
+      Job.new(self, JobInfo.from(@transport.request("POST", "/v2/jobs", body: Withruntime.fields({ "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost, "copies" => copies, "schedule" => schedule, "run" => run, "name" => name, "labels" => labels }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns a job.
@@ -468,9 +482,9 @@ module Withruntime
     # Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
-    def update(id, schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, idempotency_key: nil, **given)
+    def update(id, schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, copies: nil, idempotency_key: nil, **given)
       Withruntime.deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-      JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "schedule" => schedule, "run" => run, "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost }, given), idempotency_key: idempotency_key, idempotent: true))
+      JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "schedule" => schedule, "run" => run, "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost, "copies" => copies }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
     # Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.

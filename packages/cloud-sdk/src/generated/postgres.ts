@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, alike, Transport } from "./runtime.js";
+import { One, EventStream, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -57,7 +57,7 @@ export interface Connection {
 export type { MachineGetRunQuery as PostgresGetRunQuery } from "./machines.js";
 /** What get takes in its query. */
 export type PostgresGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -130,6 +130,9 @@ export interface PostgresMachine {
   runSql(...args: any[]): Promise<any>;
   runQuery(...args: any[]): Promise<any>;
   executeSql(...args: any[]): Promise<any>;
+  createUser(...args: any[]): Promise<any>;
+  addUser(...args: any[]): Promise<any>;
+  makeUser(...args: any[]): Promise<any>;
 }
 
 /** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
@@ -143,6 +146,7 @@ export class Postgres extends Machines {
   /** Creates a Postgres database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<PostgresMachine>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
+    if (typeof input === "string") return named(this, "create", arguments);
     return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/postgres`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new PostgresMachine(this, it));
   }
 
@@ -184,4 +188,7 @@ export interface Postgres {
   runSql(id: string, ...args: any[]): Promise<any>;
   runQuery(id: string, ...args: any[]): Promise<any>;
   executeSql(id: string, ...args: any[]): Promise<any>;
+  createUser(id: string, ...args: any[]): Promise<any>;
+  addUser(id: string, ...args: any[]): Promise<any>;
+  makeUser(id: string, ...args: any[]): Promise<any>;
 }

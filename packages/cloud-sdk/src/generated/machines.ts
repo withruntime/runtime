@@ -2,9 +2,10 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, ran, ranNow, unpacked, doing, rulesOf, writeEach, appended, text } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, unheard, byOne, ran, ranNow, named, pictured, unpacked, running, doing, rulesOf, writeEach, appended, text, led } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
+import type { HealthCheck } from "./sandboxes.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { MachineStartState } from "./sandboxes.js";
 import type { MachineReady } from "./sandboxes.js";
@@ -63,7 +64,7 @@ export type MachineGetRunQuery = {
 
 /** What get takes in its query. */
 export type MachineGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -187,6 +188,10 @@ export type MachineScreenshotQuery = {
   format?: "png" | "jpeg" | "pdf" | (string & {});
   /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
   quality?: number;
+  /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+  url?: string;
+  /** A browser's alone: its whole page, not only what its window shows. */
+  fullPage?: boolean;
 };
 
 /** A machine's run. */
@@ -440,7 +445,7 @@ export class Machine {
     return this.info.image;
   }
 
-  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
@@ -450,7 +455,7 @@ export class Machine {
     return this.info.doors;
   }
 
-  /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+  /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
   }
@@ -473,6 +478,11 @@ export class Machine {
   /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
   get schedule(): Schedule | undefined {
     return this.info.schedule;
+  }
+
+  /** The path each new version answers before it serves; none when its port alone says it is ready. */
+  get healthCheck(): HealthCheck | undefined {
+    return this.info.healthCheck;
   }
 
   /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
@@ -683,7 +693,9 @@ export class Machine {
 
   /** Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
   async restore(at: string, input: Omit<RestoreRequest, "at"> = {}, options?: RequestOptions): Promise<this> {
-    this.info = await this.#c.restore(this.id, { ...input, at: at } as RestoreRequest, options);
+    const now = await this.#c.restore(this.id, { ...input, ...led("at", at) } as RestoreRequest, options);
+    if (now.id !== this.id) return new (this.constructor as new (client: unknown, info: unknown) => this)(this.#c, now);
+    this.info = now;
     return this;
   }
 
@@ -692,7 +704,7 @@ export class Machine {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   async update(input: MachineUpdateGiven = {}, options?: RequestOptions): Promise<this> {
     const rules = rulesOf(input);
     if (rules) return this.#c.setNetwork(this.id, rules, options).then(() => this);
@@ -701,7 +713,7 @@ export class Machine {
   }
 
   /** Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
-  screenshot(query: MachineScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+  screenshot(query: string | { path?: string } & MachineScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     return this.#c.screenshot(this.id, query, options);
   }
 
@@ -747,11 +759,23 @@ export interface Machine {
   waitUntilStarted(...args: any[]): Promise<any>;
   waitUntil(...args: any[]): Promise<any>;
   waitForState(...args: any[]): Promise<any>;
+  waitUntilOnline(...args: any[]): Promise<any>;
+  waitForOnline(...args: any[]): Promise<any>;
+  waitUntilLive(...args: any[]): Promise<any>;
+  waitUntilHealthy(...args: any[]): Promise<any>;
+  waitForHealthy(...args: any[]): Promise<any>;
+  autoscale(...args: any[]): Promise<any>;
+  setAutoscaling(...args: any[]): Promise<any>;
+  autoScale(...args: any[]): Promise<any>;
+  setName(...args: any[]): Promise<any>;
   events(...args: any[]): Promise<any>;
   getEvents(...args: any[]): Promise<any>;
   listEvents(...args: any[]): Promise<any>;
   history(...args: any[]): Promise<any>;
   snapshots(...args: any[]): Promise<any>;
+  code(...args: any[]): Promise<any>;
+  codeInterpreter(...args: any[]): Promise<any>;
+  interpreter(...args: any[]): Promise<any>;
   expose(...args: any[]): Promise<any>;
   exposePort(...args: any[]): Promise<any>;
   openPort(...args: any[]): Promise<any>;
@@ -763,6 +787,8 @@ export interface Machine {
   previewUrl(...args: any[]): Promise<any>;
   getPreviewUrl(...args: any[]): Promise<any>;
   ssh(...args: any[]): Promise<any>;
+  sshCommand(...args: any[]): Promise<any>;
+  getSshCommand(...args: any[]): Promise<any>;
   gitClone(...args: any[]): Promise<any>;
   cloneRepo(...args: any[]): Promise<any>;
   cloneRepository(...args: any[]): Promise<any>;
@@ -773,6 +799,20 @@ export interface Machine {
   costs(...args: any[]): Promise<any>;
   getUsage(...args: any[]): Promise<any>;
   getCost(...args: any[]): Promise<any>;
+  setEnv(...args: any[]): Promise<any>;
+  setEnvs(...args: any[]): Promise<any>;
+  setEnvVar(...args: any[]): Promise<any>;
+  setEnvVars(...args: any[]): Promise<any>;
+  setVariable(...args: any[]): Promise<any>;
+  setVariables(...args: any[]): Promise<any>;
+  updateEnv(...args: any[]): Promise<any>;
+  addEnv(...args: any[]): Promise<any>;
+  download(...args: any[]): Promise<any>;
+  upload(...args: any[]): Promise<any>;
+  keepAlive(...args: any[]): Promise<any>;
+  keepRunning(...args: any[]): Promise<any>;
+  setIdleTimeout(...args: any[]): Promise<any>;
+  setIdlePause(...args: any[]): Promise<any>;
   search(...args: any[]): Promise<any>;
   grep(...args: any[]): Promise<any>;
   sendStdin(...args: any[]): Promise<any>;
@@ -1004,6 +1044,7 @@ export class Machines {
 
   /** Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
+    if (typeof input === "string") return named(this, "fork", arguments, id);
     return this.transport.request<Forked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true, hides: {"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
   }
 
@@ -1014,10 +1055,11 @@ export class Machines {
 
   /** Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: SnapshotRequest = {}, options?: RequestOptions): Promise<Stored> {
+    if (typeof input === "string") return named(this, "snapshot", arguments, id);
     return this.transport.request<Stored>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdateGiven = {}, options?: RequestOptions): Promise<SandboxInfo> {
     const rules = rulesOf(input);
     if (rules) return this.setNetwork(id, rules, options) as never;
@@ -1025,7 +1067,8 @@ export class Machines {
   }
 
   /** Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
-  screenshot(id: string, query: MachineScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+  screenshot(id: string, query: string | { path?: string } & MachineScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+    if (typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
     return this.transport.request<Uint8Array>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
@@ -1079,6 +1122,43 @@ export class Machines {
   }
 }
 
+/** What it says by other words for its fields. */
+export interface Machine {
+  readonly idleTimeout: Machine["idlePauseSeconds"];
+  readonly idleTimeoutSeconds: Machine["idlePauseSeconds"];
+  readonly sleepAfter: Machine["idlePauseSeconds"];
+  readonly sleepAfterSeconds: Machine["idlePauseSeconds"];
+  readonly idleSeconds: Machine["idlePauseSeconds"];
+  readonly autoPauseSeconds: Machine["idlePauseSeconds"];
+  readonly historyRetentionDays: Machine["restoreHistoryDays"];
+  readonly historyDays: Machine["restoreHistoryDays"];
+  readonly backupRetentionDays: Machine["restoreHistoryDays"];
+  readonly expiresAt: Machine["deleteAt"];
+  readonly endsAt: Machine["deleteAt"];
+  readonly nextRunAt: any;
+  readonly nextRun: any;
+  readonly nextRunTime: any;
+  readonly time: Machine["createdAt"];
+  readonly timestamp: Machine["createdAt"];
+  readonly kind: Machine["object"];
+  readonly resourceType: Machine["object"];
+  readonly instances: Machine["copies"];
+  readonly replicas: Machine["copies"];
+  readonly minInstances: Machine["copies"];
+  readonly minReplicas: Machine["copies"];
+  readonly minCopies: Machine["copies"];
+  readonly maxInstances: Machine["maxCopies"];
+  readonly maxReplicas: Machine["maxCopies"];
+  readonly address: any;
+  readonly host: any;
+  readonly hostname: any;
+  readonly port: any;
+  readonly username: any;
+  readonly database: any;
+  readonly dbname: any;
+  readonly databaseName: any;
+}
+
 /** What another cloud's words for its calls do here: each is one of its own. */
 export interface MachineFiles {
   writeFiles(...args: any[]): Promise<any>;
@@ -1104,6 +1184,22 @@ export interface MachineFiles {
   info(...args: any[]): Promise<any>;
   exists(...args: any[]): Promise<any>;
   makeDir(...args: any[]): Promise<any>;
+  url(...args: any[]): Promise<any>;
+  getUrl(...args: any[]): Promise<any>;
+  downloadUrl(...args: any[]): Promise<any>;
+  getDownloadUrl(...args: any[]): Promise<any>;
+  createDownloadUrl(...args: any[]): Promise<any>;
+  signedUrl(...args: any[]): Promise<any>;
+  getSignedUrl(...args: any[]): Promise<any>;
+  createSignedUrl(...args: any[]): Promise<any>;
+  presignedUrl(...args: any[]): Promise<any>;
+  getPresignedUrl(...args: any[]): Promise<any>;
+  presign(...args: any[]): Promise<any>;
+  share(...args: any[]): Promise<any>;
+  createLink(...args: any[]): Promise<any>;
+  shareLink(...args: any[]): Promise<any>;
+  getLink(...args: any[]): Promise<any>;
+  downloadLink(...args: any[]): Promise<any>;
   delete(...args: any[]): Promise<any>;
   rm(...args: any[]): Promise<any>;
   unlink(...args: any[]): Promise<any>;
@@ -1125,6 +1221,15 @@ export interface Machines {
   waitUntilStarted(id: string, ...args: any[]): Promise<any>;
   waitUntil(id: string, ...args: any[]): Promise<any>;
   waitForState(id: string, ...args: any[]): Promise<any>;
+  waitUntilOnline(id: string, ...args: any[]): Promise<any>;
+  waitForOnline(id: string, ...args: any[]): Promise<any>;
+  waitUntilLive(id: string, ...args: any[]): Promise<any>;
+  waitUntilHealthy(id: string, ...args: any[]): Promise<any>;
+  waitForHealthy(id: string, ...args: any[]): Promise<any>;
+  autoscale(id: string, ...args: any[]): Promise<any>;
+  setAutoscaling(id: string, ...args: any[]): Promise<any>;
+  autoScale(id: string, ...args: any[]): Promise<any>;
+  setName(id: string, ...args: any[]): Promise<any>;
   events(id: string, ...args: any[]): Promise<any>;
   getEvents(id: string, ...args: any[]): Promise<any>;
   listEvents(id: string, ...args: any[]): Promise<any>;
@@ -1139,6 +1244,9 @@ export interface Machines {
   session(id: string, ...args: any[]): Promise<any>;
   createSession(id: string, ...args: any[]): Promise<any>;
   openSession(id: string, ...args: any[]): Promise<any>;
+  code(id: string, ...args: any[]): Promise<any>;
+  codeInterpreter(id: string, ...args: any[]): Promise<any>;
+  interpreter(id: string, ...args: any[]): Promise<any>;
   index(id: string, ...args: any[]): Promise<any>;
   pdf(id: string, ...args: any[]): Promise<any>;
   printToPdf(id: string, ...args: any[]): Promise<any>;
@@ -1157,6 +1265,8 @@ export interface Machines {
   previewUrl(id: string, ...args: any[]): Promise<any>;
   getPreviewUrl(id: string, ...args: any[]): Promise<any>;
   ssh(id: string, ...args: any[]): Promise<any>;
+  sshCommand(id: string, ...args: any[]): Promise<any>;
+  getSshCommand(id: string, ...args: any[]): Promise<any>;
   git(id: string, ...args: any[]): Promise<any>;
   gitClone(id: string, ...args: any[]): Promise<any>;
   cloneRepo(id: string, ...args: any[]): Promise<any>;
@@ -1177,6 +1287,20 @@ export interface Machines {
   executeCommand(id: string, ...args: any[]): Promise<any>;
   extend(id: string, ...args: any[]): Promise<any>;
   setTimeout(id: string, ...args: any[]): Promise<any>;
+  setEnv(id: string, ...args: any[]): Promise<any>;
+  setEnvs(id: string, ...args: any[]): Promise<any>;
+  setEnvVar(id: string, ...args: any[]): Promise<any>;
+  setEnvVars(id: string, ...args: any[]): Promise<any>;
+  setVariable(id: string, ...args: any[]): Promise<any>;
+  setVariables(id: string, ...args: any[]): Promise<any>;
+  updateEnv(id: string, ...args: any[]): Promise<any>;
+  addEnv(id: string, ...args: any[]): Promise<any>;
+  download(id: string, ...args: any[]): Promise<any>;
+  upload(id: string, ...args: any[]): Promise<any>;
+  keepAlive(id: string, ...args: any[]): Promise<any>;
+  keepRunning(id: string, ...args: any[]): Promise<any>;
+  setIdleTimeout(id: string, ...args: any[]): Promise<any>;
+  setIdlePause(id: string, ...args: any[]): Promise<any>;
   invoke(id: string, ...args: any[]): Promise<any>;
   call(id: string, ...args: any[]): Promise<any>;
   watch(id: string, ...args: any[]): Promise<any>;

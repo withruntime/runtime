@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import OutputChunk
 
@@ -37,6 +37,8 @@ class JobRunInfo(Answer):
     created_at: str
     #: It ended with exit code 0.
     succeeded: bool
+    #: Which of its job's `copies` it is, from 0; none for a job of one.
+    index: Optional[int] = None
     #: When its command started, as its server said it; none until then, nor when its end was the first word of it.
     started_at: Optional[str] = None
     #: How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
@@ -53,7 +55,7 @@ class JobRunInfo(Answer):
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["job.run", "unknown"], job: str, state: Literal["starting", "running", "paused", "deleted", "error", "unknown"], at: str, attempt: int, manual: bool, created_at: str, succeeded: bool, started_at: Optional[str] = None, late_ms: Optional[int] = None, ended_at: Optional[str] = None, exit_code: Optional[int] = None, output_bytes: Optional[int] = None, last_lines: Optional[str] = None) -> None:
+    def __init__(self, id: str, object: Literal["job.run", "unknown"], job: str, state: Literal["starting", "running", "paused", "deleted", "error", "unknown"], at: str, attempt: int, manual: bool, created_at: str, succeeded: bool, index: Optional[int] = None, started_at: Optional[str] = None, late_ms: Optional[int] = None, ended_at: Optional[str] = None, exit_code: Optional[int] = None, output_bytes: Optional[int] = None, last_lines: Optional[str] = None) -> None:
         self.id = id
         self.object = object
         self.job = job
@@ -63,6 +65,7 @@ class JobRunInfo(Answer):
         self.manual = manual
         self.created_at = created_at
         self.succeeded = succeeded
+        self.index = index
         self.started_at = started_at
         self.late_ms = late_ms
         self.ended_at = ended_at
@@ -82,6 +85,7 @@ class JobRunInfo(Answer):
             manual=d["manual"] if "manual" in d else unsaid(),
             created_at=d["createdAt"] if "createdAt" in d else unsaid(),
             succeeded=d["succeeded"] if "succeeded" in d else unsaid(),
+            index=d.get("index"),
             started_at=d.get("startedAt"),
             late_ms=d.get("lateMs"),
             ended_at=d.get("endedAt"),
@@ -101,6 +105,7 @@ class JobRunInfo(Answer):
             "manual": self.manual,
             "createdAt": self.created_at,
             "succeeded": self.succeeded,
+            "index": self.index,
             "startedAt": self.started_at,
             "lateMs": self.late_ms,
             "endedAt": self.ended_at,
@@ -195,6 +200,11 @@ class JobRun:
     def attempt(self) -> int:
         """Its attempt at that time, from 1."""
         return read(self, "attempt")
+
+    @property
+    def index(self) -> Optional[int]:
+        """Which of its job's `copies` it is, from 0; none for a job of one."""
+        return read(self, "index")
 
     @property
     def manual(self) -> bool:
@@ -331,6 +341,11 @@ class AsyncJobRun:
     def attempt(self) -> int:
         """Its attempt at that time, from 1."""
         return read(self, "attempt")
+
+    @property
+    def index(self) -> Optional[int]:
+        """Which of its job's `copies` it is, from 0; none for a job of one."""
+        return read(self, "index")
 
     @property
     def manual(self) -> bool:

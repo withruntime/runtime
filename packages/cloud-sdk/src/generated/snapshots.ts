@@ -32,7 +32,7 @@ export type SnapshotListQuery = {
 
 /** What get takes in its query. */
 export type SnapshotGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -218,4 +218,14 @@ export class Snapshots {
   update(id: string, input: StoredUpdate = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/snapshots/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface Snapshot {
+  readonly expiresAt: Snapshot["deleteAt"];
+  readonly endsAt: Snapshot["deleteAt"];
+  readonly time: Snapshot["createdAt"];
+  readonly timestamp: Snapshot["createdAt"];
+  readonly kind: Snapshot["object"];
+  readonly resourceType: Snapshot["object"];
 }

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 
 
@@ -308,9 +308,9 @@ class Domains:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
         return Domain(self, DomainInfo.from_dict(self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[DomainItem]:
-        """Lists the org's custom domains, oldest first."""
-        return page(self._transport.request("GET", f"/v2/domains", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(DomainInfo.from_dict(d), (Domain, self)), lambda c: self.list(cursor=c, limit=limit, **given), limit)
+    def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[DomainItem]:
+        """Lists the org's custom domains, or those of one thing you run, oldest first."""
+        return page(self._transport.request("GET", f"/v2/domains", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(DomainInfo.from_dict(d), (Domain, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
     def get(self, hostname: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Domain:
         """Returns a custom domain and the DNS records it needs."""
@@ -447,9 +447,9 @@ class AsyncDomains:
         """Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there."""
         return AsyncDomain(self, DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port}, given), idempotency_key=idempotency_key, idempotent=True)))
 
-    def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncDomainItem]:
-        """Lists the org's custom domains, oldest first."""
-        return async_page(self._transport.request("GET", f"/v2/domains", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(DomainInfo.from_dict(d), (AsyncDomain, self)), lambda c: self.list(cursor=c, limit=limit, **given), limit)
+    def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncDomainItem]:
+        """Lists the org's custom domains, or those of one thing you run, oldest first."""
+        return async_page(self._transport.request("GET", f"/v2/domains", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(DomainInfo.from_dict(d), (AsyncDomain, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
     async def get(self, hostname: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncDomain:
         """Returns a custom domain and the DNS records it needs."""

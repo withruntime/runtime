@@ -24,6 +24,8 @@ type JobRunInfo struct {
 	At string `json:"at"`
 	// Attempt Its attempt at that time, from 1.
 	Attempt int64 `json:"attempt"`
+	// Index Which of its job's `copies` it is, from 0; none for a job of one.
+	Index *int64 `json:"index,omitzero"`
 	// Manual Someone asked for it (`run`), rather than its schedule.
 	Manual bool `json:"manual"`
 	// CreatedAt When it was made.
@@ -87,7 +89,7 @@ func (q JobRunListQuery) values() url.Values {
 
 // JobRunGetQuery is what Get takes in its query.
 type JobRunGetQuery struct {
-	// Wait Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
 	Wait *float64
 	// IfState The state the caller last read, which `wait` waits for it to leave.
 	IfState *string

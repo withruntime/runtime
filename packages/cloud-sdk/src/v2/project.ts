@@ -13,8 +13,9 @@ import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
  * deployment its Compose file is in, which runs the whole project from there. `stores`: the Compose file `up` itself writes for the databases a
  * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`wholeOf`]), it at
  * `port`, `serves` the pages' own server's. `app`:
- * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. A `bare` site is its functions, with the pages of `out` where it has any. */
-export type Project = { kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true; once?: string; settings?: [example: string, to: string][] };
+ * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. A `bare` site is its functions, with the pages of `out` where it has any.
+ * `left`: the other programs of its workspace, which do not run with it. */
+export type Project = { left?: string[] } & ({ kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true; once?: string; settings?: [example: string, to: string][] });
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides.
@@ -239,7 +240,7 @@ export function gradleOf(files: string[], read: (file: string) => string): strin
 const OTHERS: [string, string[], string | undefined, string][] = [
   ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/go/pkg/mod", "/root/.cache/go-build")}` + "[ -d vendor ] || export GOFLAGS=-mod=mod; go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "CARGO"], undefined, "/bin/app"],
-  ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile > /tmp/said 2>&1 || { cat /tmp/said; grep -q 'Unrecognized command' /tmp/said; }; fi"], "if [ -f bin/rails ] && [ -n \"$DATABASE_URL\" ]; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
+  ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile > /tmp/said 2>&1 || { cat /tmp/said; grep -q 'Unrecognized command' /tmp/said; }; fi"], "if [ -f bin/rails ] && { [ -n \"$DATABASE_URL\" ] || grep -qsE '^ *adapter: *sqlite3' config/database.yml; }; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
   // What it installs comes before its code, so that a change installs nothing again; asked again after, for what its own files add.
   ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${PHP} && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}PHP_CLI_SERVER_WORKERS=8 php -d auto_prepend_file=/https.php -S 0.0.0.0:\$PORT -t \$(for d in public web .; do [ ! -f \$d/index.php ] || break; done; echo \$d) /router.php`],
   ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/root/.m2")}` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
@@ -385,6 +386,8 @@ export function projectOf(files: string[], read: (file: string) => string, share
   // A language the machine does not hold comes with its own official image. Laravel's package.json only builds its pages' assets.
   // A library has nothing to run: a Go module with no `package main`, a gem with no app beside it.
   const library: Record<string, () => boolean> = { "go.mod": () => !files.some((f) => f.endsWith(".go") && !ASIDE.test(f) && /^package main\b/m.test(read(f))), Gemfile: () => !["config.ru", "bin/rails", "app.rb"].some(has) && (files.some((f) => /^[^/]+\.gemspec$/.test(f)) || /^\s*(gemspec\b|gem\s*\(?["']fastlane)/m.test(read("Gemfile")) || !has("Procfile") && !files.some((f) => /^[^/]+\.rb$/.test(f) && /sinatra|webrick|rack|roda|puma|TCPServer/i.test(read(f)))),
+    // A package made for other PHP programs, which is what Composer takes one for that does not say (29 Dec: five of 220 projects, each told as online with a 404).
+    "composer.json": () => !/"type"\s*:\s*"project"/.test(read("composer.json")) && !files.some((f) => /^(artisan|bin\/console|[^/]+\.php|([\w-]+\/){1,2}index\.php)$/.test(f) && !ASIDE.test(f)),
     // One that draws its own windows serves nobody (28 Dec: five of eighteen Rust projects); a Tauri program's pages are its package.json's.
     "Cargo.toml": () => { const its = files.filter((f) => /(^|\/)Cargo\.toml$/.test(f)).map(read).join("\n"); return !(/^\s*\[\[bin\]\]/m.test(its) || files.some((f) => /(^|\/)src\/(main\.rs$|bin\/)/.test(f))) || WINDOWS.test(its) && !WEB_CRATE.test(its) && !files.some((f) => f.endsWith(".rs") && !ASIDE.test(f) && /\bTcpListener\b/.test(read(f))); } };
   // Nor is a build of many services one program where each has an image of its own.
@@ -456,7 +459,7 @@ function webOf(files: string[], read: (file: string) => string, behind: boolean)
   if (its?.kind !== "app" || (its.django && !behind)) return undefined;
   const node = files.includes("package.json"), start = (its.django ? its.web!.replace(/export RUNTIME_[^;]*; /, "python manage.py migrate --noinput && ") : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
   const lines = node ? ["FROM node:22", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`] : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), "RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then uv pip install --python .venv/bin/python -r requirements.txt; fi", "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin"];
-  return { ...besides((image([...lines, `CMD ${its.migrate ? `${its.migrate} && ` : ""}${start}`]) as { text: string }).text), ...(its.worker && { worker: true as const }) };
+  return { ...besides((image([...lines, `CMD ${its.migrate ? `${its.migrate} && ` : ""}${start}`]) as { text: string }).text), ...(its.worker && { worker: true as const }), ...(its.left && { left: its.left }) };
 }
 
 /** `project` beside the databases its files read the address of and nothing runs ([`storesFor`]): a program alone, never pages or its own Compose
@@ -658,7 +661,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   // of the version its framework takes, in the machine's copy alone.
   const major = (name: string) => Number(/\d+/.exec(({ ...p.dependencies, ...p.devDependencies } as Record<string, string>)[name] ?? "")?.[0] ?? 99);
   const kit = ["vercel", "netlify", "cloudflare", "cloudflare-workers"].some((h) => uses(`@sveltejs/adapter-${h}`)), astro = ["vercel", "netlify", "cloudflare"].find((h) => uses(`@astrojs/${h}`));
-  const swap = kit
+  // Code that asks Cloudflare's own runtime for something (`cloudflare:workers`, `cloudflare:email`) builds and runs in no other: its own adapter stays,
+  // and what it wrote is run there, by the settings it wrote beside it.
+  const bound = (astro === "cloudflare" || uses("@sveltejs/adapter-cloudflare")) && files.some((f) => /(?<!\.d)\.([cm]?[jt]sx?|astro|svelte)$/.test(f) && !ASIDE.test(f) && /^\s*(?:import|export)\s+(?!type\b)[^;]*?from\s*["']cloudflare:|\bimport\(\s*["']cloudflare:/m.test(read(f)));
+  const swap = bound ? "" : kit
     ? `bun add -d @sveltejs/adapter-node@${{ 1: "1", 2: "5" }[major("@sveltejs/kit")] ?? "latest"} && sed -i -E 's#@sveltejs/adapter-(vercel|netlify|cloudflare(-workers)?)#@sveltejs/adapter-node#' $(ls svelte.config.* vite.config.* 2> /dev/null) && `
     : astro ? `bun add @astrojs/node@${{ 3: "6", 4: "8", 5: "9" }[major("astro")] ?? "latest"} && echo 'import node from "@astrojs/node"; export default () => node({ mode: "standalone" });' > runtime-adapter.mjs && sed -i -E 's#@astrojs/${astro}(/[a-z]+)?(["'"'"'])#./runtime-adapter.mjs\\2#' $(ls astro.config.*) && ` : "";
   // Node.js runs a TypeScript file whose imports are types alone by no flag of its own ("Named export 'NextFunction' not found"): the `tsx`
@@ -674,6 +680,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   // Astro writes the types of what it holds at its first start: a build that checks types before it has none in a folder just cloned.
   const types = uses("astro") && /\btsc\b(?=.*\bastro build\b)/.test(p.scripts?.["build"] ?? "") ? "npx astro sync && " : "";
   // A Worker is built of its source as it starts, by packages it names for its author: each is there, and Cloudflare's own command line.
+  if (!worker && bound && p.scripts?.["build"]) {
+    const dirs = [...new Set(files.filter((f) => WRANGLER.test(f)).flatMap((f) => [...read(f).matchAll(/"?database_name"?\s*[:=]\s*["']([\w-]+)["']/g)].map(([, d]) => d!)))], tables = files.some((f) => /^migrations\/.*\.sql$/.test(f)) ? dirs.map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
+    return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}npm run build`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${WRANGLED}` };
+  }
   if (worker) return { kind: "app", build: [named, !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : p.scripts?.["build"] && "npm run build"].filter(Boolean).join(" && "), web: worker };
   const build = !p.scripts?.["build"] ? [named, newer, lacks.length && install].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${install} && ${OLD} && ${swap}${types}${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
   // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
@@ -701,7 +711,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
     if (its) return { kind: "app", worker: true, ...(build && { build }), web: its, ...(migrate && { migrate }) };
   }
   // Next.js told to write plain pages has no server, and its `next start` refuses to begin: they are a site's.
-  const plain = uses("next") && /(^|[{,])\s*output:\s*["']export/m.test(text("next.config.js", "next.config.mjs", "next.config.ts"));
+  const plain = uses("next") && exported(text("next.config.js", "next.config.mjs", "next.config.ts"));
   if (web || (start && !(plain && /\bnext start\b/.test(runs)) && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(!web && begins && { web: begins }), ...(migrate && { migrate }) };
   const app = (web: string): Project => ({ kind: "app", build, web, ...(migrate && { migrate }) });
   // A library made to be used in Next.js names it too, and holds none of its pages.
@@ -778,6 +788,9 @@ const LIBRARY = /(^|[\s;&|/])(tsc|tsup|tsdown|unbuild|rollup|microbundle|esbuild
 const NEXTS = /^(src\/)?(app|pages)\/.*\.(jsx?|tsx?|mdx?)$/;
 const SITES = ["next", "nuxt", "@sveltejs/kit", ...PAGES];
 
+/** Whether Next.js's settings have it write plain pages at each build, not under a switch of its author's alone (`...(isPages ? { output: "export" } : {})`). */
+const exported = (settings: string) => [...settings.matchAll(/(?:^|[{,])\s*output:\s*["']export/gm)].some(({ index }) => { const to = settings.slice(0, index + 1); return !/(?:\?|&&)\s*\{[^{}]*$/.test(to) || /NODE_ENV[^\n?&]*(?:\?|&&)\s*\{[^{}]*$/.test(to); });
+
 /** The one package of a workspace that people open, where its top says no start: its web app before its others, never a library, a
  * desktop's or a phone's. The workspace is installed whole by its own manager and what it needs of its other packages built first,
  * in their order; then it is served from its place. Its top's package.json does not go with it: nothing is left to install. */
@@ -814,7 +827,8 @@ function memberOf(files: string[], read: (file: string) => string, top: { packag
   // What its build adds is added by the manager that holds its workspace: bun resolves no `workspace:*` of pnpm's.
   if (pnpm && first.its.build) first.its.build = first.its.build.replace(/\bbun add( -d)? /g, (_, d?: string) => `CI=1 npx -y ${manager} add${d ? " -D" : ""} `);
   const whole = [pnpm ? `CI=1 npx -y ${manager} install --no-frozen-lockfile` : install, ...needed.map((d) => `(cd ${d} && npm run build)`), ...(first.its.build?.includes(OLD) ? [`(cd ${first.at} && ${first.its.build.slice(first.its.build.indexOf(OLD))})`] : []), "rm -f package.json"].join(" && ");
-  return first.its.kind === "site" ? { kind: "site", build: whole, from: first.at } : { kind: "app", build: whole, web: `cd ${first.at} && ${first.its.web ?? "npm start"}` };
+  const left = found.slice(1).map((x) => x.at).filter((at) => !/(^|\/)([\w-]*docs?|storybook|examples?|playground)$/.test(at));
+  return { ...(first.its.kind === "site" ? { kind: "site", build: whole, from: first.at } : { kind: "app", build: whole, web: `cd ${first.at} && ${first.its.web ?? "npm start"}` }), ...(left.length && { left }) } as Project;
 }
 
 /** The start of the program that opens a chat's client or reads a queue, of Python's `files`: the likeliest name nearest the top. */

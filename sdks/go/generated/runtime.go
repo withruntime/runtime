@@ -805,6 +805,14 @@ func newClient() *http.Client {
 	return &http.Client{Transport: tr}
 }
 
+// unanswered is err, of a call our API gave no answer to: it says where is read whether that is us, or the network it is sent from.
+func unanswered(ctx context.Context, err error, base string) error {
+	if ctx.Err() != nil || base != "https://api.withruntime.com" {
+		return err
+	}
+	return fmt.Errorf("%w. Runtime's API gave no answer: https://status.withruntime.com says whether it is down. If it is up, this network does not reach it", err)
+}
+
 // notSent is whether a request failed before any of it was sent: no
 // connection was handed to it, and its error is a dial's, a name's or a TLS
 // handshake's. Such a request is safe to send again whatever it does.
@@ -879,7 +887,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			key = opts.IdempotencyKey
 		}
 	}
-	carded := false
+	carded, silences := false, 0
 	for attempt := 0; ; attempt++ {
 		backoff := time.Duration(min(2000, 100<<attempt)) * time.Millisecond
 		var actx context.Context
@@ -946,6 +954,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		if err != nil {
 			if context.Cause(actx) == errSilent {
 				err = errSilent
+				silences++
 			}
 			cancel()
 			if gotConn && context.Cause(ctx) != context.Canceled {
@@ -954,10 +963,11 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			// A lost connection or a timeout may have run the call: sent
 			// again only when the verb is safe to (it reads, or dedupes), or
 			// when none of it was sent.
-			if (call.Idempotent || notSent(err, gotConn)) && ctx.Err() == nil && attempt < t.maxRetries && sleep(ctx, backoff) == nil {
+			// One silence may be a kept connection's own, and a second is the API's: a third would only be waited for.
+			if (call.Idempotent || notSent(err, gotConn)) && ctx.Err() == nil && attempt < t.maxRetries && silences < 2 && sleep(ctx, backoff) == nil {
 				continue
 			}
-			return err
+			return unanswered(ctx, err, t.baseURL)
 		}
 		if liveOut != nil && quiet != nil && res.StatusCode < 300 && strings.Contains(res.Header.Get("content-type"), "ndjson") {
 			// Read by its caller as it comes, its silence still bounding it.
@@ -972,16 +982,17 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		text, err := io.ReadAll(res.Body)
 		if err != nil && context.Cause(actx) == errSilent {
 			err = errSilent
+			silences++
 		}
 		res.Body.Close()
 		cancel()
 		if err != nil {
 			leave(by)
 			// Cut after its head: a lost connection, sent again as one is.
-			if call.Idempotent && ctx.Err() == nil && attempt < t.maxRetries && sleep(ctx, backoff) == nil {
+			if call.Idempotent && ctx.Err() == nil && attempt < t.maxRetries && silences < 2 && sleep(ctx, backoff) == nil {
 				continue
 			}
-			return err
+			return unanswered(ctx, err, t.baseURL)
 		}
 		var envelope struct {
 			Error *Error `json:"error"`

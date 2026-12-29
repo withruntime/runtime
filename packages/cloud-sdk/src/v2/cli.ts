@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, OWN_HOSTS, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, endEach, meaning, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, OWN_HOSTS, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, endEach, meaning, quiet, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { cp, folder, tarOf } from "./cp.js";
@@ -457,10 +457,15 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       args[GIVEN] = { ...(args[GIVEN] as Here | undefined), waits: true };
       continue;
     }
-    // One field of what it answers, alone: `--output id`, `--field messages`.
-    const alone = /^(--output|--field|--format|-o)(?:=(.*))?$/.exec(a), field = alone?.[2] ?? argv[i + 1];
-    if (alone && field && /^\.?[a-z]\w*$/i.test(field) && !/^(json|text|table|yaml|wide|plain|value|raw)$/i.test(field) && !c.flags.some((f) => `--${f.flag}` === alone[1])) {
-      args[GIVEN] = { ...(args[GIVEN] as Here | undefined), field: field.replace(/^\./, "") };
+    // One field of what it answers, alone, or a few on one line: `--output id`, `--field messages`, `--fields createdAt,image`.
+    const only = /^--print-([a-z][a-z-]*)$/.exec(a)?.[1];
+    if (only && !c.flags.some((f) => `--${f.flag}` === a)) {
+      args[GIVEN] = { ...(args[GIVEN] as Here | undefined), field: only };
+      continue;
+    }
+    const alone = /^(--output|--fields?|--print|--format|-o)(?:=(.*))?$/.exec(a), field = alone?.[2] ?? argv[i + 1];
+    if (alone && field && /^\.?[a-z]\w*(,\.?[a-z]\w*)*$/i.test(field) && !/^(json|text|table|yaml|wide|plain|value|raw)$/i.test(field) && !c.flags.some((f) => `--${f.flag}` === alone[1])) {
+      args[GIVEN] = { ...(args[GIVEN] as Here | undefined), field: field.replace(/(^|,)\./g, "$1") };
       if (alone[2] === undefined) i++;
       continue;
     }
@@ -768,6 +773,8 @@ export async function called(t: Transport, routes: Record<string, Route>, name: 
   const { stream: _, ...rest } = args;
   const [product, verb] = name.split(".");
   if (verb === "delete" && (product === "webServices" || product === "containers")) return (await import("./copies.js")).ended(t, routes, await callRoute(t, routes[name]!, args));
+  if (verb === "watchFiles") return changes(t, routes[name]!, args);
+  if (name === "jobs.create" && (args["wait"] ?? args["logs"]) !== undefined) return ranJob(t, routes, args);
   if (!STREAMS.some((s) => s.start === verb)) return callRoute(t, routes[name]!, args);
   const tty = Boolean(here.input && here.tty && process.stdin.isTTY);
   if (here.stops && !here.halt) return halting(tty, (halt) => called(t, routes, name, args, { ...here, halt }));
@@ -777,6 +784,38 @@ export async function called(t: Transport, routes: Record<string, Route>, name: 
   const ask = (does: string, input: Record<string, unknown>) => callRoute(t, routes[`${product}.${does}`]!, { id: args["id"], ...input });
   const follow = () => (here.input ? fed(run, tty, ask) : written(run, here.halt));
   return here.halt ? stoppable(run, here.halt, ask, follow) : follow();
+}
+
+/** A job made to run once, waited for to its end: what its runs wrote, and the exit code of one that failed. */
+async function ranJob(t: Transport, routes: Record<string, Route>, { wait: _, logs: __, ...args }: Record<string, unknown>): Promise<unknown> {
+  let job = (await callRoute(t, routes["jobs.create"]!, args)) as Thing;
+  if ((job["schedule"] as Thing | undefined)?.["cron"]) return job;
+  const id = job["id"];
+  while (job["state"] === "scheduled") {
+    const began = Date.now();
+    job = (await callRoute(t, routes["jobs.get"]!, { id, wait: 50, ifState: "scheduled" })) as Thing;
+    if (job["state"] === "scheduled" && Date.now() - began < 1000) await new Promise((again) => setTimeout(again, 1000));
+  }
+  const runs = ((await callRoute(t, routes["cronJobs.listRuns"]!, { id, order: "newest", limit: 100 })) as { items: Thing[] }).items;
+  const last = runs.filter((r) => r["at"] === runs[0]?.["at"]), newest = last.filter((r) => !last.some((o) => o["index"] === r["index"] && Number(o["attempt"]) > Number(r["attempt"])));
+  for (const r of newest.sort((a, b) => Number(a["index"] ?? 0) - Number(b["index"] ?? 0))) await logs(t, routes["cronJobs.getJobRunOutput"]!, { id, run: r["id"] });
+  const thing: Thing = { id, exitCode: newest.map((r) => r["exitCode"]).find((c) => c !== 0) ?? (newest.length ? 0 : null) };
+  printed.add(thing);
+  return thing;
+}
+
+/** Each change to a watched folder's files as it happens, a line of JSON each. */
+async function changes(t: Transport, r: Route, args: Record<string, unknown>): Promise<void> {
+  for await (const change of ((await callRoute(t, r, args, undefined, true)) as { lines: AsyncIterable<unknown> }).lines) process.stdout.write(`${JSON.stringify(change)}\n`);
+}
+
+/** `argv` with no word of how long it is heard, and that in milliseconds (`logs web --follow --for 10s`, `watch dev /srv --timeout 10`). */
+export function heardFor(argv: string[]): [string[], number | undefined] {
+  const end = argv.indexOf("--") < 0 ? argv.length : argv.indexOf("--"), mine = argv.slice(0, end);
+  if (!mine.includes("watch") && !mine.includes("watch-files") && !(mine.includes("logs") && mine.some((a) => /^(-f|--follow(=true)?)$/.test(a)))) return [argv, undefined];
+  const at = mine.findIndex((a) => /^--(for|timeout|duration)(=|$)/.test(a));
+  const [, inline] = mine[at]?.split("=") ?? [], [, n, unit = "s"] = /^(\d+)(ms|s|m|h)?$/.exec(inline ?? mine[at + 1] ?? "") ?? [];
+  return n ? [[...argv.slice(0, at), ...argv.slice(at + (inline === undefined ? 2 : 1))], Number(n) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[unit]!] : [argv, undefined];
 }
 
 /** `follow` of `run`, which is told what stops this command (`halt`), and killed when it still runs 10 seconds on. */
@@ -973,6 +1012,11 @@ async function ssh(baseUrl: string, id: string | undefined, words: string[]): Pr
     process.stderr.write("Usage: runtime ssh <sandbox-id> [command]\n");
     return 2;
   }
+  // The line that opens it, for another to run.
+  if (words.length === 1 && /^--(print|command|show)$/.test(words[0]!)) {
+    process.stdout.write(`npx withruntime ssh ${id}\n`);
+    return 0;
+  }
   const line = words.slice(words[0] === "--" ? 1 : 0).join(" ");
   // A command's output kept in a file or read by a program is its own bytes, no terminal's.
   const here = { input: true, stops: true, tty: !line || Boolean(process.stdout.isTTY) };
@@ -996,7 +1040,7 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
 own["--version"] = own["version"]!;
 
 /** A file's call of ours by what a word does to it. */
-const FILED: Record<string, string> = { read: "read", download: "read", list: "list-files", rename: "rename", remove: "remove", stat: "stat", exists: "stat", mkdir: "mkdir", write: "write", watch: "watch-files" };
+const FILED: Record<string, string> = { read: "read", download: "read", list: "list-files", rename: "rename", remove: "remove", stat: "stat", exists: "stat", mkdir: "mkdir", write: "write", watch: "watch-files", url: "link", share: "link" };
 
 /** `processes VERB ID PROCESS ...` as the call of `of` that does it: started at once, never waited for; none for a word that
  * is no process's. */
@@ -1017,6 +1061,20 @@ function processed(of: string, verb: string, given: string[]): string[] | undefi
 const dockered = (rest: string[]): string[] => {
   const end = rest.indexOf("--") < 0 ? rest.length : rest.indexOf("--");
   return [...rest.slice(0, end).map((a) => a.replace(/^(-p=|--port=|--publish=)?(\d+):\2$/, "$1$2").replace(/^--publish(?==|$)/, "--port")), ...rest.slice(end)];
+};
+
+/** A flag of packages with each it is given: every bare word after its first is one more. */
+const packaged = (rest: string[]): string[] => {
+  const end = rest.indexOf("--") < 0 ? rest.length : rest.indexOf("--"), out: string[] = [];
+  let of: string | undefined;
+  rest.slice(0, end).forEach((a, i) => {
+    if (a.startsWith("-")) of = undefined;
+    const before = rest[i - 1] ?? "";
+    if (of && !/^--(pip|npm|apt)$/.test(before)) out.push(of);
+    if (/^--(pip|npm|apt)$/.test(a)) of = a;
+    out.push(a);
+  });
+  return [...out, ...rest.slice(end)];
 };
 
 /** `files VERB ID PATH ...` as the call of `of` that does it; none for a word that is no file's. */
@@ -1040,6 +1098,7 @@ function filed(of: string, verb: string, given: string[]): string[] | undefined 
   // Looked for by grep, in it: the path is the word that is one.
   if (does === "search" && two && !more.length && a.startsWith("/") !== b.startsWith("/")) return [of, "exec", id, "--", "grep", "-rn", "--", ...(a.startsWith("/") ? [b, a] : [a, b])];
   if (does === "upload" && two) return ["cp", a, `${id}:${b}`, ...more];
+  if (does === "write" && given.length > 1 && given.slice(1).every((v) => /^\/[^=]+=/.test(v))) return [of, "update", id, `--files=${JSON.stringify(Object.fromEntries(given.slice(1).map((v) => v.split(/=(.*)/s).slice(0, 2))))}`];
   const ours = does && FILED[does];
   if (ours === "rename" && two) return [of, ours, id, "--from", a, "--to", b, ...more];
   // A file or a whole folder brought here: which it is, its copy asks.
@@ -1054,6 +1113,16 @@ const ofOne = (product: string, given: string[]) => {
   const its = given.map((a) => a.replace(/^--(sandbox|sandbox-id|id|machine|resource|resource-id)(?==|$)/, flag));
   return [product, "list", ...(/^[a-z]+_\w+$/.test(its[0] ?? "") ? [flag, ...its] : its)];
 };
+
+/** The two ends of a volume's copy, by the words for one (`cp ./a data:/a`, `upload data ./a /a`, `download data /a ./a`). */
+function copied([verb = "", ...rest]: string[]): string[] | undefined {
+  if (/^(cp|copy)$/.test(verb)) return rest;
+  const does = /^(upload|put|push)$/.test(verb) ? "up" : /^(download|pull)$/.test(verb) ? "down" : undefined;
+  if (!does || rest.length < 2 || rest.length > 3 || !bareWords(rest, rest.length)) return undefined;
+  const [id, a, b] = rest as [string, string, string?];
+  if (id.includes(":") || b?.includes(":")) return undefined;
+  return does === "up" ? [a, `${id}:${b ?? "/"}`] : [`${id}:${a}`, b ?? "."];
+}
 
 /** `ID PORT` as a link's create takes them, its port a flag. */
 const ported = (given: string[]) => given.flatMap((a, i) => (/^\d{1,5}$/.test(a) && (i === 0 || !/^--/.test(given[i - 1]!)) ? ["--port", a] : [a]));
@@ -1075,6 +1144,8 @@ function redis(verb: string, given: string[]): string[] | undefined {
   // Its keys that begin so, or that a pattern of Redis's takes (`keys sessions --prefix user:`).
   const those = /^(keys|scan)$/.test(command) ? /^--(prefix|match|pattern)(?:=(.*))?$/.exec(given[0] ?? "") : null, what = those && (those[2] ?? given[1]);
   if (those && what && given.length === (those[2] === undefined ? 2 : 1)) return ["keys", those[1] === "prefix" ? `${what.replace(/[*?[\]\\]/g, "\\$&")}*` : what];
+  const step = /^(incr|decr)$/.test(command) && given.length > 1 ? /^(?:--by=)?(-?\d+)$/.exec(given.at(-1)!)?.[1] : undefined;
+  if (step && given.length === (given[1] === "--by" ? 3 : 2)) return [`${command}by`, given[0]!, step];
   const first = names[0] === "key" && !given[0]?.includes("=") ? 1 : 0, set = given.slice(first), named = set.length > 0 && set.every((a) => /^[^-=][^=]*=/.test(a));
   // Several set at once by their names, whichever word asks it.
   if (named && (names.includes("pairs") || (command === "set" && !first))) return [command === "set" ? "mset" : command, ...given.slice(0, first), ...set.flatMap((a) => a.split(/=(.*)/s).slice(0, 2))];
@@ -1098,6 +1169,13 @@ function worded(commands: Command[], argv: string[]): string[] {
     const [, inline] = rest[at]!.split(/=(.*)/s);
     const engine = productOf(commands, inline ?? rest[at + 1] ?? "");
     if (engine && [said[1], ...(said[2].match(/\w+/g) ?? [])].includes(engine)) return [kebab(engine), "create", ...rest.slice(0, at), ...rest.slice(at + (inline === undefined ? 2 : 1))];
+  }
+  // What is on a volume, by its name first (`volume ls data /in`, `volume cat data /in/a.csv`).
+  if (productOf(commands, first) === "volumes" && bareWords(rest, 1) && (/^(cat|read|write|mkdir|stat)$/.test(verb) || (verb === "ls" && rest.length > 1))) return filed("volumes", verb, rest) ?? argv;
+  // Removed by its path, as a shell says it (`sandbox rm -r box:/srv/tmp`).
+  if (/^(rm|remove)$/.test(verb)) {
+    const [, id, path] = rest.map((a) => /^([^:/-][^:/]*):(\/.+)$/.exec(a)).find(Boolean) ?? [];
+    if (id && path && rest.filter((a) => !a.startsWith("-")).length === 1) return [first, "remove", id, path, ...(rest.some((a) => /^(-r|-rf|-fr|-R|--recursive)$/.test(a)) ? ["--recursive"] : [])];
   }
   const files = /^(files?|fs)$/.test(first) ? filed("sandboxes", verb, rest) : /^(files?|fs)$/.test(verb) ? filed(first, kebab(rest[0] ?? ""), rest.slice(1)) : undefined;
   if (files) return files;
@@ -1124,11 +1202,15 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (/^(db|databases?|postgres|postgresql|pg)$/.test(first) && /^(query|sql|psql)$/.test(verb)) return ["postgres", "query", ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
   // Code run in one: `code run ID -- 'print(1)'`, `sandbox code ID --lang python -- 'print(1)'`.
   if ((first === "code" && verb === "run") || (productOf(commands, first) === "sandboxes" && /^(run-?|exec(ute)?-)?code$/.test(verb)))
-    return ["sandboxes", "run-code", ...rest.flatMap((a, i) => (a === "--" && i === rest.length - 2 ? ["--code"] : [a.replace(/^--lang(?==|$)/, "--language")]))];
+    return ["sandboxes", "run-code", ...rest.flatMap((a, i) => (a === "--" && i === rest.length - 2 ? ["--code"] : [a.replace(/^--lang(?==|$)/, "--language").replace(/^--session(?==|$)/, "--context")]))];
   // SQL given to a database's exec in one text, which no shell reads as a command.
   if (/^(db|postgres|postgresql|pg)$/.test(first) && verb === "exec" && rest.length >= 2 && !rest.includes("--") && /^\s*(select|insert|update|delete|create|alter|drop|with|truncate|explain|begin|show)\s/i.test(rest[1]!)) return ["postgres", "query", ...rest];
   // The runners of its CI.
   if (first === "ci" && /^runners?$/.test(second)) return worded(commands, ["ci-runners", ...rest]);
+  // A job named with the image it runs is made, and runs once, now (`job run resize1 --image python:3.12 --tasks 5 -- python a.py`).
+  const cut = argv.indexOf("--"), mine = cut < 0 ? argv : argv.slice(0, cut);
+  if (/^jobs?$/.test(first) && verb === "run" && mine.slice(2).some((a) => /^--image(=|$)/.test(a)) && (bareWords(rest, 1) || mine.some((a) => /^--(tasks|copies|parallelism)(=|$)/.test(a))))
+    return ["jobs", "create", ...(bareWords(rest, 1) ? ["--name", ...rest] : rest)];
   // Gone once it ended is what a run is.
   const end = argv.indexOf("--") < 0 ? argv.length : argv.indexOf("--"), once = argv.findIndex((a, i) => a === "--rm" && i < end);
   if (once > 0 && (first === "run" || second === "run")) return worded(commands, argv.filter((_, i) => i !== once));
@@ -1137,6 +1219,12 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (waits > 0 && end < argv.length && (first === "run" || (second === "run" && /^(jobs|cronJobs)$/.test(productOf(commands, first) ?? "")))) return worded(commands, argv.filter((_, i) => i !== waits));
   // Kept of a machine there is, named by its id (`snapshot create ID --name ready`).
   if (/^(snapshots?|backups?)$/.test(first) && /^(create|new|take)$/.test(verb) && (/^[a-z]+_[0-9a-f]{32}$/.test(rest[0] ?? "") || (bareWords(rest, 1) && rest.some((a) => /^--name(=|$)/.test(a))))) return ["sandboxes", "snapshot", ...rest];
+  // The machine, then the name it is kept by (`snapshot create dev1 before-upgrade`).
+  if (/^(snapshots?|backups?)$/.test(first) && /^(create|new|take)$/.test(verb) && bareWords(rest, 2)) return ["sandboxes", "snapshot", rest[0]!, "--name", ...rest.slice(1)];
+  // Those kept of one machine, by its name or id, and one of them put back (`snapshot list dev1`, `sandbox snapshots list dev1`, `snapshot restore dev1 clean`).
+  const [holder, act = "", ...named] = /^(snapshots?|backups?)$/.test(first) ? ["sandboxes", verb, ...rest] : /^(snapshots?|backups?)$/.test(verb) && !/^(snapshots?|backups?|volumes?)$/.test(first) && productOf(commands, first) ? [first, kebab(rest[0] ?? ""), ...rest.slice(1)] : [];
+  if (holder && /^(list|ls)$/.test(act) && bareWords(named, 1)) return ["snapshots", "list", "--sandbox", ...named];
+  if (holder && /^(restore|rollback|revert)$/.test(act) && bareWords(named, 2)) return [holder, "restore", ...named];
   // The links to a machine's ports, and what happened to it: each of its own product's.
   if (/^(ports?|previews?|links?|events?)$/.test(first) && /^[a-z]+_\w+$/.test(second)) return worded(commands, ["sandboxes", first, second, ...rest]);
   // `ports close box 3000`, never one that names a public port of its own.
@@ -1144,9 +1232,12 @@ function worded(commands: Command[], argv: string[]): string[] {
   // `ports` alone is its own product's: the public TCP ones.
   if (/^(port|links?)$/.test(first) || (first === "ports" && /^(open|expose|share)$/.test(second))) return /^(ls|list)$/.test(verb) ? ofOne("previews", rest) : /^(open|expose|create|share|add)$/.test(verb) ? ["previews", "create", ...ported(rest)] : argv;
   const product = productOf(commands, first);
+  // Its users, by a list's word (`postgres user create main reader --read-only`).
+  if (product === "postgres" && /^users?$/.test(verb) && /^(create|add|new)$/.test(rest[0] ?? "")) return worded(commands, [first, "create-user", ...rest.slice(1)]);
   // The month is what usage is of.
   if (first === "usage" || verb === "usage") {
-    const less = argv.filter((a) => !/^--(this-|current-)?month(=true)?$/.test(a));
+    const month = /^(this|current)?-?month(-to-date)?$|^mtd$/;
+    const less = argv.filter((a, i) => !(/^--(this-|current-)?month(=true)?$/.test(a) || (a.startsWith("--period=") && month.test(a.slice(9))) || (a === "--period" && month.test(argv[i + 1] ?? "")) || (argv[i - 1] === "--period" && month.test(a))));
     if (less.length < argv.length) return worded(commands, less);
   }
   // One woken or paused is answered once it is.
@@ -1164,14 +1255,30 @@ function worded(commands: Command[], argv: string[]): string[] {
     const [, inline] = rest[to]!.split(/=(.*)/s);
     return ["web-services", "domains", "add", inline ?? rest[to + 1] ?? "", ...rest.slice(0, to), ...rest.slice(to + (inline === undefined ? 2 : 1))];
   }
+  // Whose domains they are.
+  if (product === "domains" && /^(ls|list)$/.test(verb)) return [first, "list", ...rest.flatMap((a, i) => (i === 0 && !a.startsWith("-") ? ["--sandbox-id", a] : [a.replace(/^--(service|web-service|app|for|of)(?==|$)/, "--sandbox-id")]))];
   if (product === "previews" && /^(ls|list|create)$/.test(verb)) return verb === "create" ? [first, verb, ...ported(rest)] : ofOne("previews", rest);
   if (product === "events" && second.startsWith("--") && second !== "--help") return ofOne("events", argv.slice(1));
   if (!product) return argv;
   // What docker and kubectl say of any thing there is. What ends one is told, never guessed.
   const ours = Object.hasOwn(PLAIN, verb) ? PLAIN[verb]! : undefined, has = (v: string) => commands.some((x) => !x.shortcut && x.product === product && x.verb === v);
   if (ours && !has(verb) && has(ours)) return [first, ours, ...rest];
-  // Made with a port said twice, as docker says it.
-  if (verb === "create" && product !== "images") return [first, second, ...dockered(rest)];
+  // Read once, as docker says it.
+  if (/^(stats|metrics)$/.test(verb) && rest.includes("--no-stream")) return worded(commands, argv.filter((a) => a !== "--no-stream"));
+  // Whether it may be deleted, by its own word.
+  if (/^(un)?protect$/.test(verb) && bareWords(rest, 1) && commands.some((x) => x.name === `${product}.update` && x.flags.some((f) => f.field === "deleteProtection"))) return [first, "update", ...rest, `--delete-protection=${verb === "protect"}`];
+  // A port of raw TCP, open to the internet: docker's `--port 5672/tcp` beside `--public`, or `--protocol tcp`.
+  if (verb === "create" && !rest.some((a) => /^--doors(=|$)/.test(a))) {
+    const flat = rest.slice(0, rest.indexOf("--") < 0 ? undefined : rest.indexOf("--")).flatMap((a) => (/^--[\w-]+=/.test(a) ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a])), tail = rest.slice(rest.indexOf("--") < 0 ? rest.length : rest.indexOf("--"));
+    const of = (flag: RegExp) => flat.findIndex((a) => flag.test(a)), at = of(/^(-p|--(port|publish))$/), by = of(/^--protocol$/), open = of(/^--public$/), access = of(/^--(access|visibility)$/);
+    const [, n, tcp] = /^(\d+)(\/tcp)?$/.exec(flat[at + 1] ?? "") ?? [];
+    if (at >= 0 && n && (tcp || flat[by + 1] === "tcp" && by >= 0) && (open >= 0 || (access >= 0 && flat[access + 1] === "public"))) {
+      const gone = new Set([at, at + 1, open, ...(by < 0 ? [] : [by, by + 1]), ...(access < 0 ? [] : [access, access + 1])]);
+      return worded(commands, [first, second, ...flat.filter((_, i) => !gone.has(i)), "--doors", JSON.stringify([{ port: Number(n) }]), ...tail]);
+    }
+  }
+  // Made with a port said twice, as docker says it, and with each package a flag names (`--pip requests flask`).
+  if (verb === "create" && product !== "images") return [first, second, ...packaged(dockered(rest))];
   // docker's run of an image is one made, which stays: a run of steps names them.
   if (product === "containers" && verb === "run" && !rest.includes("--") && !rest.some((a) => /^--steps(=|$)/.test(a))) {
     const given = dockered(rest).filter((a) => !/^(-d|--detach)$/.test(a));
@@ -1183,50 +1290,82 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (product === "keyValueStores" && /^(delete|rm|remove)$/.test(verb) && rest.length === 2 && bareWords(rest, 2)) return [first, "exec", rest[0]!, "--", ...VALKEY, "del", rest[1]!];
   // Its variables, by a list's word (`service env list web`).
   if (verb === "env" && /^(list|ls|get|show)$/.test(rest[0] ?? "") && bareWords(rest, 2) && rest.slice(2).every((a) => /^--(names|names-only|keys|json)$/.test(a))) return [first, "env", rest[1]!];
-  if (verb === "env" && /^(set|add)$/.test(rest[0] ?? "") && rest.length > 2) return [first, "update", rest[1]!, ...rest.slice(2).flatMap((a) => (/^\w+=/.test(a) ? ["--env", a] : [a]))];
+  // A stored secret given by its name: beside those it gets, or as its variable (`KEY --secret KEY`, `KEY=secret:KEY`).
+  const stored = (all: string[]) => all.flatMap((a, i) => { const name = /^--secret=(\w+)$/.exec(a)?.[1] ?? (all[i - 1] === "--secret" ? /^\w+$/.exec(a)?.[0] : undefined); return a === "--secret" && /^\w+$/.test(all[i + 1] ?? "") ? [] : name ? ["--secrets", JSON.stringify({ [name]: null })] : [a]; });
+  if (verb === "env" && /^(set|add)$/.test(rest[0] ?? "") && rest.length > 2) {
+    const its = rest.slice(2).map((a) => a.replace(/^(\w+)=secret:\1$/, "--secret=$1"));
+    return [first, "update", rest[1]!, ...stored(its.filter((a, i) => !(/^\w+$/.test(a) && its[i + 1] === "--secret" && its[i + 2] === a))).flatMap((a) => (/^\w+=/.test(a) ? ["--env", a] : [a]))];
+  }
+  if (verb === "update" && commands.some((x) => x.product === product && x.verb === verb && x.flags.some((f) => f.flag === "secrets")) && rest.some((a) => /^--secret(=|$)/.test(a))) return [first, second, ...stored(rest)];
+  // Its command in capitals, as Redis writes them, is no program's name (`cache exec cache1 INCR visits`).
+  if (product === "keyValueStores" && /^(exec|run|cmd|command|cli)$/.test(verb) && bareWords(rest, 2) && /^[A-Z]{3,}$/.test(rest[1]!)) return [first, "exec", rest[0]!, "--", ...VALKEY, ...rest.slice(1)];
   // A key of a store, by Redis's own words: the store is named first, and its client run beside it.
   const asked = product === "keyValueStores" && bareWords(rest, 1) ? redis(verb, rest.slice(1)) : undefined;
   if (asked) return [first, "exec", rest[0]!, "--", ...VALKEY, ...asked];
   // A schedule's job run now (`cron run nightly`): a run of steps on a new one names them.
   if (product === "cronJobs" && verb === "run" && bareWords(rest, 1) && !rest.includes("--") && !/^\s*[[{]/.test(rest[0]!) && !rest.some((a) => /^--(steps|image)(=|$)/.test(a))) return [first, "trigger", ...rest];
   // A line of a shell that is kept: `sandbox exec dev --session work -- cd /srv`.
+  // What it reads, said as text: `--stdin` alone is bytes in base64.
+  const reads = /^(exec|run)$/.test(verb) ? rest.findIndex((a, i) => /^--stdin(=|$)/.test(a) && !rest.slice(0, i).includes("--")) : -1;
+  if (reads > 0) {
+    const [, inline] = rest[reads]!.split(/=(.*)/s), said = inline ?? rest[reads + 1] ?? "";
+    if (!/^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(said)) return worded(commands, [first, second, ...rest.slice(0, reads), `--stdin-text=${said}`, ...rest.slice(reads + (inline === undefined ? 2 : 1))]);
+  }
   const session = /^(exec|run)$/.test(verb) ? rest.findIndex((a, i) => /^--session(=|$)/.test(a) && !rest.slice(0, i).includes("--")) : -1;
   if (session > 0 && commands.some((x) => x.name === `${product}.runCode`)) {
     const [, inline] = rest[session]!.split(/=(.*)/s), asked = [...rest.slice(1, session), ...rest.slice(session + (inline === undefined ? 2 : 1))], cut = asked.indexOf("--");
     const line = cut < 0 ? asked.filter((a) => !a.startsWith("-")) : asked.slice(cut + 1), flags = cut < 0 ? asked.filter((a) => a.startsWith("-")) : asked.slice(0, cut);
     if (line.length) return [first, "run-code", rest[0]!, ...flags, "--context", inline ?? rest[session + 1] ?? "", "--language", "bash", "--code", line.length === 1 ? line[0]! : line.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replaceAll("'", `'\\''`)}'`)).join(" ")];
   }
+  // The fewest and the most of it, grown as the API grows it: once those there are 70% busy.
+  if (/^(scale|autoscale)$/.test(verb) && bareWords(rest, 1) && rest.some((a) => /^--(min|max)(=|$)/.test(a))) {
+    const said = Object.fromEntries(rest.slice(1).join(" ").replaceAll("=", " ").split(/\s*--/).slice(1).map((f) => f.split(/\s+/) as [string, string?])) as Record<string, string | undefined>;
+    const { min, max, metric, ...cpu } = said, [full, ...more] = Object.entries(cpu);
+    if (more.length || (full && (!/^(target|cpu|(target-)?cpu-(target|percent)|target-cpu(-percent)?)$/.test(full[0]) || !/^(70%?|0\.70?)$/.test(full[1] ?? ""))) || (metric !== undefined && metric !== "cpu"))
+      throw new TypeError("It grows once its copies are 70% busy, and at no other share: say --min and --max alone.");
+    return [first, "update", rest[0]!, ...(min === undefined ? [] : ["--copies", min]), ...(max === undefined ? [] : ["--max-copies", max])];
+  }
   // A verb of ours is ours, whatever another cloud means by it (`sandboxes link ID --path FILE`).
   const own = commands.some((x) => !x.shortcut && x.product === product && x.verb === verb) && !rest.slice(1).some((a) => /^(--port(=|$)|\d{1,5}$)/.test(a));
+  // The page to open first, or the file here its picture goes to (`browser screenshot br https://example.com -o page.png`).
+  if (verb === "screenshot" && bareWords(rest, 2)) return [first, verb, rest[0]!, /\.(png|jpe?g|pdf)$/i.test(rest[1]!) && !rest[1]!.includes("://") ? "-o" : "--url", ...rest.slice(1)];
   // Another cloud's word for what one of it does (`queue pull jobs`), before what a word is of every machine (`pull`, a file's copy).
   const [, , , path = "", always, names = []] = (bareWords(rest, 1) && carriedBy(commands, product, second)) || [];
   const machine = !own && (!path || verb === "deploy") && commands.some((x) => x.name === `${product}.update`) && commands.some((x) => x.name === `${product}.${LOGS}`);
   if (machine) {
-    const [id = "", ...more] = rest;
+    const [id = "", ...more] = rest, what = meaning("machine", verb);
     if (/^(shell|terminal|attach|console|bash|ssh)$/.test(verb) && id && !id.startsWith("-")) return ["ssh", ...rest];
+    if (verb === "mv" && bareWords(rest, 3)) return filed(first, "mv", rest)!;
+    if (verb === "watch" && id && !id.startsWith("-")) return filed(first, "watch", rest)!;
     if (/^(url|get-url)$/.test(verb) && /^\d+$/.test(more[0] ?? "")) return ["previews", "create", ...ported(rest)];
+    if (verb === "git" && id === "clone" && bareWords(more, 2)) return [first, "exec", more[0]!, "--", "git", "clone", ...more.slice(2).filter((a) => a.startsWith("-") || /^--(branch|depth|origin)$/.test(more[more.indexOf(a) - 1] ?? "")), more[1]!, ...more.slice(2, 3).filter((a) => !a.startsWith("-"))];
     if (verb === "cdp-url" && product === "browsers") return [first, "get", ...rest];
     if (/^(pdf|print-to-pdf)$/.test(verb) && product === "browsers") return [first, "screenshot", ...rest, "--format", "pdf"];
     // Where it may connect out: read by its id alone, and set by what it says.
     if (verb === "network" && id && !id.startsWith("-") && !/^(get|show|set|update|allow|deny|add|remove)$/.test(id)) return [first, more.length ? "set-network" : "get-network", id, ...more.map((a) => a.replace(/^--none$/, "--no-internet"))];
+    // The hosts it may reach, and no other (`sandbox egress dev1 --allow api.github.com`).
+    if (verb === "egress" && more.some((a) => /^--allow(-out|-host)?(=|$)/.test(a))) return [first, "set-network", id, ...more.map((a) => a.replace(/^--allow(-out|-host)?(?==|$)/, "--allow-outbound"))];
     if (verb === "network" && /^(get|show|set|update)$/.test(id)) return [first, /^(get|show)$/.test(id) ? "get-network" : "set-network", ...more.map((a) => a.replace(/^--none$/, "--no-internet"))];
     if (verb === "count") return [first, "list", ...rest, "--count"];
+    if (/^(status|state|health)$/.test(verb) && id && !id.startsWith("-")) return [first, "get", ...rest];
+    if (verb === "watch" && bareWords(rest, 2)) return [first, "watch-files", ...rest.filter((a) => a !== "--recursive" && a !== "-r"), "--recursive"];
+    if (/^(stats|top)$/.test(verb) && id && !id.startsWith("-")) return [first, "metrics", ...rest.filter((a) => !/^--(once|no-stream)$/.test(a))];
     // What it has cost, and a file between it and this computer.
     if (/^(usage|cost|costs)$/.test(verb) && id && !id.startsWith("-")) return ["usage", "export", "--resource-id", id, ...more];
     if (verb === "stop" && id && commands.some((x) => x.name === `${product}.pause`)) return [first, "pause", ...rest];
     if (/^(upload|push)$/.test(verb) && more.length === 2 && !more.some((a) => a.startsWith("-"))) return ["cp", more[0]!, `${id}:${more[1]}`];
     if (/^(download|pull)$/.test(verb) && /^[12]$/.test(String(more.length)) && !more.some((a) => a.startsWith("-"))) return ["cp", `${id}:${more[0]}`, more[1] ?? "."];
     // Its time limit moved later, or set from now: by the word whose unit the API reads (`1h`).
-    if (/^(extend|set-timeout)$/.test(verb) && id && more.length && more.length <= 2) {
+    if ((/^(extend|set-timeout)$/.test(verb) || what === "idles") && id && more.length && more.length <= 2) {
       const by = /^(?:--(?:by|seconds|duration|for|timeout)(?:=(.*))?)$/.exec(more[0]!);
       const time = by ? (by[1] ?? more[1]) : more.length === 1 ? more[0] : undefined;
-      if (time && !time.startsWith("-")) return [first, "update", id, verb === "extend" ? "--extend" : "--timeout", time];
+      if (time && !time.startsWith("-")) return [first, "update", id, verb === "extend" ? "--extend" : what === "idles" ? "--idle-pause" : "--timeout", time];
     }
     // One label of it, beside those it has.
     if (/^(label|tag)$/.test(verb) && more.length && more.every((a) => /^[^-=][^=]*=/.test(a))) return [first, "update", id, ...more.flatMap((a) => ["--label", a])];
     if (/^(command|cmd|cli)$/.test(verb) && product === "keyValueStores" && more.length) return [first, "exec", id, "--", ...VALKEY, ...(more[0] === "--" ? more.slice(1) : more)];
     if (meaning("machine", verb) === "restart" && id) return [first, "update", id, "--restart", ...more];
-    const what = meaning("machine", verb), at = meaning("ports", id);
+    const at = meaning("ports", id);
     if (what === "open" && verb !== "port") return ["previews", "create", ...ported(rest)];
     // A port shared no more: its one link, by the port and what has it.
     if (what === "close" && bareWords(rest, 2)) return closed(rest);
@@ -1254,6 +1393,8 @@ function worded(commands: Command[], argv: string[]): string[] {
     }
   }
   // Its row's verb of ours, with what that is always given and the word's arguments by their fields.
+  // What a page says is read once that page is open.
+  const steps = (its: Record<string, unknown>) => { const { url, ...read } = its; return JSON.stringify(its["type"] !== "goto" && url !== undefined ? [{ type: "goto", url }, read] : [its]); };
   if (path.startsWith(":")) {
     const [id = "", ...more] = rest, flags = more.findIndex((a) => a.startsWith("-")), said = flags < 0 ? more : more.slice(0, flags);
     // A place on the page by its text or its selector, where a mouse's word takes two numbers (`click br "text=Sign in"`).
@@ -1266,9 +1407,9 @@ function worded(commands: Command[], argv: string[]): string[] {
         const next = more[i + 1];
         its[field] = inline !== undefined ? guess(inline) : next === undefined || next.startsWith("--") ? true : (i++, /^(text|name|selector|url|keys|expression)$/.test(field) ? next : guess(next));
       }
-      return [first, "act", id, "--actions", JSON.stringify([{ ...always, ...its }])];
+      return [first, "act", id, "--actions", steps({ ...always, ...its })];
     }
-    if (path === ":act" && flags < 0 && said.length === asks.length) return [first, "act", id, "--actions", JSON.stringify([{ ...always, ...its }])];
+    if (path === ":act" && flags < 0 && said.length === asks.length) return [first, "act", id, "--actions", steps({ ...always, ...its })];
     if (path !== ":act" && said.length <= names.length && more.length >= names.length) return [first, path.slice(1), id, ...Object.entries({ ...always, ...its }).map(([k, v]) => `--${kebab(k)}=${String(v)}`), ...more.slice(said.length)];
   }
   // Several messages, each a word of the line.
@@ -1280,12 +1421,16 @@ function worded(commands: Command[], argv: string[]): string[] {
   const bare = rest.length > 1 && !rest.slice(0, 2).some((a) => a.startsWith("-"));
   // What a job's newest run wrote, or the one named.
   if (/^(jobs|cronJobs)$/.test(product) && /^(logs?|(last-|latest-)?output)$/.test(verb) && rest[0] && !rest[0].startsWith("-")) {
+    // What the last run that failed wrote.
+    const broke = rest.findIndex((a, i) => /^--((last|latest)-)?failed$/.test(a) || (/^--(status|state)$/.test(a) && rest[i + 1] === "failed") || /^--(status|state)=failed$/.test(a));
+    if (broke > 0) return ["cron-jobs", "logs", rest[0], "latest-failed", ...rest.slice(1).filter((a) => !/^--((last|latest)(-failed)?|failed|(status|state)(=failed)?)$|^failed$/.test(a))];
     if (product === "cronJobs" && verb === "logs" && !rest.some((a) => /^--(latest|last)$/.test(a))) return argv;
     return ["cron-jobs", "logs", ...rest.filter((a) => !/^--(latest|last)$/.test(a))];
   }
   if (/^(jobs|cronJobs)$/.test(product) && verb === "runs" && rest.some((a) => /^--(latest|last)$/.test(a)))
     return ["cron-jobs", ...(rest.some((a) => /^--(logs?|output)$/.test(a)) ? ["logs"] : ["list-runs", "--limit", "1"]), ...rest.filter((a) => !/^--(latest|last|logs?|output)$/.test(a))];
   if (/^(jobs|cronJobs)$/.test(product) && verb === "runs") return ["cron-jobs", "list-runs", ...rest.slice(/^(list|ls)$/.test(rest[0] ?? "") ? 1 : 0)];
+  if (/^(backups?|snapshots?)$/.test(verb) && /^(list|ls)$/.test(rest[0] ?? "") && bareWords(rest, 2)) return ["snapshots", "list", "--sandbox", ...rest.slice(1)];
   if (/^backups?$/.test(verb) && rest[0] === "create") return [first, "snapshot", ...rest.slice(1)];
   // What listens on a port of it, by the port.
   const by = verb === "kill" ? rest.findIndex((a) => /^--port(=|$)/.test(a)) : -1;
@@ -1331,6 +1476,13 @@ const EACH = "deleteAll";
 /** The API's command argv names (a shortcut by its name, a verb by its product and verb), and what follows it; an
  * argv that names none is refused, with the verbs its product has. */
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
+  // Everything that runs, whatever product each is of: `ps`, `ps -a`, `resources list`, `list --status running`.
+  const all = argv[0] === "ps" ? argv.slice(1) : /^resources?$/.test(argv[0] ?? "") && /^(list|ls)$/.test(argv[1] ?? "list") ? argv.slice(2) : argv[0] === "list" && (argv[1] ?? "-").startsWith("-") ? argv.slice(1) : undefined;
+  const lists = all && commands.find((x) => x.name === "sandboxes.list");
+  if (all && lists) {
+    const rest = all.filter((a) => !/^(-a|--all)$/.test(a)), whole = argv[0] !== "ps" || rest.length < all.length || rest.some((a) => /^--(state|status)(=|$)/.test(a));
+    return { c: { ...lists, product: "resources", at: { path: "/v2/resources" } }, rest: whole ? rest : ["--state", "running", ...rest] };
+  }
   if (argv[0] === "ls") argv = ["sandboxes", ...argv];
   argv = worded(commands, argv);
   const [first, second] = argv;
@@ -1339,12 +1491,17 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
   const domain = /^domains?$/.test(second ?? "") && /^(add|create)$/.test(argv[2] ?? "") && commands.some((x) => x.name === `${product}.${LOGS}`) ? commands.find((x) => x.name === "domains.create") : undefined;
   if (domain) return { c: { ...domain, args: ["id"], bare: "hostname", flags: domain.flags.filter((f) => f.field !== "sandboxId"), at: { path: `/v2/${kebab(product!)}/{id}/domains`, params: ["id"] } }, rest: argv.slice(3) };
   const is = (x: Command) => !x.shortcut && x.product === product;
+  // A volume's files, by a machine's own calls of them.
+  const file = product === "volumes" ? commands.find((x) => !x.shortcut && x.product === "sandboxes" && x.verb === second && (/^(read|write|list-files|mkdir|stat)$/.test(x.verb) || (x.verb === "rename" && argv.includes("--from")) || (x.verb === "remove" && argv.length === 4 && argv[3]!.startsWith("/")))) : undefined;
+  if (file) return { c: { ...file, volume: true }, rest: argv.slice(2) };
   // A word one of a product is asked at a path of its own (`queue push jobs hi`, `kv get cache user`).
   const carried = product && carriedBy(commands, product, second);
   if (carried && !carried[3].startsWith(":")) {
     const [, , method, path, , asks] = carried, at = kebab(product), names = asks.map((n) => n.replace(/\?.*$/, ""));
     const params = ["id", ...names.filter((n) => path.includes(`{${n}}`))], given = names.filter((n) => !params.includes(n));
     const flags: Flag[] = given.map((field) => ({ flag: kebab(field), field, type: field === "limit" ? "integer" : field === "messages" ? "json" : "string", list: field === "messages", required: false, doc: "" }));
+    // What a user that only reads is given beside its name.
+    if (path === "users") flags.push(...["password", "database", "access", "role"].map((field): Flag => ({ flag: field, field, type: "string", list: false, required: false, doc: "" })), { flag: "read-only", field: "readOnly", type: "boolean", list: false, required: false, doc: "" });
     const route: Route = { method, path: `/v2/${at}/{id}/${path}`, params, query: method === "GET" ? given : [], body: method === "GET" ? "none" : "json", raw: false, idempotent: true, runs: null };
     return { c: { name: `${product}.${second}`, product: product!, verb: second!, doc: `${method} ${route.path}`, args: params, flags, stdin: false, ...(given[0] ? { bare: given[0] } : {}), at: route }, rest: argv.slice(2) };
   }
@@ -1388,7 +1545,7 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
  * them or says its engine is read by its words. */
 async function engined(baseUrl: string, commands: Command[], argv: string[]): Promise<string[]> {
   const flag = argv.findIndex((a) => a.startsWith("-")), [first = "", verb = "", ...names] = argv.slice(0, flag < 0 ? undefined : flag);
-  if (!/^(db|databases?)$/.test(first) || !verb || /^(create|new|list|ls|help|query|sql|psql)$/.test(verb) || productOf(commands, verb) || argv.some((a) => /^--(engine|type|help)(=|$)/.test(a))) return argv;
+  if (!/^(db|databases?)$/.test(first) || !verb || /^(create|new|list|ls|help|psql)$/.test(verb) || productOf(commands, verb) || argv.some((a) => /^--(engine|type|help)(=|$)/.test(a))) return argv;
   const name = /^(backups?|snapshots?|connections?|tables?|branch|branches)$/.test(verb) && names.length > 1 ? names[1] : names[0];
   if (name === undefined) return argv;
   const it = obj(await new Transport({ baseUrl }).request("GET", `/v2/databases/${encodeURIComponent(name)}`));
@@ -1396,9 +1553,17 @@ async function engined(baseUrl: string, commands: Command[], argv: string[]): Pr
   return of ? [kebab(of), ...argv.slice(1)] : argv;
 }
 
+/** A call may take its time, a create or a query: only where the API answers nothing else either is it said, once. */
+let quietly: Promise<unknown> | undefined;
+const toldQuiet = (baseUrl: string, ms: number) => (quietly ??= import("../generated/kept.js").then(({ byProxy }) => byProxy(`${baseUrl}/health`, { signal: AbortSignal.timeout(4_000) })).then(
+  () => void (quietly = undefined),
+  () => void process.stderr.write(`Runtime's API has not answered for ${Math.round((ms + 4_000) / 1000)} s. Its state now: https://status.withruntime.com. Still trying.\n`),
+));
+
 export async function main(argv: string[]): Promise<number> {
   const [baseUrl, first] = [apiUrl(), argv[0]];
   cardWait.for = (message) => waitsForCard(message, baseUrl);
+  quiet.told = (ms) => void toldQuiet(baseUrl, ms);
   const mine = Object.hasOwn(own, argv[0] ?? "") ? own[argv[0]!] : undefined;
   // An own command's `--help` tells of it, and begins nothing: no login that waits for someone, no shell, no folder sent.
   // Its flags end at `--`, and ssh's at its id: what follows is the command's (`ssh dev df -h`).
@@ -1407,8 +1572,12 @@ export async function main(argv: string[]): Promise<number> {
   if (mine && !asks) return Promise.resolve(mine(baseUrl, argv.slice(1))).catch(failed);
   const doc = document();
   const commands = commandsOf(doc);
-  // `sandbox cp a ID:/b` is this file's own.
+  // `sandbox cp a ID:/b` is this file's own; `volume cp a data:/b` is a file of a volume's.
+  const kept = productOf(commands, first ?? "") === "volumes" ? copied(argv.slice(1)) : undefined;
+  if (kept) return keyed(baseUrl, () => cp(new Transport({ baseUrl }), routesOf(doc), kept, "volume"));
   if (argv[1] === "cp" && productOf(commands, first ?? "")) return main(argv.slice(1));
+  const [heard, most] = heardFor(argv);
+  if (most !== undefined) [argv] = [heard, setTimeout(() => process.exit(0), most).unref()];
   try {
     argv = worded(commands, await engined(baseUrl, commands, argv));
   } catch (e) {
@@ -1448,6 +1617,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   const routes = routesOf(doc);
   if (c.at) routes[c.name] = { ...routes[c.name]!, ...c.at };
+  if (c.volume) routes[c.name] = { ...routes[c.name]!, path: routes[c.name]!.path.replace("/v2/sandboxes/", "/v2/volumes/") };
   let args: Record<string, unknown>;
   let here: Here = {};
   try {
@@ -1542,8 +1712,9 @@ export async function main(argv: string[]): Promise<number> {
     }
     if (here.field && answer && typeof answer === "object") {
       const said = [(answer as { items?: Thing[] }).items ?? answer].flat().map((it) => {
-        const own = Object.entries(it as Thing), at = own.find(([k]) => kebab(k) === kebab(here.field!)) ?? (own.length === 1 && typeof own[0]![1] !== "object" ? own[0] : undefined);
-        return at && (typeof at[1] === "object" ? JSON.stringify(at[1]) : String(at[1]));
+        const own = Object.entries(it as Thing), named = (f: string) => own.find(([k]) => kebab(k) === kebab(f) || kebab(k) === `${kebab(f)}-gb`);
+        const at = here.field!.split(",").map((f) => named(f) ?? (own.length === 1 && typeof own[0]![1] !== "object" ? own[0] : undefined));
+        return at.every((v) => v) ? at.map((v) => (typeof v![1] === "object" ? JSON.stringify(v![1]) : String(v![1]))).join("\t") : undefined;
       });
       if (said.every((v) => v !== undefined)) return process.stdout.write(said.map((v) => `${v}\n`).join("")), 0;
       process.stderr.write(`runtime: it answers no ${here.field}; this is all it answers.\n`);

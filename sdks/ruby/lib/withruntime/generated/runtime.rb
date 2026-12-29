@@ -101,6 +101,8 @@ module Withruntime
     ["imagepullsecret", "pull_secret", ""],
     ["imagepullsecrets", "pull_secret", ""],
     ["registrycredentials", "pull_secret", ""],
+    ["autoscaling", "max_copies", " with copies, the fewest: more are made once those there are 70% busy"],
+    ["autoscale", "max_copies", " with copies, the fewest: more are made once those there are 70% busy"],
     ["size", "size_mib", ", in MiB"],
     ["volumesize", "size_mib", ", in MiB"],
     ["capacity", "size_mib", ", in MiB"],
@@ -108,6 +110,9 @@ module Withruntime
     ["timeout", "delete_after_seconds", ", in seconds"],
     ["timeout", "timeout_seconds", ", in seconds"],
     ["lifetime", "delete_after_seconds", ", in seconds"],
+    ["backupretention", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],
+    ["backupretentiondays", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],
+    ["backupschedule", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],
     ["ttl", "delete_after_seconds", ", in seconds"],
     ["timetolive", "delete_after_seconds", ", in seconds"],
     ["ttl", "ttl_seconds", ", in seconds"],
@@ -133,6 +138,8 @@ module Withruntime
     ["command", "run", " (it runs to its end) or start (it keeps a server running)"],
     ["cmd", "run", " (it runs to its end) or start (it keeps a server running)"],
     ["startcommand", "start", ""],
+    ["healthcheckpath", "health_check", ""],
+    ["healthpath", "health_check", ""],
     ["background", "wait", ": false"],
     ["detach", "wait", ": false"],
     ["query", "sql", ""],
@@ -150,7 +157,7 @@ module Withruntime
     ["environmentvariables", "env", ""],
     ["envs", "env", ""],
     ["port", "ready_port", ""],
-    ["ports", "port", ", the one its link opens (previews.create shares any other)"],
+    ["ports", "port", ", the one its link opens (previews.create shares any other; one of raw TCP says protocol \"tcp\" and public true)"],
     ["snapshotid", "from", ""],
     ["snapshotid", "snapshot", ""],
     ["fromsnapshot", "from", ""],
@@ -197,7 +204,6 @@ module Withruntime
     ["runnow", "run", ""],
     ["trigger", "run", ""],
     ["extend", "update", " with extend_seconds, how much later its time limit pauses it"],
-    ["keepalive", "update", " with idle_pause_seconds, how long it runs with nothing asked of it: it has no other end"],
     ["create", "set", ""],
     ["update", "set", ""],
     ["rotate", "set", ""],
@@ -278,6 +284,11 @@ module Withruntime
     ["links", "previews", ""],
     ["whoami", "me", ""],
     ["runners", "ci_runners", ""],
+    ["ci", "ci_runners", ""],
+    ["apps", "web_services", ""],
+    ["workspaces", "dev_environments", ""],
+    ["ips", "egress_ips", ""],
+    ["account", "me", ""],
     ["runner", "ci_runners", ""],
     ["api-keys", "keys", ""],
     ["apikeys", "keys", ""],
@@ -667,6 +678,13 @@ module Withruntime
       id.empty? || !asks ? nil : id
     end
 
+    # +e+, of a call our API gave no answer to: it says where is read whether that is us, or the network it is sent from.
+    private def unanswered(e)
+      return e unless @base_url == "https://api.withruntime.com"
+      e = e.dup.tap { |its| its.instance_variable_set(:@io, nil) } if e.respond_to?(:io)
+      e.exception("#{e.message.chomp(".")}. Runtime's API gave no answer: https://status.withruntime.com says whether it is down. If it is up, this network does not reach it.")
+    end
+
     # Key +@key_id+ assumed for this GitHub Actions job (POST /v2/keys/{id}:assume with the job's token for
     # GITHUB_AUDIENCE, which needs +permissions: id-token: write+): a key of an hour, assumed again near its end.
     def job_key
@@ -872,7 +890,7 @@ module Withruntime
         data = JSON.generate(Withruntime.wire(body))
         headers["content-type"] = "application/json"
       end
-      attempt = 0
+      attempt = silences = 0
       carded = false
       loop do
         backoff = [2.0, 0.1 * (2**attempt)].min
@@ -892,14 +910,17 @@ module Withruntime
             end
           end
         rescue SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError => e
+          # One silence may be a kept connection's own, and a second is the API's: a third would only be waited for.
+          silences += 1 if e.is_a?(Timeout::Error)
+          last = attempt >= @max_retries || silences > 1
           if !sent
-            raise if attempt >= @max_retries
+            raise unanswered(e) if last
             sleep(backoff)
             attempt += 1
             next
           end
           # Sent, then lost: sent again only when the verb is safe to.
-          raise if !idempotent || attempt >= @max_retries
+          raise unanswered(e) if !idempotent || last
           sleep(backoff)
           attempt += 1
           next

@@ -52,13 +52,15 @@ export interface DomainInfo extends DomainSettings {
 
 /** What list takes in its query. */
 export type DomainListQuery = {
+  /** Only those of what has this ID or name. */
+  sandboxId?: string;
   /** The most items the page holds. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
 /** What get takes in its query. */
 export type DomainGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -192,7 +194,7 @@ export class Domains {
     return new Domain(this, await this.transport.request<DomainInfo>("POST", `/v2/domains`, { body: input, options, idempotent: true }));
   }
 
-  /** Lists the org's custom domains, oldest first. */
+  /** Lists the org's custom domains, or those of one thing you run, oldest first. */
   list(query: DomainListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<DomainInfo, Domain>> {
     return new Paginated<Listed<DomainInfo, Domain>>((cursor) => this.transport.request<Page<Listed<DomainInfo, Domain>>>("GET", `/v2/domains`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Domain(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
@@ -214,4 +216,13 @@ export class Domains {
   delete(hostname: string, options?: RequestOptions): Promise<DomainInfo> {
     return this.transport.request<DomainInfo>("DELETE", `/v2/domains/${encodeURIComponent(hostname)}`, { options, idempotent: true });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface Domain {
+  readonly time: Domain["createdAt"];
+  readonly timestamp: Domain["createdAt"];
+  readonly kind: Domain["object"];
+  readonly resourceType: Domain["object"];
+  readonly dnsRecords: Domain["records"];
 }

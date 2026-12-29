@@ -181,6 +181,8 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("imagepullsecret", "pull_secret", ""),
     ("imagepullsecrets", "pull_secret", ""),
     ("registrycredentials", "pull_secret", ""),
+    ("autoscaling", "max_copies", " with copies, the fewest: more are made once those there are 70% busy"),
+    ("autoscale", "max_copies", " with copies, the fewest: more are made once those there are 70% busy"),
     ("size", "size_mib", ", in MiB"),
     ("volumesize", "size_mib", ", in MiB"),
     ("capacity", "size_mib", ", in MiB"),
@@ -188,6 +190,9 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("timeout", "delete_after_seconds", ", in seconds"),
     ("timeout", "timeout_seconds", ", in seconds"),
     ("lifetime", "delete_after_seconds", ", in seconds"),
+    ("backupretention", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"),
+    ("backupretentiondays", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"),
+    ("backupschedule", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"),
     ("ttl", "delete_after_seconds", ", in seconds"),
     ("timetolive", "delete_after_seconds", ", in seconds"),
     ("ttl", "ttl_seconds", ", in seconds"),
@@ -213,6 +218,8 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("command", "run", " (it runs to its end) or start (it keeps a server running)"),
     ("cmd", "run", " (it runs to its end) or start (it keeps a server running)"),
     ("startcommand", "start", ""),
+    ("healthcheckpath", "health_check", ""),
+    ("healthpath", "health_check", ""),
     ("background", "wait", "=False"),
     ("detach", "wait", "=False"),
     ("query", "sql", ""),
@@ -230,7 +237,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("environmentvariables", "env", ""),
     ("envs", "env", ""),
     ("port", "ready_port", ""),
-    ("ports", "port", ", the one its link opens (previews.create shares any other)"),
+    ("ports", "port", ", the one its link opens (previews.create shares any other; one of raw TCP says protocol \"tcp\" and public true)"),
     ("snapshotid", "from_", ""),
     ("snapshotid", "snapshot", ""),
     ("fromsnapshot", "from_", ""),
@@ -277,7 +284,6 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("runnow", "run", ""),
     ("trigger", "run", ""),
     ("extend", "update", " with extend_seconds, how much later its time limit pauses it"),
-    ("keepalive", "update", " with idle_pause_seconds, how long it runs with nothing asked of it: it has no other end"),
     ("create", "set", ""),
     ("update", "set", ""),
     ("rotate", "set", ""),
@@ -358,6 +364,11 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("links", "previews", ""),
     ("whoami", "me", ""),
     ("runners", "ci_runners", ""),
+    ("ci", "ci_runners", ""),
+    ("apps", "web_services", ""),
+    ("workspaces", "dev_environments", ""),
+    ("ips", "egress_ips", ""),
+    ("account", "me", ""),
     ("runner", "ci_runners", ""),
     ("api-keys", "keys", ""),
     ("apikeys", "keys", ""),
@@ -366,10 +377,10 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
 
 # What another cloud's word asks of one of a product: the products, the words in lower case, the method and the path past its id
 # (``:act`` is a verb of ours), what that verb is always given, the word's own arguments in order, and the answer's field that is asked.
-_CARRIED: Any = [[["key-value-stores"],["get","getkey"],"GET","keys/{key}",{},["key"],"value"],[["key-value-stores"],["set","setkey","put"],"PUT","keys/{key}",{},["key","value","ttl"],"written"],[["key-value-stores"],["del","delkey","deletekey"],"DELETE","keys/{key}",{},["key"],"deleted"],[["key-value-stores"],["incr","increment","incrby"],"POST","keys/{key}/incr",{},["key","by"],"value"],[["key-value-stores"],["decr","decrement","decrby"],"POST","keys/{key}/decr",{},["key","by"],"value"],[["key-value-stores"],["keys","listkeys","getkeys","allkeys","scan"],"GET","keys",{},["match"],"items"],[["key-value-stores"],["ttl","timetolive"],"GET","redis/TTL",{},["key"],"value"],[["key-value-stores"],["pttl"],"GET","redis/PTTL",{},["key"],"value"],[["key-value-stores"],["type","keytype"],"GET","redis/TYPE",{},["key"],"value"],[["key-value-stores"],["exists","has","keyexists"],"GET","redis/EXISTS",{},["keys"],"value"],[["key-value-stores"],["strlen"],"GET","redis/STRLEN",{},["key"],"value"],[["key-value-stores"],["mget","getmany"],"GET","redis/MGET",{},["keys"],"value"],[["key-value-stores"],["mset","setmany"],"POST","redis/MSET",{},["pairs"],"value"],[["key-value-stores"],["append"],"POST","redis/APPEND",{},["key","value"],"value"],[["key-value-stores"],["setnx"],"POST","redis/SETNX",{},["key","value"],"value"],[["key-value-stores"],["setex"],"POST","redis/SETEX",{},["key","seconds","value"],"value"],[["key-value-stores"],["getdel"],"POST","redis/GETDEL",{},["key"],"value"],[["key-value-stores"],["getset"],"POST","redis/GETSET",{},["key","value"],"value"],[["key-value-stores"],["incrbyfloat"],"POST","redis/INCRBYFLOAT",{},["key","by"],"value"],[["key-value-stores"],["expire"],"POST","redis/EXPIRE",{},["key","seconds"],"value"],[["key-value-stores"],["pexpire"],"POST","redis/PEXPIRE",{},["key","milliseconds"],"value"],[["key-value-stores"],["persist"],"POST","redis/PERSIST",{},["key"],"value"],[["key-value-stores"],["hget"],"GET","redis/HGET",{},["key","field"],"value"],[["key-value-stores"],["hmget"],"GET","redis/HMGET",{},["key","values"],"value"],[["key-value-stores"],["hgetall","hashgetall"],"GET","redis/HGETALL",{},["key"],"value"],[["key-value-stores"],["hkeys"],"GET","redis/HKEYS",{},["key"],"value"],[["key-value-stores"],["hvals"],"GET","redis/HVALS",{},["key"],"value"],[["key-value-stores"],["hlen"],"GET","redis/HLEN",{},["key"],"value"],[["key-value-stores"],["hexists"],"GET","redis/HEXISTS",{},["key","field"],"value"],[["key-value-stores"],["hset","hmset","hashset"],"POST","redis/HSET",{},["key","pairs"],"value"],[["key-value-stores"],["hdel"],"POST","redis/HDEL",{},["key","values"],"value"],[["key-value-stores"],["hincrby"],"POST","redis/HINCRBY",{},["key","field","by"],"value"],[["key-value-stores"],["lpush"],"POST","redis/LPUSH",{},["key","values"],"value"],[["key-value-stores"],["rpush"],"POST","redis/RPUSH",{},["key","values"],"value"],[["key-value-stores"],["lpop"],"POST","redis/LPOP",{},["key","count?"],"value"],[["key-value-stores"],["rpop"],"POST","redis/RPOP",{},["key","count?"],"value"],[["key-value-stores"],["lrem"],"POST","redis/LREM",{},["key","count","value"],"value"],[["key-value-stores"],["ltrim"],"POST","redis/LTRIM",{},["key","start","stop"],"value"],[["key-value-stores"],["lrange"],"GET","redis/LRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["llen"],"GET","redis/LLEN",{},["key"],"value"],[["key-value-stores"],["lindex"],"GET","redis/LINDEX",{},["key","index"],"value"],[["key-value-stores"],["sadd"],"POST","redis/SADD",{},["key","values"],"value"],[["key-value-stores"],["srem"],"POST","redis/SREM",{},["key","values"],"value"],[["key-value-stores"],["spop"],"POST","redis/SPOP",{},["key","count?"],"value"],[["key-value-stores"],["smembers"],"GET","redis/SMEMBERS",{},["key"],"value"],[["key-value-stores"],["sismember"],"GET","redis/SISMEMBER",{},["key","member"],"value"],[["key-value-stores"],["scard"],"GET","redis/SCARD",{},["key"],"value"],[["key-value-stores"],["sinter"],"GET","redis/SINTER",{},["keys"],"value"],[["key-value-stores"],["sunion"],"GET","redis/SUNION",{},["keys"],"value"],[["key-value-stores"],["sdiff"],"GET","redis/SDIFF",{},["keys"],"value"],[["key-value-stores"],["zadd"],"POST","redis/ZADD",{},["key","scored"],"value"],[["key-value-stores"],["zrem"],"POST","redis/ZREM",{},["key","values"],"value"],[["key-value-stores"],["zincrby"],"POST","redis/ZINCRBY",{},["key","by","member"],"value"],[["key-value-stores"],["zrange"],"GET","redis/ZRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrevrange"],"GET","redis/ZREVRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrangebyscore"],"GET","redis/ZRANGEBYSCORE",{},["key","min","max"],"value"],[["key-value-stores"],["zcount"],"GET","redis/ZCOUNT",{},["key","min","max"],"value"],[["key-value-stores"],["zscore"],"GET","redis/ZSCORE",{},["key","member"],"value"],[["key-value-stores"],["zrank"],"GET","redis/ZRANK",{},["key","member"],"value"],[["key-value-stores"],["zcard"],"GET","redis/ZCARD",{},["key"],"value"],[["key-value-stores"],["publish"],"POST","redis/PUBLISH",{},["channel","value"],"value"],[["key-value-stores"],["dbsize"],"GET","redis/DBSIZE",{},[],"value"],[["key-value-stores"],["ping"],"GET","redis/PING",{},[],"value"],[["queues"],["push","send","add","publish","enqueue","sendmessage","addmessage"],"POST","messages",{},["body","ttl?"],""],[["queues"],["sendmany","sendbatch","sendmessages","sendmessagebatch","pushmany","pushbatch","pushall","addmany","addbulk","publishmany","publishbatch","enqueuemany","enqueuebatch"],"POST","messages/batch",{},["messages","ttl?"],"items"],[["queues"],["purge","clear","empty","flush","drain","purgemessages","clearmessages"],"DELETE","messages",{},[],"deleted"],[["queues"],["receive","pop","take","pull","claim","dequeue","receivemessage","receivemessages"],"POST","messages/receive",{},["limit"],"items"],[["queues"],["messages","peek","listmessages","getmessages"],"GET","messages",{},["limit"],"items"],[["queues"],["count","depth","length","size","stats","messagecount","pending","waiting"],"GET","messages/count",{},[],"count"],[["queues"],["ack","acknowledge","done","complete","deletemessage"],"DELETE","messages/{message}",{},["message"],"deleted"],[["search"],["add","adddocument","adddocuments","indexdocument","upsert"],"POST","indexes/{index}/documents",{},["index","document"],""],[["search"],["query","find","searchindex"],"POST","indexes/{index}/search",{},["index","query","limit?"],"items"],[["search"],["indexes","indices","listindexes"],"GET","indexes",{},[],"items"],[["sandboxes","browsers","desktops"],["clone","duplicate","copy","clones"],"POST",":fork",{},["name"],""],[["postgres","mysql","document-databases","key-value-stores","containers"],["clone","duplicate","copy","clones","branch","branches"],"POST",":fork",{},["name"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["waitforport","waitport","waituntilport"],"POST","ports/{port}/wait",{},["port","timeout?"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["killport","stopport","freeport"],"POST","ports/{port}/stop",{},["port"],""],[["sandboxes","containers","web-services","workers","functions"],["env","envvars","environment","getenv","listenv","variables"],"GET","env",{},[],"env"],[["volumes"],["attach","mount"],"POST","attach",{},["to","path"],""],[["volumes"],["detach","unmount"],"POST","detach",{},["from"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["attachvolume","mountvolume","addvolume"],"POST","volumes/attach",{},["volume","path"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["detachvolume","unmountvolume","removevolume"],"POST","volumes/detach",{},["volume"],""],[["volumes"],["resize","grow","expand"],"POST",":update",{},["size"],""],[["web-services","workers","containers"],["rollback","rollback","revert","previousversion"],"POST",":update",{"rollback":True},[],""],[["cron-jobs"],["disable","deactivate","suspend"],"POST",":pause",{},[],""],[["cron-jobs"],["enable","activate","unpause"],"POST",":resume",{},[],""],[["postgres"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as schema, table_name as name, case table_type when 'BASE TABLE' then 'table' else lower(table_type) end as type from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') order by 1, 2"},[],"rows"],[["mysql"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as `schema`, table_name as `name`, if(table_type = 'BASE TABLE', 'table', lower(table_type)) as `type` from information_schema.tables where table_schema not in ('information_schema', 'mysql', 'performance_schema', 'sys') order by 1, 2"},[],"rows"],[["web-services","workers","containers"],["deploy","deploys","deployments","redeploy","release","releases","versions","revisions"],"POST",":update",{},["image"],""],[["browsers"],["type","typetext","write"],"POST",":act",{"type":"type"},["selector?","text"],""],[["desktops"],["type","typetext","write"],"POST",":act",{"type":"type"},["text"],""],[["browsers","desktops"],["press","key","presskey"],"POST",":act",{"type":"key"},["keys"],""],[["browsers","desktops"],["click","leftclick"],"POST",":act",{"type":"click"},["x","y"],""],[["browsers","desktops"],["doubleclick","dblclick"],"POST",":act",{"type":"click","count":2},["x","y"],""],[["browsers","desktops"],["rightclick"],"POST",":act",{"type":"click","button":"right"},["x","y"],""],[["browsers","desktops"],["hover"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers"],["fill"],"POST",":act",{"type":"type","clear":True},["selector","text"],""],[["browsers","desktops"],["move","movemouse"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers","desktops"],["mousedown"],"POST",":act",{"type":"mouseDown"},[],""],[["browsers","desktops"],["mouseup"],"POST",":act",{"type":"mouseUp"},[],""],[["browsers","desktops"],["scroll"],"POST",":act",{"type":"scroll"},[],""],[["browsers","desktops"],["drag"],"POST",":act",{"type":"drag"},["x","y","toX","toY"],""],[["browsers","desktops"],["goto","navigate","open","visit"],"POST",":act",{"type":"goto"},["url"],""],[["browsers","desktops"],["evaluate","eval","evaluatescript","executescript"],"POST",":act",{"type":"evaluate"},["expression"],"value"],[["web-services","workers"],["scale","setcopies","setreplicas"],"POST",":update",{},["copies"],""],[["postgres","mysql"],["sql","runsql","runquery","executesql"],"POST",":query",{},["sql"],""],[["browsers"],["title","gettitle","pagetitle"],"POST",":act",{"type":"wait","ms":0},[],"title"],[["browsers"],["text","gettext","innertext","pagetext","textcontent"],"POST",":act",{"type":"evaluate","expression":"document.body ? document.body.innerText : ''"},[],"value"],[["browsers"],["content","html","gethtml","getcontent","pagecontent","pagehtml","source","pagesource"],"POST",":act",{"type":"evaluate","expression":"document.documentElement.outerHTML"},[],"value"],[["browsers"],["currenturl","pageurl"],"POST",":act",{"type":"wait","ms":0},[],"url"]]
+_CARRIED: Any = [[["key-value-stores"],["get","getkey"],"GET","keys/{key}",{},["key"],"value"],[["key-value-stores"],["set","setkey","put"],"PUT","keys/{key}",{},["key","value","ttl"],"written"],[["key-value-stores"],["del","delkey","deletekey"],"DELETE","keys/{key}",{},["key"],"deleted"],[["key-value-stores"],["incr","increment","incrby"],"POST","keys/{key}/incr",{},["key","by"],"value"],[["key-value-stores"],["decr","decrement","decrby"],"POST","keys/{key}/decr",{},["key","by"],"value"],[["key-value-stores"],["keys","listkeys","getkeys","allkeys","scan"],"GET","keys",{},["match"],"items"],[["key-value-stores"],["ttl","timetolive"],"GET","redis/TTL",{},["key"],"value"],[["key-value-stores"],["pttl"],"GET","redis/PTTL",{},["key"],"value"],[["key-value-stores"],["type","keytype"],"GET","redis/TYPE",{},["key"],"value"],[["key-value-stores"],["exists","has","keyexists"],"GET","redis/EXISTS",{},["keys"],"value"],[["key-value-stores"],["strlen"],"GET","redis/STRLEN",{},["key"],"value"],[["key-value-stores"],["mget","getmany"],"GET","redis/MGET",{},["keys"],"value"],[["key-value-stores"],["mset","setmany"],"POST","redis/MSET",{},["pairs"],"value"],[["key-value-stores"],["append"],"POST","redis/APPEND",{},["key","value"],"value"],[["key-value-stores"],["setnx"],"POST","redis/SETNX",{},["key","value"],"value"],[["key-value-stores"],["setex"],"POST","redis/SETEX",{},["key","seconds","value"],"value"],[["key-value-stores"],["getdel"],"POST","redis/GETDEL",{},["key"],"value"],[["key-value-stores"],["getset"],"POST","redis/GETSET",{},["key","value"],"value"],[["key-value-stores"],["incrbyfloat"],"POST","redis/INCRBYFLOAT",{},["key","by"],"value"],[["key-value-stores"],["expire"],"POST","redis/EXPIRE",{},["key","seconds"],"value"],[["key-value-stores"],["pexpire"],"POST","redis/PEXPIRE",{},["key","milliseconds"],"value"],[["key-value-stores"],["persist"],"POST","redis/PERSIST",{},["key"],"value"],[["key-value-stores"],["hget"],"GET","redis/HGET",{},["key","field"],"value"],[["key-value-stores"],["hmget"],"GET","redis/HMGET",{},["key","values"],"value"],[["key-value-stores"],["hgetall","hashgetall"],"GET","redis/HGETALL",{},["key"],"value"],[["key-value-stores"],["hkeys"],"GET","redis/HKEYS",{},["key"],"value"],[["key-value-stores"],["hvals"],"GET","redis/HVALS",{},["key"],"value"],[["key-value-stores"],["hlen"],"GET","redis/HLEN",{},["key"],"value"],[["key-value-stores"],["hexists"],"GET","redis/HEXISTS",{},["key","field"],"value"],[["key-value-stores"],["hset","hmset","hashset"],"POST","redis/HSET",{},["key","pairs"],"value"],[["key-value-stores"],["hdel"],"POST","redis/HDEL",{},["key","values"],"value"],[["key-value-stores"],["hincrby"],"POST","redis/HINCRBY",{},["key","field","by"],"value"],[["key-value-stores"],["lpush"],"POST","redis/LPUSH",{},["key","values"],"value"],[["key-value-stores"],["rpush"],"POST","redis/RPUSH",{},["key","values"],"value"],[["key-value-stores"],["lpop"],"POST","redis/LPOP",{},["key","count?"],"value"],[["key-value-stores"],["rpop"],"POST","redis/RPOP",{},["key","count?"],"value"],[["key-value-stores"],["lrem"],"POST","redis/LREM",{},["key","count","value"],"value"],[["key-value-stores"],["ltrim"],"POST","redis/LTRIM",{},["key","start","stop"],"value"],[["key-value-stores"],["lrange"],"GET","redis/LRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["llen"],"GET","redis/LLEN",{},["key"],"value"],[["key-value-stores"],["lindex"],"GET","redis/LINDEX",{},["key","index"],"value"],[["key-value-stores"],["sadd"],"POST","redis/SADD",{},["key","values"],"value"],[["key-value-stores"],["srem"],"POST","redis/SREM",{},["key","values"],"value"],[["key-value-stores"],["spop"],"POST","redis/SPOP",{},["key","count?"],"value"],[["key-value-stores"],["smembers"],"GET","redis/SMEMBERS",{},["key"],"value"],[["key-value-stores"],["sismember"],"GET","redis/SISMEMBER",{},["key","member"],"value"],[["key-value-stores"],["scard"],"GET","redis/SCARD",{},["key"],"value"],[["key-value-stores"],["sinter"],"GET","redis/SINTER",{},["keys"],"value"],[["key-value-stores"],["sunion"],"GET","redis/SUNION",{},["keys"],"value"],[["key-value-stores"],["sdiff"],"GET","redis/SDIFF",{},["keys"],"value"],[["key-value-stores"],["zadd"],"POST","redis/ZADD",{},["key","scored"],"value"],[["key-value-stores"],["zrem"],"POST","redis/ZREM",{},["key","values"],"value"],[["key-value-stores"],["zincrby"],"POST","redis/ZINCRBY",{},["key","by","member"],"value"],[["key-value-stores"],["zrange"],"GET","redis/ZRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrevrange"],"GET","redis/ZREVRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrangebyscore"],"GET","redis/ZRANGEBYSCORE",{},["key","min","max"],"value"],[["key-value-stores"],["zcount"],"GET","redis/ZCOUNT",{},["key","min","max"],"value"],[["key-value-stores"],["zscore"],"GET","redis/ZSCORE",{},["key","member"],"value"],[["key-value-stores"],["zrank"],"GET","redis/ZRANK",{},["key","member"],"value"],[["key-value-stores"],["zcard"],"GET","redis/ZCARD",{},["key"],"value"],[["key-value-stores"],["publish"],"POST","redis/PUBLISH",{},["channel","value"],"value"],[["key-value-stores"],["dbsize"],"GET","redis/DBSIZE",{},[],"value"],[["key-value-stores"],["ping"],"GET","redis/PING",{},[],"value"],[["queues"],["push","send","add","publish","enqueue","sendmessage","addmessage"],"POST","messages",{},["body","ttl?"],""],[["queues"],["sendmany","sendbatch","sendmessages","sendmessagebatch","pushmany","pushbatch","pushall","addmany","addbulk","publishmany","publishbatch","enqueuemany","enqueuebatch"],"POST","messages/batch",{},["messages","ttl?"],"items"],[["queues"],["purge","clear","empty","flush","drain","purgemessages","clearmessages"],"DELETE","messages",{},[],"deleted"],[["queues"],["receive","pop","take","pull","claim","dequeue","receivemessage","receivemessages"],"POST","messages/receive",{},["limit"],"items"],[["queues"],["messages","peek","listmessages","getmessages"],"GET","messages",{},["limit"],"items"],[["queues"],["count","depth","length","size","stats","messagecount","pending","waiting"],"GET","messages/count",{},[],"count"],[["queues"],["ack","acknowledge","done","complete","deletemessage"],"DELETE","messages/{message}",{},["message"],"deleted"],[["search"],["add","adddocument","adddocuments","indexdocument","upsert"],"POST","indexes/{index}/documents",{},["index","document"],""],[["search"],["query","find","searchindex"],"POST","indexes/{index}/search",{},["index","query","limit?"],"items"],[["search"],["indexes","indices","listindexes"],"GET","indexes",{},[],"items"],[["sandboxes","browsers","desktops"],["clone","duplicate","copy","clones"],"POST",":fork",{},["name"],""],[["postgres","mysql","document-databases","key-value-stores","containers"],["clone","duplicate","copy","clones","branch","branches"],"POST",":fork",{},["name"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["waitforport","waitport","waituntilport"],"POST","ports/{port}/wait",{},["port","timeout?"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["killport","stopport","freeport"],"POST","ports/{port}/stop",{},["port"],""],[["sandboxes","containers","web-services","workers","functions"],["env","envvars","environment","getenv","listenv","variables"],"GET","env",{},[],"env"],[["volumes"],["attach","mount"],"POST","attach",{},["to","path"],""],[["volumes"],["detach","unmount"],"POST","detach",{},["from"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["attachvolume","mountvolume","addvolume"],"POST","volumes/attach",{},["volume","path"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["detachvolume","unmountvolume","removevolume"],"POST","volumes/detach",{},["volume"],""],[["volumes"],["resize","grow","expand"],"POST",":update",{},["size"],""],[["web-services","workers","containers"],["rollback","rollback","revert","previousversion"],"POST",":update",{"rollback":True},[],""],[["cron-jobs"],["disable","deactivate","suspend"],"POST",":pause",{},[],""],[["cron-jobs"],["enable","activate","unpause"],"POST",":resume",{},[],""],[["postgres"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as schema, table_name as name, case table_type when 'BASE TABLE' then 'table' else lower(table_type) end as type from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') order by 1, 2"},[],"rows"],[["mysql"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as `schema`, table_name as `name`, if(table_type = 'BASE TABLE', 'table', lower(table_type)) as `type` from information_schema.tables where table_schema not in ('information_schema', 'mysql', 'performance_schema', 'sys') order by 1, 2"},[],"rows"],[["web-services","workers","containers"],["deploy","deploys","deployments","redeploy","release","releases","versions","revisions"],"POST",":update",{},["image"],""],[["browsers"],["type","typetext","write"],"POST",":act",{"type":"type"},["selector?","text"],""],[["desktops"],["type","typetext","write"],"POST",":act",{"type":"type"},["text"],""],[["browsers","desktops"],["press","key","presskey"],"POST",":act",{"type":"key"},["keys"],""],[["browsers","desktops"],["click","leftclick"],"POST",":act",{"type":"click"},["x","y"],""],[["browsers","desktops"],["doubleclick","dblclick"],"POST",":act",{"type":"click","count":2},["x","y"],""],[["browsers","desktops"],["rightclick"],"POST",":act",{"type":"click","button":"right"},["x","y"],""],[["browsers","desktops"],["hover"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers"],["fill"],"POST",":act",{"type":"type","clear":True},["selector","text"],""],[["browsers","desktops"],["move","movemouse"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers","desktops"],["mousedown"],"POST",":act",{"type":"mouseDown"},[],""],[["browsers","desktops"],["mouseup"],"POST",":act",{"type":"mouseUp"},[],""],[["browsers","desktops"],["scroll"],"POST",":act",{"type":"scroll"},[],""],[["browsers","desktops"],["drag"],"POST",":act",{"type":"drag"},["x","y","toX","toY"],""],[["browsers","desktops"],["goto","navigate","open","visit"],"POST",":act",{"type":"goto"},["url"],""],[["browsers","desktops"],["evaluate","eval","evaluatescript","executescript"],"POST",":act",{"type":"evaluate"},["expression"],"value"],[["web-services","workers"],["scale","setcopies","setreplicas"],"POST",":update",{},["copies"],""],[["postgres","mysql"],["sql","runsql","runquery","executesql"],"POST",":query",{},["sql"],""],[["postgres"],["createuser","adduser","makeuser"],"POST","users",{},["name"],""],[["browsers"],["title","gettitle","pagetitle"],"POST",":act",{"type":"wait","ms":0},["url?"],"title"],[["browsers"],["text","gettext","innertext","pagetext","textcontent"],"GET","text",{},["selector?","url?"],"value"],[["browsers"],["content","html","gethtml","getcontent","pagecontent","pagehtml","source","pagesource"],"GET","html",{},["selector?","url?"],"value"],[["browsers"],["currenturl","pageurl"],"POST",":act",{"type":"wait","ms":0},[],"url"]]
 
 # What another cloud's word, in lower case, does to a machine, its processes, its files, its ports or a job's runs, by its name here.
-_SAID: Any = {"machine":{"restart":"restart","reboot":"restart","waituntilrunning":"waits","waitforrunning":"waits","waituntilready":"waits","waitforready":"waits","waituntilstarted":"waits","waituntil":"waits","waitforstate":"waits","events":"events","getevents":"events","listevents":"events","history":"events","ports":"ports","previews":"ports","links":"ports","snapshots":"kept","sessions":"sessions","shells":"sessions","shell":"session","session":"session","createsession":"session","opensession":"session","index":"index","pdf":"pdf","printtopdf":"pdf","savepdf":"pdf","exportpdf":"pdf","expose":"open","exposeport":"open","openport":"open","shareport":"open","port":"open","unexpose":"close","unexposeport":"close","closeport":"close","url":"url","geturl":"url","previewurl":"url","getpreviewurl":"url","ssh":"ssh","git":"git","gitclone":"clone","clonerepo":"clone","clonerepository":"clone","chmod":"chmod","stop":"pause","usage":"usage","cost":"usage","costs":"usage","getusage":"usage","getcost":"usage","connectionstring":"connection","getconnectionstring":"connection","dsn":"connection","command":"command","sendcommand":"command","runcommand":"command","executecommand":"command","extend":"extend","settimeout":"limit","invoke":"invoke","call":"invoke","watch":"watch","search":"search","grep":"search","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","terminal":"terminal","pty":"terminal","openterminal":"terminal","createterminal":"terminal","createpty":"terminal"},"ports":{"create":"open","expose":"open","open":"open","share":"open","publish":"open","add":"open","list":"list","ls":"list","all":"list","close":"close","unexpose":"close","unshare":"close","unpublish":"close","url":"url","wait":"waits","waitfor":"waits","waituntilready":"waits"},"processes":{"write":"input","stdin":"input","input":"input","send":"input","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","stream":"follow","streamoutput":"follow","streamlogs":"follow","followlogs":"follow","followoutput":"follow","tail":"follow","log":"output","logs":"output","readoutput":"output","getoutput":"output","kill":"signal","stop":"signal","terminate":"signal","wait":"wait","get":"get","start":"start","run":"start","spawn":"start","exec":"start","create":"start","launch":"start","list":"list","ls":"list","ps":"list"},"files":{"writefiles":"writeall","writemany":"writeall","writeall":"writeall","chmod":"chmod","setpermissions":"chmod","append":"append","appendfile":"append","watch":"watch","watchdir":"watch","watchfiles":"watch","search":"search","grep":"search","find":"search","move":"rename","mv":"rename","rename":"rename","read":"read","readbytes":"read","getbytes":"read","get":"read","cat":"read","list":"list","ls":"list","stat":"stat","info":"stat","exists":"exists","mkdir":"mkdir","makedir":"mkdir","delete":"remove","remove":"remove","rm":"remove","unlink":"remove","download":"download","downloadfile":"download","upload":"upload","put":"upload","push":"upload","write":"write"},"folders":{"make":"mkdir","create":"mkdir","new":"mkdir","download":"download","delete":"remove","remove":"remove","rm":"remove"},"runs":{"logs":"output","log":"output","output":"output","latestoutput":"output","lastoutput":"output","latestlogs":"output","lastlogs":"output","getlogs":"output","getoutput":"output","readlogs":"output"},"spent":{"cost":"charged","costusd":"charged","total":"charged","totalusd":"charged","totalcost":"charged","totalcostusd":"charged","amount":"charged","spent":"charged"},"noun":{"file":"files","files":"files","dir":"folders","directory":"folders","directories":"folders","folder":"folders","folders":"folders","process":"processes","processes":"processes","link":"ports","links":"ports","preview":"ports","previews":"ports","port":"ports","ports":"ports","domain":"domains","domains":"domains","network":"network"}}
+_SAID: Any = {"machine":{"restart":"restart","reboot":"restart","waituntilrunning":"waits","waitforrunning":"waits","waituntilready":"waits","waitforready":"waits","waituntilstarted":"waits","waituntil":"waits","waitforstate":"waits","waituntilonline":"waits","waitforonline":"waits","waituntillive":"waits","waituntilhealthy":"waits","waitforhealthy":"waits","autoscale":"autoscale","setautoscaling":"autoscale","rename":"rename","setname":"rename","events":"events","getevents":"events","listevents":"events","history":"events","ports":"ports","previews":"ports","links":"ports","snapshots":"kept","sessions":"sessions","shells":"sessions","shell":"session","session":"session","createsession":"session","opensession":"session","code":"code","codeinterpreter":"code","interpreter":"code","index":"index","pdf":"pdf","printtopdf":"pdf","savepdf":"pdf","exportpdf":"pdf","expose":"open","exposeport":"open","openport":"open","shareport":"open","port":"open","unexpose":"close","unexposeport":"close","closeport":"close","url":"url","geturl":"url","previewurl":"url","getpreviewurl":"url","ssh":"ssh","sshcommand":"sshcommand","getsshcommand":"sshcommand","git":"git","gitclone":"clone","clonerepo":"clone","clonerepository":"clone","chmod":"chmod","stop":"pause","usage":"usage","cost":"usage","costs":"usage","getusage":"usage","getcost":"usage","connectionstring":"connection","getconnectionstring":"connection","dsn":"connection","command":"command","sendcommand":"command","runcommand":"command","executecommand":"command","extend":"extend","settimeout":"limit","setenv":"setenv","setenvs":"setenv","setenvvar":"setenv","setenvvars":"setenv","setvariable":"setenv","setvariables":"setenv","updateenv":"setenv","addenv":"setenv","download":"download","upload":"upload","keepalive":"idles","keeprunning":"idles","setidletimeout":"idles","setidlepause":"idles","invoke":"invoke","call":"invoke","watch":"watch","search":"search","grep":"search","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","terminal":"terminal","pty":"terminal","openterminal":"terminal","createterminal":"terminal","createpty":"terminal"},"read":{"idletimeout":"idlePauseSeconds","idletimeoutseconds":"idlePauseSeconds","sleepafter":"idlePauseSeconds","sleepafterseconds":"idlePauseSeconds","idleseconds":"idlePauseSeconds","autopauseseconds":"idlePauseSeconds","historyretentiondays":"restoreHistoryDays","historydays":"restoreHistoryDays","backupretentiondays":"restoreHistoryDays","expiresat":"deleteAt","endsat":"deleteAt","nextrunat":"schedule.nextRunAt","nextrun":"schedule.nextRunAt","nextruntime":"schedule.nextRunAt","time":"createdAt","timestamp":"createdAt","kind":"object","resourcetype":"object","allowedhosts":"hosts","dnsrecords":"records","instances":"copies","replicas":"copies","mininstances":"copies","minreplicas":"copies","mincopies":"copies","maxinstances":"maxCopies","maxreplicas":"maxCopies","address":"doors.0.address","host":"connectionString.host","hostname":"connectionString.host","port":"connectionString.port","username":"connectionString.username","user":"connectionString.username","database":"connectionString.database","dbname":"connectionString.database","databasename":"connectionString.database"},"ports":{"create":"open","expose":"open","open":"open","share":"open","publish":"open","add":"open","list":"list","ls":"list","all":"list","close":"close","unexpose":"close","unshare":"close","unpublish":"close","url":"url","wait":"waits","waitfor":"waits","waituntilready":"waits"},"processes":{"write":"input","stdin":"input","input":"input","send":"input","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","stream":"follow","streamoutput":"follow","streamlogs":"follow","followlogs":"follow","followoutput":"follow","tail":"follow","log":"output","logs":"output","readoutput":"output","getoutput":"output","kill":"signal","stop":"signal","terminate":"signal","wait":"wait","get":"get","start":"start","run":"start","spawn":"start","exec":"start","create":"start","launch":"start","list":"list","ls":"list","ps":"list"},"files":{"writefiles":"writeall","writemany":"writeall","writeall":"writeall","chmod":"chmod","setpermissions":"chmod","append":"append","appendfile":"append","watch":"watch","watchdir":"watch","watchfiles":"watch","search":"search","grep":"search","find":"search","move":"rename","mv":"rename","rename":"rename","read":"read","readbytes":"read","getbytes":"read","get":"read","cat":"read","list":"list","ls":"list","stat":"stat","info":"stat","exists":"exists","mkdir":"mkdir","makedir":"mkdir","url":"url","geturl":"url","downloadurl":"url","getdownloadurl":"url","createdownloadurl":"url","signedurl":"url","getsignedurl":"url","createsignedurl":"url","presignedurl":"url","getpresignedurl":"url","presign":"url","share":"share","createlink":"share","sharelink":"share","getlink":"share","downloadlink":"share","delete":"remove","remove":"remove","rm":"remove","unlink":"remove","download":"download","downloadfile":"download","upload":"upload","put":"upload","push":"upload","write":"write"},"folders":{"make":"mkdir","create":"mkdir","new":"mkdir","download":"download","delete":"remove","remove":"remove","rm":"remove"},"runs":{"logs":"output","log":"output","output":"output","latestoutput":"output","lastoutput":"output","latestlogs":"output","lastlogs":"output","getlogs":"output","getoutput":"output","readlogs":"output"},"spent":{"cost":"charged","costusd":"charged","total":"charged","totalusd":"charged","totalcost":"charged","totalcostusd":"charged","amount":"charged","spent":"charged"},"noun":{"file":"files","files":"files","dir":"folders","directory":"folders","directories":"folders","folder":"folders","folders":"folders","process":"processes","processes":"processes","link":"ports","links":"ports","preview":"ports","previews":"ports","port":"ports","ports":"ports","domain":"domains","domains":"domains","network":"network"}}
 
 # Each call that deletes, and each product's client by what its ids begin with.
 _ENDS = ("delete", "remove",)
@@ -461,6 +472,14 @@ class _Domains:
 
     create = add
 
+    def list(self, **given: Any) -> Any:
+        """Those of this one: each its name, and whether it works."""
+        from . import domains
+        client: Any = domains.AsyncDomains if isinstance(self._t, AsyncTransport) else domains.Domains
+        return client(self._t).list(sandbox_id=self._id, **given)
+
+    all = list
+
     def __getattr__(self, name: str) -> Any:
         return getattr(self._t, name)
 
@@ -510,10 +529,14 @@ class _LinksById:
 class _Links:
     """The links to one machine's ports: ``create`` shares a port, by any word for it, and ``list`` says them."""
 
-    __slots__ = ("_c", "_id")
+    __slots__ = ("_c", "_id", "_doors")
 
-    def __init__(self, client: Any, id: str) -> None:
-        self._c, self._id = client, id
+    def __init__(self, client: Any, id: str, doors: Any = None) -> None:
+        self._c, self._id, self._doors = client, id, doors or []
+
+    def __getitem__(self, i: int) -> Any:
+        """Each port of raw TCP it was made with, by its place (``container.ports[0].address``)."""
+        return self._doors[i]
 
     def _previews(self) -> Any:
         from . import previews
@@ -610,6 +633,32 @@ class _Sessions:
         return _Session(self._c, self._machine, name)
 
 
+class _Code:
+    """Code run in a machine: alone, or in a ``session``, whose names and imports stay from one run to the next beside every other's."""
+
+    def __init__(self, one: Any, context: Optional[str] = None, **its: Any) -> None:
+        self._one, self._its, self.id, self.name = one, {**its, **({} if context is None else {"context": context})}, context, context
+
+    def run(self, code: str, **given: Any) -> Any:
+        return self._one.run_code(code, **{**self._its, **given})
+
+    exec = execute = run_code = run
+
+    def session(self, name: Optional[str] = None, **its: Any) -> "_Code":
+        return _Code(self._one, its.pop("context", None) or name or f"s-{uuid.uuid4().hex[:12]}", **its)
+
+    create_session = context = create_context = session
+
+    def close(self) -> None:
+        """Nothing is left to end: its state goes with its machine."""
+
+    def __enter__(self) -> "_Code":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        pass
+
+
 class _Index:
     """One index of a search engine: what is added to it, and found in it."""
 
@@ -643,11 +692,17 @@ class _Hits(List[Any]):
         return list(self)
 
 
-def _searched(client: Any, id: str, path: str, query: Optional[str] = None, pattern: Optional[str] = None, text: Optional[str] = None) -> Any:
-    """Each line that holds ``query`` in the files of machine ``id`` under ``path``: its path, its line and its text."""
-    wanted = next((q for q in (query, pattern, text) if q is not None), "")
-    if not path.startswith(("/", ".", "~")) and wanted.startswith("/"):
-        path, wanted = wanted, path
+def _searched(client: Any, id: str, *said: str, **given: str) -> Any:
+    """Each line that holds a text in the files of machine ``id`` under a path, the two in either order: its path, its line and its text."""
+    names = {"path": ("path", "dir", "directory", "folder", "root"), "query": ("query", "pattern", "text", "q")}
+    its = {ours: given.pop(k) for ours, words in names.items() for k in words if k in given}
+    rest = [n for n in names if n not in its]
+    if given or len(said) > len(rest):
+        raise TypeError("search takes path and query, and no more")
+    if len(said) == 2 and not said[0].startswith(("/", ".", "~")) and said[1].startswith("/"):
+        said = (said[1], said[0])
+    its.update(zip(rest, said))
+    path, wanted = its.get("path", "."), its.get("query", "")
     asked = client._transport.request("GET", f"/v2/{client._at}/{quoted(id)}/files/search", query={"path": path, "query": wanted})
     return _then(asked, lambda said: [types.SimpleNamespace(**each) for each in said["items"]])
 
@@ -687,6 +742,11 @@ class _One(Dict[str, Any]):
             return self[name]
         if name in _DONE and "_done" in vars(self):
             return functools.partial(vars(self)["_done"], self["id"])
+        if name in ("receipt", "receipt_handle") and "_done" in vars(self):
+            return self["id"]
+        camel = re.sub("_(.)", lambda m: m[1].upper(), name)
+        if not name.startswith("_") and camel in self:
+            return self[camel]
         raise AttributeError(f"it has no {name}: {', '.join(self) or 'nothing'}")
 
 
@@ -742,6 +802,13 @@ class _Count(int):
     messages = count = depth = length = property(int)
 
 
+def _variables(*args: Any, **given: Any) -> Dict[str, Any]:
+    """``(name, value)``, ``(name, secret=stored)``, or several by their names."""
+    if args and isinstance(args[0], str):
+        return {args[0]: {"secret": given["secret"]} if len(args) == 1 and set(given) == {"secret"} else args[1]}
+    return dict(*args, **given)
+
+
 class _Env(Dict[str, Any]):
     """The variables one has: ``update`` sets them on it, beside those it has."""
 
@@ -753,6 +820,9 @@ class _Env(Dict[str, Any]):
         env = dict(*args, **given)
         super().update(env)
         return self._one.update(env=env)
+
+    def set(self, *args: Any, **given: Any) -> Any:
+        return self.update(_variables(*args, **given))
 
 
 class _Line(str):
@@ -766,6 +836,19 @@ class _Title(str):
 
     def __call__(self) -> Any:
         return self._of.title()
+
+
+class _ItsPage:
+    """A browser as its page, by ``browser.page`` and by ``browser.page()``."""
+
+    def __init__(self, one: Any) -> None:
+        self._one = one
+
+    def __call__(self) -> Any:
+        return self._one
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._one, name)
 
 
 def _page(one: Any, did: Any) -> Any:
@@ -794,7 +877,7 @@ def _carried(one: Any, word: str) -> Any:
         return redis
 
     def call(*args: Any, **given: Any) -> Any:
-        names = [n.rstrip("?") for n in every if not n.endswith("?") or len(args) >= len(every)]
+        names = [n.rstrip("?") for i, n in enumerate(every) if not n.endswith("?") or len(args) > i]
         # Harm: `purge("msg_1")` names one message, and taken with it unread it would end every one.
         if len(args) > len(names) or method == "DELETE" and not names and given:
             raise TypeError(f"{word} takes {', '.join(names) or 'nothing'}, and no more" + ("; did you mean act(actions=[...])" if path == ":act" else ""))
@@ -803,7 +886,9 @@ def _carried(one: Any, word: str) -> Any:
             if len(names) == 1 and path != ":fork" and not its:
                 raise TypeError(f"{word} takes {names[0]}")
             its = {**always, **its}
-            return _then(getattr(one, path[1:])(**({"actions": [its]} if path == ":act" else its)), lambda answer: getattr(answer, field) if field else _page(one, answer) if path == ":act" and at == "browsers" else answer)
+            # What a page says is read once that page is open.
+            first = [{"type": "goto", "url": its.pop("url")}] if path == ":act" and its["type"] != "goto" and "url" in its else []
+            return _then(getattr(one, path[1:])(**({"actions": [*first, its]} if path == ":act" else its)), lambda answer: getattr(answer, field) if field else _page(one, answer) if path == ":act" and at == "browsers" else answer)
         if any(isinstance(v, (bytes, bytearray)) for v in its.values()):
             raise TypeError(f"what {word} sends is a text, a number or JSON here: bytes go by your own client, at the address connection() answers")
         to = path
@@ -941,7 +1026,7 @@ def _job(client: Any, word: str, job: Any = None) -> Any:
             last = (yield runs().list_runs(id, order="newest", limit=1)).items
             if not last:
                 raise RuntimeError("the job ended with no run kept: a run's record is kept 7 days")
-            wrote = yield output(id, last[0].id)
+            wrote = yield output(id, last[0].id if getattr(last[0], "index", None) is None else None)
             vars(last[0]).update(stdout=_said(wrote), output=_said(wrote), truncated=wrote.truncated)
             return last[0]
         return _steps(steps(), later)
@@ -957,7 +1042,11 @@ def _job(client: Any, word: str, job: Any = None) -> Any:
                 now = next((r for r in (yield runs().list_runs(id, order="newest", limit=100)).items if r.id == now.id), None)
             if now is None:
                 raise RuntimeError("the run is not there any more: its record is kept 7 days")
-            wrote = yield output(id, now.id)
+            several = getattr(now, "index", None) is not None
+            # One of several made at once is over once every one of them is.
+            while several and any(r.at == now.at and r.ended_at is None for r in (yield runs().list_runs(id, order="newest", limit=100)).items):
+                yield _asleep(1, later)
+            wrote = yield output(id, None if several else now.id)
             vars(now).update(stdout=_said(wrote), output=_said(wrote), logs=_said(wrote), truncated=wrote.truncated)
             return now
         return _steps(steps(), later)
@@ -1007,6 +1096,115 @@ def _input(write: Any) -> Any:
     return said
 
 
+class _Within:
+    """A stream heard for so many seconds (``logs(follow=True, timeout=10)``): then a loop over it ends, and what it reads goes on."""
+
+    def __init__(self, stream: Any, seconds: float) -> None:
+        self._stream, self._seconds = stream, seconds
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stream, name)
+
+    def __iter__(self) -> Any:
+        import queue
+        import threading
+        came: Any = queue.Queue()
+
+        def read() -> None:
+            try:
+                for one in self._stream:
+                    came.put((one, None))
+                came.put((_NONE, None))
+            except BaseException as e:
+                came.put((_NONE, e))
+        until = time.monotonic() + self._seconds
+        threading.Thread(target=read, daemon=True).start()
+        while True:
+            try:
+                one, failed = came.get(timeout=max(0.0, until - time.monotonic()))
+            except queue.Empty:
+                self._stream.close()
+                return
+            if failed is not None:
+                raise failed
+            if one is _NONE:
+                return
+            yield one
+
+    def __await__(self) -> Any:
+        return self
+        yield
+
+    async def __aiter__(self) -> Any:
+        import asyncio
+        each, until = self._stream.__aiter__(), time.monotonic() + self._seconds
+        while True:
+            try:
+                yield await asyncio.wait_for(each.__anext__(), max(0.0, until - time.monotonic()))
+            except StopAsyncIteration:
+                return
+            except asyncio.TimeoutError:
+                self._stream.close()
+                return
+
+
+def _within(stream: Any, seconds: Any) -> Any:
+    return stream if seconds is None else _Within(stream, float(seconds))
+
+
+def _watched(one: Any) -> Any:
+    """The changes to the files under a path, as they come: heard by what is given after it, or looped over."""
+    def watch(path: str, on: Any = None, *, callback: Any = None, timeout: Any = None, **given: Any) -> Any:
+        stream, hears = _within(one.watch_files(path, **given), timeout), on or callback
+        if hears is None:
+            return stream
+        if hasattr(stream, "__aiter__"):
+            import asyncio
+
+            async def heard() -> None:
+                async for event in stream:
+                    said = hears(event)
+                    if inspect.isawaitable(said):
+                        await said
+            task = asyncio.ensure_future(heard())
+            return types.SimpleNamespace(stop=task.cancel, close=task.cancel)
+        import threading
+
+        def hear() -> None:
+            for event in stream:
+                if ended.is_set():
+                    return
+                hears(event)
+        ended = threading.Event()
+
+        def stop() -> None:
+            ended.set()
+            stream.close()
+        threading.Thread(target=hear, daemon=True).start()
+        return types.SimpleNamespace(stop=stop, close=stop)
+    return watch
+
+
+def _lines_of(process: Any, follow: Optional[bool] = None, timeout: Any = None, **given: Any) -> Any:
+    """What a process wrote; looped over while it runs, each line as it comes."""
+    if follow:
+        return _within(process.follow(**given), timeout)
+    said = process.output(**given)
+    if inspect.isawaitable(said) or getattr(process.info, "state", None) != "running":
+        return said
+
+    class Lines(type(said)):  # type: ignore[misc]
+        def __iter__(self) -> Iterator[Any]:
+            rest = ""
+            for chunk in process.follow():
+                *whole, rest = (rest + str(getattr(chunk, "text", ""))).split("\n")
+                yield from whole
+            if rest:
+                yield rest
+    said.__class__ = Lines
+    return said
+
+
 def _process(of: Any, word: str) -> Any:
     """What ``word`` does to a machine's processes, or to one of them, by our calls."""
     one, does = isinstance(of, OfProcess), _SAID["processes"].get(word)
@@ -1014,10 +1212,18 @@ def _process(of: Any, word: str) -> Any:
         return _input(of.write)
     if does == "signal" and not one:
         def signal(process: Any = None, *args: Any, port: Optional[int] = None, **given: Any) -> Any:
+            if isinstance(process, int):
+                # One of its own system's, by its number.
+                sent = {k: v for k, v in {"signal": args[0] if args else None, **given}.items() if v is not None}
+                return _then(of._c._transport.request("POST", f"/v2/{of._c._at}/{quoted(of._id)}/processes/{process}/kill", body=sent, runs=True), lambda ended: types.SimpleNamespace(**ended))
             # Whoever listens on a port, by the port.
             return of.signal(process, *args, **given) if port is None else _carried(of._c._one(of._c, types.SimpleNamespace(id=of._id)), "stopport")(port)
         return signal
-    if does in ("output", "signal", "follow"):
+    if does == "output" and word == "logs" and one:
+        return lambda **given: _lines_of(of, **given)
+    if does == "follow":
+        return lambda *args, timeout=None, **given: _within(of.follow(*args, **given), timeout)
+    if does in ("output", "signal"):
         return getattr(of, does)
     if one and word == "pid":
         return of.info.id
@@ -1090,7 +1296,7 @@ def _file(files: Any, word: str) -> Any:
         return functools.partial(_write_each, files)
     if does == "chmod":
         return _chmod(files._c, files._id)
-    if word in ("replace", "replaceinfile"):
+    if word in ("replace", "replaceinfile", "edit", "replacetext"):
         def replace(path: str, old: str, new: str) -> Any:
             """``new`` where the file at ``path`` has ``old``, everywhere in it."""
             def turned(was: Any) -> Any:
@@ -1102,9 +1308,12 @@ def _file(files: Any, word: str) -> Any:
     if does == "append":
         return lambda path, data, **given: files.write(path, data, append=True, **given)
     if does == "watch":
-        return files._c._one(files._c, types.SimpleNamespace(id=files._id)).watch_files
+        return _watched(files._c._one(files._c, types.SimpleNamespace(id=files._id)))
     if does == "search":
-        return lambda path, query=None, **given: _searched(files._c, files._id, path, query, **given)
+        return lambda *said, **given: _searched(files._c, files._id, *said, **given)
+    if does in ("url", "share"):
+        # A link to one that anyone may open: its address alone, or the link.
+        return lambda path, *lives, **given: _then(files.link(path, **dict(zip(("expires_in_seconds",), lives)), **given), lambda link: link.url if does == "url" else link)
     if does == "rename":
         return lambda *args, **given: files.rename(**dict(zip(("from_", "to"), args)), **given)
     if does in ("read", "stat", "list", "mkdir", "remove"):
@@ -1199,6 +1408,16 @@ def _counted(answer: Any) -> Any:
     return later()
 
 
+def _spans(said: Any, given: Dict[str, Any]) -> Tuple[Any, Dict[str, Any]]:
+    """How long a call is asked for, by a number of seconds, a text with its unit or a name that is one (``hours=2``), and what else it was given."""
+    each = {"seconds": 1, "secs": 1, "minutes": 60, "mins": 60, "hours": 3600, "days": 86400, "duration": 1, "timeout": 1, "by": 1, "for_": 1}
+    named = [k for k in given if k in each]
+    if said is not None or not named:
+        return said, given
+    its = [given[k] for k in named]
+    return its[0] if isinstance(its[0], str) else sum(v * each[k] for k, v in zip(named, its)), {k: v for k, v in given.items() if k not in named}
+
+
 def _does(one: Any, word: str) -> Any:
     """What ``word`` does on one machine, or a step of its screen, by the call of ours that does it. None for any other."""
     client, id, does = one._c, one.info.id, _SAID["machine"].get(word)
@@ -1210,6 +1429,13 @@ def _does(one: Any, word: str) -> Any:
                 raise TypeError(f"{word}({state!r}): refresh(wait=50, if_state=...) answers once its state is another")
             return one.refresh(wait=min(timeout, 50), if_state="starting")
         return wait
+    if does == "autoscale":
+        return lambda **given: one.update(autoscaling=given)
+    if does == "rename":
+        return lambda name, **given: one.update(name=name, **given)
+    if does == "sshcommand":
+        said_ = f"npx withruntime ssh {id}"
+        return lambda: _now(said_) if isinstance(client._transport, AsyncTransport) else said_
     if does == "events":
         from . import events
         its: Any = events.AsyncEvents if isinstance(client._transport, AsyncTransport) else events.Events
@@ -1222,6 +1448,8 @@ def _does(one: Any, word: str) -> Any:
         return _Sessions(client, id)
     if does == "session":
         return lambda name=None, **given: _Session(client, id, name) if name else _Sessions(client, id).create(**given)
+    if does == "code" and hasattr(one, "run_code"):
+        return _Code(one)
     if does == "index" and client._at == "search":
         return lambda name: _Index(client, id, name)
     if does == "pdf" and client._at == "browsers":
@@ -1239,9 +1467,9 @@ def _does(one: Any, word: str) -> Any:
         return types.SimpleNamespace(attach=attach, mount=attach, add=attach, detach=_carried(one, "detachvolume"), unmount=_carried(one, "detachvolume"))
     # A browser is its page.
     if word == "page" and client._at == "browsers":
-        return one
+        return _ItsPage(one)
     if does == "ports":
-        return _Links(client, id)
+        return _Links(client, id, getattr(one, "doors", None))
     if does in ("open", "close") or does == "url" and (word != "url" or client._at not in ("browsers", "desktops")):
         return getattr(_Links(client, id), does)
     if does == "ssh":
@@ -1285,13 +1513,28 @@ def _does(one: Any, word: str) -> Any:
         # Its time limit pauses it, disk and memory kept: moved later, or set from now.
         field = "extend_seconds" if does == "extend" else "timeout_seconds"
 
-        def limit(seconds: Union[float, str], **given: Any) -> Any:
+        def limit(seconds: Union[float, str, None] = None, **given: Any) -> Any:
+            seconds, given = _spans(seconds, given)
+            if seconds is None:
+                raise TypeError(f"{word} takes seconds, or minutes or hours by its name")
             # A text says its own unit ("1h"), which the API reads under the field's plain name.
             its = {field[:-len("_seconds")]: seconds} if isinstance(seconds, str) else {field: int(seconds)}
             return one.update(**its, **given)
         return limit
+    if does == "setenv":
+        return lambda *args, **given: one.update(env=_variables(*args, **given))
+    if does in ("download", "upload") and hasattr(one, "files"):
+        return getattr(one.files, does)
+    if does == "idles":
+        # How long it runs with nothing asked of it.
+        def kept_alive(seconds: Union[float, str, None] = None, **given: Any) -> Any:
+            for_s, given = _spans(seconds, given)
+            if for_s is None:
+                raise TypeError(f"{word} takes how long it runs with nothing asked of it, in seconds or by its name (hours=2); update(idle_pause_seconds=0) never pauses it, and it is billed until it is deleted")
+            return one.update(**({"idle_pause": for_s} if isinstance(for_s, str) else {"idle_pause_seconds": int(for_s)}), **given)
+        return kept_alive
     if does == "watch":
-        return one.watch_files
+        return _watched(one)
     if does == "search":
         return _file(one.files, word)
     if does == "input":
@@ -1439,10 +1682,83 @@ def image_of_folder(create: Any) -> Any:
 _NONE: Any = object()
 
 
+def _has(its: Any, name: str) -> bool:
+    return name in vars(its) or isinstance(getattr(type(its), name, None), property)
+
+
+def _read(its: Any, path: str) -> Any:
+    """A field of ``its`` by another word for it, or one further in: ``schedule.nextRunAt``, a connection string's ``host``."""
+    if not path:
+        return None
+    first, _, more = path.partition(".")
+    if isinstance(its, (list, tuple)):
+        return _read(its[int(first)], more) if len(its) > int(first) else _NONE
+    ours = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", first).lower()
+    if not _has(its, ours):
+        return None
+    value = getattr(its, ours)
+    if value is None or not more:
+        return _NONE if value is None else value
+    if isinstance(value, str):
+        import urllib.parse
+        at = urllib.parse.urlsplit(value)
+        said = {"host": at.hostname, "port": at.port, "username": at.username and urllib.parse.unquote(at.username), "database": urllib.parse.unquote(at.path.strip("/"))}.get(more)
+        return _NONE if said in (None, "") else said
+    return _read(value, more)
+
+
+class _Resources:
+    """Everything that runs, whatever product each is of (``rt.resources.list(state="running")``), each with its own calls."""
+    def __init__(self, transport: Any) -> None:
+        self._of = transport
+
+    def list(self, **query: Any) -> Any:
+        from . import sandboxes
+
+        def at(path: str) -> str:
+            if path == "/v2/sandboxes":
+                return "/v2/resources"
+            its = re.match(r"/v2/sandboxes/([a-z0-9]+)_", path)
+            product = _BY_ID.get(its.group(1)) if its else None
+            return path.replace("/v2/sandboxes/", f"/v2/{product.replace('_', '-')}/", 1) if product else path
+        there = copy.copy(self._of)
+        there.request, there.each = lambda method, path, *args, **given: self._of.request(method, at(path), *args, **given), True
+        client: Any = (sandboxes.AsyncSandboxes if isinstance(self._of, AsyncTransport) else sandboxes.Sandboxes)(there)
+        return client.list(**query)
+
+
+def _on_volume(transport: Any, id: str) -> Any:
+    """A volume's files, by the calls of a machine's: each is made on whatever it is mounted in."""
+    from . import sandboxes
+    there = copy.copy(transport)
+    there.request = lambda method, path, *args, **given: transport.request(method, path.replace("/v2/sandboxes/", "/v2/volumes/", 1), *args, **given)
+    client: Any = (sandboxes.AsyncSandboxes if isinstance(transport, AsyncTransport) else sandboxes.Sandboxes)(there)
+    return client._one(client, types.SimpleNamespace(id=id)).files
+
+
+class _ByVolume:
+    """``volumes.files``: each call names its volume first."""
+    def __init__(self, transport: Any) -> None:
+        self._of = transport
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return lambda id, *args, **given: getattr(_on_volume(self._of, getattr(id, "id", id)), name)(*args, **given)
+
+
 def _known(self: Any, name: str, said: str) -> Any:
     """What ``name``, which ``self`` has not, is of what it has: the one thing of ours another cloud's word means, never
     one that deletes. None when it means none, or more than one."""
     word, kind = _plain(name), type(self).__name__.replace("Async", "")
+    if kind in ("Domain", "DomainItem") and word in ("name", "domain", "host"):
+        return self.hostname
+    # Why one is not up is what it said last.
+    if word in ("statusreason", "reason", "statusmessage") and ("info" in vars(self) or isinstance(self, Answer)) and hasattr(self, "state"):
+        return getattr(self, "last_lines", None) or _NONE
+    # The rows a domain's owner sets at its own DNS.
+    if word in ("dnsrecords", "dnsrecord") and isinstance(getattr(self, "records", None), list):
+        return self.records if word == "dnsrecords" else next(iter(self.records), _NONE)
     if kind in ("JobRunOutput", "JobRunInfo") and word == "stderr":
         raise AttributeError(_TOGETHER)
     if kind == "OutputChunk" and word in ("data", "message", "line", "content"):
@@ -1453,6 +1769,18 @@ def _known(self: Any, name: str, said: str) -> Any:
         its = _job(self, word) if "info" not in vars(self) else _job(self._c, word, self)
         if its is not None:
             return its
+    # What each of everything that runs is.
+    if word == "type" and hasattr(self, "_make") and hasattr(getattr(self._make[1], "_transport", None), "each"):
+        return self.object
+    if word == "resources" and kind == "Runtime":
+        return _Resources(self.transport)
+    its = re.sub("(?<=.)files?$", "", word)
+    if kind in ("Volume", "Volumes") and (word == "files" or _SAID["files"].get(its) in ("read", "write", "writeall", "list", "stat", "exists", "mkdir", "upload", "download", "append", *(("remove",) if its != word else ()))):
+        does = {"writeall": "write_files", "remove": "remove"}.get(_SAID["files"].get(its, ""), its)
+        if kind == "Volume":
+            files = _on_volume(self._c._transport, self.id)
+            return files if word == "files" else getattr(files, does)
+        return _ByVolume(self._transport) if word == "files" else getattr(_ByVolume(self._transport), does)
     if kind == "Snapshots" and word in ("create", "take", "make"):
         def snapshot(sandbox: Any = None, name: Optional[str] = None, **given: Any) -> Any:
             """A snapshot is made of a machine, by its own call."""
@@ -1479,12 +1807,36 @@ def _known(self: Any, name: str, said: str) -> Any:
     # How many there are, and its memory, by the names other clouds give them.
     if word in ("replicas", "instances", "numreplicas") and hasattr(self, "copies"):
         return getattr(self, "copies") or 1
+    counted = next((n for n in vars(self) if _plain(n) == f"{word}bytes"), None)
+    if counted is not None and not hasattr(getattr(self, "_make", (None,))[0], name):
+        return vars(self)[counted]
     if word == "memory" and isinstance(getattr(self, "memory_gb", None), (int, float)):
         return getattr(self, "memory_gb")
     if kind == "Acted" and "_browser" in vars(self) and word not in ("info", "id"):
         return getattr(vars(self)["_browser"], name, None)
     if kind == "Site" and word in ("deploy", "publish"):
         return lambda folder, **given: _then(_upload(self.files, folder, "/site", **given), lambda _: self)
+    if kind in ("JobRun", "JobRunInfo", "JobRunItem") and word in ("wait", "join", "waitforcompletion", "waituntildone") and ("info" in vars(self) or hasattr(self, "_make")):
+        from . import cron_jobs
+        one = self if "info" in vars(self) else self._make[0](*self._make[1:], self)
+        later, its = isinstance(one._c._transport, AsyncTransport), one.info if one is self else self
+        jobs: Any = (cron_jobs.AsyncCronJobs if later else cron_jobs.CronJobs)(one._c._transport)
+
+        def wait(*, timeout: Optional[float] = None) -> Any:
+            """Waits until it ended, however it did, its fields brought up to date; one still running after ``timeout`` seconds raises."""
+            def steps() -> Any:
+                end, pause = None if timeout is None else time.monotonic() + timeout, 0.25
+                while its.ended_at is None:
+                    left = pause if end is None else min(pause, end - time.monotonic())
+                    if left <= 0:
+                        raise TimeoutError(f"the run had not ended after {timeout} s, and runs on")
+                    yield _asleep(left, later)
+                    now = yield jobs.get_job_run(its.job, its.id)
+                    vars(its).update({k: v for k, v in vars(now).items() if k not in ("_make", "_used")})
+                    pause = min(pause * 2, 2)
+                return self
+            return _steps(steps(), later)
+        return wait
     if kind == "JobRun" and word in _SAID["runs"]:
         return getattr(self, "output")
     if kind.startswith("JobRun") and word == "error" and hasattr(self, "succeeded"):
@@ -1519,19 +1871,46 @@ def _known(self: Any, name: str, said: str) -> Any:
             return "".join(c.text for c in self.chunks if not streams or c.stream in streams)
     if word in ("link", "links") and isinstance(vars(type(self)).get("previews"), functools.cached_property):
         return _LinksById(getattr(self, "previews"), said)
+    if word == "deploy" and kind == "Functions":
+        def coded(name: Optional[str] = None, *, runtime: Any = None, handler: Any = None, **given: Any) -> Any:
+            """A function is its code: a new one, or the next version of the one of that name."""
+            if isinstance(runtime, str) and not re.match("(?i)(node|bun|deno|ts|js|typescript|javascript)", runtime):
+                raise TypeError(f"a function runs TypeScript or JavaScript, and {runtime} is neither: put that program online as a web service, web_services.deploy(folder)")
+            asked = given if name is None else {"name": name, **given}
+
+            async def later() -> Any:
+                try:
+                    return await self.create(**asked)
+                except AlreadyExistsError:
+                    if name is None:
+                        raise
+                    await self.update(name, **given)
+                    return await self.get(name)
+
+            def now() -> Any:
+                try:
+                    return self.create(**asked)
+                except AlreadyExistsError:
+                    if name is None:
+                        raise
+                    self.update(name, **given)
+                    return self.get(name)
+            return later() if isinstance(self._transport, AsyncTransport) else now()
+        return coded
     if (word == "deploy" or word == "publish" and type(self).__name__.endswith("Sites")) and (isinstance(vars(type(self)).get("web_services"), functools.cached_property)
                              or type(self).__name__.replace("Async", "").lower() in map(str.lower, _RUNS_FOLDERS)):
         up = _deployed(vars(self).get("_transport") or self.transport)
 
-        def deploy(first: Any = None, **given: Any) -> Any:
+        def deploy(first: Any = None, folder: Any = None, **given: Any) -> Any:
+            # Its name, then its folder (`sites.publish("home", "./site")`).
+            if folder is not None:
+                return up(folder, **{"name": first, **given})
             # A new version of one that runs, by the image it names; a folder of this computer's is `up`'s.
             if first is None and "image" in given and "name" in given and "path" not in given:
                 first = given.pop("name")
             named = isinstance(first, str) and "image" in given and not os.path.isdir(first) and hasattr(type(self), "update")
             return getattr(self, "update")(first, **given) if named else up(first, **given)
         return deploy
-    if word == "ci" and isinstance(vars(type(self)).get("ci_runners"), functools.cached_property):
-        return getattr(self, "ci_runners")
     if isinstance(self, OfProcess) or type(self).__name__.endswith("MachineProcesses"):
         does = _process(self, word)
         if does is not None:
@@ -1551,7 +1930,7 @@ def _known(self: Any, name: str, said: str) -> Any:
         def logs(id: str, *, follow: bool = False, lines: Optional[int] = None, **given: Any) -> Any:
             if lines is not None:
                 given.setdefault("tail", lines)
-            return client.follow_process(id, "start", **given) if follow else client.process_output(id, "start", **given)
+            return _within(client.follow_process(id, "start", **{k: v for k, v in given.items() if k != "timeout"}), given.get("timeout")) if follow else client.process_output(id, "start", **given)
         return logs if client is self else functools.partial(logs, self.id)
     # A file's bytes, or the path of one here and where it goes; never a path written as a file's text.
     if (word == "upload" or word in ("uploaddir", "uploaddirectory") and not hasattr(type(self), "_one")) and hasattr(type(self), "write"):
@@ -1615,6 +1994,8 @@ def _known(self: Any, name: str, said: str) -> Any:
             return lambda id, *args, **given: _does(one(self, types.SimpleNamespace(id=id)), word)(*args, **given)
     elif word == "domains" and getattr(client, "_one", None) is not None and "info" in vars(self):
         return _Domains(client, self.id)
+    elif word == "users" and getattr(client, "_at", None) == "postgres" and "info" in vars(self):
+        return types.SimpleNamespace(create=_carried(self, "createuser"), add=_carried(self, "createuser"))
     elif getattr(client, "_one", None) is not None and "info" in vars(self) and not isinstance(self, OfProcess) and _does(self, word) is not None:
         return _does(self, word)
     if word == "runs" and type(self).__name__ in ("Jobs", "AsyncJobs"):
@@ -1634,6 +2015,13 @@ def _known(self: Any, name: str, said: str) -> Any:
             return call
         if word == "count":
             return lambda **given: _counted(getattr(self, "list")(**given))
+    read = _read(self, _SAID["read"].get(word, ""))
+    if read is not None:
+        return read
+    size = re.fullmatch(r"(memory|disk)(mb|mib)", word)
+    gb = getattr(self, f"{size[1]}_gb", None) if size and _has(self, f"{size[1]}_gb") else None
+    if size and gb is not None:
+        return round(gb * 1000) if size[2] == "mb" else round(gb * 1e9 / 2**20)
     for its, ours, also in _ELSEWHERE:
         if its == word and (ours in vars(self) or hasattr(type(self), ours)):
             if not also and ours not in _ENDS:
@@ -1769,8 +2157,14 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     after = {"create": "name", "snapshot": "name", "fork": "name", "set": "value"}.get(f.__name__)
     if after and len(args) == most + 1 and isinstance(args[most], str) and after not in given and after in _own(f)[most:] and not (after == "name" and re.search("[:/]", args[most])):
         return functools.partial(getattr(client, f.__name__), *args[1:most], **{after: args[most]})
-    if f.__name__ == "screenshot" and len(args) == most + 1 and isinstance(args[most], (str, os.PathLike)):
-        return functools.partial(_pictured, getattr(client, "screenshot"), args[most], *args[1:most])
+    if f.__name__ == "screenshot" and (len(args) == most + 1 and isinstance(args[most], (str, os.PathLike)) or "path" in given):
+        # The page to open, or the file here to keep it in.
+        first, shot = args[most] if len(args) > most else None, getattr(client, "screenshot")
+        at = str(first)
+        page = first is not None and (re.match(r"(?i)[a-z][\w+.-]*:", at) or not re.search(r"(?i)^[/.~]|\.(png|jpe?g|pdf)$", at))
+        to = given.pop("path", None if page else first)
+        asks = {"url": at} if page else {}
+        return functools.partial(_pictured, shot, to, *args[1:most], **asks) if to is not None else functools.partial(shot, *args[1:most], **asks)
     if f.__name__ == "download_folder" and len(args) == most + 1 == 3 and hasattr(type(client), "stat"):
         return functools.partial(_unpacked, client, args[1], args[2])
     if kind is None or most != 2 or len(args) <= most or not isinstance(args[1], str):
@@ -1975,6 +2369,14 @@ def keep(handle: Any, now: Any) -> None:
         vars(handle.info).update(vars(now))
     else:
         handle.info = owned(handle, now)
+
+
+def kept_or_new(handle: Any, now: Any) -> Any:
+    """``handle``, as a call just answered its thing; or, of one made under a name of its own, a handle of that one."""
+    if now.id != handle.info.id:
+        return type(handle)(handle._c, now)
+    keep(handle, now)
+    return handle
 
 
 def theirs(client: Any, kept: Dict[str, Tuple[str, str, str]], record: Any) -> Any:
@@ -2688,6 +3090,18 @@ def _not_sent(e: Exception) -> bool:
     return isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout))
 
 
+def _silent(e: Exception) -> bool:
+    return isinstance(e, httpx.TimeoutException) and not isinstance(e, httpx.PoolTimeout)
+
+
+def _unanswered(e: Exception, base: str) -> Exception:
+    """``e``, of a call our API gave no answer to: it says where is read whether that is us, or the network it is sent from."""
+    if base == "https://api.withruntime.com" and not isinstance(e, (httpx.PoolTimeout, httpx.UnsupportedProtocol)):
+        e.args = (f"{str(e).rstrip('.') or type(e).__name__}. Runtime's API gave no answer: https://status.withruntime.com says whether it is down. "
+                  "If it is up, this network does not reach it.",)
+    return e
+
+
 def _cut(timeout: Optional[float], left: List[str]) -> Optional[float]:
     return timeout if not left else NEXT_ADDRESS_MS / 1000 if timeout is None else min(timeout, NEXT_ADDRESS_MS / 1000)
 
@@ -3081,7 +3495,7 @@ class Transport(_Base):
             job = Transport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
-        attempt = 0
+        attempt = silences = 0
         carded = False
         while True:
             try:
@@ -3095,11 +3509,13 @@ class Transport(_Base):
                 # A lost connection or a timeout may have run the call: sent
                 # again only when the verb is safe to (it reads, or dedupes),
                 # or when none of it was sent.
-                if (idempotent or _not_sent(e)) and attempt < self.max_retries:
+                # One silence may be a kept connection's own, and a second is the API's: a third would only be waited for.
+                silences += _silent(e)
+                if (idempotent or _not_sent(e)) and attempt < self.max_retries and silences < 2:
                     time.sleep(min(2.0, 0.1 * 2**attempt))
                     attempt += 1
                     continue
-                raise
+                raise _unanswered(e, self.base_url)
             if r.live(res):
                 return _Live(res)
             error = r.error(res)
@@ -3161,7 +3577,7 @@ class AsyncTransport(_Base):
             job = AsyncTransport(api_key=_token_of(got.status_code, got.content), base_url=self.base_url, http=self.http)
             self._assumed(await job.request("POST", self._assume_path()))
         r = _Request(self, method, path, query, body, idempotency_key, data, raw, runs, runs_seconds, events)
-        attempt = 0
+        attempt = silences = 0
         carded = False
         while True:
             try:
@@ -3170,11 +3586,12 @@ class AsyncTransport(_Base):
                 if events and not r.live(res):
                     await res.aread()
             except httpx.TransportError as e:
-                if (idempotent or _not_sent(e)) and attempt < self.max_retries:
+                silences += _silent(e)
+                if (idempotent or _not_sent(e)) and attempt < self.max_retries and silences < 2:
                     await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
                     attempt += 1
                     continue
-                raise
+                raise _unanswered(e, self.base_url)
             if r.live(res):
                 return _AsyncLive(res)
             error = r.error(res)
@@ -3243,6 +3660,10 @@ class Stream(Generic[C, P]):
             if self._ended(thing, cursor):
                 self._done = True
 
+    def close(self) -> None:
+        """Reads no more of it: a loop over it ends, and what it reads goes on."""
+        self._done = True
+
     def wait(self) -> P:
         """Reads it to its end, and returns the thing as it ended (a process: its exit code)."""
         for _ in self:
@@ -3285,6 +3706,9 @@ class AsyncStream(Generic[C, P]):
                 yield item
             if self._ended(thing, cursor):
                 self._done = True
+
+    def close(self) -> None:
+        self._done = True
 
     async def wait(self) -> P:
         async for _ in self:
@@ -3394,6 +3818,10 @@ class _Folded:
         # Each type folded by ``set`` already yielded, and each part's text yielded so far, by (part, type).
         self._said: set = set()
         self._seen: Dict[Tuple[Any, str], int] = {}
+
+    def close(self) -> None:
+        """Reads no more of it: a loop over it ends."""
+        self._ended = True
 
     def _pause(self) -> float:
         """How long it waits before it is sent (again), in seconds; a call that would run twice is never sent again."""

@@ -3,7 +3,7 @@
 
 /** `database`: each name of a database's to what it holds, `host` the database's. `secrets`: names a random value fits.
  * `addresses`: names that hold the app's own address, each to the path after it. `others`: what is left for its owner. */
-export type Needs = { database: Record<string, (host: string) => string>; secrets: string[]; addresses: Record<string, string>; others: string[] };
+export type Needs = { database: Record<string, (host: string, open?: string) => string>; tls?: true; secrets: string[]; addresses: Record<string, string>; others: string[] };
 
 /** How code reads one, in each language `up` runs. */
 const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*"|(?:get|fetch)_env!?\(\s*"|GetEnvironmentVariable\(\s*"|Environment\.get\(\s*"|Platform\.environment\[\s*["']|System\/getenv\s+"|(?:lookupEnv|getEnv)\s+"|Sys\.getenv\(\s*["'])([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
@@ -147,6 +147,13 @@ export const drawnOf = (text: string, name: string, hex: string) => {
 const railsOf = (yml: string) => [...(/^production:[ \t]*\n((?:[ \t]+.*\n?|#.*\n?|[ \t]*\n)*)/m.exec(yml)?.[1] ?? "").matchAll(/^  (\w+):[ \t]*(?:&\w+[ \t]*)?$/gm)].map(([, name]) => name!).filter((name) => name !== "primary");
 
 /** What the project in `files` reads and nothing sets: `set` names what its machine's own environment holds. */
+/** The address of a database on the internet, `open`, of the one of its databases called `path`; `name`, its own, last, is how a later `up` knows it. */
+function openAt(open: string, name: string, path: string): string {
+  const its = new URL(open);
+  its.pathname = `/${path}`, its.searchParams.set("application_name", name);
+  return its.href;
+}
+
 /** The kind of database a Laravel project's settings say it has (`pgsql`, `mysql`, `mariadb`), by its own .env, else its example; none for
  * SQLite, for one on another's host and for what is no Laravel. */
 function laravelOf(files: string[], read: (file: string) => string): string | undefined {
@@ -192,16 +199,20 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const wants = [...new Set([...reads, ...besides.map((d) => `${d.toUpperCase()}_DATABASE_URL`), ...example.keys()])].filter((k) => !held.has(k));
   const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || (laravel && k === "APP_KEY") || (symfony && k === "APP_SECRET")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
-  // A Postgres on a private network speaks no TLS: code that insists on it is told what it lacks.
+  // A Postgres on a private network speaks no TLS: code that asks for it is given the database's own address on the internet (`open`), which does.
   const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
-  if (!tls && (postgres || CLIENT.test(`${packages}\n${code}`))) {
+  if (postgres || CLIENT.test(`${packages}\n${code}`)) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
+    const its = (path: string) => (host: string, open?: string) => (open ? openAt(open, host, path) : `postgresql://postgres@${host}:5432/${path}`);
     for (const k of wants) {
       const part = PART_OF.exec(k), beside = besides.find((d) => k === `${d.toUpperCase()}_DATABASE_URL`);
-      if (URL_OF.test(k) && [...reads, ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])].some((r) => URL_OF.test(r))) needs.database[k] = (host) => `postgresql://postgres@${host}:5432/postgres`;
-      else if (beside) needs.database[k] = (host) => `postgresql://postgres@${host}:5432/${beside}`;
-      else if (part && hosted) needs.database[k] = (host) => (part[1] ? host : part[2] ? "5432" : "postgres");
+      if (URL_OF.test(k) && [...reads, ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])].some((r) => URL_OF.test(r))) needs.database[k] = its("postgres");
+      else if (beside) needs.database[k] = its(beside);
+      else if (part && hosted) needs.database[k] = (host, open) => (part[1] ? (open ? new URL(open).hostname : host) : part[2] ? (open && new URL(open).port) || "5432" : open && k.endsWith("PASSWORD") ? decodeURIComponent(new URL(open).password) : "postgres");
+      // What Postgres' own clients read beside it.
+      if (tls && hosted && part?.[1] && k.startsWith("PG")) Object.assign(needs.database, { PGPASSWORD: (_: string, open?: string) => decodeURIComponent(new URL(open!).password), PGSSLMODE: () => "require", PGAPPNAME: (host: string) => host });
     }
+    if (tls && Object.keys(needs.database).length) needs.tls = true;
   }
   for (const k of wants) {
     const local = LOCAL.exec(example.get(k) ?? "");
@@ -209,7 +220,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
     else if (ADDRESS.test(k) && insisted.has(k) && !example.get(k)) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
   }
-  needs.others = wants.filter((k) => reads.has(k) && !(k in needs.addresses) && (example.has(k) || insisted.has(k) || (tls && URL_OF.test(k))) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k));
+  needs.others = wants.filter((k) => reads.has(k) && !(k in needs.addresses) && (example.has(k) || insisted.has(k)) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k));
   return needs;
 }
 

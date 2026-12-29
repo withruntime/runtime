@@ -279,11 +279,19 @@ public final class Domains {
 
   /** What list takes in its query. */
   public static final class DomainListQuery {
+    /** Only those of what has this ID or name. */
+    public String sandboxId;
+
     /** Where the page starts: a page's `next`. */
     public String cursor;
 
     /** The most items the page holds. At least 1. At most 200. Default: 50. */
     public Long limit;
+
+    public DomainListQuery sandboxId(String v) {
+      this.sandboxId = v;
+      return this;
+    }
 
     public DomainListQuery cursor(String v) {
       this.cursor = v;
@@ -297,6 +305,7 @@ public final class Domains {
 
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
+      if (sandboxId != null) q.put("sandboxId", String.valueOf(sandboxId));
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (limit != null) q.put("limit", String.valueOf(limit));
       return q;
@@ -305,7 +314,7 @@ public final class Domains {
 
   /** What get takes in its query. */
   public static final class DomainGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */
@@ -334,7 +343,7 @@ public final class Domains {
     return Domain.of(t.request("POST", "/v2/domains", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists the org's custom domains, oldest first. */
+  /** Lists the org's custom domains, or those of one thing you run, oldest first. */
   public Page<Domain> list(DomainListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/domains", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Domain::of);
   }

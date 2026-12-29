@@ -80,7 +80,7 @@ export interface AgentInfo extends AgentSettings {
 
 /** What get takes in its query. */
 export type AgentGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -337,4 +337,18 @@ export class Agents {
   start(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agents/${encodeURIComponent(id)}:start`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface Agent {
+  readonly idleTimeout: Agent["idlePauseSeconds"];
+  readonly idleTimeoutSeconds: Agent["idlePauseSeconds"];
+  readonly sleepAfter: Agent["idlePauseSeconds"];
+  readonly sleepAfterSeconds: Agent["idlePauseSeconds"];
+  readonly idleSeconds: Agent["idlePauseSeconds"];
+  readonly autoPauseSeconds: Agent["idlePauseSeconds"];
+  readonly time: Agent["createdAt"];
+  readonly timestamp: Agent["createdAt"];
+  readonly kind: Agent["object"];
+  readonly resourceType: Agent["object"];
 }

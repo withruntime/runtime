@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Transport } from "./runtime.js";
-import { Paginated, told, EventStream, text } from "./runtime.js";
+import { Paginated, told, EventStream, pictured, text } from "./runtime.js";
 import type { SandboxInfo } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
 import type { CodeRun } from "./sandboxes.js";
@@ -39,7 +39,7 @@ export type AgentSessionGetRunQuery = {
 
 /** What get takes in its query. */
 export type AgentSessionGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -166,6 +166,10 @@ export type AgentSessionScreenshotQuery = {
   format?: "png" | "jpeg" | "pdf" | (string & {});
   /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
   quality?: number;
+  /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+  url?: string;
+  /** A browser's alone: its whole page, not only what its window shows. */
+  fullPage?: boolean;
 };
 
 /** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
@@ -490,6 +494,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
    */
   screenshot(id: string, query: AgentSessionScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
+    if (typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
     return this.transport.request<void>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, options, idempotent: true });
   }
 

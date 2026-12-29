@@ -64,6 +64,8 @@ type ImageCreate struct {
 	Image *string `json:"image,omitzero"`
 	// PullSecret The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission.
 	PullSecret *string `json:"pullSecret,omitzero"`
+	// RegistryAuth A private `image`'s registry login, for this pull alone, stored nowhere.
+	RegistryAuth *RegistryAuth `json:"registryAuth,omitzero"`
 	// Dockerfile A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
 	Dockerfile *string `json:"dockerfile,omitzero"`
 	// Recipe Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
@@ -118,7 +120,7 @@ type ImageLogs struct {
 
 // ImageGetQuery is what Get takes in its query.
 type ImageGetQuery struct {
-	// Wait Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
 	Wait *float64
 	// IfState The state the caller last read, which `wait` waits for it to leave.
 	IfState *string

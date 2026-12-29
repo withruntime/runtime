@@ -13,6 +13,7 @@ module Withruntime
   # - +state+: Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
   # - +at+: The time it is for: its schedule's, or when it was asked for.
   # - +attempt+: Its attempt at that time, from 1.
+  # - +index+: Which of its job's `copies` it is, from 0; none for a job of one.
   # - +manual+: Someone asked for it (`run`), rather than its schedule.
   # - +created_at+: When it was made.
   # - +started_at+: When its command started, as its server said it; none until then, nor when its end was the first word of it.
@@ -22,7 +23,7 @@ module Withruntime
   # - +succeeded+: It ended with exit code 0.
   # - +output_bytes+: How many bytes its command wrote, stdout and stderr together.
   # - +last_lines+: The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
-  JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :manual, :created_at, :started_at, :late_ms, :ended_at, :exit_code, :succeeded, :output_bytes, :last_lines, keyword_init: true) do
+  JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :index, :manual, :created_at, :started_at, :late_ms, :ended_at, :exit_code, :succeeded, :output_bytes, :last_lines, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -35,6 +36,7 @@ module Withruntime
         state: h["state"],
         at: h["at"],
         attempt: h["attempt"],
+        index: h["index"],
         manual: h["manual"],
         created_at: h["createdAt"],
         started_at: h["startedAt"],
@@ -55,6 +57,7 @@ module Withruntime
         "state" => self.state,
         "at" => self.at,
         "attempt" => self.attempt,
+        "index" => self.index,
         "manual" => self.manual,
         "createdAt" => self.created_at,
         "startedAt" => self.started_at,
@@ -141,6 +144,11 @@ module Withruntime
     # Its attempt at that time, from 1.
     def attempt
       @info.attempt
+    end
+
+    # Which of its job's `copies` it is, from 0; none for a job of one.
+    def index
+      @info.index
     end
 
     # Someone asked for it (`run`), rather than its schedule.

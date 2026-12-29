@@ -450,6 +450,7 @@ public final class Transport {
     if (!method.equals("GET")) key = opts != null && opts.idempotencyKey != null ? opts.idempotencyKey : UUID.randomUUID().toString();
     String apiKey = keyId != null ? (this.apiKey = jobKey()) : this.apiKey;
     boolean carded = false;
+    int silences = 0;
     for (int attempt = 0; ; attempt++) {
       long backoff = Math.min(2000, 100L << attempt);
       URI uri = URI.create(originOf(baseUrl, url.toString(), apiKey) + url);
@@ -478,14 +479,16 @@ public final class Transport {
       } catch (IOException e) {
         if (http == by) http = HttpClient.newHttpClient();
         // A lost connection or a timeout: sent again only when a second send cannot run it twice.
-        if (call.idempotent() && attempt < maxRetries) {
+        // One silence may be a kept connection's own, and a second is the API's: a third would only be waited for.
+        if (e instanceof HttpTimeoutException) silences++;
+        if (call.idempotent() && attempt < maxRetries && silences < 2) {
           sleep(backoff);
           continue;
         }
-        if (e instanceof HttpTimeoutException && call.timeout() != null) {
-          throw new UncheckedIOException("withruntime: no answer within " + call.timeout().toMillis() + " ms", e);
-        }
-        throw new UncheckedIOException(e);
+        boolean ours = baseUrl.equals("https://api.withruntime.com"), late = e instanceof HttpTimeoutException && call.timeout() != null;
+        if (!ours && !late) throw new UncheckedIOException(e);
+        String why = late ? "no answer within " + call.timeout().toMillis() + " ms" : e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        throw new UncheckedIOException("withruntime: " + why + (ours ? ". Runtime's API gave no answer: https://status.withruntime.com says whether it is down. If it is up, this network does not reach it." : ""), e);
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(e);

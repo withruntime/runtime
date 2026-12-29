@@ -27,7 +27,7 @@ func (q AgentSessionGetRunQuery) values() url.Values {
 
 // AgentSessionGetQuery is what Get takes in its query.
 type AgentSessionGetQuery struct {
-	// Wait Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
 	Wait *float64
 	// IfState The state the caller last read, which `wait` waits for it to leave.
 	IfState *string
@@ -312,6 +312,10 @@ type AgentSessionScreenshotQuery struct {
 	Format *string
 	// Quality A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80.
 	Quality *int64
+	// Url A browser's alone: the page it opens and loads first. At most 8192 characters.
+	Url *string
+	// FullPage A browser's alone: its whole page, not only what its window shows.
+	FullPage *bool
 }
 
 func (q AgentSessionScreenshotQuery) values() url.Values {
@@ -321,6 +325,12 @@ func (q AgentSessionScreenshotQuery) values() url.Values {
 	}
 	if q.Quality != nil {
 		v.Set("quality", strconv.FormatInt(*q.Quality, 10))
+	}
+	if q.Url != nil {
+		v.Set("url", *q.Url)
+	}
+	if q.FullPage != nil {
+		v.Set("fullPage", strconv.FormatBool(*q.FullPage))
 	}
 	return v
 }

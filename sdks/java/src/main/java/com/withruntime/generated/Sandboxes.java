@@ -453,6 +453,30 @@ public final class Sandboxes {
     }
   }
 
+  /** What a new version answers, asked by GET once its port listens, before it serves and the one before it ends. */
+  public static final class HealthCheck {
+    /** It answers 200 to 399 once ready (`/healthz`); "" asks its port alone. At most 1024 characters. */
+    public String path;
+
+    public HealthCheck path(String v) {
+      this.path = v;
+      return this;
+    }
+
+    static HealthCheck of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      HealthCheck o = new HealthCheck();
+      o.path = KitJson.asString(m.get("path"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (path != null) m.put("path", path);
+      return m;
+    }
+  }
+
   /** A command it runs once it starts: when the command ends, it stops. */
   public static final class SandboxRun {
     /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
@@ -503,6 +527,40 @@ public final class Sandboxes {
       if (cwd != null) m.put("cwd", cwd);
       if (env != null) m.put("env", env);
       if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      return m;
+    }
+  }
+
+  /** The login of an image's registry. */
+  public static final class RegistryAuth {
+    /** Its user. At least 1 character. At most 256 characters. */
+    public String username;
+
+    /** Its password, or a token that only reads. At least 1 character. At most 8192 characters. */
+    public String password;
+
+    public RegistryAuth username(String v) {
+      this.username = v;
+      return this;
+    }
+
+    public RegistryAuth password(String v) {
+      this.password = v;
+      return this;
+    }
+
+    static RegistryAuth of(Object raw) {
+      Map<String, Object> m = KitJson.object(raw);
+      RegistryAuth o = new RegistryAuth();
+      o.username = KitJson.asString(m.get("username"));
+      o.password = KitJson.asString(m.get("password"));
+      return o;
+    }
+
+    Map<String, Object> toMap() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      if (username != null) m.put("username", username);
+      if (password != null) m.put("password", password);
       return m;
     }
   }
@@ -706,7 +764,7 @@ public final class Sandboxes {
     /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `&lt;kind&gt;.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `&lt;kind&gt;.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
     public MachineStart start;
 
-    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
@@ -715,7 +773,10 @@ public final class Sandboxes {
     /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says. */
     public Schedule schedule;
 
-    /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+    /** A path a new version answers before it serves. */
+    public HealthCheck healthCheck;
+
+    /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
     public Long copies;
 
     /** It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16. */
@@ -774,6 +835,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxSettings healthCheck(HealthCheck v) {
+      this.healthCheck = v;
+      return this;
+    }
+
     public SandboxSettings copies(Long v) {
       this.copies = v;
       return this;
@@ -802,6 +868,7 @@ public final class Sandboxes {
       o.user = KitJson.asString(m.get("user"));
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
+      o.healthCheck = (m.get("healthCheck") == null ? null : HealthCheck.of(m.get("healthCheck")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.maxCopies = KitJson.asLong(m.get("maxCopies"));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
@@ -820,6 +887,7 @@ public final class Sandboxes {
       if (user != null) m.put("user", user);
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
       if (schedule != null) m.put("schedule", schedule.toMap());
+      if (healthCheck != null) m.put("healthCheck", healthCheck.toMap());
       if (copies != null) m.put("copies", copies);
       if (maxCopies != null) m.put("maxCopies", maxCopies);
       if (makePassword != null) m.put("makePassword", makePassword);
@@ -850,7 +918,7 @@ public final class Sandboxes {
     /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `&lt;kind&gt;.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `&lt;kind&gt;.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
     public MachineStart start;
 
-    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
@@ -859,7 +927,10 @@ public final class Sandboxes {
     /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says. */
     public Schedule schedule;
 
-    /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+    /** A path a new version answers before it serves. */
+    public HealthCheck healthCheck;
+
+    /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
     public Long copies;
 
     /** It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16. */
@@ -898,14 +969,17 @@ public final class Sandboxes {
     /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
     public String maxCost;
 
-    /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
+    /** Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
     public Long idlePauseSeconds;
 
-    /** What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
+    /** What it starts as, by ID or name: a snapshot (a running copy, disk and memory as they were) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
     public String from;
 
     /** The secret holding a private `image`'s registry login, as an images create takes it. */
     public String pullSecret;
+
+    /** A private `image`'s registry login, for this pull alone. Stored nowhere. */
+    public RegistryAuth registryAuth;
 
     /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
     public String snapshot;
@@ -916,31 +990,31 @@ public final class Sandboxes {
     /** Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not. */
     public Map<String, String> env;
 
-    /** Whether a call, or a preview's visitor, that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it. */
+    /** Whether a call or a preview's visitor resumes it when paused; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it. */
     public Boolean autoWake;
 
     /** Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+    /** Seconds paused until it is deleted, by you or by its idling, never by Runtime; a resume, refused by a cap or not, ends the count. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
     public Long deletePausedAfterSeconds;
 
     /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400. */
     public Long timeoutSeconds;
 
-    /** Text files to write in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256. */
+    /** Text files written in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
-    /** A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
+    /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
     public GitClone git;
 
-    /** Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
+    /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
     public Packages packages;
 
-    /** Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
+    /** Commands a sandbox or dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
     public List<String> setup;
 
-    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own. */
+    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. False when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own. */
     public Boolean deleteProtection;
 
     /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
@@ -993,6 +1067,11 @@ public final class Sandboxes {
 
     public SandboxCreate schedule(Schedule v) {
       this.schedule = v;
+      return this;
+    }
+
+    public SandboxCreate healthCheck(HealthCheck v) {
+      this.healthCheck = v;
       return this;
     }
 
@@ -1076,6 +1155,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate registryAuth(RegistryAuth v) {
+      this.registryAuth = v;
+      return this;
+    }
+
     public SandboxCreate snapshot(String v) {
       this.snapshot = v;
       return this;
@@ -1154,6 +1238,7 @@ public final class Sandboxes {
       o.user = KitJson.asString(m.get("user"));
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
+      o.healthCheck = (m.get("healthCheck") == null ? null : HealthCheck.of(m.get("healthCheck")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.maxCopies = KitJson.asLong(m.get("maxCopies"));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
@@ -1170,6 +1255,7 @@ public final class Sandboxes {
       o.idlePauseSeconds = KitJson.asLong(m.get("idlePauseSeconds"));
       o.from = KitJson.asString(m.get("from"));
       o.pullSecret = KitJson.asString(m.get("pullSecret"));
+      o.registryAuth = (m.get("registryAuth") == null ? null : RegistryAuth.of(m.get("registryAuth")));
       o.snapshot = KitJson.asString(m.get("snapshot"));
       o.network = (m.get("network") == null ? null : NetworkRules.of(m.get("network")));
       o.env = KitJson.asStringMap(m.get("env"));
@@ -1198,6 +1284,7 @@ public final class Sandboxes {
       if (user != null) m.put("user", user);
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
       if (schedule != null) m.put("schedule", schedule.toMap());
+      if (healthCheck != null) m.put("healthCheck", healthCheck.toMap());
       if (copies != null) m.put("copies", copies);
       if (maxCopies != null) m.put("maxCopies", maxCopies);
       if (makePassword != null) m.put("makePassword", makePassword);
@@ -1214,6 +1301,7 @@ public final class Sandboxes {
       if (idlePauseSeconds != null) m.put("idlePauseSeconds", idlePauseSeconds);
       if (from != null) m.put("from", from);
       if (pullSecret != null) m.put("pullSecret", pullSecret);
+      if (registryAuth != null) m.put("registryAuth", registryAuth.toMap());
       if (snapshot != null) m.put("snapshot", snapshot);
       if (network != null) m.put("network", network.toMap());
       if (env != null) m.put("env", env);
@@ -1430,13 +1518,13 @@ public final class Sandboxes {
     /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's default image when omitted. */
     public String image;
 
-    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
     public List<Door> doors;
 
-    /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+    /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
     public Long copies;
 
     /** It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16. */
@@ -1453,6 +1541,9 @@ public final class Sandboxes {
 
     /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
     public Schedule schedule;
+
+    /** The path each new version answers before it serves; none when its port alone says it is ready. */
+    public HealthCheck healthCheck;
 
     /** The command its create's `run` named: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone. */
     public SandboxRun run;
@@ -1618,6 +1709,11 @@ public final class Sandboxes {
 
     public Sandbox schedule(Schedule v) {
       this.schedule = v;
+      return this;
+    }
+
+    public Sandbox healthCheck(HealthCheck v) {
+      this.healthCheck = v;
       return this;
     }
 
@@ -1807,6 +1903,7 @@ public final class Sandboxes {
       o.id = KitJson.asString(m.get("id"));
       o.secrets = KitJson.asStringList(m.get("secrets"));
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
+      o.healthCheck = (m.get("healthCheck") == null ? null : HealthCheck.of(m.get("healthCheck")));
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.object = KitJson.asString(m.get("object"));
       o.name = KitJson.asString(m.get("name"));
@@ -1859,6 +1956,7 @@ public final class Sandboxes {
       if (id != null) m.put("id", id);
       if (secrets != null) m.put("secrets", secrets);
       if (schedule != null) m.put("schedule", schedule.toMap());
+      if (healthCheck != null) m.put("healthCheck", healthCheck.toMap());
       if (run != null) m.put("run", run.toMap());
       if (object != null) m.put("object", object);
       if (name != null) m.put("name", name);
@@ -1966,7 +2064,7 @@ public final class Sandboxes {
     /** Run it on a terminal of this size; not with a wait for its end. */
     public Terminal pty;
 
-    /** Who it runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`); its own `user` when omitted. */
+    /** Who it runs as: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`); its own `user` when omitted. */
     public String user;
 
     public ExecRequest cmd(Object v) {
@@ -2546,7 +2644,7 @@ public final class Sandboxes {
     /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `&lt;kind&gt;.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `&lt;kind&gt;.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
     public MachineStart start;
 
-    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+    /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
     public String user;
 
     /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
@@ -2555,7 +2653,10 @@ public final class Sandboxes {
     /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says. */
     public Schedule schedule;
 
-    /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+    /** A path a new version answers before it serves. */
+    public HealthCheck healthCheck;
+
+    /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
     public Long copies;
 
     /** It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16. */
@@ -2585,14 +2686,17 @@ public final class Sandboxes {
     /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
     public String maxCost;
 
-    /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
+    /** Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
     public Long idlePauseSeconds;
 
-    /** What it starts as, by ID or name: a snapshot (a copy of it running, its disk and memory as they were, in its project) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
+    /** What it starts as, by ID or name: a snapshot (a running copy, disk and memory as they were) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
     public String from;
 
     /** The secret holding a private `image`'s registry login, as an images create takes it. */
     public String pullSecret;
+
+    /** A private `image`'s registry login, for this pull alone. Stored nowhere. */
+    public RegistryAuth registryAuth;
 
     /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
     public String snapshot;
@@ -2603,31 +2707,31 @@ public final class Sandboxes {
     /** Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not. */
     public Map<String, String> env;
 
-    /** Whether a call, or a preview's visitor, that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it. */
+    /** Whether a call or a preview's visitor resumes it when paused; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it. */
     public Boolean autoWake;
 
     /** Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+    /** Seconds paused until it is deleted, by you or by its idling, never by Runtime; a resume, refused by a cap or not, ends the count. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
     public Long deletePausedAfterSeconds;
 
     /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400. */
     public Long timeoutSeconds;
 
-    /** Text files to write in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256. */
+    /** Text files written in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256. */
     public Map<String, String> files;
 
-    /** A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
+    /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
     public GitClone git;
 
-    /** Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
+    /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
     public Packages packages;
 
-    /** Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
+    /** Commands a sandbox or dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
     public List<String> setup;
 
-    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own. */
+    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. False when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own. */
     public Boolean deleteProtection;
 
     /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
@@ -2636,7 +2740,7 @@ public final class Sandboxes {
     /** The calls to make on it, in order, at most 64: each an object of one field, the call's name and its own input as that call takes it (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items. */
     public List<RunStep> steps;
 
-    /** Keep it once its steps have run, its `id` in the answer for today's calls; deleted when false or omitted, whether its steps succeeded or not. Default: false. */
+    /** Keep it once its steps have run, its `id` in the answer; deleted when false or omitted, whether its steps succeeded or not. Default: false. */
     public Boolean keep;
 
     /** Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false. */
@@ -2689,6 +2793,11 @@ public final class Sandboxes {
 
     public RunRequest schedule(Schedule v) {
       this.schedule = v;
+      return this;
+    }
+
+    public RunRequest healthCheck(HealthCheck v) {
+      this.healthCheck = v;
       return this;
     }
 
@@ -2754,6 +2863,11 @@ public final class Sandboxes {
 
     public RunRequest pullSecret(String v) {
       this.pullSecret = v;
+      return this;
+    }
+
+    public RunRequest registryAuth(RegistryAuth v) {
+      this.registryAuth = v;
       return this;
     }
 
@@ -2850,6 +2964,7 @@ public final class Sandboxes {
       o.user = KitJson.asString(m.get("user"));
       o.doors = (m.get("doors") == null ? null : KitJson.array(m.get("doors")).stream().map(Door::of).toList());
       o.schedule = (m.get("schedule") == null ? null : Schedule.of(m.get("schedule")));
+      o.healthCheck = (m.get("healthCheck") == null ? null : HealthCheck.of(m.get("healthCheck")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.maxCopies = KitJson.asLong(m.get("maxCopies"));
       o.makePassword = (m.get("makePassword") instanceof Boolean b ? b : null);
@@ -2863,6 +2978,7 @@ public final class Sandboxes {
       o.idlePauseSeconds = KitJson.asLong(m.get("idlePauseSeconds"));
       o.from = KitJson.asString(m.get("from"));
       o.pullSecret = KitJson.asString(m.get("pullSecret"));
+      o.registryAuth = (m.get("registryAuth") == null ? null : RegistryAuth.of(m.get("registryAuth")));
       o.snapshot = KitJson.asString(m.get("snapshot"));
       o.network = (m.get("network") == null ? null : NetworkRules.of(m.get("network")));
       o.env = KitJson.asStringMap(m.get("env"));
@@ -2894,6 +3010,7 @@ public final class Sandboxes {
       if (user != null) m.put("user", user);
       if (doors != null) m.put("doors", doors.stream().map(i -> i.toMap()).toList());
       if (schedule != null) m.put("schedule", schedule.toMap());
+      if (healthCheck != null) m.put("healthCheck", healthCheck.toMap());
       if (copies != null) m.put("copies", copies);
       if (maxCopies != null) m.put("maxCopies", maxCopies);
       if (makePassword != null) m.put("makePassword", makePassword);
@@ -2907,6 +3024,7 @@ public final class Sandboxes {
       if (idlePauseSeconds != null) m.put("idlePauseSeconds", idlePauseSeconds);
       if (from != null) m.put("from", from);
       if (pullSecret != null) m.put("pullSecret", pullSecret);
+      if (registryAuth != null) m.put("registryAuth", registryAuth.toMap());
       if (snapshot != null) m.put("snapshot", snapshot);
       if (network != null) m.put("network", network.toMap());
       if (env != null) m.put("env", env);
@@ -4961,7 +5079,7 @@ public final class Sandboxes {
     /** The archive is gzip-compressed (`.tar.gz`). Default: false. */
     public Boolean gzip;
 
-    /** Who unpacks it: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`); its own `user` when omitted. */
+    /** Who unpacks it: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`); its own `user` when omitted. */
     public String user;
 
     public FolderUploadBegin path(String v) {
@@ -5296,7 +5414,7 @@ public final class Sandboxes {
     /** How long the link works, in seconds. At least 60. At most 604800. Default: 3600. */
     public Long expiresInSeconds;
 
-    /** Download as this name (`Content-Disposition: attachment`). Without it a picture, video, sound or plain text shows in the browser; anything else downloads. */
+    /** Download as this name. Without it a picture, video, sound or plain text shows in the browser; anything else downloads. */
     public String filename;
 
     /** PUT only: the largest body the link takes, in bytes; 5 GiB by default and at most. At least 0. At most 5368709120. */
@@ -6091,9 +6209,9 @@ public final class Sandboxes {
     }
   }
 
-  /** The second to restore it to. */
+  /** What to restore it to. */
   public static final class RestoreRequest {
-    /** A past second, or how long ago (`1h`), any its history keeps (`restoreHistoryDays`): refused 409 `history_unavailable` with `details.earliest` and `details.latest` otherwise. */
+    /** A snapshot of it, or a past second or how long ago (`1h`) its history keeps; else 409 `history_unavailable`, `details` its span. */
     public String at;
 
     public RestoreRequest at(String v) {
@@ -6474,7 +6592,7 @@ public final class Sandboxes {
     /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU, grown while it runs; a running one's only grows. At least 0. */
     public Double memoryGB;
 
-    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of memory; a disk only grows, its file system with it. One that runs grows at its next wake: until then its answer's `refused.diskGB` says so. Pause it, and once it is `paused` the next call wakes it grown, its programs running on. At least 1. */
+    /** Its disk in GB (10^9 bytes), at most 8 GB per GB of memory; grown while it runs, its file system with it; a disk only grows. Where that could not be, its answer's `refused.diskGB` says why, and it grows at its next wake. At least 1. */
     public Double diskGB;
 
     /** Who its commands run as from now when a call names no `user`, as a create's `user`. Running ones keep theirs. */
@@ -6510,6 +6628,9 @@ public final class Sandboxes {
     /** true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site. */
     public Boolean restart;
 
+    /** As its create's `healthCheck`, from its next version on. */
+    public HealthCheck healthCheck;
+
     /** As its create's `copies`. At least 1. At most 16. */
     public Long copies;
 
@@ -6525,7 +6646,7 @@ public final class Sandboxes {
     /** Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then. */
     public MachineStart start;
 
-    /** The secrets it may get, as a create's: names with values are added, a list takes the place of all, one of its own named alone keeping its value; [] none. A running one holds the change within 5 seconds. At most 64 items. Each here is a text: its name, `name=value`, or all of it as JSON. */
+    /** The secrets it may get, as a create's: a map adds (`NAME: value`, or null for a stored one), a list takes the place of all, one of its own named alone keeping its value; [] none. A running one holds the change within 5 seconds. At most 64 items. Each here is a text: its name, `name=value`, or all of it as JSON. */
     public List<String> secrets;
 
     /** Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items. */
@@ -6545,6 +6666,9 @@ public final class Sandboxes {
 
     /** The secret holding a private `image`'s registry login, as an images create takes it. */
     public String pullSecret;
+
+    /** As its create's `registryAuth`. */
+    public RegistryAuth registryAuth;
 
     /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */
     public List<VolumeMount> volumes;
@@ -6634,6 +6758,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public MachineUpdate healthCheck(HealthCheck v) {
+      this.healthCheck = v;
+      return this;
+    }
+
     public MachineUpdate copies(Long v) {
       this.copies = v;
       return this;
@@ -6694,6 +6823,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public MachineUpdate registryAuth(RegistryAuth v) {
+      this.registryAuth = v;
+      return this;
+    }
+
     public MachineUpdate volumes(List<VolumeMount> v) {
       this.volumes = v;
       return this;
@@ -6719,6 +6853,7 @@ public final class Sandboxes {
       o.extendSeconds = KitJson.asLong(m.get("extendSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.restart = (m.get("restart") instanceof Boolean b ? b : null);
+      o.healthCheck = (m.get("healthCheck") == null ? null : HealthCheck.of(m.get("healthCheck")));
       o.copies = KitJson.asLong(m.get("copies"));
       o.maxCopies = KitJson.asLong(m.get("maxCopies"));
       o.rollback = (m.get("rollback") instanceof Boolean b ? b : null);
@@ -6731,6 +6866,7 @@ public final class Sandboxes {
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.image = KitJson.asString(m.get("image"));
       o.pullSecret = KitJson.asString(m.get("pullSecret"));
+      o.registryAuth = (m.get("registryAuth") == null ? null : RegistryAuth.of(m.get("registryAuth")));
       o.volumes = (m.get("volumes") == null ? null : KitJson.array(m.get("volumes")).stream().map(VolumeMount::of).toList());
       return o;
     }
@@ -6754,6 +6890,7 @@ public final class Sandboxes {
       if (extendSeconds != null) m.put("extendSeconds", extendSeconds);
       if (files != null) m.put("files", files);
       if (restart != null) m.put("restart", restart);
+      if (healthCheck != null) m.put("healthCheck", healthCheck.toMap());
       if (copies != null) m.put("copies", copies);
       if (maxCopies != null) m.put("maxCopies", maxCopies);
       if (rollback != null) m.put("rollback", rollback);
@@ -6766,6 +6903,7 @@ public final class Sandboxes {
       if (run != null) m.put("run", run.toMap());
       if (image != null) m.put("image", image);
       if (pullSecret != null) m.put("pullSecret", pullSecret);
+      if (registryAuth != null) m.put("registryAuth", registryAuth.toMap());
       if (volumes != null) m.put("volumes", volumes.stream().map(i -> i.toMap()).toList());
       return m;
     }
@@ -7004,7 +7142,7 @@ public final class Sandboxes {
 
   /** What get takes in its query. */
   public static final class SandboxGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */
@@ -7439,6 +7577,12 @@ public final class Sandboxes {
     /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
     public Long quality;
 
+    /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+    public String url;
+
+    /** A browser's alone: its whole page, not only what its window shows. */
+    public Boolean fullPage;
+
     public SandboxScreenshotQuery format(String v) {
       this.format = v;
       return this;
@@ -7449,10 +7593,22 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxScreenshotQuery url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    public SandboxScreenshotQuery fullPage(Boolean v) {
+      this.fullPage = v;
+      return this;
+    }
+
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (format != null) q.put("format", String.valueOf(format));
       if (quality != null) q.put("quality", String.valueOf(quality));
+      if (url != null) q.put("url", String.valueOf(url));
+      if (fullPage != null) q.put("fullPage", String.valueOf(fullPage));
       return q;
     }
   }
@@ -7646,7 +7802,7 @@ public final class Sandboxes {
     return Stored.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs and memory grow while it runs, its commands running on, and its disk at its next wake, as its answer's `refused` says until then. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

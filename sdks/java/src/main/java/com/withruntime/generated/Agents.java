@@ -13,6 +13,7 @@ import com.withruntime.generated.Sandboxes.JobRetry;
 import com.withruntime.generated.Sandboxes.VolumeMount;
 import com.withruntime.generated.Sandboxes.JobError;
 import com.withruntime.generated.Sandboxes.Schedule;
+import com.withruntime.generated.Sandboxes.HealthCheck;
 import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Sandboxes.MachineStartState;
@@ -517,7 +518,7 @@ public final class Agents {
 
   /** What get takes in its query. */
   public static final class AgentGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */

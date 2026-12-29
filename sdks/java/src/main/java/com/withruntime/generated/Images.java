@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
+import com.withruntime.generated.Sandboxes.RegistryAuth;
 import com.withruntime.generated.Sandboxes.MachineStart;
 import com.withruntime.generated.Snapshots.StoredUpdate;
 
@@ -235,6 +236,9 @@ public final class Images {
     /** The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission. */
     public String pullSecret;
 
+    /** A private `image`'s registry login, for this pull alone, stored nowhere. */
+    public RegistryAuth registryAuth;
+
     /** A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`. */
     public String dockerfile;
 
@@ -288,6 +292,11 @@ public final class Images {
 
     public ImageCreate pullSecret(String v) {
       this.pullSecret = v;
+      return this;
+    }
+
+    public ImageCreate registryAuth(RegistryAuth v) {
+      this.registryAuth = v;
       return this;
     }
 
@@ -358,6 +367,7 @@ public final class Images {
       o.labels = KitJson.asStringMap(m.get("labels"));
       o.image = KitJson.asString(m.get("image"));
       o.pullSecret = KitJson.asString(m.get("pullSecret"));
+      o.registryAuth = (m.get("registryAuth") == null ? null : RegistryAuth.of(m.get("registryAuth")));
       o.dockerfile = KitJson.asString(m.get("dockerfile"));
       o.recipe = (m.get("recipe") == null ? null : ImageRecipe.of(m.get("recipe")));
       o.files = (m.get("files") == null ? null : KitJson.array(m.get("files")).stream().map(ImageFile::of).toList());
@@ -379,6 +389,7 @@ public final class Images {
       if (labels != null) m.put("labels", labels);
       if (image != null) m.put("image", image);
       if (pullSecret != null) m.put("pullSecret", pullSecret);
+      if (registryAuth != null) m.put("registryAuth", registryAuth.toMap());
       if (dockerfile != null) m.put("dockerfile", dockerfile);
       if (recipe != null) m.put("recipe", recipe.toMap());
       if (files != null) m.put("files", files.stream().map(i -> i.toMap()).toList());
@@ -515,7 +526,7 @@ public final class Images {
 
   /** What get takes in its query. */
   public static final class ImageGetQuery {
-    /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
     public Double wait;
 
     /** The state the caller last read, which `wait` waits for it to leave. */

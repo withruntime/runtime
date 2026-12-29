@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, OF, ranOnce, Transport } from "./runtime.js";
+import { One, Paginated, told, OF, ranOnce, named, Transport } from "./runtime.js";
 import type { JobRetry } from "./sandboxes.js";
 import type { VolumeMount } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
@@ -50,6 +50,8 @@ export interface JobSettings {
   volumes?: VolumeMount[];
   /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
   maxCost?: string;
+  /** How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16. */
+  copies?: number;
 }
 
 /** A job to create: its run is required. */
@@ -90,7 +92,7 @@ export interface JobInfo extends JobSettings {
 
 /** What get takes in its query. */
 export type JobGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -176,6 +178,11 @@ export class Job {
   /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
+  }
+
+  /** How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16. */
+  get copies(): number | undefined {
+    return this.info.copies;
   }
 
   /** Always `job`. */
@@ -306,6 +313,7 @@ export class Jobs {
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   async create(input: JobCreate, options?: RequestOptions): Promise<Job> {
+    if (typeof input === "string") return named(this, "create", arguments);
     return new Job(this, await this.transport.request<JobInfo>("POST", `/v2/jobs`, { body: input, options, idempotent: true }));
   }
 
@@ -368,4 +376,19 @@ export class Jobs {
     if (typeof id === "object") return ranOnce(this, id, options);
     return this.transport.request<JobInfo>("POST", `/v2/jobs/${encodeURIComponent(id)}:run`, { options, idempotent: true });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface Job {
+  readonly nextRun: any;
+  readonly nextRunTime: any;
+  readonly time: Job["createdAt"];
+  readonly timestamp: Job["createdAt"];
+  readonly kind: Job["object"];
+  readonly resourceType: Job["object"];
+  readonly instances: Job["copies"];
+  readonly replicas: Job["copies"];
+  readonly minInstances: Job["copies"];
+  readonly minReplicas: Job["copies"];
+  readonly minCopies: Job["copies"];
 }

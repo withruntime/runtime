@@ -2,10 +2,18 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, OF, Transport } from "./runtime.js";
+import { One, Paginated, told, OF, named, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
+
+/** Where a new volume goes. */
+export interface VolumeAttach {
+  /** What it is attached to, by ID or name: anything you run in its project. */
+  to: string;
+  /** Where that mounts it, such as `/data`. */
+  path: string;
+}
 
 /** A volume's settings. */
 export interface VolumeSettings {
@@ -27,6 +35,8 @@ export interface VolumeCreate extends VolumeSettings {
   deleteAfterSeconds?: number;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
+  /** What to attach it to once it is made, as an update's `attachedTo` does. */
+  attach?: VolumeAttach;
   /** Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so. */
   scratch?: boolean;
 }
@@ -67,7 +77,7 @@ export type VolumeListQuery = {
 
 /** What get takes in its query. */
 export type VolumeGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -257,6 +267,7 @@ export class Volumes {
 
   /** Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one. */
   async create(input: VolumeCreate = {}, options?: RequestOptions): Promise<Volume> {
+    if (typeof input === "string") return named(this, "create", arguments);
     return new Volume(this, await this.transport.request<Stored>("POST", `/v2/volumes`, { body: input, options, idempotent: true }));
   }
 
@@ -280,6 +291,7 @@ export class Volumes {
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Stored> {
+    if (typeof input === "string") return named(this, "snapshot", arguments, id);
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
   }
 
@@ -288,3 +300,72 @@ export class Volumes {
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 }
+
+/** What it says by other words for its fields. */
+export interface Volume {
+  readonly expiresAt: Volume["deleteAt"];
+  readonly endsAt: Volume["deleteAt"];
+  readonly time: Volume["createdAt"];
+  readonly timestamp: Volume["createdAt"];
+  readonly kind: Volume["object"];
+  readonly resourceType: Volume["object"];
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Volume {
+  writeFiles(...args: any[]): Promise<any>;
+  writeMany(...args: any[]): Promise<any>;
+  writeAll(...args: any[]): Promise<any>;
+  append(...args: any[]): Promise<any>;
+  appendFile(...args: any[]): Promise<any>;
+  read(...args: any[]): Promise<any>;
+  readBytes(...args: any[]): Promise<any>;
+  getBytes(...args: any[]): Promise<any>;
+  get(...args: any[]): Promise<any>;
+  cat(...args: any[]): Promise<any>;
+  list(...args: any[]): Promise<any>;
+  ls(...args: any[]): Promise<any>;
+  stat(...args: any[]): Promise<any>;
+  exists(...args: any[]): Promise<any>;
+  mkdir(...args: any[]): Promise<any>;
+  makeDir(...args: any[]): Promise<any>;
+  download(...args: any[]): Promise<any>;
+  downloadFile(...args: any[]): Promise<any>;
+  upload(...args: any[]): Promise<any>;
+  put(...args: any[]): Promise<any>;
+  push(...args: any[]): Promise<any>;
+  write(...args: any[]): Promise<any>;
+  deleteFile(...args: any[]): Promise<any>;
+  removeFile(...args: any[]): Promise<any>;
+}
+
+/** What another cloud's words for its calls do here: each is one of its own. */
+export interface Volumes {
+  writeFiles(id: string, ...args: any[]): Promise<any>;
+  writeMany(id: string, ...args: any[]): Promise<any>;
+  writeAll(id: string, ...args: any[]): Promise<any>;
+  append(id: string, ...args: any[]): Promise<any>;
+  appendFile(id: string, ...args: any[]): Promise<any>;
+  read(id: string, ...args: any[]): Promise<any>;
+  readBytes(id: string, ...args: any[]): Promise<any>;
+  getBytes(id: string, ...args: any[]): Promise<any>;
+  cat(id: string, ...args: any[]): Promise<any>;
+  ls(id: string, ...args: any[]): Promise<any>;
+  stat(id: string, ...args: any[]): Promise<any>;
+  info(id: string, ...args: any[]): Promise<any>;
+  exists(id: string, ...args: any[]): Promise<any>;
+  mkdir(id: string, ...args: any[]): Promise<any>;
+  makeDir(id: string, ...args: any[]): Promise<any>;
+  download(id: string, ...args: any[]): Promise<any>;
+  downloadFile(id: string, ...args: any[]): Promise<any>;
+  upload(id: string, ...args: any[]): Promise<any>;
+  put(id: string, ...args: any[]): Promise<any>;
+  push(id: string, ...args: any[]): Promise<any>;
+  write(id: string, ...args: any[]): Promise<any>;
+  deleteFile(id: string, ...args: any[]): Promise<any>;
+  removeFile(id: string, ...args: any[]): Promise<any>;
+}
+
+/** Its files, by a machine's own calls of them. */
+export interface Volume { readonly files: import("./machines.js").MachineFiles }
+export interface Volumes { readonly files: Record<string, (id: string, ...args: any[]) => Promise<any>> }

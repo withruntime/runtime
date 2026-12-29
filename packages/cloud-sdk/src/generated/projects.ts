@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, Transport } from "./runtime.js";
+import { One, Paginated, told, named, Transport } from "./runtime.js";
 
 /** A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's. */
 export interface ProjectLimits {
@@ -66,7 +66,7 @@ export type ProjectListQuery = {
 
 /** What get takes in its query. */
 export type ProjectGetQuery = {
-  /** Seconds to wait, 0 to 60, for its state to differ from `ifState`; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
   wait?: number;
   /** The state the caller last read, which `wait` waits for it to leave. */
   ifState?: string;
@@ -181,6 +181,7 @@ export class Projects {
 
   /** Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one. */
   async create(input: ProjectCreate, options?: RequestOptions): Promise<Project> {
+    if (typeof input === "string") return named(this, "create", arguments);
     return new Project(this, await this.transport.request<ProjectInfo>("POST", `/v2/projects`, { body: input, options, idempotent: true }));
   }
 
@@ -198,4 +199,12 @@ export class Projects {
   delete(id: string, options?: RequestOptions): Promise<ProjectInfo> {
     return this.transport.request<ProjectInfo>("DELETE", `/v2/projects/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
+}
+
+/** What it says by other words for its fields. */
+export interface Project {
+  readonly time: Project["createdAt"];
+  readonly timestamp: Project["createdAt"];
+  readonly kind: Project["object"];
+  readonly resourceType: Project["object"];
 }
