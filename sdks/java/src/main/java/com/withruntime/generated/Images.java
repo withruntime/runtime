@@ -643,7 +643,7 @@ public final class Images {
     return ImageLogs.of(t.request("GET", "/v2/images/" + Transport.path(id) + "/logs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). Each field left out stays as it is. */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). */
   public Stored update(String id, StoredUpdate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/images/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

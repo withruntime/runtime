@@ -12,7 +12,7 @@ module Withruntime
   DocumentDatabaseProcesses = MachineProcesses
   DocumentDatabaseNetwork = MachineNetwork
 
-  # One of documentDatabases: A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # One of documentDatabases: A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
   class DocumentDatabase < Machine
     # Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(**given)
@@ -20,7 +20,7 @@ module Withruntime
     end
   end
 
-  # A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
   class DocumentDatabases < Machines
     AT = "document-databases"
     ONE = DocumentDatabase

@@ -66,11 +66,11 @@ export interface Shortcut {
 
 /** `getNetwork` as `get-network`. */
 export function kebab(name: string): string {
-  return name
-    .replace(/MiB/g, "Mib")
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .toLowerCase();
+  let said = kebabs.get(name);
+  if (said === undefined) kebabs.set(name, (said = name.replace(/MiB/g, "Mib").replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()));
+  return said;
 }
+const kebabs = new Map<string, string>();
 
 /** A schema, followed through its `$ref` within `doc`. */
 function resolve(doc: Json, v: unknown): Json {
@@ -121,6 +121,14 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
     });
 }
 
+const named = (p: Json) => str(p["name"]) ?? "";
+
+function queried(doc: Json, params: Json[]): Flag[] {
+  const query = params.filter((p) => p["in"] === "query");
+  const props = Object.fromEntries(query.map((p) => [named(p), { ...obj(p["schema"]), description: p["description"] }]));
+  return flagsOf(doc, props, query.filter((p) => p["required"] === true).map(named), []);
+}
+
 /** Every command a document names: each operation, then each shortcut. */
 export function commandsOf(doc: Json): Command[] {
   const out: Command[] = [];
@@ -132,28 +140,18 @@ export function commandsOf(doc: Json): Command[] {
       const [product = "", verb = ""] = id.split(".");
       const params = arr(op["parameters"]).map(obj);
       const content = obj(obj(op["requestBody"])["content"]);
-      const body = resolve(doc, obj(content["application/json"])["schema"]);
-      const named = (p: Json) => str(p["name"]) ?? "";
-      const query = params.filter((p) => p["in"] === "query");
-      const flags = [
-        ...flagsOf(
-          doc,
-          Object.fromEntries(
-            query.map((p) => [named(p), { ...obj(p["schema"]), description: p["description"] }]),
-          ),
-          query.filter((p) => p["required"] === true).map(named),
-          [],
-        ),
-        ...flagsOf(doc, obj(body["properties"]), strs(body["required"]), []),
-      ];
+      const body = () => resolve(doc, obj(content["application/json"])["schema"]);
+      let flags: Flag[] | undefined;
       out.push({
         name: id,
         product,
         verb: kebab(verb),
         doc: str(op["summary"]) ?? "",
         args: params.filter((p) => p["in"] === "path").map(named),
-        flags,
-        bare: str(op["x-bare"]) ?? (verb === "create" && flags.some((f) => f.field === "name") ? "name" : undefined),
+        get flags() {
+          return (flags ??= [...queried(doc, params), ...flagsOf(doc, obj(body()["properties"]), strs(body()["required"]), [])]);
+        },
+        bare: str(op["x-bare"]) ?? (verb === "create" && "name" in obj(body()["properties"]) ? "name" : undefined),
         deletes: method === "delete",
         stdin: "application/octet-stream" in content,
       });

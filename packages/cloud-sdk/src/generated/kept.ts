@@ -136,9 +136,14 @@ export type Kept = (url: URL, sent: Sent) => Promise<Answer>;
 export const web = (f: (url: URL, init: RequestInit) => Promise<Response>): Kept => (url, { quiet, signal, packs: _, ...sent }) =>
   f(url, { ...sent, signal: signal ? AbortSignal.any([signal, quiet.signal]) : quiet.signal } as RequestInit);
 
+function once<T>(made: () => T): () => T {
+  let held: { it: T } | undefined;
+  return () => (held ??= { it: made() }).it;
+}
+
 /** What a kept connection is made of, loaded with this SDK and not in its first call, whose time it would be (10 ms
  * of a first create on a 4 vCPU Standard); undefined where `node:http2` is not. */
-const MODULES = ((): Modules | undefined => {
+const modules = once((): Modules | undefined => {
   const p = (globalThis as { process?: { versions?: Record<string, string>; getBuiltinModule?: (m: string) => unknown } }).process;
   if (!p?.getBuiltinModule || !p.versions?.node || p.versions["deno"]) return undefined;
   try {
@@ -149,7 +154,7 @@ const MODULES = ((): Modules | undefined => {
   } catch {
     return undefined;
   }
-})();
+});
 
 const env = (name: string): string | undefined =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
@@ -207,7 +212,7 @@ const node = <T>(name: string): T => (globalThis as unknown as { process: { getB
 
 // Outside: Node.js's fetch reads no proxy variable unless started with NODE_USE_ENV_PROXY=1, and before 22.21 never.
 function tunnelTo(url: URL): URL | undefined {
-  const named = MODULES && !("Bun" in globalThis) && url.protocol === "https:" ? proxyOf(url.hostname) : undefined;
+  const named = modules() && !("Bun" in globalThis) && url.protocol === "https:" ? proxyOf(url.hostname) : undefined;
   if (!named) return undefined;
   const set = ["undici.globalDispatcher.1", "undici.globalDispatcher.2"].map((k) => (globalThis as unknown as Record<symbol, object | undefined>)[Symbol.for(k)]);
   if (set.some((d) => d && d.constructor.name !== "Agent")) return undefined;
@@ -301,7 +306,10 @@ const onward = (url: URL, init: RequestInit, hops: number): Promise<Response> =>
 export const byProxy = (url: string | URL, init: RequestInit = {}): Promise<Response> => (own(globalThis.fetch) ? onward(new URL(url), init, 0) : fetch(url, init));
 
 /** The process's kept connections; undefined where `node:http2` is not. */
-export const kept: Kept | undefined = MODULES && keptOn(MODULES);
+export const kept = once((): Kept | undefined => {
+  const m = modules();
+  return m && keptOn(m);
+});
 
 function keptOn(m: Modules): Kept {
   const held = new Map<string, Promise<Held>>();

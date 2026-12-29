@@ -12,18 +12,29 @@ module Withruntime
   MySQLProcesses = MachineProcesses
   MySQLNetwork = MachineNetwork
 
-  # One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
   class MySQL < Machine
+    # Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission.
+    def query(sql = nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
+      @c.query(@info.id, sql: sql, params: params, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
+    end
+
     # Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
   class Mysql < Machines
     AT = "mysql"
     ONE = MySQL
+
+    # Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission.
+    def query(id, sql: nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
+      Withruntime.needs(given, sql: sql)
+      QueryResult.from(@transport.request("POST", "/v2/mysql/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "sql" => sql, "params" => params, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
+    end
 
     # Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(id, **given)

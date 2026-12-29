@@ -3,6 +3,9 @@
 
 import { type ClientOptions, type RequestOptions, type Route, Transport, callRoute, called, defined, routesOf, told } from "./runtime.js";
 import { ROUTES } from "./routes.js";
+import { kept } from "./kept.js";
+
+kept();
 import type { Process } from "./sandboxes.js";
 import { Sandboxes } from "./sandboxes.js";
 import { Functions } from "./functions.js";

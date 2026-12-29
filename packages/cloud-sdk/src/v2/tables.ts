@@ -29,7 +29,7 @@ def look():
     return json.loads(docker("inspect", *ids)[1]) if ids else []
 named = lambda c: c["Config"]["Labels"].get("com.docker.compose.service", "")
 # A service that makes them itself, and ends, is let end.
-making = lambda c: c["HostConfig"]["RestartPolicy"]["Name"] in ("", "no", "on-failure") and re.search(r"migrat|prepare|init|seed|setup", " ".join([named(c), *(c["Config"]["Entrypoint"] or []), *(c["Config"]["Cmd"] or [])]), re.I)
+making = lambda c: c["HostConfig"]["RestartPolicy"]["Name"] in ("", "no", "on-failure") and re.search(r"migrat|prepare|seed|setup|(?<!dumb-)\binit", " ".join([named(c), *(c["Config"]["Entrypoint"] or []), *(c["Config"]["Cmd"] or [])]), re.I)
 until = time.time() + 60
 while True:
     its = look()

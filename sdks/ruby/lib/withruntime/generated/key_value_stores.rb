@@ -12,7 +12,7 @@ module Withruntime
   KeyValueStoreProcesses = MachineProcesses
   KeyValueStoreNetwork = MachineNetwork
 
-  # One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
   class KeyValueStore < Machine
     # Returns how to connect to a key-value store from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
     def connection(**given)
@@ -20,7 +20,7 @@ module Withruntime
     end
   end
 
-  # A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
   class KeyValueStores < Machines
     AT = "key-value-stores"
     ONE = KeyValueStore

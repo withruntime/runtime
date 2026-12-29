@@ -37,7 +37,7 @@ export { MachineFiles as SearchMachineFiles } from "./machines.js";
 export { MachineProcesses as SearchMachineProcesses } from "./machines.js";
 export { MachineNetwork as SearchMachineNetwork } from "./machines.js";
 
-/** One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class SearchMachine extends Machine {
   readonly #c: Search;
 
@@ -82,7 +82,7 @@ export interface SearchMachine {
   index(name: string): SearchIndex;
 }
 
-/** A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class Search extends Machines {
   constructor(transport: Transport) {
     super(transport, "search");

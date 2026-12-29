@@ -452,7 +452,7 @@ module Withruntime
   # - +env+: Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not.
   # - +auto_wake+: Whether a call, or a preview's visitor, that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it.
   # - +delete_after_seconds+: Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000.
-  # - +delete_paused_after_seconds+: Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_paused_after_seconds+: Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +timeout_seconds+: Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400.
   # - +files+: Text files to write in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256.
   # - +git+: A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
@@ -1141,7 +1141,7 @@ module Withruntime
   # - +env+: Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not.
   # - +auto_wake+: Whether a call, or a preview's visitor, that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it.
   # - +delete_after_seconds+: Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000.
-  # - +delete_paused_after_seconds+: Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_paused_after_seconds+: Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +timeout_seconds+: Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400.
   # - +files+: Text files to write in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256.
   # - +git+: A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
@@ -1940,7 +1940,8 @@ module Withruntime
   # - +truncated+: Output past the cursor was dropped before it was read.
   # - +dropped_bytes+: How many bytes were dropped.
   # - +process+: The process.
-  ProcessOutput = Struct.new(:chunks, :next_cursor, :truncated, :dropped_bytes, :process, keyword_init: true) do
+  # - +complete+: False when a read by `level` ran out of time before its end.
+  ProcessOutput = Struct.new(:chunks, :next_cursor, :truncated, :dropped_bytes, :process, :complete, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -1952,6 +1953,7 @@ module Withruntime
         truncated: h["truncated"],
         dropped_bytes: h["droppedBytes"],
         process: Process.from(h["process"]),
+        complete: h["complete"],
       )
     end
 
@@ -1962,6 +1964,7 @@ module Withruntime
         "truncated" => self.truncated,
         "droppedBytes" => self.dropped_bytes,
         "process" => self.process,
+        "complete" => self.complete,
       }.compact
     end
   end
@@ -2965,7 +2968,7 @@ module Withruntime
   # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`), in place of its own: one paused at its old maxCost wakes at its next call under a higher one.
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`.
   # - +delete_after_seconds+: Seconds from now until Runtime deletes it. As its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
-  # - +delete_paused_after_seconds+: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000.
+  # - +delete_paused_after_seconds+: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000.
   # - +timeout_seconds+: Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400.
   # - +extend_seconds+: Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400.
   # - +files+: Text files to write in it before it answers, over what is there, each path to its text, as a create's `files`. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. At most 256.
@@ -3146,7 +3149,7 @@ module Withruntime
       @id = id
     end
 
-    # Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+    # Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step.
     def get(wait: nil, **given)
       @c.get_run(@id, wait: wait, **given)
     end
@@ -3186,12 +3189,12 @@ module Withruntime
       @c.list_files(@id, path: path, depth: depth, limit: limit, hidden: hidden, glob: glob, **given)
     end
 
-    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a machine. A paused one is woken first.
+    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a machine. A paused one is woken first.
     def download_folder(path, gzip: nil, user: nil, exclude: nil, **given)
       @c.download_folder(@id, path: path, gzip: gzip, user: user, exclude: exclude, **given)
     end
 
-    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
     def upload_folder(path, data, user: nil, idempotency_key: nil, **given)
       @c.upload_folder(@id, data, path: path, user: user, idempotency_key: idempotency_key, **given)
     end
@@ -3221,12 +3224,12 @@ module Withruntime
       @c.mkdir(@id, path: path, parents: parents, idempotency_key: idempotency_key, **given)
     end
 
-    # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
+    # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again.
     def rename(from: nil, to: nil, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil, **given)
       @c.rename(@id, from: from, to: to, overwrite: overwrite, sha256: sha256, size: size, idempotency_key: idempotency_key, **given)
     end
 
-    # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
+    # Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false.
     def link(path = nil, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil, **given)
       @c.link(@id, path: path, method: method, expires_in_seconds: expires_in_seconds, filename: filename, max_bytes: max_bytes, wake: wake, archive: archive, idempotency_key: idempotency_key, **given)
     end
@@ -3247,8 +3250,8 @@ module Withruntime
     end
 
     # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
-    def output(process, cursor: nil, tail: nil, since: nil, until: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
-      @c.process_output(@id, process, cursor: cursor, tail: tail, since: since, until: binding.local_variable_get(:until), wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
+    def output(process, cursor: nil, tail: nil, since: nil, until: nil, level: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+      @c.process_output(@id, process, cursor: cursor, tail: tail, since: since, until: binding.local_variable_get(:until), level: level, wait_seconds: wait_seconds, max_bytes: max_bytes, follow: follow, **given)
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
@@ -3585,7 +3588,7 @@ module Withruntime
       @c.fork(@info.id, count: count, name: name, labels: labels, secrets: secrets, max_cost: max_cost, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, at: at, network: network, networks: networks, idempotency_key: idempotency_key, **given)
     end
 
-    # Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
+    # Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
     def restore(at = nil, idempotency_key: nil, **given)
       @info = @c.restore(@info.id, at: at, idempotency_key: idempotency_key, **given)
       self
@@ -3617,7 +3620,7 @@ module Withruntime
       @c.run_code_stream(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
     end
 
-    # Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3 for it, or no node 22 or bash for theirs. A paused one is resumed first.
+    # Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first.
     def run_code(code = nil, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil, **given)
       @c.run_code(@info.id, code: code, language: language, context: context, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
     end
@@ -3643,7 +3646,7 @@ module Withruntime
       self.class::ONE.new(self, SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "maxCopies" => max_copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "port" => port, "public" => public, "name" => name, "labels" => labels, "count" => count, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "pullSecret" => pull_secret, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "timeoutSeconds" => timeout_seconds, "files" => files, "git" => git, "packages" => packages, "setup" => setup, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+    # Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), answered as that call is; then deletes it, unless `keep`. An exit code is an answer; only a call's own error stops the run, named on its step. Every step is checked before anything is made. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
     def run(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, copies: nil, max_copies: nil, make_password: nil, networks: nil, volumes: nil, port: nil, public: nil, name: nil, labels: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, pull_secret: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, timeout_seconds: nil, files: nil, git: nil, packages: nil, setup: nil, delete_protection: nil, restore_history_days: nil, steps: nil, keep: nil, preview: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, steps: steps)
       Run.from(@transport.request("POST", "/v2/#{self.class::AT}:run", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "copies" => copies, "maxCopies" => max_copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "port" => port, "public" => public, "name" => name, "labels" => labels, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "pullSecret" => pull_secret, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "timeoutSeconds" => timeout_seconds, "files" => files, "git" => git, "packages" => packages, "setup" => setup, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days, "steps" => steps, "keep" => keep, "preview" => preview }, given), idempotency_key: idempotency_key, idempotent: true, runs: true))
@@ -3656,7 +3659,7 @@ module Withruntime
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}'), RunEvent.method(:from), Run.method(:from), idempotency_key: idempotency_key)
     end
 
-    # Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut.
+    # Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step.
     def get_run(id, wait: nil, **given)
       Run.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/run", query: Withruntime.fields({ "wait" => wait }, given), idempotent: true))
     end
@@ -3706,9 +3709,9 @@ module Withruntime
     end
 
     # Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
-    def process_output(id, process, cursor: nil, tail: nil, since: nil, until: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
+    def process_output(id, process, cursor: nil, tail: nil, since: nil, until: nil, level: nil, wait_seconds: nil, max_bytes: nil, follow: nil, **given)
       raise ArgumentError, "process_output answers what is written so far: to follow it, use follow_process" if follow
-      ProcessOutput.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "since" => since, "until" => binding.local_variable_get(:until), "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
+      ProcessOutput.from(@transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/processes/#{Withruntime.quoted(process)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "since" => since, "until" => binding.local_variable_get(:until), "level" => level, "waitSeconds" => wait_seconds, "maxBytes" => max_bytes, "follow" => follow }, given), idempotent: true))
     end
 
     # Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
@@ -3755,13 +3758,13 @@ module Withruntime
       EventStream.new(sent, JSON.parse('{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}'), FileEvent.method(:from), ->(_) {})
     end
 
-    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a machine. A paused one is woken first.
+    # Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a machine. A paused one is woken first.
     def download_folder(id, path: nil, gzip: nil, user: nil, exclude: nil, **given)
       Withruntime.needs(given, path: path)
       @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive", query: Withruntime.fields({ "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, given), raw: true, idempotent: true)
     end
 
-    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
     def upload_folder(id, data, path: nil, user: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, path: path)
       FolderUnpacked.from(@transport.request("PUT", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive", query: Withruntime.fields({ "path" => path, "user" => user }, given), data: data, idempotency_key: idempotency_key, idempotent: true))
@@ -3794,13 +3797,13 @@ module Withruntime
       FileMade.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files:mkdir", body: Withruntime.fields({ "path" => path, "parents" => parents }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes.
+    # Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again.
     def rename(id, from: nil, to: nil, overwrite: nil, sha256: nil, size: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, from: from, to: to)
       FileRenamed.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files:rename", body: Withruntime.fields({ "from" => from, "to" => to, "overwrite" => overwrite, "sha256" => sha256, "size" => size }, given), idempotency_key: idempotency_key))
     end
 
-    # Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link.
+    # Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false.
     def link(id, path: nil, method: nil, expires_in_seconds: nil, filename: nil, max_bytes: nil, wake: nil, archive: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, path: path)
       FileLink.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files:link", body: Withruntime.fields({ "path" => path, "method" => method, "expiresInSeconds" => expires_in_seconds, "filename" => filename, "maxBytes" => max_bytes, "wake" => wake, "archive" => archive }, given), idempotency_key: idempotency_key, idempotent: true))
@@ -3831,7 +3834,7 @@ module Withruntime
       Forked.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:fork", body: Withruntime.fields({ "count" => count, "name" => name, "labels" => labels, "secrets" => secrets, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "at" => at, "network" => network, "networks" => networks }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
+    # Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
     def restore(id, at: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, at: at)
       SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:restore", body: Withruntime.fields({ "at" => at }, given), idempotency_key: idempotency_key, idempotent: true))
@@ -3858,7 +3861,7 @@ module Withruntime
       Acted.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:act", body: Withruntime.fields({ "actions" => actions }, given), idempotency_key: idempotency_key))
     end
 
-    # Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3 for it, or no node 22 or bash for theirs. A paused one is resumed first.
+    # Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first.
     def run_code(id, code: nil, language: nil, context: nil, timeout_seconds: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, code: code)
       CodeRun.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:runCode", body: Withruntime.fields({ "code" => code, "language" => language, "context" => context, "timeoutSeconds" => timeout_seconds }, given), idempotency_key: idempotency_key))
@@ -3917,7 +3920,7 @@ module Withruntime
     end
   end
 
-  # One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
+  # One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
   class Sandbox < Machine
     # What it was when last read, and what is under it.
     attr_reader :previews
@@ -3928,7 +3931,7 @@ module Withruntime
     end
   end
 
-  # A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
+  # A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization.
   class Sandboxes < Machines
     AT = "sandboxes"
     ONE = Sandbox

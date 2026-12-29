@@ -3,7 +3,7 @@
    would come, and every call they make would fail. 24 of 450 strangers' projects are so. */
 
 import { exampleOf, needsOf, storesFor } from "./needs.js";
-import { BACK, BUILT, FRONT, programOf, storedOf, type Way } from "./project.js";
+import { BACK, BUILT, FRONT, movedTo, programOf, storedOf, type Way } from "./project.js";
 
 /** Writes, once the pages are built in the folder it runs in, what serves them ([`wholeOf`]): `/page`, their files, and `/page.conf`, nginx's settings.
  * Which calls go to the program behind them, and how each is changed on its way, is asked of the pages' own dev server's settings, by Vite itself.
@@ -107,8 +107,9 @@ const OPEN = /^(VITE|REACT_APP|VUE_APP|PUBLIC|NG|NEXT_PUBLIC)_\w+$/;
 
 /** The pages and the program of `files`, whose top says nothing, as one: the program as one that runs beside its databases does, and `page`, what serves
  * the pages before it. `ways`: each folder that runs by itself. None unless one folder is pages that a build writes, one the program behind them, and
- * the pages say where it is. `given`: the names the command gives a value. `there`: the two files an `up` before wrote. */
-export function wholeOf(ways: Way[], files: string[], read: (file: string) => string, given: string[] = [], there?: [stores: string, program: string]): Way | undefined {
+ * the pages say where it is. `given`: the names the command gives a value. `there`: the two files an `up` before wrote.
+ * `hosted`: its Compose file runs its databases, and they are what the program runs beside. */
+export function wholeOf(ways: Way[], files: string[], read: (file: string) => string, given: string[] = [], there?: [stores: string, program: string], hosted = false): Way | undefined {
   // Next.js's own server is pages too, where nothing it reads is its owner's to give: that one is a program for itself.
   const next = (w: Way) => {
     const its = files.filter((f) => f.startsWith(`${w.at}/`)).map((f) => f.slice(w.at.length + 1)), its_ = (f: string) => read(`${w.at}/${f}`);
@@ -116,7 +117,7 @@ export function wholeOf(ways: Way[], files: string[], read: (file: string) => st
     const needs = needsOf(its, its_);
     return !Object.keys(needs.database).length && !needs.secrets.length && !storesFor(its, its_);
   };
-  const fronts = ways.filter((w) => ((w.project.kind === "site" && w.project.build && !w.project.from) || next(w)) && FRONT.test(w.at)), backs = ways.filter((w) => w.project.kind !== "site" && !w.project.worker && BACK.test(w.at));
+  const fronts = ways.filter((w) => ((w.project.kind === "site" && w.project.build) || next(w)) && FRONT.test(w.at)), backs = ways.filter((w) => w.project.kind !== "site" && !w.project.worker && BACK.test(w.at));
   if (fronts.length !== 1 || backs.length !== 1) return undefined;
   const [front, back] = [fronts[0]!, backs[0]!], under = (at: string) => files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1));
   const pages = under(front.at).filter((f) => !/(^|\/)(tests?|e2e|__tests__|node_modules)\/|\.(test|spec|stories)\.|playwright|cypress/.test(f)), its = under(back.at);
@@ -125,7 +126,7 @@ export function wholeOf(ways: Way[], files: string[], read: (file: string) => st
   // Its dev server's settings first, then its example's, then its code's: never a model's or a database's own port.
   const tells = [/^(next\.config\.[cm]?[jt]s|vite\.config\.[cm]?[jt]s|(src\/)?proxy\.conf\.js(on)?|package\.json|vue\.config\.js|src\/setupProxy\.js)$/, /^\.env(\.(example|sample|development|local|production))?$/, /^(?!.*locales?\/).*\.([cm]?[jt]sx?|vue|svelte)$/].map((r) => said(r).filter((p) => !/^(5173|4173|11434|1234|5432|6379|27017)$/.test(p)));
   const proxies = pages.some((f) => /^vite\.config\./.test(f) && /\bproxy\s*:/.test(pageOf(f)));
-  const program = storedOf(back.project, its, itsOf, given, there, true).stored ?? programOf(its, itsOf, true);
+  const program = (hosted ? undefined : storedOf(back.project, its, itsOf, given, there, true).stored) ?? programOf(its, itsOf, true);
   if (program?.kind !== "compose" || !program.beside) return undefined;
   const told = tells.find((ports) => ports.length)?.[0] ?? (proxies ? (its.some((f) => /^(pom\.xml|build\.gradle)/.test(f)) ? "8080" : its.some((f) => f.endsWith(".py")) ? "8000" : "3000") : undefined);
   if (!told) return undefined;
@@ -134,18 +135,22 @@ export function wholeOf(ways: Way[], files: string[], read: (file: string) => st
   // Its own server's port: the one its start says, else its author's, where the program behind it has not that one.
   const own_ = server && /next start[^"&|;]*\s(?:-p|--port)[ =](\d+)/.exec(pageOf("package.json"))?.[1], serves = own_ || ([port, String(at)].includes("3000") ? "3001" : "3000");
   if (server && [port, String(at)].includes(serves)) return undefined;
-  const text = program.beside.text.replace("      context: .\n", `      context: ./${back.at}\n`).replace("    build: .\n", `    build: ./${back.at}\n`).replace("{path: .env,", `{path: ${back.at}/.env,`).replace(/^      PORT: .*$/m, `      PORT: "${port}"`);
+  const text = movedTo(program.beside.text, back.at).replace(/^      PORT: .*$/m, `      PORT: "${port}"`);
   // A name given to the command is the pages' build's too, now and at each later deploy.
   const args = [...new Set([...given.filter((k) => OPEN.test(k)), ...(/^      args: \[(.*)\]$/m.exec(there?.[0] ?? "")?.[1]?.split(", ").filter(Boolean) ?? [])])];
   // What its example says of its author's computer is so here: a page built without it would not know the program's address.
   const own = new Set(pages.filter((f) => /^\.env(\.(local|production))?$/.test(f)).flatMap((f) => [...pageOf(f).matchAll(/^(\w+)=/gm)].map(([, k]) => k!)));
   const says = pages.filter((f) => !f.includes("/") && exampleOf(f)).flatMap((f) => [...pageOf(f).matchAll(/^(\w+)=\s*["']?((?:https?|wss?):\/\/(?:localhost|127\.0\.0\.1):\d+[\w/.-]*)["']?\s*$/gm)]).filter(([, k]) => (server || OPEN.test(k!)) && !own.has(k!) && !args.includes(k!)).map(([, k, v]) => `ENV ${k}=${v}`);
-  const lines = ["FROM node:22 AS build", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `WORKDIR /app/${front.at}`, ...args.flatMap((k) => [`ARG ${k}`, `ENV ${k}=$${k}`]), ...says, `RUN touch /began && ${(front.project as { build: string }).build}`,
+  // Pages that read a file over their folder are built there all the same: the whole project is.
+  const made = (front.project as { build: string }).build, cd = `(cd ${front.at} && `, building = made.startsWith(cd) ? made.slice(cd.length, -1) : made;
+  const lines = ["FROM node:22 AS build", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `WORKDIR /app/${front.at}`, ...args.flatMap((k) => [`ARG ${k}`, `ENV ${k}=$${k}`]), ...says, `RUN touch /began && ${building}`,
     ...(server ? [`CMD ${front.project.kind === "app" && front.project.web ? front.project.web : "npm start"}`, "FROM build AS said"] : []),
     "COPY <<'PAGE' /page.mjs", ...(server ? NEXT : PAGE).split("\n"), "PAGE", server ? `RUN node /page.mjs ${port} ${at} ${serves}` : `RUN node /page.mjs ${port} ${at} ${BUILT.filter((d) => d !== "public" || !pages.includes("public/index.html")).join(" ")}`,
     "FROM nginx:1-alpine", `COPY --from=${server ? "said" : "build"} /page.conf /etc/nginx/conf.d/default.conf`, `COPY --from=${server ? "said" : "build"} /page /page`];
   const service = (name: string, of: string, more: string) => `  ${name}:\n    build:\n      context: .\n${of}${args.length ? `      args: [${args.join(", ")}]\n` : ""}      dockerfile_inline: |\n${lines.map((l) => `        ${l.replaceAll("$", "$$$$")}`.trimEnd()).join("\n")}\n    restart: unless-stopped\n    network_mode: host\n${more}`;
   const page = `${server ? service("front", "      target: build\n", `    environment:\n      PORT: "${serves}"\n`) : ""}${service("page", "", "")}`;
+  const whole = { front: front.at, back: back.at, port: Number(port), ...(server && { serves: Number(serves) }) }, more = { ...(program.needs && { needs: program.needs }), ...(program.works && { works: true as const }), whole };
+  if (hosted) return { at: "", of: `${front.at} and ${back.at}`, project: { kind: "compose", beside: { text: `${text}${page}`, port: at }, ...more } };
   const stores = program.stores?.replace(/^services: \{\}$/m, "services:").replaceAll('"./', `"./${back.at}/`) ?? "services:\n";
-  return { at: "", of: `${front.at} and ${back.at}`, project: { kind: "compose", beside: { text, port: at }, stores: stores.includes("\nvolumes:") ? stores.replace(/^volumes:/m, () => `${page}volumes:`) : `${stores}${page}`, ...(program.needs && { needs: program.needs }), ...(program.works && { works: true as const }), whole: { front: front.at, back: back.at, port: Number(port), ...(server && { serves: Number(serves) }) } } };
+  return { at: "", of: `${front.at} and ${back.at}`, project: { kind: "compose", beside: { text, port: at }, stores: stores.includes("\nvolumes:") ? stores.replace(/^volumes:/m, () => `${page}volumes:`) : `${stores}${page}`, ...more } };
 }

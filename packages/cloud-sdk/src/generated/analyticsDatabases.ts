@@ -37,7 +37,7 @@ export { MachineFiles as AnalyticsDatabaseFiles } from "./machines.js";
 export { MachineProcesses as AnalyticsDatabaseProcesses } from "./machines.js";
 export { MachineNetwork as AnalyticsDatabaseNetwork } from "./machines.js";
 
-/** One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. Every connection signs in as `admin` with its made password, an app's on its private network too. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. Every connection signs in as `admin` with its made password, an app's on its private network too. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class AnalyticsDatabase extends Machine {
   readonly #c: AnalyticsDatabases;
 
@@ -68,7 +68,7 @@ export class AnalyticsDatabase extends Machine {
 }
 
 
-/** A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. Every connection signs in as `admin` with its made password, an app's on its private network too. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. Every connection signs in as `admin` with its made password, an app's on its private network too. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class AnalyticsDatabases extends Machines {
   constructor(transport: Transport) {
     super(transport, "analytics-databases");

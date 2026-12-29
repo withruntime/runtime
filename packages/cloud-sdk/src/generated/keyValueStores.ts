@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Got } from "./runtime.js";
-import { One, EventStream, alike, Transport } from "./runtime.js";
+import { One, EventStream, byOne, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -37,7 +37,7 @@ export { MachineFiles as KeyValueStoreFiles } from "./machines.js";
 export { MachineProcesses as KeyValueStoreProcesses } from "./machines.js";
 export { MachineNetwork as KeyValueStoreNetwork } from "./machines.js";
 
-/** One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class KeyValueStore extends Machine {
   readonly #c: KeyValueStores;
 
@@ -164,7 +164,7 @@ export interface KeyValueStore {
   executeCommand(...args: any[]): Promise<any>;
 }
 
-/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class KeyValueStores extends Machines {
   constructor(transport: Transport) {
     super(transport, "key-value-stores");
@@ -182,6 +182,7 @@ export class KeyValueStores extends Machines {
   get(id: string): Got<KeyValueStore, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "run" | "files" | "processes" | "network">>;
   get(id: string, query?: KeyValueStoreGetQuery & RequestOptions, options?: RequestOptions): Promise<KeyValueStore>;
   get(id: string, query: KeyValueStoreGetQuery & RequestOptions = {}, options?: RequestOptions): any {
+    if (typeof arguments[1] === "string") return byOne(this, "get", arguments);
     const read = async () => new KeyValueStore(this, await this.transport.request<SandboxInfo>("GET", `/v2/key-value-stores/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new KeyValueStore(this, info as never), { id: id });
   }

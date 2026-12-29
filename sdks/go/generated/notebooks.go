@@ -13,7 +13,7 @@ import (
 
 // NotebookGetRunQuery is what GetRun takes in its query.
 type NotebookGetRunQuery struct {
-	// Wait Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60.
 	Wait *float64
 }
 
@@ -121,17 +121,19 @@ func (q NotebookWriteQuery) values() url.Values {
 type NotebookProcessOutputQuery struct {
 	// Cursor Output after this byte. At least 0. Default: 0.
 	Cursor *int64
-	// Tail Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0.
+	// Tail Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0.
 	Tail *int64
 	// Since Only what was written from this time on: a time, or how long ago (`10m`).
 	Since *string
-	// Until Only what was written before it, said as `since` is.
+	// Until Only what was written before it.
 	Until *string
+	// Level Only lines this bad or worse.
+	Level *string
 	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
 	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
 	MaxBytes *int64
-	// Follow Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does.
+	// Follow Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does.
 	Follow *bool
 }
 
@@ -148,6 +150,9 @@ func (q NotebookProcessOutputQuery) values() url.Values {
 	}
 	if q.Until != nil {
 		v.Set("until", *q.Until)
+	}
+	if q.Level != nil {
+		v.Set("level", *q.Level)
 	}
 	if q.WaitSeconds != nil {
 		v.Set("waitSeconds", strconv.FormatFloat(*q.WaitSeconds, 'f', -1, 64))

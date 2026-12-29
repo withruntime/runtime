@@ -88,6 +88,12 @@ export interface Worker {
   deployments(...args: any[]): Promise<any>;
   redeploy(...args: any[]): Promise<any>;
   release(...args: any[]): Promise<any>;
+  releases(...args: any[]): Promise<any>;
+  versions(...args: any[]): Promise<any>;
+  revisions(...args: any[]): Promise<any>;
+  scale(...args: any[]): Promise<any>;
+  setCopies(...args: any[]): Promise<any>;
+  setReplicas(...args: any[]): Promise<any>;
   readonly sessions: ShellSessions;
   readonly shells: ShellSessions;
   shell(name?: string | { name?: string }): Promise<ShellSession>;
@@ -149,4 +155,10 @@ export interface Workers {
   deployments(id: string, ...args: any[]): Promise<any>;
   redeploy(id: string, ...args: any[]): Promise<any>;
   release(id: string, ...args: any[]): Promise<any>;
+  releases(id: string, ...args: any[]): Promise<any>;
+  versions(id: string, ...args: any[]): Promise<any>;
+  revisions(id: string, ...args: any[]): Promise<any>;
+  scale(id: string, ...args: any[]): Promise<any>;
+  setCopies(id: string, ...args: any[]): Promise<any>;
+  setReplicas(id: string, ...args: any[]): Promise<any>;
 }

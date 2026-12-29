@@ -270,10 +270,10 @@ const SERVES: Record<string, (files: string[], read: (file: string) => string) =
 /** The folder of pages that a Go or Rust program of `files` holds within itself or reads as built (`//go:embed web/dist`, `#[folder = "ui/dist"]`), and which
  * its author builds before it: none in a folder just cloned, so the program ends its build, or shows an empty page. */
 export function heldOf(files: string[], read: (file: string) => string): string | undefined {
-  const fronts = files.filter((f) => /^([\w-]+\/){1,3}package\.json$/.test(f) && !ASIDE.test(f)).map((f) => f.slice(0, -"/package.json".length)).filter((d) => FRONT.test(d) && !APART.test(d) && !files.some((f) => /^(dist|build|out)\//.test(f.slice(d.length + 1)) && f.startsWith(`${d}/`) && f.endsWith("index.html")) && (JSON.parse(read(`${d}/package.json`)) as { scripts?: Record<string, string> }).scripts?.["build"]);
-  if (!fronts.length) return undefined;
-  const code = files.filter((f) => /\.(go|rs)$/.test(f) && !ASIDE.test(f) && !f.endsWith("_test.go")).map(read).join("\n");
-  return fronts.find((d) => new RegExp(`${d.replace(/^.*\//, "")}/(dist|build|out)\\b`).test(code)) ?? (/(go:embed|RustEmbed|include_dir!|folder\s*=)[^\n]*\b(dist|build|out)\b/.test(code) ? fronts[0] : undefined);
+  const code = files.filter((f) => /\.(go|rs)$/.test(f) && !ASIDE.test(f) && !f.endsWith("_test.go")).map(read).join("\n"), embeds = /(go:embed|RustEmbed|include_dir!|folder\s*=)[^\n]*\b(dist|build|out)\b/.test(code);
+  // Where the program holds what a build writes, whatever makes one is its pages, called so or not (`web/_app`).
+  const fronts = files.filter((f) => /^([\w-]+\/){1,3}package\.json$/.test(f) && !ASIDE.test(f)).map((f) => f.slice(0, -"/package.json".length)).filter((d) => (FRONT.test(d) || embeds) && !APART.test(d) && !files.some((f) => /^(dist|build|out)\//.test(f.slice(d.length + 1)) && f.startsWith(`${d}/`) && f.endsWith("index.html")) && (JSON.parse(read(`${d}/package.json`)) as { scripts?: Record<string, string> }).scripts?.["build"]).sort((a, b) => Number(FRONT.test(b)) - Number(FRONT.test(a)));
+  return fronts.find((d) => new RegExp(`${d.replace(/^.*\//, "")}/(dist|build|out)\\b`).test(code)) ?? (embeds ? fronts[0] : undefined);
 }
 
 /** What a Dockerfile copies that no file of the project is and its author builds by hand before it (`COPY target/app.jar`, `COPY web/dist`): each folder
@@ -476,6 +476,10 @@ export function storedOf(project: Project, files: string[], read: (file: string)
     stores: `services:${after.length ? "" : " {}"}\n${after.map((s) => `  ${s}:\n${services[s]}`).join("")}${after.length ? `volumes: {${after.map((s) => `${s}: {}`).join(", ")}}\n` : ""}` } };
 }
 
+const STACKS = /^(docker-)?compose(\.override)?\.ya?ml$/;
+/** What runs the program of a folder, `text`, as it does from the top of the project that folder is `at` in. */
+export const movedTo = (text: string, at: string) => text.replace("      context: .\n", `      context: ./${at}\n`).replace("    build: .\n", `    build: ./${at}\n`).replaceAll(/\{path: \.env(?=[.,])/g, `{path: ${at}/.env`);
+
 /** The image of `dockerfile`, built from the top of its folder. */
 const rootedService = (dockerfile: string, read: (file: string) => string) => service(`build:\n      context: .\n      dockerfile: ${dockerfile}`, portOf(read(dockerfile)));
 
@@ -503,8 +507,8 @@ const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
 
 /** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. `stored`:
  * the same beside the databases it needs and has no Compose file for, as one never put online runs. `above`: it is built of files over
- * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it, `author`: the page on which its author does, `source`: the file for a machine that did not run, before it is run from its source. */
-export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string; deploy?: string };
+ * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it, `author`: the page on which its author does, `source`: the file for a machine that did not run, before it is run from its source. `under`: the file over it that runs its databases alone; `kept`: that file's own way, for what is online so. */
+export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string; deploy?: string; under?: string; kept?: true };
 
 /** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place: pages whose data is beside their folder.
  * That folder sent alone, its build finds no such file. */
@@ -584,7 +588,13 @@ function guessesOf(files: string[], read: (file: string) => string, given: strin
 /** The ways that what a project is written in says. */
 function foundOf(files: string[], read: (file: string) => string, given: string[]): Way[] {
   const top = projectOf(files, read);
-  if (top) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
+  if (top) {
+    // A Compose file of databases alone is what its author's own computer runs beside the program, which is in a folder below: beside those very databases it runs here too.
+    const own = files.filter((f) => STACKS.test(f)), below = top.kind === "compose" && !top.text && !top.beside && storesOf(own.map(read).join("\n")) ? foundOf(files.filter((f) => !own.includes(f)), read, given) : [];
+    if (below.every((w) => w.project.kind === "site")) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
+    const ways = below.flatMap((w): Way[] => { const its = w.at && !w.above ? programOf(files.filter((f) => f.startsWith(`${w.at}/`)).map((f) => f.slice(w.at.length + 1)), (f) => read(`${w.at}/${f}`)) : undefined; return its?.kind === "compose" && its.beside && !its.worker ? [{ at: "", of: w.at, project: { ...its, beside: { ...its.beside, text: movedTo(its.beside.text, w.at) } } }, w] : [w]; });
+    return [...ways.map((w) => ({ ...w, under: own[0]! })), { at: "", project: top, kept: true }];
+  }
   // An image that is built from the top runs from there, never its folder alone.
   const rooted = rootedOf(files, read), images = rooted.map((f): Way => ({ at: "", project: rootedService(f, read), of: f }));
   const deploy = deployOf(files, read), whole: Way[] = deploy ? [{ at: "", project: { kind: "compose", in: deploy }, of: `${deploy}'s Compose file` }] : [];

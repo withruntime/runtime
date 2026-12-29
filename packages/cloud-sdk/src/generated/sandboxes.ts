@@ -228,7 +228,7 @@ export interface SandboxCreate extends SandboxSettings {
   autoWake?: boolean;
   /** Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
   /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400. */
   timeoutSeconds?: number;
@@ -822,6 +822,8 @@ export interface ProcessOutput {
   droppedBytes: number;
   /** The process. */
   process?: Process;
+  /** False when a read by `level` ran out of time before its end. */
+  complete?: boolean;
 }
 
 /** Input to send a process. */
@@ -1250,7 +1252,7 @@ export interface MachineUpdate {
   autoWake?: boolean;
   /** Seconds from now until Runtime deletes it. As its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000. */
+  /** Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
   /** Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400. */
   timeoutSeconds?: number;
@@ -1371,7 +1373,7 @@ export class SandboxPreviews {
   }
 }
 
-/** One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
+/** One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
 export class Sandbox extends Machine {
   readonly previews: SandboxPreviews;
 
@@ -1430,7 +1432,7 @@ export interface Sandbox {
   openSession(name?: string | { name?: string }): Promise<ShellSession>;
 }
 
-/** A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: it has no time limit, no retention period and no expiry, and nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
+/** A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
 export class Sandboxes extends Machines {
   constructor(transport: Transport) {
     super(transport, "sandboxes");

@@ -12,15 +12,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { STREAMS } from "../generated/routes.js";
-import { CARRIED, ELSEWHERE, OWN_HOSTS, Stream, Transport, apiUrl, callRoute, cardWait, endEach, meaning, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, OWN_HOSTS, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, endEach, meaning, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
-import { serveMcp } from "./mcp.js";
 import { cp, folder, tarOf } from "./cp.js";
-import { privateOf, up } from "./up.js";
-import { ended } from "./copies.js";
-import { switched } from "./switch.js";
 import { login, logout, openBrowser, savedKey, sitePage, waitsForCard } from "./login.js";
 
 /** This package's version, from its package.json. */
@@ -772,7 +767,7 @@ export async function called(t: Transport, routes: Record<string, Route>, name: 
   // It streams whenever it may: `--stream` asks for what it does.
   const { stream: _, ...rest } = args;
   const [product, verb] = name.split(".");
-  if (verb === "delete" && (product === "webServices" || product === "containers")) return ended(t, routes, await callRoute(t, routes[name]!, args));
+  if (verb === "delete" && (product === "webServices" || product === "containers")) return (await import("./copies.js")).ended(t, routes, await callRoute(t, routes[name]!, args));
   if (!STREAMS.some((s) => s.start === verb)) return callRoute(t, routes[name]!, args);
   const tty = Boolean(here.input && here.tty && process.stdin.isTTY);
   if (here.stops && !here.halt) return halting(tty, (halt) => called(t, routes, name, args, { ...here, halt }));
@@ -989,10 +984,10 @@ export const own: Record<string, (baseUrl: string, rest: string[]) => number | P
   cp: (baseUrl, rest) => keyed(baseUrl, () => cp(new Transport({ baseUrl }), routesOf(document()), rest)),
   login: (baseUrl) => login(baseUrl),
   logout: (baseUrl) => logout(baseUrl),
-  mcp: (baseUrl) => serveMcp(baseUrl),
+  mcp: async (baseUrl) => (await import("./mcp.js")).serveMcp(baseUrl),
   ssh: (baseUrl, rest) => keyed(baseUrl, () => ssh(baseUrl, rest[0], rest.slice(1))),
-  switch: (baseUrl, rest) => keyed(baseUrl, () => switched(new Transport({ baseUrl }), baseUrl, rest)),
-  up: (baseUrl, rest) => keyed(baseUrl, () => up(baseUrl, rest)),
+  switch: (baseUrl, rest) => keyed(baseUrl, async () => (await import("./switch.js")).switched(new Transport({ baseUrl }), baseUrl, rest)),
+  up: (baseUrl, rest) => keyed(baseUrl, async () => (await import("./up.js")).up(baseUrl, rest)),
   version: () => {
     process.stdout.write(`runtime ${version()}\n`);
     return 0;
@@ -1047,6 +1042,8 @@ function filed(of: string, verb: string, given: string[]): string[] | undefined 
   if (does === "upload" && two) return ["cp", a, `${id}:${b}`, ...more];
   const ours = does && FILED[does];
   if (ours === "rename" && two) return [of, ours, id, "--from", a, "--to", b, ...more];
+  // A file or a whole folder brought here: which it is, its copy asks.
+  if (ours === "read" && two && !more.length && /^(download|pull|fetch)$/.test(verb)) return ["cp", `${id}:${a}`, b];
   if (ours === "read" && two) return [of, ours, id, a, "-o", b, ...more];
   return ours ? [of, ours, ...given] : undefined;
 }
@@ -1106,9 +1103,22 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (files) return files;
   const of = /^process(es)?$/.test(first) ? processed("sandboxes", verb, rest) : /^process(es)?$/.test(verb) ? processed(first, kebab(rest[0] ?? ""), rest.slice(1)) : undefined;
   if (of) return of;
-  if (first === "deploy") return ["up", ...argv.slice(1)];
+  if (first === "deploy") {
+    // A new version of a service that runs, by the image it names.
+    const all = argv.slice(1), at = all.findIndex((a) => /^--name(=|$)/.test(a)), its = all[at]?.split(/=(.*)/s)[1];
+    const id = at >= 0 ? (its ?? all[at + 1]) : bareWords(all, 1) && !folder(all[0]!) ? all[0] : undefined;
+    const others = at >= 0 ? [...all.slice(0, at), ...all.slice(at + (its === undefined ? 2 : 1))] : all.slice(1);
+    if (id && all.some((a) => /^--image(=|$)/.test(a)) && !bareWords(others, 1)) return worded(commands, ["web-services", "update", id, ...others]);
+    return ["up", ...all];
+  }
   // What one of any product printed, by its name alone.
   if (first === "logs" && second && !second.startsWith("-")) return ["sandboxes", ...argv];
+  // SQL kept in a file of this computer (`postgres query main --file ./seed.sql`), read here.
+  const sql = productOf(commands, first) === "postgres" && /^(query|sql|psql|exec|execute|run)$/.test(verb) ? rest.findIndex((a, i) => /^(--file|--sql-file|-f)(=|$)/.test(a) && i < (rest.indexOf("--") + 1 || rest.length + 1)) : -1;
+  if (sql > 0 && bareWords(rest, 1)) {
+    const inline = rest[sql]!.split(/=(.*)/s)[1], file = inline ?? rest[sql + 1];
+    if (file) return ["postgres", "query", ...rest.slice(0, sql), `--sql=${readFileSync(file === "-" ? 0 : file, "utf8")}`, ...rest.slice(sql + (inline === undefined ? 2 : 1))];
+  }
   // SQL run in a database: its own client's words, and those of a cloud with one kind of database.
   if (first === "psql" && second && !second.startsWith("-")) return ["postgres", "query", second, ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
   if (/^(db|databases?|postgres|postgresql|pg)$/.test(first) && /^(query|sql|psql)$/.test(verb)) return ["postgres", "query", ...rest.filter((a) => !/^(-c|--command)$/.test(a))];
@@ -1134,6 +1144,20 @@ function worded(commands: Command[], argv: string[]): string[] {
   // `ports` alone is its own product's: the public TCP ones.
   if (/^(port|links?)$/.test(first) || (first === "ports" && /^(open|expose|share)$/.test(second))) return /^(ls|list)$/.test(verb) ? ofOne("previews", rest) : /^(open|expose|create|share|add)$/.test(verb) ? ["previews", "create", ...ported(rest)] : argv;
   const product = productOf(commands, first);
+  // The month is what usage is of.
+  if (first === "usage" || verb === "usage") {
+    const less = argv.filter((a) => !/^--(this-|current-)?month(=true)?$/.test(a));
+    if (less.length < argv.length) return worded(commands, less);
+  }
+  // One woken or paused is answered once it is.
+  const waited = /^(resume|wake|start|pause|stop|sleep)$/.test(verb) && bareWords(rest, 1) ? rest.findIndex((a) => /^--wait(=true)?$/.test(a)) : -1;
+  if (waited > 0 && end === argv.length) return worded(commands, [first, second, ...rest.filter((_, i) => i !== waited)]);
+  // A public port of raw TCP, never a link over HTTPS (`sandbox expose box 5432 --tcp`).
+  const raw = rest.findIndex((a, i) => /^--(tcp|protocol=tcp)$/.test(a) || (a === "--protocol" && rest[i + 1] === "tcp"));
+  if (product && raw > 0 && meaning("machine", verb) === "open" && bareWords(rest, 2) && /^\d+$/.test(rest[1]!)) {
+    const more = rest.slice(2).filter((a, i) => !/^--(tcp|protocol=tcp|public|protocol)$/.test(a) && !(a === "tcp" && rest[i + 1] === "--protocol"));
+    return ["ports", "create", "--sandbox-id", rest[0]!, "--port", rest[1]!, ...more];
+  }
   // A domain added to the service a flag names.
   const to = product === "domains" && /^(add|create)$/.test(verb) ? rest.findIndex((a) => /^--(service|web-service|app|to|for)(=|$)/.test(a)) : -1;
   if (to >= 0) {
@@ -1445,7 +1469,7 @@ export async function main(argv: string[]): Promise<number> {
   return keyed(baseUrl, async () => {
     const t = new Transport({ baseUrl });
     if (ours) {
-      const [data, sent] = [tarOf(ours), privateOf(ours)];
+      const [data, sent] = [tarOf(ours), (await import("./up.js")).privateOf(ours)];
       if (sent.length) process.stderr.write(`Sent with ${ours}: ${sent.join(", ")}. The image holds each that its Dockerfile copies and its .dockerignore does not name.\n`);
       const { uploadTo, ...image } = (await called(t, routes, c.name, { ...args, context: "upload" })) as Thing;
       await t.request("PUT", String(uploadTo), { data, idempotent: true }).catch(async (e: Error) => {

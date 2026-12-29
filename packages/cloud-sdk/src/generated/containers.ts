@@ -94,6 +94,9 @@ export interface Container {
   deployments(...args: any[]): Promise<any>;
   redeploy(...args: any[]): Promise<any>;
   release(...args: any[]): Promise<any>;
+  releases(...args: any[]): Promise<any>;
+  versions(...args: any[]): Promise<any>;
+  revisions(...args: any[]): Promise<any>;
   readonly sessions: ShellSessions;
   readonly shells: ShellSessions;
   shell(name?: string | { name?: string }): Promise<ShellSession>;
@@ -161,4 +164,7 @@ export interface Containers {
   deployments(id: string, ...args: any[]): Promise<any>;
   redeploy(id: string, ...args: any[]): Promise<any>;
   release(id: string, ...args: any[]): Promise<any>;
+  releases(id: string, ...args: any[]): Promise<any>;
+  versions(id: string, ...args: any[]): Promise<any>;
+  revisions(id: string, ...args: any[]): Promise<any>;
 }

@@ -87,7 +87,7 @@ import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.MachineUpdate;
 import com.withruntime.generated.Sandboxes.CodeEvent;
 
-/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 public final class Postgres {
   private final Transport t;
 
@@ -97,14 +97,17 @@ public final class Postgres {
 
   /** A statement to run. */
   public static final class Query {
-    /** The SQL, its values written `$1`, `$2` and so on. Without `params` it may be several statements, which commit together; the last one's rows are answered. At least 1 character. At most 1048576 characters. */
+    /** The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it may be several statements (in Postgres, all or none); the last one's rows are answered. At least 1 character. At most 1048576 characters. */
     public String sql;
 
-    /** The values of `$1`, `$2` and so on, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex. */
+    /** Its values, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex. */
     public List<Object> params;
 
-    /** Seconds it may take before it is canceled, 1 to 50; 45 when omitted. At least 1. At most 50. */
+    /** Seconds it may take, 45 when omitted. At least 1. At most 50. */
     public Long timeoutSeconds;
+
+    /** The database to run it in, when not its own. */
+    public String database;
 
     public Query sql(String v) {
       this.sql = v;
@@ -121,12 +124,18 @@ public final class Postgres {
       return this;
     }
 
+    public Query database(String v) {
+      this.database = v;
+      return this;
+    }
+
     static Query of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Query o = new Query();
       o.sql = KitJson.asString(m.get("sql"));
       o.params = (m.get("params") == null ? null : KitJson.array(m.get("params")).stream().map(i0 -> i0).toList());
       o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
+      o.database = KitJson.asString(m.get("database"));
       return o;
     }
 
@@ -135,6 +144,7 @@ public final class Postgres {
       if (sql != null) m.put("sql", sql);
       if (params != null) m.put("params", params);
       if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
+      if (database != null) m.put("database", database);
       return m;
     }
   }
@@ -144,7 +154,7 @@ public final class Postgres {
     /** Its key in each result: its name, with `_2` and so on after one already used. */
     public String name;
 
-    /** Its Postgres type (`int4`, `text`, `timestamptz`); its number where it is one of your own. */
+    /** Its type in the database's own word (`int4`, `varchar`, `timestamptz`); its number where it is one of your own. */
     public String type;
 
     public QueryColumn name(String v) {
@@ -175,7 +185,7 @@ public final class Postgres {
 
   /** What a query answered. */
   public static final class QueryResult {
-    /** Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; `numeric`, and an `int8` past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as Postgres writes it. */
+    /** Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; decimals, and a whole number past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as the database writes it. */
     public List<Object> rows;
 
     /** How many rows it answered or changed; left out when `truncated`. */
@@ -283,7 +293,7 @@ public final class Postgres {
 
   /** What getRun takes in its query. */
   public static final class PostgresGetRunQuery {
-    /** Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
     public Double wait;
 
     public PostgresGetRunQuery wait(Double v) {
@@ -443,14 +453,17 @@ public final class Postgres {
     /** Output after this byte. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
+    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
     public Long tail;
 
     /** Only what was written from this time on: a time, or how long ago (`10m`). */
     public String since;
 
-    /** Only what was written before it, said as `since` is. */
+    /** Only what was written before it. */
     public String until;
+
+    /** Only lines this bad or worse. */
+    public String level;
 
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
@@ -458,7 +471,7 @@ public final class Postgres {
     /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
     public Long maxBytes;
 
-    /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, read on from its nextCursor. */
+    /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, read on from its nextCursor. */
     public Boolean follow;
 
     public PostgresProcessOutputQuery cursor(Long v) {
@@ -478,6 +491,11 @@ public final class Postgres {
 
     public PostgresProcessOutputQuery until(String v) {
       this.until = v;
+      return this;
+    }
+
+    public PostgresProcessOutputQuery level(String v) {
+      this.level = v;
       return this;
     }
 
@@ -502,6 +520,7 @@ public final class Postgres {
       if (tail != null) q.put("tail", String.valueOf(tail));
       if (since != null) q.put("since", String.valueOf(since));
       if (until != null) q.put("until", String.valueOf(until));
+      if (level != null) q.put("level", String.valueOf(level));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));
@@ -749,7 +768,7 @@ public final class Postgres {
     return Sandbox.of(t.request("POST", "/v2/postgres", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Makes a Postgres database with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), and answers each with exactly that call's answer; then deletes it, unless `keep`. An exit code is an answer, as exec's is; only a call's own error stops the run, named on its step, and later steps are not run. Every step is checked before anything is made: one refused makes nothing, every reason said. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
+  /** Makes a Postgres database with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), answered as that call is; then deletes it, unless `keep`. An exit code is an answer; only a call's own error stops the run, named on its step. Every step is checked before anything is made. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
   public Run run(RunRequest input, Transport.RequestOptions opts) {
     return Run.of(t.request("POST", "/v2/postgres:run", null, input == null ? null : input.toMap(), new Transport.Call(true, true, null), opts));
   }
@@ -760,7 +779,7 @@ public final class Postgres {
         "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
-  /** Returns a Postgres database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. Read it to follow a run whose answer was cut. */
+  /** Returns a Postgres database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. */
   public Run getRun(String id, PostgresGetRunQuery query, Transport.RequestOptions opts) {
     return Run.of(t.request("GET", "/v2/postgres/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
@@ -853,12 +872,12 @@ public final class Postgres {
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"error\",\"begin\":{},\"folds\":{},\"cut\":\"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it.\"}", FileEvent::of, whole -> null, opts);
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). A folder that fails part way (a file it may not read, or one that changes as it is read) ends as an archive every tar reader refuses, never as a short one that reads whole. At most 4 at once in a Postgres database. A paused one is woken first. */
+  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a Postgres database. A paused one is woken first. */
   public byte[] downloadFolder(String id, PostgresDownloadFolderQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/postgres/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size, none of it kept on disk but what tar writes. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
+  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
   public FolderUnpacked uploadFolder(String id, byte[] data, PostgresUploadFolderQuery query, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.requestData("PUT", "/v2/postgres/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
@@ -888,12 +907,12 @@ public final class Postgres {
     return FileMade.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + "/files:mkdir", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. Send it once every part's write answered. With sha256, it is safe to send again: once moved, it returns the same answer while `from` is gone and `to` holds those bytes. */
+  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again. */
   public FileRenamed rename(String id, FileRename input, Transport.RequestOptions opts) {
     return FileRenamed.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key, from a browser, curl or another service: GET downloads it (Range works, so videos play and downloads resume; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. A port it serves is shared by a preview (previews.create), not a link. */
+  /** Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
     return FileLink.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
@@ -923,7 +942,7 @@ public final class Postgres {
     return Forked.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after that second is not on it, and stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
+  /** Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
   public Sandbox restore(String id, RestoreRequest input, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
@@ -948,7 +967,7 @@ public final class Postgres {
     return Acted.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** Runs a cell of Python, JavaScript, TypeScript or bash in a Postgres database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images such as charts), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3 for it, or no node 22 or bash for theirs. A paused one is resumed first. */
+  /** Runs a cell of Python, JavaScript, TypeScript or bash in a Postgres database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
@@ -959,7 +978,7 @@ public final class Postgres {
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission. */
+  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
   public QueryResult query(String id, Query input, Transport.RequestOptions opts) {
     return QueryResult.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

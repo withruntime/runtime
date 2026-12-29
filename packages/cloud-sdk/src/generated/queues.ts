@@ -37,7 +37,7 @@ export { MachineFiles as QueueFiles } from "./machines.js";
 export { MachineProcesses as QueueProcesses } from "./machines.js";
 export { MachineNetwork as QueueNetwork } from "./machines.js";
 
-/** One of queues: A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on its disk before it is acknowledged, and none is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** One of queues: A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. None is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Queue extends Machine {
   readonly #c: Queues;
 
@@ -123,7 +123,7 @@ export interface Queue {
   deleteMessage(...args: any[]): Promise<any>;
 }
 
-/** A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. Every message is on its disk before it is acknowledged, and none is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. None is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
 export class Queues extends Machines {
   constructor(transport: Transport) {
     super(transport, "queues");

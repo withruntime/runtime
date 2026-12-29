@@ -108,8 +108,10 @@ func (q JobRunGetQuery) values() url.Values {
 type JobRunOutputQuery struct {
 	// Cursor Output after this byte. At least 0. Default: 0.
 	Cursor *int64
-	// Tail Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0.
+	// Tail Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0.
 	Tail *int64
+	// Level Only lines this bad or worse.
+	Level *string
 	// MaxBytes At most this many bytes. At least 1. At most 262144. Default: 65536.
 	MaxBytes *int64
 }
@@ -121,6 +123,9 @@ func (q JobRunOutputQuery) values() url.Values {
 	}
 	if q.Tail != nil {
 		v.Set("tail", strconv.FormatInt(*q.Tail, 10))
+	}
+	if q.Level != nil {
+		v.Set("level", *q.Level)
 	}
 	if q.MaxBytes != nil {
 		v.Set("maxBytes", strconv.FormatInt(*q.MaxBytes, 10))

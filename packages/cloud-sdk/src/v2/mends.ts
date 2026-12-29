@@ -72,6 +72,10 @@ export function builtWith(text: string, names: string[], asked = false): string 
   const more = `${text.slice(0, at)}${its.map((k) => `        ARG ${k}\n`).join("")}${text.slice(at)}`, lines = its.map((k) => `        ${k}:${new RegExp(`^ {6}${k}:( .*)$`, "m").exec(text)?.[1] ?? ""}\n`).join("");
   return /^ {6}args:\n/m.test(more) ? more.replace(/^ {6}args:\n/m, (l) => l + lines) : more.replace(/^ {6}dockerfile_inline: \|\n/m, (l) => `      args:\n${lines}${l}`);
 }
+const OWN_IMAGE = /(^|\/)(Dockerfile[\w.-]*|[\w.-]+\.Dockerfile)$/;
+/** Its project's own Dockerfiles that install by pnpm, as put on its machine: each told to warn, as the pnpm it was written for did, where today's ends. */
+export const warningPnpm = (files: string[], read: (file: string) => string): Record<string, string> =>
+  Object.fromEntries(files.filter((f) => OWN_IMAGE.test(f) && /\bpnpm\b/.test(read(f))).map((f) => [f, read(f).replace(/^[ \t]*FROM[ \t].*[^\\\r\n](?=\r?$)/gim, "$&\nENV pnpm_config_strict_dep_builds=false")]));
 /** The settings that the build of an image, by what it `said`, does not find. */
 const unbuiltFor = (said: string): string[] => (/failed to solve|did not complete successfully/.test(said) ? [...new Set(said.split("\n").flatMap((l) => LACKS.flatMap((how) => [...l.matchAll(how)].map(([, one, other]) => one ?? other!))))].filter((k) => !k.startsWith("RUNTIME_")).sort() : []);
 
@@ -82,6 +86,8 @@ const soft = (build: string, dollar = "$") => build.replace(/((?:\b\w+=\S* )*)np
 const SERVES = "serve|server|web|start|ui|dashboard|runserver|http|daemon|up";
 /** The command that serves, of those a program lists where it was begun with none. */
 export function serveOf(said: string): string | undefined {
+  const told = new RegExp(`\\buse ['"\`]?[\\w./-]+ (${SERVES})['"\`]? instead\\b`, "i").exec(said)?.[1];
+  if (told) return told.toLowerCase();
   if (!/\b(usage|commands?|subcommands?)\b.*:|^\s*usage\b/im.test(said)) return undefined;
   const listed = [...said.matchAll(new RegExp(`^\\s{1,8}(${SERVES})(?=\\s{2,}\\S|\\s*[([<]|,|\\s*$)|^\\s*(?:[Uu]sage:\\s*|USAGE:\\s*)?[\\w./-]+ (${SERVES})(?=\\s+[[<-]|\\s*$)|[{,](${SERVES})(?=[,}])`, "gm"))].map((m) => m[1] ?? m[2] ?? m[3]!);
   return SERVES.split("|").find((c) => listed.includes(c));
@@ -158,6 +164,7 @@ export function mended(project: Project, key: string, files: string[]): Project 
     return !its || its === (build ?? text) ? undefined : build ? ({ ...project, build: its } as Project) : withText(project, its);
   }
   if (rule === "built") { const its = text && /^[A-Z][A-Z0-9_]*$/.test(of) ? builtWith(text, [of], true) : text; return its && its !== text ? withText(project, its) : undefined; }
+  if (rule === "pnpm") return project.kind === "compose" && !text?.includes("dockerfile_inline") && files.some((f) => OWN_IMAGE.test(f)) ? project : undefined;
   if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
   if (project.kind !== "app") return undefined;
   if (rule === "port") return /^\d{2,5}$/.test(of) ? { ...project, web: `python3 .runtime-relay.py ${of} & ${project.web ?? (files.includes("package.json") ? "npm start" : "python3 app.py")}` } : undefined;
@@ -186,6 +193,7 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
     port && { key: `port:${port}`, said: `It serves at port ${port} of its own choice, and only its own machine may ask there: what comes to its address is handed on to it.` },
     names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: made up, so that it starts. What needs your own works once you give it: --env ${names[0]}=...` },
     ...unbuiltFor(plain).filter((k) => knows.holds?.(k) || new RegExp(`^ {6}${k}: ."?`, "m").test(textOf(project) ?? "")).map((k) => ({ key: `built:${k}`, said: `Its build reads ${k}, which its program alone was given: given to its build too.` })),
+    /ERR_PNPM_IGNORED_BUILDS/.test(plain) && { key: "pnpm", said: "Its Dockerfile takes the newest pnpm, which now ends where an older one only warned that a package's own script was not run: told to warn." },
     /\berror TS\d+/.test(plain) && { key: "types", said: "Its types do not check, which its pages do not need: built all the same." },
     /libGL\.so|libgthread|libglib-2/.test(plain) && /\bcv2\b/.test(plain) && { key: "cv2", said: "Its OpenCV draws on a screen, which no server has: the one made for servers takes its place." },
     knows.day && MOVED_ON.test(plain) && { key: `asof:${knows.day}`, said: `A package it names no version of has changed since it was written: its packages are installed as they were on ${knows.day}, the day of its last commit.` },

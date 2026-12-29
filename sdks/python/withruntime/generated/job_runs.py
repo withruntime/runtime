@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import OutputChunk
 
@@ -252,12 +252,12 @@ class JobRun:
         keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
+    def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        return self._c.output(self.id, cursor=cursor, tail=tail, max_bytes=max_bytes, **given)
+        return self._c.output(self.id, cursor=cursor, tail=tail, level=level, max_bytes=max_bytes, **given)
 
 
 @told
@@ -283,13 +283,13 @@ class JobRuns:
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return JobRun(self, JobRunInfo.from_dict(self._transport.request("GET", f"/v2/job-runs/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    def output(self, id: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
+    def output(self, id: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/job-runs/{quoted(id)}/output", query=compact({"cursor": cursor, "tail": tail, "maxBytes": max_bytes}, given), idempotent=True))
+        return JobRunOutput.from_dict(self._transport.request("GET", f"/v2/job-runs/{quoted(id)}/output", query=compact({"cursor": cursor, "tail": tail, "level": level, "maxBytes": max_bytes}, given), idempotent=True))
 
 
 
@@ -388,12 +388,12 @@ class AsyncJobRun:
         keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
-    async def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
+    async def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
-        return await self._c.output(self.id, cursor=cursor, tail=tail, max_bytes=max_bytes, **given)
+        return await self._c.output(self.id, cursor=cursor, tail=tail, level=level, max_bytes=max_bytes, **given)
 
 
 @told
@@ -419,13 +419,13 @@ class AsyncJobRuns:
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
         return AsyncJobRun(self, JobRunInfo.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
-    async def output(self, id: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
+    async def output(self, id: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
         """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
         deprecated("Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.")
-        return JobRunOutput.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quoted(id)}/output", query=compact({"cursor": cursor, "tail": tail, "maxBytes": max_bytes}, given), idempotent=True))
+        return JobRunOutput.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quoted(id)}/output", query=compact({"cursor": cursor, "tail": tail, "level": level, "maxBytes": max_bytes}, given), idempotent=True))
 
 
 if TYPE_CHECKING:

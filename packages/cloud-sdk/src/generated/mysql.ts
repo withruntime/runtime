@@ -9,6 +9,8 @@ import type { SandboxInfo } from "./sandboxes.js";
 import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
+import type { Query } from "./postgres.js";
+import type { QueryResult } from "./postgres.js";
 import type { Connection } from "./postgres.js";
 
 export type { MachineGetRunQuery as MySQLGetRunQuery } from "./machines.js";
@@ -37,7 +39,7 @@ export { MachineFiles as MySQLFiles } from "./machines.js";
 export { MachineProcesses as MySQLProcesses } from "./machines.js";
 export { MachineNetwork as MySQLNetwork } from "./machines.js";
 
-/** One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class MySQL extends Machine {
   readonly #c: Mysql;
 
@@ -61,6 +63,11 @@ export class MySQL extends Machine {
     return new Mysql(new Transport(options)).runStream(input, options);
   }
 
+  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission. */
+  query(sql: string, input: Omit<Query, "sql"> | any[] = {}, options?: RequestOptions): Promise<QueryResult> {
+    return this.#c.query(this.id, { ...(Array.isArray(input) ? { params: input } : input), sql: sql } as Query, options);
+  }
+
   /** Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
   connection(options?: RequestOptions): Promise<Connection> {
     return this.#c.connection(this.id, options);
@@ -75,9 +82,16 @@ export interface MySQL {
   clones(...args: any[]): Promise<any>;
   branch(...args: any[]): Promise<any>;
   branches(...args: any[]): Promise<any>;
+  tables(...args: any[]): Promise<any>;
+  listTables(...args: any[]): Promise<any>;
+  getTables(...args: any[]): Promise<any>;
+  sql(...args: any[]): Promise<any>;
+  runSql(...args: any[]): Promise<any>;
+  runQuery(...args: any[]): Promise<any>;
+  executeSql(...args: any[]): Promise<any>;
 }
 
-/** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class Mysql extends Machines {
   constructor(transport: Transport) {
     super(transport, "mysql");
@@ -99,6 +113,15 @@ export class Mysql extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => new MySQL(this, info as never), { id: id });
   }
 
+  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission. */
+  query(id: string, input: Query, options?: RequestOptions): Promise<QueryResult> {
+    if (typeof input === "string") {
+      const [, , more, over] = arguments as unknown as [string, string, object?, RequestOptions?];
+      return this.query(id, { ...(Array.isArray(more) ? { params: more } : more), sql: input }, over);
+    }
+    return this.transport.request<QueryResult>("POST", `/v2/mysql/${encodeURIComponent(id)}:query`, { body: input, options });
+  }
+
   /** Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/mysql/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
@@ -113,4 +136,11 @@ export interface Mysql {
   clones(id: string, ...args: any[]): Promise<any>;
   branch(id: string, ...args: any[]): Promise<any>;
   branches(id: string, ...args: any[]): Promise<any>;
+  tables(id: string, ...args: any[]): Promise<any>;
+  listTables(id: string, ...args: any[]): Promise<any>;
+  getTables(id: string, ...args: any[]): Promise<any>;
+  sql(id: string, ...args: any[]): Promise<any>;
+  runSql(id: string, ...args: any[]): Promise<any>;
+  runQuery(id: string, ...args: any[]): Promise<any>;
+  executeSql(id: string, ...args: any[]): Promise<any>;
 }

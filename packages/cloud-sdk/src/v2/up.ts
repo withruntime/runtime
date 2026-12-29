@@ -18,10 +18,10 @@ import { KEPT } from "./kept.js";
 import { MAKE_TABLES, TABLELESS } from "./tables.js";
 import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
-import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
+import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED, warningPnpm } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
-import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN, TOLD } from "./rules.js";
+import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
 import { commandsOf, document } from "./table.js";
 import { wholeOf } from "./whole.js";
 
@@ -721,7 +721,8 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   // say it, and no file is added to the project.
   const flag = argv.indexOf("--start"), begins = by.fields["start"], word = flag >= 0 ? argv[flag + 1] : typeof begins === "object" ? JSON.stringify(begins) : (begins as string | undefined), start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
   const given = argv.flatMap((a, i) => /^(\w+)=/.exec(argv[i - 1] === "--env" ? a : /^--env=(.*)$/.exec(a)?.[1] ?? "")?.[1] ?? []).concat(Object.keys((by.fields["env"] as Thing | undefined) ?? {}));
-  const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), every = parts[0]?.at ? [...own, ...settingsOf(dir, all, parts.map((w) => w.at))] : own, whole = parts[0]?.at && !start ? wholeOf(parts, every, read, given) : undefined;
+  const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), over = parts[0]?.under, folders = over ? parts.filter((w) => w.at) : parts, every = folders[0]?.at ? [...own, ...settingsOf(dir, all, folders.map((w) => w.at))] : own, whole = folders[0]?.at && !start ? wholeOf(folders, every, read, given, undefined, over !== undefined) : undefined;
+  if (whole && over) whole.under = over;
   const found = whole ? [whole, ...parts] : said, ways: Way[] = found.length && (!found[0]!.at || !start) ? found : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
   if (!ways.length) throw new Unsaid(`nothing in ${by.as("")} says how it runs: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for what answers no visitor), a package.json, a Python app, what another language builds by (go.mod, Cargo.toml, a web .csproj, mix.exs) or an index.html, at its top or in a folder of it. Or say its start, a web app's, which listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   const top = basename(realpathSync(dir));
@@ -733,6 +734,17 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     if (e.status !== 404) throw e;
     return undefined;
   })) as Thing | undefined);
+  // What is online by another of its ways goes on so, whichever is the first found now: its databases alone, its pages alone.
+  if (!made && name) {
+    const others = [...new Set(ways.map(product))].filter((p) => p !== product(ways[0]!)), there = await Promise.all(others.map((p) => callRoute(t, routes[`${p}.get`]!, { id: name }).catch((e: { status?: number }) => {
+      if (e.status !== 404) throw e;
+      return undefined;
+    }) as Promise<Thing | undefined>));
+    for (const [n, one] of there.entries()) for (const w of ways) if (!made && one && product(w) === others[n]) {
+      const marks = one["labels"] as Thing | undefined, is = marks?.[FOLDER];
+      if (is !== undefined && (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks))) made = one;
+    }
+  }
   // A copy cut short is finished first, by whichever command comes next: it still runs what it woke with, and reaches nothing.
   const cut = copyOf(made?.["labels"]), from = cut?.closed ? cut.of : made ? undefined : source, copied_ = from !== undefined;
   if (from !== undefined) {
@@ -762,13 +774,13 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     const top = its.at && `${its.at}/`, visited = projectOf(own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), undefined, true);
     if (visited?.kind === "app") its.project = visited;
   }
-  const tried = made ? [its ?? ways.find((w) => HOW.every((k) => Boolean(w[k]) === keysOf(made).includes(k))) ?? ways[0]!] : ways;
+  const tried = made ? [its ?? ways.find((w) => HOW.every((k) => Boolean(w[k]) === keysOf(made).includes(k))) ?? ways[0]!] : ways.filter((w) => !w.kept);
   // Beside the databases it needs, where it was never put online. One that is so there goes on so, whatever its code says since; any other goes on as it is.
   if (!made) for (const w of tried) w.project = w.stored ?? w.project;
   else if (((made["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") === "containers" && /\.up$/.test((made["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] ?? "") && its && !own.some((f) => posix.dirname(f) === (its.at || ".") && COMPOSE.test(posix.basename(f)))) {
     const at = (f: string) => callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${homeOf(made, name)}/${f}`] }).then((r) => String((r as Thing)["stdout"]));
     const program = await at("compose.override.yaml"), top = its.at && `${its.at}/`;
-    if (its === whole) its.project = wholeOf(parts, every, read, given, [await at("compose.yaml"), program])?.project ?? its.project;
+    if (its === whole) its.project = wholeOf(folders, every, read, given, [await at("compose.yaml"), program], over !== undefined)?.project ?? its.project;
     else if (/^  runtime-app:$/m.test(program)) its.project = storedOf(its.project, own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), given, [await at("compose.yaml"), program]).stored ?? its.project;
   }
   // How its owner says that what is refused is this same project's, which nothing on this computer does; an `origin` says it by itself.
@@ -779,9 +791,10 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   for (const [n, way] of tried.entries()) {
     const both = way.project.kind === "compose" ? way.project.whole : undefined;
     const others = ways.filter((w) => w !== way && w.at && w.at !== both?.front && w.at !== both?.back).map((w) => `  npx withruntime up ${by.as(w.at)} --name ${nameOf(`${top}-${w.at}`)}`);
-    if (both) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${both.front} and its ${both.back} together, at one address.`);
-    else if (way.of) say(`Nothing at the top of ${by.as("")} says how it runs: running its ${way.of}, which is built from there.`);
-    if (way.at) say(`Nothing at the top of ${by.as("")} says how it runs: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
+    const top_ = way.under ? `The ${way.under} at the top of ${by.as("")} runs its databases alone` : `Nothing at the top of ${by.as("")} says how it runs`;
+    if (both) say(`${top_}: running its ${both.front} and its ${both.back} together, at one address.`);
+    else if (way.of) say(`${top_}: running its ${way.of}${way.under && way.project.kind === "compose" && way.project.beside ? " beside them" : ", which is built from there"}.`);
+    if (way.at) say(`${top_}: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
     const from = way.above ? dir : join(dir, way.at), before = way.at && !way.above ? `${way.at}/` : "", its = own.filter((f) => f.startsWith(before)).map((f) => f.slice(before.length));
     const kept: Kept = { made, mine: [], copied: copied_ }, keys = keysOf(made), had = new Set([...given, ...keys]), lacks: Record<string, string> = {};
     if (way.cloud) say(`Its ${way.cloud} says how its pages are built: doing as it says.`);
@@ -818,7 +831,7 @@ const KEYS_OF_OWNER = /(^|\/)\.(envrc|env|dev\.vars)(\.[\w-]+)*$|(^|\/)[^/]*(ser
 /** The folder a stack runs from: where its machine says it begins, as a copy's is its source's; else by its name. */
 const homeOf = (made: Thing | undefined, name: string) => /^\/srv\/[\w.-]+$/.exec(String((made?.["start"] as Thing | undefined)?.["cwd"]))?.[0] ?? `/srv/${name}`;
 /** The keys by which a machine keeps which of a folder's ways it was made by. */
-const HOW = ["cloud", "author", "source", "deploy"] as const;
+const HOW = ["cloud", "author", "source", "deploy", "under"] as const;
 /** What `one` ends with where a rule mends it; how much of its words is read. */
 const [MENDED, HEARD] = [-2, 100_000];
 /** Whether what is written is `up`'s own word, which is no project's: "set JWT_SECRET, as nothing here did" lacks nothing. Of it a project said what
@@ -1203,6 +1216,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[to] = text;
     say(`${to} is not in your folder: made there of ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
+  if (keys.includes("pnpm")) Object.assign(aside, warningPnpm(own, read));
   // An image made here of its source takes all of it: what its author's own Dockerfile was to be spared is said for that one.
   if (kind === "compose" && project.text && keys.includes("source") && all.includes(".dockerignore")) aside[".dockerignore"] = "**/node_modules\n**/.git\n**/.venv\n**/__pycache__\n";
   // Its program's configuration that a service mounts, in the same way: as its example is, or as it was changed there.
@@ -1299,7 +1313,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const fresh = kind === "app" && project.build && own.some((f) => /(^|\/)package\.json$/.test(f) && /"next"\s*:/.test(read(f))) ? `python3 -I -c ${quoted(FRESH)} ${at} /app` : undefined;
   const publish = kind === "app"
     ? `${putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")}${fresh ? ` && ${fresh}` : ""}`
-    : `{ ${kind === "site" && project.bare ? `d=${project.out ?? "$(mktemp -d)"}; ` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${functions ? BESIDE(at, functions, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin), kind === "site" && project.bare) : ALONE}; ${kind === "site" && (project.build || functions || project.bare) ? `${SHOWN(keysOf.map(quoted), functions ? ["node_modules", ...BESIDES(functions)] : [], project.bare === true)}; ` : ""}${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); ${RETIRED}; }`;
+    : `{ ${kind === "site" && project.bare ? `d=${project.out ?? "$(mktemp -d)"}; ` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${functions ? BESIDE(at, functions, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin), kind === "site" && project.bare) : ALONE}; ${kind === "site" && (project.build || functions || project.bare) ? `${SHOWS(keysOf.map(quoted), functions ? ["node_modules", ...BESIDES(functions)] : [], project.bare === true)}; ` : ""}${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); ${RETIRED}; }`;
   // An install that sets up Git's hooks ends where there is no repository, and a build may ask it for its version: its build alone is given one.
   const builds_ = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
   // A copy of what this very checkout runs as already begins from that build. Each other up builds, since what a build fetches may be new.

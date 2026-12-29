@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
-                       Transport, async_page, chunks, compact, connects, deprecated, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
+                       Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
                        told, unsaid)
 from .sandboxes import Door
 from .sandboxes import Schedule
@@ -187,12 +187,12 @@ class NotebookProcesses:
         self._c = client
         self._id = id
 
-    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
-        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, level=level, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     def write(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -739,7 +739,7 @@ class Notebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -747,7 +747,7 @@ class Notebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
+        return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "level": level, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
     def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1122,12 +1122,12 @@ class AsyncNotebookProcesses:
         self._c = client
         self._id = id
 
-    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
         """
-        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
+        return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, level=level, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     async def write(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1674,7 +1674,7 @@ class AsyncNotebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
-    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
+    async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
 
         Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -1682,7 +1682,7 @@ class AsyncNotebooks:
         deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
-        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
+        return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "level": level, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
     async def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
         """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.

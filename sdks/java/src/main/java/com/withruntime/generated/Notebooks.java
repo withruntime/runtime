@@ -71,7 +71,7 @@ public final class Notebooks {
 
   /** What getRun takes in its query. */
   public static final class NotebookGetRunQuery {
-    /** Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
     public Double wait;
 
     public NotebookGetRunQuery wait(Double v) {
@@ -231,14 +231,17 @@ public final class Notebooks {
     /** Output after this byte. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
+    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
     public Long tail;
 
     /** Only what was written from this time on: a time, or how long ago (`10m`). */
     public String since;
 
-    /** Only what was written before it, said as `since` is. */
+    /** Only what was written before it. */
     public String until;
+
+    /** Only lines this bad or worse. */
+    public String level;
 
     /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
@@ -246,7 +249,7 @@ public final class Notebooks {
     /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
     public Long maxBytes;
 
-    /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, read on from its nextCursor. */
+    /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, read on from its nextCursor. */
     public Boolean follow;
 
     public NotebookProcessOutputQuery cursor(Long v) {
@@ -266,6 +269,11 @@ public final class Notebooks {
 
     public NotebookProcessOutputQuery until(String v) {
       this.until = v;
+      return this;
+    }
+
+    public NotebookProcessOutputQuery level(String v) {
+      this.level = v;
       return this;
     }
 
@@ -290,6 +298,7 @@ public final class Notebooks {
       if (tail != null) q.put("tail", String.valueOf(tail));
       if (since != null) q.put("since", String.valueOf(since));
       if (until != null) q.put("until", String.valueOf(until));
+      if (level != null) q.put("level", String.valueOf(level));
       if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       if (follow != null) q.put("follow", String.valueOf(follow));

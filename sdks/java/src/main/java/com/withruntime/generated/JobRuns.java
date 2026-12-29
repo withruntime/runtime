@@ -319,8 +319,11 @@ public final class JobRuns {
     /** Output after this byte. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
+    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
     public Long tail;
+
+    /** Only lines this bad or worse. */
+    public String level;
 
     /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
     public Long maxBytes;
@@ -335,6 +338,11 @@ public final class JobRuns {
       return this;
     }
 
+    public JobRunOutputQuery level(String v) {
+      this.level = v;
+      return this;
+    }
+
     public JobRunOutputQuery maxBytes(Long v) {
       this.maxBytes = v;
       return this;
@@ -344,6 +352,7 @@ public final class JobRuns {
       Map<String, Object> q = new LinkedHashMap<>();
       if (cursor != null) q.put("cursor", String.valueOf(cursor));
       if (tail != null) q.put("tail", String.valueOf(tail));
+      if (level != null) q.put("level", String.valueOf(level));
       if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
       return q;
     }

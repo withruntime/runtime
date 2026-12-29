@@ -115,7 +115,7 @@ Every class above with `files` has `refresh`, `delete`, `pause`, `resume`, `exec
 - `Sandbox` also has `previews.create`.
 - `Job` also has `run`.
 - `PostgresMachine` also has `query`, `connection`.
-- `MySQL` also has `connection`.
+- `MySQL` also has `query`, `connection`.
 - `KeyValueStore` also has `connection`.
 - `DocumentDatabase` also has `connection`.
 - `SearchMachine` also has `connection`.
@@ -183,9 +183,10 @@ The command reads `RUNTIME_API_KEY`, or the key that `login` saves.
 Every API verb is also an MCP tool at Runtime's MCP server, `https://api.withruntime.com/mcp`: add that address to
 your agent as a remote MCP server ([MCP](https://withruntime.com/docs/mcp)).
 
-Drop-in modules for code written against other sandbox SDKs are exported as `withruntime/e2b`, `withruntime/daytona`,
-`withruntime/vercel`, `withruntime/blaxel`, `withruntime/morph`, `withruntime/modal`, `withruntime/cloudflare` and
-`withruntime/fly`.
+Code written for E2B, Daytona, Vercel Sandbox, Modal Sandboxes, Browserbase or Kernel runs on Runtime with that cloud's
+own package and no code changed, by its settings: [SDKs](https://withruntime.com/docs/sdks). For Blaxel, Morph, Cloudflare
+and Fly, change the import: `withruntime/blaxel`, `withruntime/morph`, `withruntime/cloudflare`, `withruntime/fly`. Code that
+imports `withruntime/e2b`, `withruntime/daytona`, `withruntime/vercel` or `withruntime/modal` keeps working.
 
 ## Versioning
 

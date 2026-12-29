@@ -33,7 +33,7 @@ import type { CodeEvent } from "./sandboxes.js";
 
 /** What getRun takes in its query. */
 export type AgentSessionGetRunQuery = {
-  /** Seconds to wait, 0 to 60, for the run to end; it answers once it does, or as it is when the wait ends, after 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
   wait?: number;
 };
 
@@ -79,17 +79,19 @@ export type AgentSessionWriteQuery = {
 export type AgentSessionProcessOutputQuery = {
   /** Output after this byte. At least 0. Default: 0. */
   cursor?: number;
-  /** Begin at its last lines, this many, at most 196608 bytes back, and read on by `cursor` as ever; with a `cursor` past 0 it says nothing. At least 0. */
+  /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
   tail?: number;
   /** Only what was written from this time on: a time, or how long ago (`10m`). */
   since?: string;
-  /** Only what was written before it, said as `since` is. */
+  /** Only what was written before it. */
   until?: string;
+  /** Only lines this bad or worse. */
+  level?: "error" | "warn" | "info" | "debug" | (string & {});
   /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
   /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
   maxBytes?: number;
-  /** Answer as NDJSON events from the cursor until it exits (stdout, stderr, truncated, exit; continue with the cursor to follow on from), as `Accept: application/x-ndjson` does.
+  /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does.
    *
    * @deprecated true is refused: processOutput answers what is written so far: to follow it, use followProcess.
    */

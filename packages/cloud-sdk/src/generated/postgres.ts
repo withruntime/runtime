@@ -12,25 +12,27 @@ import type { RunEvent } from "./sandboxes.js";
 
 /** A statement to run. */
 export interface Query {
-  /** The SQL, its values written `$1`, `$2` and so on. Without `params` it may be several statements, which commit together; the last one's rows are answered. At least 1 character. At most 1048576 characters. */
+  /** The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it may be several statements (in Postgres, all or none); the last one's rows are answered. At least 1 character. At most 1048576 characters. */
   sql: string;
-  /** The values of `$1`, `$2` and so on, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex. */
+  /** Its values, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex. */
   params?: any[];
-  /** Seconds it may take before it is canceled, 1 to 50; 45 when omitted. At least 1. At most 50. */
+  /** Seconds it may take, 45 when omitted. At least 1. At most 50. */
   timeoutSeconds?: number;
+  /** The database to run it in, when not its own. */
+  database?: string;
 }
 
 /** A column of a query's rows. */
 export interface QueryColumn {
   /** Its key in each result: its name, with `_2` and so on after one already used. */
   name: string;
-  /** Its Postgres type (`int4`, `text`, `timestamptz`); its number where it is one of your own. */
+  /** Its type in the database's own word (`int4`, `varchar`, `timestamptz`); its number where it is one of your own. */
   type: string;
 }
 
 /** What a query answered. */
 export interface QueryResult {
-  /** Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; `numeric`, and an `int8` past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as Postgres writes it. */
+  /** Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; decimals, and a whole number past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as the database writes it. */
   rows: any[];
   /** How many rows it answered or changed; left out when `truncated`. */
   rowCount?: number;
@@ -78,7 +80,7 @@ export { MachineFiles as PostgresMachineFiles } from "./machines.js";
 export { MachineProcesses as PostgresMachineProcesses } from "./machines.js";
 export { MachineNetwork as PostgresMachineNetwork } from "./machines.js";
 
-/** One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class PostgresMachine extends Machine {
   readonly #c: Postgres;
 
@@ -102,7 +104,7 @@ export class PostgresMachine extends Machine {
     return new Postgres(new Transport(options)).runStream(input, options);
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission. */
+  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
   query(sql: string, input: Omit<Query, "sql"> | any[] = {}, options?: RequestOptions): Promise<QueryResult> {
     return this.#c.query(this.id, { ...(Array.isArray(input) ? { params: input } : input), sql: sql } as Query, options);
   }
@@ -124,9 +126,13 @@ export interface PostgresMachine {
   tables(...args: any[]): Promise<any>;
   listTables(...args: any[]): Promise<any>;
   getTables(...args: any[]): Promise<any>;
+  sql(...args: any[]): Promise<any>;
+  runSql(...args: any[]): Promise<any>;
+  runQuery(...args: any[]): Promise<any>;
+  executeSql(...args: any[]): Promise<any>;
 }
 
-/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next connection resumes it; an `idlePauseSeconds` of 0 keeps it running. */
+/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
 export class Postgres extends Machines {
   constructor(transport: Transport) {
     super(transport, "postgres");
@@ -148,7 +154,7 @@ export class Postgres extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => new PostgresMachine(this, info as never), { id: id });
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is Postgres's own, 400 with its SQLSTATE in `details.sqlstate`, and changed nothing. Needs the `postgres:exec` permission. */
+  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
   query(id: string, input: Query, options?: RequestOptions): Promise<QueryResult> {
     if (typeof input === "string") {
       const [, , more, over] = arguments as unknown as [string, string, object?, RequestOptions?];
@@ -174,4 +180,8 @@ export interface Postgres {
   tables(id: string, ...args: any[]): Promise<any>;
   listTables(id: string, ...args: any[]): Promise<any>;
   getTables(id: string, ...args: any[]): Promise<any>;
+  sql(id: string, ...args: any[]): Promise<any>;
+  runSql(id: string, ...args: any[]): Promise<any>;
+  runQuery(id: string, ...args: any[]): Promise<any>;
+  executeSql(id: string, ...args: any[]): Promise<any>;
 }

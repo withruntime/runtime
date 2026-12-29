@@ -109,6 +109,7 @@ module Withruntime
     ["timeout", "timeout_seconds", ", in seconds"],
     ["lifetime", "delete_after_seconds", ", in seconds"],
     ["ttl", "delete_after_seconds", ", in seconds"],
+    ["timetolive", "delete_after_seconds", ", in seconds"],
     ["ttl", "ttl_seconds", ", in seconds"],
     ["expiresin", "delete_after_seconds", ", in seconds"],
     ["autodelete", "delete_after_seconds", ", in seconds"],
