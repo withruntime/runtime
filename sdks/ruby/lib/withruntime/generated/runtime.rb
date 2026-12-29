@@ -679,7 +679,7 @@ module Withruntime
       u = URI(ask_at)
       u.query = [u.query, URI.encode_www_form(audience: GITHUB_AUDIENCE)].compact.join("&")
       timeout = CALL_TIMEOUT_MS / 1000.0
-      res = Net::HTTP.start(u.host, u.port, use_ssl: u.scheme == "https", open_timeout: timeout, read_timeout: timeout) do |http|
+      res = Net::HTTP.start(u.host, u.port, *Transport.by(u), use_ssl: u.scheme == "https", open_timeout: timeout, read_timeout: timeout) do |http|
         http.get(u.request_uri, "authorization" => "bearer #{asking}")
       end
       token = begin
@@ -793,6 +793,12 @@ module Withruntime
       base.start_with?("https://") && PROXIES.none? { |v| !ENV[v].to_s.empty? }
     end
 
+    # Outside: Net::HTTP reads http_proxy alone, for an https address too.
+    def self.by(uri)
+      proxy = uri.find_proxy
+      proxy ? [proxy.host, proxy.port, *[proxy.user, proxy.password].map { |s| s && URI.decode_uri_component(s) }] : []
+    end
+
     def self.addresses(uri)
       return [nil] if !direct?(uri.to_s) || uri.host.match?(/\A[\d.]+\z|:/)
       found = Addrinfo.getaddrinfo(uri.host, uri.port, nil, :STREAM).map(&:ip_address).uniq
@@ -804,7 +810,7 @@ module Withruntime
     def self.connect(uri, timeout)
       ips = addresses(uri)
       ips.each_with_index do |at, i|
-        http = Net::HTTP.new(uri.host, uri.port)
+        http = Net::HTTP.new(uri.host, uri.port, *by(uri))
         # An answer cut short is an error: Net::HTTP by default gives what came as the whole of it.
         http.ignore_eof = false
         http.ipaddr = at if at

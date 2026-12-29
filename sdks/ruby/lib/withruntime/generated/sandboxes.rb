@@ -682,7 +682,7 @@ module Withruntime
   # - +start+: The command it starts, where it came from, and how it went in this life, when it has one.
   # - +ready+: An update's answer alone, for one with `files` and a start with a ready check: how its wait went.
   # - +only_answers+: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
-  # - +previous_image+: After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image.
+  # - +previous_image+: After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer.
   # - +refused+: What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
   # - +password+: For one that makes its password (`makePassword`): the password, in its create's answer and in that of a `getOrCreate` that found it, for a key that may run commands in it; never in a get's. A database's is asked again by its `connection`.
   # - +connection_string+: Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: the one string its clients connect with from anywhere, its password in it.
@@ -2980,7 +2980,7 @@ module Withruntime
   # - +restore_history_days+: Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0.
   # - +schedule+: Its schedule: the times it names (`cron`, in the `timezone` it has unless another is named, or `at`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now.
   # - +run+: A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
-  # - +image+: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. A cron job's: what each of its runs boots from then on. Refused on anything else.
+  # - +image+: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. It is billed at the normal disk price for the bytes it holds until then, or until you delete it as an image. A cron job's: what each of its runs boots from then on. Refused on anything else.
   # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +volumes+: Its volumes in place of its own, as a create names them; [] detaches them all. A running one starts again from its disk with them; a paused one is refused 409 until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item.
   MachineUpdate = Struct.new(:name, :labels, :idle_pause_seconds, :vcpu, :memory_gb, :disk_gb, :user, :env, :remove_env, :max_cost, :auto_wake, :delete_after_seconds, :delete_paused_after_seconds, :timeout_seconds, :extend_seconds, :files, :restart, :copies, :max_copies, :rollback, :delete_protection, :start, :secrets, :doors, :restore_history_days, :schedule, :run, :image, :pull_secret, :volumes, keyword_init: true) do
@@ -3478,7 +3478,7 @@ module Withruntime
       @info.only_answers
     end
 
-    # After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image.
+    # After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer.
     def previous_image
       @info.previous_image
     end

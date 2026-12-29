@@ -447,7 +447,7 @@ class Notebook:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer."""
         return read(self, "previous_image")
 
     @property
@@ -1382,7 +1382,7 @@ class AsyncNotebook:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer."""
         return read(self, "previous_image")
 
     @property

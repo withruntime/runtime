@@ -12,6 +12,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { byProxy } from "../generated/kept.js";
 import { keyFile as keyFileOf, keySafe, savedKey } from "../generated/runtime.js";
 
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
@@ -173,7 +174,7 @@ export function waitsForCard(message: string, baseUrl: string, o: Pick<LoginOpti
 }
 
 export async function login(baseUrl: string, o: LoginOptions = {}): Promise<number> {
-  const fetcher = o.fetch ?? fetch;
+  const fetcher = o.fetch ?? byProxy;
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = o.now ?? Date.now;
   const isTty = o.tty ?? (() => process.stdout.isTTY === true);

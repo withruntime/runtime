@@ -80,10 +80,16 @@ write("_headers", [x for path, its in heads for x in [path, *(f"  {k}: {' '.join
 /** The same rules told to its server before its pages are there, so none that they keep closed is open for a moment. */
 export const TOLD = `for f in _redirects _headers; do if [ -f "$d/$f" ]; then cp --remove-destination "$d/$f" "/site/$f"; else rm -f "/site/$f"; fi; done; if [ -x /usr/local/bin/runtime-site-rules ]; then sudo -n /usr/local/bin/runtime-site-rules || true; elif [ -e /site/_redirects ] || [ -e /site/_headers ]; then echo "Its rules (redirects and headers) are not applied: this site was made before sites honoured them. A new one does: npx withruntime up --name NEW-NAME"; fi`;
 
-/** The functions of the project here (`$1`...) begun beside its pages, before anything of the new version is shown; and the pages with none of what makes them. */
-export const BESIDE = (at: string, kinds: string[], url: string) => {
-  const folders = kinds.map((k) => (k === "vercel" ? "api" : k.slice("netlify=".length))), said = kinds.map((k) => `'${k}'`).join(" ");
-  return `if [ -x /usr/local/bin/runtime-site-functions ]; then SITE_URL=${url} runtime-site-functions release ${at} ${said} || exit 1; else echo "Its functions (${folders.join(", ")}) do not run: this site was made before sites ran them. A new one does: npx withruntime up --name NEW-NAME"; fi; if [ "$d" = . ]; then t=$(mktemp -d); tar -cf - ${["node_modules", ".git", ...folders].map((f) => `--exclude='./${f}'`).join(" ")} . | tar -xf - -C "$t"; d=$t; fi`;
+export const BESIDES = (kinds: string[]) => kinds.map((k) => (k === "vercel" ? "api" : k.slice("netlify=".length)));
+/** The functions of the project here (`$1`...) begun beside its pages, before anything of the new version is shown; and the pages with none of what makes them. One that
+ * is its functions alone (`bare`) is not online where they do not run. */
+export const BESIDE = (at: string, kinds: string[], url: string, bare = false) => {
+  const folders = BESIDES(kinds), said = kinds.map((k) => `'${k}'`).join(" ");
+  return `if [ -x /usr/local/bin/runtime-site-functions ]; then SITE_URL=${url} runtime-site-functions release ${at} ${said} || exit 1; else echo "Its functions (${folders.join(", ")}) do not run: this site was made before sites ran them. A new one does: npx withruntime up --name NEW-NAME";${bare ? " exit 1;" : ""} fi`;
 };
+/** What visitors are shown, with none of the `keys` of the project's own files: its published folder may be the very folder they lie in, or hold one of them. Hidden files and what
+ * runs `beside` the pages stay out of a project's whole folder too. */
+export const SHOWN = (keys: string[], beside: string[], always: boolean) =>
+  `k=$(realpath "$d"); held=(); for f in ${keys.join(" ")}; do p=$(realpath -ms -- "$f"); case "$p" in "$k"/*) held+=("--exclude=./\${p#"$k"/}");; esac; done; if ${always ? "true" : `[ "$d" = . ] || [ \${#held[@]} != 0 ]`}; then t=$(mktemp -d); chmod 755 "$t"; tar -C "$k" --anchored --no-wildcards "\${held[@]}" ${beside.map((f) => `--exclude='./${f}'`).join(" ")} -cf - . | tar -xf - -C "$t"; [ "$d" != . ] || find "$t" -mindepth 1 -name '.*' ! -name .well-known -prune -exec rm -rf {} +; d=$t; fi`;
 /** A project that has functions no more has none that run; and once the new pages are there, no release of them but its own. */
 export const ALONE = "rm -f /functions/current 2> /dev/null", RETIRED = "if [ -d /functions ] && [ -x /usr/local/bin/runtime-site-functions ]; then runtime-site-functions retire; fi";

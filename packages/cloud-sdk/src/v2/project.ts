@@ -595,7 +595,12 @@ function foundOf(files: string[], read: (file: string) => string, given: string[
     // One whose own list names a folder over it as a part of it is built from the top, in its place.
     return project.kind === "compose" && project.text && partsAbove(at, files, read) ? { ...(JSON.parse(JSON.stringify(way).replaceAll("        COPY . .\\n", `        COPY . .\\n        WORKDIR /app/${at}\\n`)) as Way), above: true } : way;
   };
-  const runs = inside(files, read).filter((d) => !rooted.some((f) => f.startsWith(`${d}/`))).sort((a, b) => rankOf(a) - rankOf(b)).map(run);
+  // A folder of what a program needs alone, its database, is what runs only where no other does.
+  const stores = (d: string) => {
+    const [own, its] = [files.filter((f) => f.startsWith(`${d}/`)).map((f) => f.slice(d.length + 1)), (f: string) => read(`${d}/${f}`)], stacks = own.filter((f) => /^(docker-)?compose(\.override)?\.ya?ml$/.test(f));
+    return Number(stacks.length > 0 && storesOf(stacks.map(its).join("\n")) && !projectOf(own.filter((f) => !stacks.includes(f)), its));
+  };
+  const runs = inside(files, read).filter((d) => !rooted.some((f) => f.startsWith(`${d}/`))).sort((a, b) => stores(a) - stores(b) || rankOf(a) - rankOf(b)).map(run);
   const order = ["docs", "public", "site", "www", "web", "html", "dist", "build"];
   const place = (d: string) => (order.indexOf(d.replace(/^.*\//, "")) + order.length + 1) % (order.length + 1);
   const pages = files.filter((f) => /^([^/]+\/){1,3}index\.html$/.test(f) && !/(^|\/)(node_modules|tests?|e2e|__tests__|templates?|examples?|fixtures?)\//.test(f) && stands(read(f))).map((f) => f.slice(0, -"/index.html".length))

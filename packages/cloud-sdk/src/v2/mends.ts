@@ -8,7 +8,7 @@ import { NAMED, KNOWN } from "./project.js";
 /** One mend: what is changed of how it runs, by its `key`, or the settings made up for it, and what its owner is told. */
 export type Mend = { key?: string; env?: Record<string, string>; said: string };
 /** What is known of the project: its files' text, the settings it was given, its address, a new random value, and the day of its last commit. */
-export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; origin: string; draw: () => string; day?: string };
+export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; holds?: (name: string) => boolean; origin: string; draw: () => string; day?: string };
 
 const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
 const LACKS = [
@@ -61,6 +61,19 @@ export function madeUpFor(name: string, origin: string, draw: () => string): str
 /** The text `up` itself wrote of a program: its image and start. */
 const textOf = (p: Project) => (p.kind === "compose" ? p.beside?.text ?? p.text : undefined);
 const withText = (p: Project, text: string): Project => (p.kind !== "compose" ? p : p.beside ? { ...p, beside: { ...p.beside, text } } : { ...p, text });
+
+/** The names a page's builder puts in the pages themselves, for every visitor to read: no secret is called so. */
+const SHOWN = /^(NEXT_PUBLIC|NUXT_PUBLIC|VITE|PUBLIC|REACT_APP|GATSBY|EXPO_PUBLIC|VUE_APP)_/;
+/** `text`, a program `up` wrote the image of, with settings of `names` given to the step that builds it: those made to be in its pages, or, `asked` for by name by
+ * the build itself, any. No other: what a build is given stands in its image, and each package it installs may read it. */
+export function builtWith(text: string, names: string[], asked = false): string {
+  const at = text.search(/^ {8}RUN .*\bnpm run build\b/m), its = names.filter((k) => new RegExp(`^${NAME}$|^[A-Z]+$`).test(k) && !/^(PORT|HOST|HOSTNAME|PATH|HOME)$|(^|_)ENV$/.test(k) && (asked || SHOWN.test(k)) && !new RegExp(`^ {8}ARG ${k}$`, "m").test(text));
+  if (at < 0 || !its.length) return text;
+  const more = `${text.slice(0, at)}${its.map((k) => `        ARG ${k}\n`).join("")}${text.slice(at)}`, lines = its.map((k) => `        ${k}:${new RegExp(`^ {6}${k}:( .*)$`, "m").exec(text)?.[1] ?? ""}\n`).join("");
+  return /^ {6}args:\n/m.test(more) ? more.replace(/^ {6}args:\n/m, (l) => l + lines) : more.replace(/^ {6}dockerfile_inline: \|\n/m, (l) => `      args:\n${lines}${l}`);
+}
+/** The settings that the build of an image, by what it `said`, does not find. */
+const unbuiltFor = (said: string): string[] => (/failed to solve|did not complete successfully/.test(said) ? [...new Set(said.split("\n").flatMap((l) => LACKS.flatMap((how) => [...l.matchAll(how)].map(([, one, other]) => one ?? other!))))].filter((k) => !k.startsWith("RUNTIME_")).sort() : []);
 
 /** TypeScript's own check goes on past what it finds, writing what it compiles all the same: the bundler after it needs no more. */
 const SOFT = `{ for b in $(find . -maxdepth 6 -path '*/node_modules/.bin/*' \\( -name tsc -o -name vue-tsc -o -name svelte-check \\)); do [ -e "$b.own" ] || { mv "$b" "$b.own" && printf '#!/bin/sh\\n"$0.own" "$@" || true\\n' > "$b" && chmod +x "$b"; }; done; }`;
@@ -144,6 +157,7 @@ export function mended(project: Project, key: string, files: string[]): Project 
     const its = build ? soft(build) : text && soft(text, "$$");
     return !its || its === (build ?? text) ? undefined : build ? ({ ...project, build: its } as Project) : withText(project, its);
   }
+  if (rule === "built") { const its = text && /^[A-Z][A-Z0-9_]*$/.test(of) ? builtWith(text, [of], true) : text; return its && its !== text ? withText(project, its) : undefined; }
   if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
   if (project.kind !== "app") return undefined;
   if (rule === "port") return /^\d{2,5}$/.test(of) ? { ...project, web: `python3 .runtime-relay.py ${of} & ${project.web ?? (files.includes("package.json") ? "npm start" : "python3 app.py")}` } : undefined;
@@ -171,6 +185,7 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   const all: (Mend | "" | false | undefined)[] = [
     port && { key: `port:${port}`, said: `It serves at port ${port} of its own choice, and only its own machine may ask there: what comes to its address is handed on to it.` },
     names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: made up, so that it starts. What needs your own works once you give it: --env ${names[0]}=...` },
+    ...unbuiltFor(plain).filter((k) => knows.holds?.(k) || new RegExp(`^ {6}${k}: ."?`, "m").test(textOf(project) ?? "")).map((k) => ({ key: `built:${k}`, said: `Its build reads ${k}, which its program alone was given: given to its build too.` })),
     /\berror TS\d+/.test(plain) && { key: "types", said: "Its types do not check, which its pages do not need: built all the same." },
     /libGL\.so|libgthread|libglib-2/.test(plain) && /\bcv2\b/.test(plain) && { key: "cv2", said: "Its OpenCV draws on a screen, which no server has: the one made for servers takes its place." },
     knows.day && MOVED_ON.test(plain) && { key: `asof:${knows.day}`, said: `A package it names no version of has changed since it was written: its packages are installed as they were on ${knows.day}, the day of its last commit.` },

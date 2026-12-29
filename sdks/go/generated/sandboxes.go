@@ -331,7 +331,7 @@ type SandboxInfo struct {
 	Ready *MachineReady `json:"ready,omitzero"`
 	// OnlyAnswers `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
 	OnlyAnswers *bool `json:"onlyAnswers,omitzero"`
-	// PreviousImage After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and not billed. An update to it brings that disk back. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer, billed as any image.
+	// PreviousImage After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer.
 	PreviousImage *string `json:"previousImage,omitzero"`
 	// Refused What it was asked and does not hold, each field to why its server said so: a size past the room it was made with, files it could not write. The change was made and is kept: send another to change it.
 	Refused map[string]string `json:"refused,omitzero"`
@@ -1285,7 +1285,7 @@ type MachineUpdate struct {
 	Schedule *Schedule `json:"schedule,omitzero"`
 	// Run A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
 	Run *SandboxRun `json:"run,omitzero"`
-	// Image A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. A cron job's: what each of its runs boots from then on. Refused on anything else.
+	// Image A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. It is billed at the normal disk price for the bytes it holds until then, or until you delete it as an image. A cron job's: what each of its runs boots from then on. Refused on anything else.
 	Image *string `json:"image,omitzero"`
 	// PullSecret The secret holding a private `image`'s registry login, as an images create takes it.
 	PullSecret *string `json:"pullSecret,omitzero"`

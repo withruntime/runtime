@@ -75,7 +75,7 @@ export function bridge(
     const said: string[] = [];
     let ask = "";
     const code = await login(baseUrl, {
-      fetch: (fetcher ?? fetch) as typeof fetch,
+      ...(fetcher ? { fetch: fetcher as typeof fetch } : {}),
       // The wait for an approval never holds the process: a client that closes the server's input ends it.
       sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms).unref()),
       waitMs: begun(baseUrl, env, Date.now()) ? WAIT_MS : 0,

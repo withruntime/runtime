@@ -154,13 +154,13 @@ const MODULES = ((): Modules | undefined => {
 const env = (name: string): string | undefined =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
 
-/** Whether a call to `host` goes through a proxy the environment names: it then keeps `fetch`, which reads it. */
-function proxied(host: string): boolean {
+const proxyOf = (host: string): string | undefined => {
   const proxy = env("HTTPS_PROXY") || env("https_proxy") || env("ALL_PROXY") || env("all_proxy");
-  if (!proxy) return false;
+  if (!proxy) return undefined;
   const skip = (env("NO_PROXY") || env("no_proxy") || "").split(",").map((s) => s.trim().replace(/^\*?\./, "")).filter(Boolean);
-  return !skip.some((s) => s === "*" || host === s || host.endsWith(`.${s}`));
-}
+  return skip.some((s) => s === "*" || host === s || host.endsWith(`.${s}`)) ? undefined : proxy;
+};
+const proxied = (host: string): boolean => proxyOf(host) !== undefined;
 
 /** Whether `f` is the runtime's own fetch (Node.js's, which loads undici at its first call; Bun's, native), not one
  * swapped in: read once per function. */
@@ -176,6 +176,129 @@ const own = (() => {
     return was;
   };
 })();
+
+interface Wire {
+  once(e: string, f: (...a: never[]) => void): void;
+  on(e: string, f: (...a: never[]) => void): void;
+  destroy(e?: Error): void;
+}
+interface Told extends Wire {
+  statusCode: number;
+  statusMessage?: string;
+  headers: Record<string, string | string[] | undefined>;
+  resume(): void;
+}
+interface Asking extends Wire {
+  end(body?: string | Uint8Array): void;
+}
+interface Web {
+  request(o: object): Asking;
+  request(url: URL, o: object, told: (r: Told) => void): Asking;
+  Agent: new (o: object) => { createConnection: (o: { host: string; port?: number; servername?: string; until?: AbortSignal | null }, done: (e: Error | null, s?: Wire) => void) => void };
+}
+interface Piping {
+  Readable: { toWeb(s: Told): ReadableStream<Uint8Array>; fromWeb(s: ReadableStream): Wire };
+  pipeline(from: Wire, to: Asking, done: (e?: Error | null) => void): void;
+}
+const DIAL_MS = 15_000;
+const IDLE_TUNNEL_MS = 4_000;
+const tunnels = new Map<string, object>();
+const node = <T>(name: string): T => (globalThis as unknown as { process: { getBuiltinModule(m: string): T } }).process.getBuiltinModule(name);
+
+// Outside: Node.js's fetch reads no proxy variable unless started with NODE_USE_ENV_PROXY=1, and before 22.21 never.
+function tunnelTo(url: URL): URL | undefined {
+  const named = MODULES && !("Bun" in globalThis) && url.protocol === "https:" ? proxyOf(url.hostname) : undefined;
+  if (!named) return undefined;
+  const set = ["undici.globalDispatcher.1", "undici.globalDispatcher.2"].map((k) => (globalThis as unknown as Record<symbol, object | undefined>)[Symbol.for(k)]);
+  if (set.some((d) => d && d.constructor.name !== "Agent")) return undefined;
+  try {
+    const proxy = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(named) ? named : `http://${named}`);
+    return proxy.protocol === "http:" || proxy.protocol === "https:" ? proxy : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function tunnelsOf(proxy: URL): object {
+  const had = tunnels.get(proxy.href);
+  if (had) return had;
+  const https = node<Web>("node:https"), tls = node<{ connect(o: object): Wire }>("node:tls"), secure = proxy.protocol === "https:";
+  const agent = new https.Agent({ keepAlive: true, timeout: IDLE_TUNNEL_MS });
+  agent.createConnection = ({ host, port, servername, until }, done) => {
+    const to = `${host.includes(":") ? `[${host}]` : host}:${port ?? 443}`, user = proxy.username || proxy.password;
+    const auth = user && { "proxy-authorization": `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`)))}` };
+    const asked = (secure ? https : node<Web>("node:http")).request({ host: proxy.hostname.replace(/^\[|\]$/g, ""), port: proxy.port || (secure ? 443 : 80), method: "CONNECT", path: to, agent: false, headers: { host: to, ...auth } });
+    let at: Wire = asked, over = false;
+    const end = (e: Error | null, s?: Wire) => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
+      until?.removeEventListener("abort", stop);
+      if (e) at.destroy();
+      done(e, s);
+    };
+    const failed = (e: Error) => end(new Error(`the proxy at ${proxy.host}: ${e.message}`, { cause: e }));
+    const stop = () => end(until!.reason as Error);
+    const timer = setTimeout(() => end(new Error(`the proxy at ${proxy.host} brought no connection to ${to} within ${DIAL_MS / 1000} s`)), DIAL_MS);
+    if (until?.aborted) return stop();
+    until?.addEventListener("abort", stop, { once: true });
+    asked.once("error", failed);
+    asked.once("connect", (r: Told, socket: Wire & { unshift(b: Uint8Array): void }, head: Uint8Array) => {
+      at = socket;
+      socket.on("error", failed);
+      if (over) return socket.destroy();
+      if (r.statusCode !== 200) return end(new Error(r.statusCode === 403 ? `the proxy at ${proxy.host} does not allow ${host} (403): allow it in this computer's network settings` : `the proxy at ${proxy.host} answered ${r.statusCode} to CONNECT ${to}`));
+      if (head.length) socket.unshift(head);
+      const s = tls.connect({ socket, host, servername, ALPNProtocols: ["http/1.1"] });
+      at = s;
+      s.once("error", (e: Error) => end(e));
+      s.once("secureConnect", () => end(null, s));
+    });
+    asked.end();
+  };
+  tunnels.set(proxy.href, agent);
+  return agent;
+}
+
+const NO_BODY = [204, 205, 304];
+const MOVED = [301, 302, 303, 307, 308];
+
+function tunnelled(proxy: URL, url: URL, init: RequestInit, hops: number): Promise<Response> {
+  const { Readable, pipeline } = node<Piping>("node:stream"), { signal, body } = init, headers = new Headers(init.headers);
+  if (!headers.has("accept-encoding")) headers.set("accept-encoding", "identity");
+  if (body instanceof Blob) headers.set("content-length", String(body.size));
+  return new Promise((ok, fail) => {
+    const failed = (e: Error) => fail(signal?.aborted ? signal.reason : new TypeError(`fetch failed: ${e.message}`, { cause: e }));
+    if (signal?.aborted) return failed(signal.reason as Error);
+    const named: Record<string, string> = {};
+    headers.forEach((value, name) => (named[name] = value));
+    const asked = node<Web>("node:https").request(url, { method: init.method ?? "GET", headers: named, agent: tunnelsOf(proxy), signal: signal ?? undefined, until: signal }, (r) => {
+      const status = r.statusCode, to = r.headers["location"];
+      if (MOVED.includes(status) && typeof to === "string" && init.redirect !== "manual") {
+        r.resume();
+        if (init.redirect === "error" || hops >= 20 || body instanceof ReadableStream) return failed(new Error(`${url.host} answered ${status}, a redirect`));
+        const next = new URL(to, url), sent = new Headers(init.headers), get = status === 303 || (status < 303 && init.method === "POST");
+        if (next.origin !== url.origin) for (const h of ["authorization", "cookie", "x-runtime-preview-token"]) sent.delete(h);
+        return void onward(next, { ...init, headers: sent, ...(get && { method: "GET", body: null }) }, hops + 1).then(ok, fail);
+      }
+      const said = Object.entries(r.headers).flatMap(([k, v]) => [v ?? []].flat().map((one): [string, string] => [k, one]));
+      const none = NO_BODY.includes(status) || init.method === "HEAD";
+      if (none) r.resume();
+      ok(new Response(none ? null : Readable.toWeb(r), { status, statusText: r.statusMessage ?? "", headers: said }));
+    });
+    asked.on("error", failed);
+    if (body instanceof ReadableStream || body instanceof Blob) pipeline(Readable.fromWeb(body instanceof Blob ? body.stream() : body), asked, (e) => e && failed(e));
+    else asked.end((body as string | Uint8Array | null | undefined) ?? undefined);
+  });
+}
+
+const onward = (url: URL, init: RequestInit, hops: number): Promise<Response> => {
+  const proxy = tunnelTo(url);
+  return proxy ? tunnelled(proxy, url, init, hops) : fetch(url, init);
+};
+
+/** The runtime's own `fetch`, by the proxy the environment names on Node.js too; one swapped in as it is. */
+export const byProxy = (url: string | URL, init: RequestInit = {}): Promise<Response> => (own(globalThis.fetch) ? onward(new URL(url), init, 0) : fetch(url, init));
 
 /** The process's kept connections; undefined where `node:http2` is not. */
 export const kept: Kept | undefined = MODULES && keptOn(MODULES);
@@ -355,7 +478,7 @@ function keptOn(m: Modules): Kept {
     if (!own(f) || ("Bun" in globalThis && proxied(url.hostname))) return web(f)(url, sent);
     sent.quiet.heard();
     // A proxy is looked for as a connection is opened, never by a call that rides one.
-    if (url.protocol !== "https:" || plain.has(key) || (!held.has(key) && proxied(url.hostname))) return web(f)(url, inPieces(sent));
+    if (url.protocol !== "https:" || plain.has(key) || (!held.has(key) && proxied(url.hostname))) return web(byProxy)(url, inPieces(sent));
     const headers = { ...sent.headers };
     // A file read crossing a 1 Gbit port comes zstd when asked: 0.75 of base64's bytes, 0.41-0.44 s less per 128 MiB
     // read across servers. Asked only where it decodes.
@@ -369,7 +492,7 @@ function keptOn(m: Modules): Kept {
       const h = await connection(url);
       if (h === "plain") {
         plain.add(key);
-        return web(f)(url, inPieces(sent));
+        return web(byProxy)(url, inPieces(sent));
       }
       const r = await call(h, url, { ...sent, headers, packs });
       if (r !== "refused" && packs && r.status === 411) {
