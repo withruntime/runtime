@@ -160,7 +160,7 @@ export interface SandboxSettings {
   vcpu?: number;
   /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. At least the least memory the price card sells: a size under them is raised to the nearest, one over them refused naming it; a fraction is taken (`2.5`). When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
   memoryGB?: number;
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory: a larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
+  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
   diskGB?: number;
   /** What each vCPU is: `standard` when omitted, or `max`. Max: our fastest vCPUs, on AMD Zen 5, at most 8, for CI runners and sandboxes. */
   cpu?: "standard" | "max" | (string & {});
@@ -168,16 +168,18 @@ export interface SandboxSettings {
   image?: string;
   /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
   secrets?: string[];
-  /** The command it starts at every fresh boot and keeps running while it fails, as a service: a web server, a runner, a desktop. A wake with its memory kept does not start it again. Each time it ends, a `<kind>.start_ended` event says its exit code and last lines of output. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
+  /** The command it starts at every fresh boot and keeps running, as a service. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
   start?: MachineStart | string;
-  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Who all that runs in it runs as when a call names no `user`: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid. `postgres`, `1001` and `1000:0` are such. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
   user?: string;
   /** Its doors: ports reached from the internet, each at its door's address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
   doors?: Door[];
-  /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap, and times missed make one run, as soon as one can start. A failed run is run again as its `retry` says. Never when omitted. */
+  /** When it runs on its own: a fork of it runs its `run` command at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says. */
   schedule?: Schedule | string;
   /** How many of a web service or a worker run, each billed as one. An update replaces them in turn, dropping no request; each one's own disk goes with it. Not with `volumes` or `maxCost`. At least 1. At most 16. */
   copies?: number;
+  /** It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16. */
+  maxCopies?: number;
   /** Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
   makePassword?: boolean;
 }
@@ -190,9 +192,9 @@ export type SandboxSettingsGiven = Omit<SandboxSettings, "secrets"> & {
 
 /** What to create. */
 export interface SandboxCreate extends SandboxSettings {
-  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own (a sandbox, a CI runner, a build, a browser and a desktop join only the networks named): there what you run reaches the rest by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items. */
+  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own (a sandbox, a CI runner, a build, a browser and a desktop join only those named), where all reach each other by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items. */
   networks?: string[];
-  /** Volumes it attaches and mounts at its create, at most one; detached when it is deleted, to attach to another. At most 1 item. */
+  /** Volumes it attaches and mounts at its create, at most one. Detached when it is deleted, to attach to another. At most 1 item. */
   volumes?: VolumeMount[];
   /** A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. */
   run?: SandboxRun | string;
@@ -204,7 +206,7 @@ export interface SandboxCreate extends SandboxSettings {
   name?: string;
   /** Labels to find it by. */
   labels?: Record<string, string>;
-  /** How many alike to make at once, all or none: over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100. */
+  /** How many alike to make at once, all or none. Over 1 answers `{ sandboxes: [...] }`. Not with `name`, `volumes`, `schedule` or `git`. At least 1. At most 100. */
   count?: number;
   /** With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner. */
   getOrCreate?: boolean;
@@ -222,23 +224,23 @@ export interface SandboxCreate extends SandboxSettings {
   network?: NetworkRules;
   /** Environment variables for all it runs; values are never answered. At most 32, and 32768 bytes of names and values. A fork keeps them, a snapshot does not. */
   env?: Record<string, string>;
-  /** Whether a call that reaches it paused resumes it. A preview's visitor's too; true when omitted. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. A fork's copies keep it. */
+  /** Whether a call, or a preview's visitor, that reaches it paused resumes it; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it. */
   autoWake?: boolean;
-  /** Seconds until Runtime deletes it. Final at once. 0 or omitted: kept until deleted. Its owner renews it with update; a copy made from it sets its own. At least 0. At most 315360000. */
+  /** Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: a paused one is kept until deleted. At least 0. At most 315360000. */
+  /** Seconds paused until it is deleted, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
-  /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. What ends it for good is `deleteAfterSeconds`. At least 0. At most 86400. */
+  /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400. */
   timeoutSeconds?: number;
-  /** Text files to write in it before its first call reaches it, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and its request at most 4 MiB. The program of an app, a worker or a function starts again on them before its first call. Binary files and big trees go by write and uploadFolder. At most 256. */
+  /** Text files to write in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` for an app, a worker or a function, `/site` for a site, where its commands start for the rest); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256. */
   files?: Record<string, string>;
-  /** A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, and nothing is made; one `getOrCreate` finds gets it only where that folder is empty. Not with `start`, `run` or `schedule`. */
+  /** A public Git repository a sandbox or a dev environment begins with, in the folder commands run in: `octocat/Hello-World` on GitHub, or any `https://` address. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
   git?: GitClone | string;
   /** Packages a sandbox or a dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
   packages?: Packages;
   /** Commands a sandbox or a dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it, saying why. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
   setup?: string[];
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. While true, its time limit pauses it instead; only its organization's close deletes it. What is made from it sets its own. */
+  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own. */
   deleteProtection?: boolean;
   /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
   restoreHistoryDays?: number;
@@ -1260,6 +1262,8 @@ export interface MachineUpdate {
   restart?: boolean;
   /** As its create's `copies`. At least 1. At most 16. */
   copies?: number;
+  /** As its create's `maxCopies`; the same as `copies` keeps their number fixed. At least 1. At most 16. */
+  maxCopies?: number;
   /** true, alone: a web service, a worker or a container goes back to the version before its last new `image`, its disk, `start` and `env` as they ran. Again, it goes forward. */
   rollback?: boolean;
   /** true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
