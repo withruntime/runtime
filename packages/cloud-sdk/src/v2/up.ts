@@ -16,14 +16,14 @@ import { MACHINES, copied, copyOf } from "./copies.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
 import { BARE, MAKE_TABLES, TABLELESS, tablesOf } from "./tables.js";
-import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
+import { IN_PAGE, PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
 import { AUDIT, PNPM, saysAudit, type Setting, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
-import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, unbuiltOf } from "./needs.js";
+import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, DOTENVS, unbuiltOf } from "./needs.js";
 import { joinedOf, waysThere } from "./hosts.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
@@ -213,8 +213,8 @@ function fetched({ url, ref, folder }: Address, under: string): string {
 
 /** The files of `dir` an `up` sends (`sent`, no folder among them) and what git ignores in it: `left`, and `env`, its settings, sent all the same. Each repository
  * in it (`repositories`, itself as "") is read by its own rules, and none's `.git` is sent. All else is sent whole, as is a repository git reads nothing of here
- * (`unread`: there is no git, or it refuses another user's folder). */
-export function filesOf(dir: string): Record<"sent" | "left" | "env" | "repositories" | "unread", string[]> {
+ * (`unread`: there is no git, or it refuses another user's folder). `at` are the folders whose settings go, each that runs, and `had` whether what is online there has a file. */
+export function filesOf(dir: string, at = [""], had?: (file: string) => boolean): Record<"sent" | "left" | "env" | "repositories" | "unread", string[]> {
   const by = (own: string[]) => (...how: string[]) => git(dir, ...own, "ls-files", "-z", "-o", "--exclude-standard", ...how)?.split("\0").filter(Boolean);
   let listed = by([]), all = listed("-c");
   // Harm: a folder with a .gitignore and no repository, an unzipped project, would put online what it names: git reads it by an empty repository beside it.
@@ -231,11 +231,11 @@ export function filesOf(dir: string): Record<"sent" | "left" | "env" | "reposito
   // A folder whose `.git` holds no repository is answered of by the one around it, as the one name ./
   const own = all?.includes("./") ? undefined : all, self = existsSync(join(dir, ".git")) || (own && git(dir, "rev-parse", "--git-dir")) ? [""] : [];
   // A Worker's own settings are in the file that its command line reads.
-  const env = own ? [".env", ...(own.some((f) => WRANGLER.test(f)) ? [".dev.vars"] : [])].filter((f) => existsSync(join(dir, f)) && statSync(join(dir, f)).isFile() && !own.includes(f)) : [];
+  const env = own ? [...at.flatMap((a) => settingsOf(join(dir, a), had && ((f) => had(posix.join(a, f)))).map((f) => posix.join(a, f))), ...(own.some((f) => WRANGLER.test(f)) && isFile(join(dir, ".dev.vars")) ? [".dev.vars"] : [])].filter((f) => !own.includes(f)) : [];
   const files = { sent: [] as string[], left: own ? (listed("-i", "--directory") ?? []).filter((f) => !env.includes(f)) : [], env, repositories: self, unread: own ? [] : self };
   const folder = (at: string) => {
     if (at && existsSync(join(dir, at, ".git"))) {
-      const its = filesOf(join(dir, at));
+      const its = filesOf(join(dir, at), [""], had && ((f) => had(posix.join(at, f))));
       for (const k of Object.keys(files) as (keyof typeof files)[]) files[k] = files[k].concat(its[k].map((f) => posix.join(at, f)));
       return;
     }
@@ -255,8 +255,14 @@ export function filesOf(dir: string): Record<"sent" | "left" | "env" | "reposito
   return files;
 }
 
-/** The files of settings in each folder `at` of `dir` that git ignores, so not among `sent`: one that runs with others is sent its own, as one alone is. */
-const settingsOf = (dir: string, sent: string[], at: string[]) => at.flatMap((d) => [".env", ".env.local", ".env.production"].map((f) => `${d}/${f}`)).filter((f) => !sent.includes(f) && lstatSync(join(dir, f), { throwIfNoEntry: false })?.isFile());
+const isFile = (at: string) => statSync(at, { throwIfNoEntry: false })?.isFile() === true;
+/** A project's own settings files in `dir`, sent though git ignores them. `.env.local`, where Next.js, Vite and AI Studio have their author write a key, goes
+ * where it is the only one: it wins over each other there, and would put its author's development values online. What is online keeps the set it
+ * was put there with (`had`): a value that came or went by itself would change what its visitors get. */
+const settingsOf = (dir: string, had?: (file: string) => boolean) => {
+  const is = (f: string) => isFile(join(dir, f)), alone = ![".env", ".env.production", ".env.production.local"].some(is);
+  return DOTENVS.filter((f) => is(f) && (f === ".env" || (had ? had(f) : f !== ".env.local" || alone)));
+};
 
 /** Those of `sent` that `up` itself may read: each that is, past any link, one of `sent`. A repository is often another's, and a link of its
  * own may lead to a key of whoever runs it: such a link is sent as the link it is, and is no file of the project's. */
@@ -754,12 +760,13 @@ async function upAs(baseUrl: string, argv: string[], told: Pick<By, "fields" | "
 /** No file of a folder says how it runs. */
 class Unsaid extends Error {}
 
-/** `up` of `dir` with the flags `argv`. */
-async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promise<number> {
+/** `up` of `dir` with the flags `argv`; `had`, whether what it put online already was sent a file. */
+async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: (file: string) => boolean): Promise<number> {
+  const typed: [string[], By] = [argv, by];
   const say = (line: string) => { ours = true; try { process.stderr.write(`${line}\n`); } finally { ours = false; } };
   const home = relative(realpathSync(dir), existsSync(homedir()) ? realpathSync(homedir()) : homedir());
   if (!home.startsWith("..") && !isAbsolute(home)) throw new Error(`${realpathSync(dir)} holds your home folder, keys and all; run up in a project's own folder.`);
-  const same = argv.includes("--same"), { sent: all } = filesOf(dir);
+  const same = argv.includes("--same"), { sent: all } = filesOf(dir, [""], had);
   const { rest, plain } = plainIn(argv.filter((a) => a !== "--same"));
   argv = rest;
   const asks = argv.findIndex((a) => /^--copy-of(=|$)/.test(a)), source = asks < 0 ? (by.fields["copyOf"] as string | undefined) : argv[asks]!.split("=")[1] ?? argv[asks + 1];
@@ -770,7 +777,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   // say it, and no file is added to the project.
   const flag = argv.indexOf("--start"), begins = by.fields["start"], word = flag >= 0 ? argv[flag + 1] : typeof begins === "object" ? JSON.stringify(begins) : (begins as string | undefined), start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
   const given = argv.flatMap((a, i) => /^(\w+)=/.exec(argv[i - 1] === "--env" ? a : /^--env=(.*)$/.exec(a)?.[1] ?? "")?.[1] ?? []).concat(Object.keys((by.fields["env"] as Thing | undefined) ?? {}));
-  const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), over = parts[0]?.under, folders = over ? parts.filter((w) => w.at) : parts, every = folders[0]?.at ? [...own, ...settingsOf(dir, all, folders.map((w) => w.at))] : own, whole = folders[0]?.at && !start ? wholeOf(folders, every, read, given, undefined, over !== undefined) : undefined;
+  const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), over = parts[0]?.under, folders = over ? parts.filter((w) => w.at) : parts, every = folders[0]?.at ? readOf(dir, filesOf(dir, ["", ...folders.map((w) => w.at)], had).sent.filter((f) => !MACHINES_OWN.test(f))) : own, whole = folders[0]?.at && !start ? wholeOf(folders, every, read, given, undefined, over !== undefined) : undefined;
   if (whole && over) whole.under = over;
   // One that is new is tried first by its pages and its program together; last here, so all that is online, or copied from it, is looked for as ever.
   const two = parts[0]?.project.joined, topped: Way | undefined = whole || start ? undefined : two ? { at: "", of: two.of, project: two.project, topped: true } : toppedOf(parts[0], own, read, given);
@@ -808,6 +815,16 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
       if (is !== undefined && (!w.host || madeBy(w, one)) && ((w.topped && keysOf(one).includes("topped")) || (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks)))) made = one;
     }
   }
+  /** What `its` was last sent, where the folder has a file that only what was sent it before is sent again ([`settingsOf`]). */
+  const sentTo = async (its: Thing): Promise<typeof had> => {
+    const ats = ["", ...new Set(ways.map((w) => w.at).filter(Boolean))], of = String((its["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers");
+    if (!filesOf(dir, ats, () => true).env.some((f) => DOTENVS.indexOf(posix.basename(f)) > 0)) return undefined;
+    const said = (await callRoute(t, routes[`${of}.exec`]!, { id: its["id"], ...(of === "containers" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", "cat /var/tmp/up.sent 2> /dev/null; true"] })) as Thing;
+    const sent = new Set(String(said["stdout"]).split("\n"));
+    return (f) => sent.has(f) || ats.some((a) => a && f.startsWith(`${a}/`) && sent.has(f.slice(a.length + 1)));
+  };
+  // Read again by the files it goes on with, so that all that is told of the folder is of those.
+  if (made && !had && (had = await sentTo(made))) return await upOf(baseUrl, dir, ...typed, had);
   // A copy cut short is finished first, by whichever command comes next: it still runs what it woke with, and reaches nothing.
   const cut = copyOf(made?.["labels"]), from = cut?.closed ? cut.of : made ? undefined : source, copied_ = from !== undefined;
   if (from !== undefined) {
@@ -815,6 +832,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     const both = topped && ((await callRoute(t, routes[`${product(topped)}.get`]!, { id: from }).catch(() => undefined)) as Thing | undefined), its = await Promise.all(hosted.map((w) => callRoute(t, routes[`${product(w)}.get`]!, { id: from }).catch(() => undefined))), as = topped && both && keysOf(both).includes("topped") ? topped : hosted.find((w, i) => its[i] && madeBy(w, its[i] as Thing)) ?? ways[0]!;
     const at = as.at, under = at ? `${at}/` : "";
     made = await copied(t, routes, { product: product(as), source: from, name, made, labels: { folder: FOLDER, product: PRODUCT, keys: KEYS }, folder: by.label?.(at) ?? folderOf(join(dir, at)), files: own.filter((f) => f.startsWith(under)).map((f) => f.slice(under.length)), read: (f) => read(under + f), say });
+    had = await sentTo(made);
   }
   // One online by a start that its author's page said goes on by that one, whatever the page says since.
   if (made && keysOf(made).includes("author") && !start) {
@@ -864,7 +882,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     else if (way.of) say(`${top_}: running its ${way.of}${way.under && way.project.kind === "compose" && way.project.beside ? " beside them" : ", which is built from there"}.`);
     if (way.at) say(`${top_}: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
     const from = way.above ? dir : join(dir, way.at), before = way.at && !way.above ? `${way.at}/` : "", its = own.filter((f) => f.startsWith(before)).map((f) => f.slice(before.length));
-    const kept: Kept = { made, mine: [], copied: copied_ }, keys = keysOf(made), had = new Set([...given, ...keys]), lacks: Record<string, string> = {};
+    const kept: Kept = { had, made, mine: [], copied: copied_ }, keys = keysOf(made), its_ = new Set([...given, ...keys]), lacks: Record<string, string> = {};
     if (way.cloud) say(`Its ${way.cloud} says how its pages are built: doing as it says.`);
     if (way.host) say(`Its ${way.host} says how it runs on another host: doing as it says.`);
     if (way.source && !made) say(`Its ${way.source} did not run as it is, for the cause said above: run from its own source instead. Once that file is mended, give it a name of its own with --name, or delete this one first.`);
@@ -875,12 +893,12 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     let [code, more] = [0, [] as Mend[]];
     for (;;) {
       const project = keys.reduce((p, k) => mended(p, k, its) ?? p, way.project), origin = new URL(String(kept.made?.["url"] ?? "http://localhost:8080")).origin;
-      const mends = (said: string, moved?: "any" | "only") => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => had.has(k), holds: (k) => kept.inside?.includes(k) ?? false, origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim(), ...(moved && { moved }), ...(kept.changed && { changed: kept.changed }) }, had)).length > 0;
+      const mends = (said: string, moved?: "any" | "only") => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => its_.has(k), holds: (k) => kept.inside?.includes(k) ?? false, origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim(), ...(moved && { moved }), ...(kept.changed && { changed: kept.changed }) }, its_)).length > 0;
       code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above && { above: way.at }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, plain, keys, lacks, mends: (last, moved) => mends(last ?? said(), moved), undo: n < tried.length - 1 }, say));
       if (code !== MENDED) break;
       for (const m of more) {
         say(m.said);
-        for (const k of [...(m.key ? [m.key] : []), ...Object.keys(m.env ?? {})]) had.add(k);
+        for (const k of [...(m.key ? [m.key] : []), ...Object.keys(m.env ?? {})]) its_.add(k);
         if (m.key) keys.push(m.key);
         Object.assign(lacks, m.env);
       }
@@ -936,7 +954,7 @@ async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
 /** How what is `made` was mended, and by which way of its folder it runs, as its label keeps it. */
 const keysOf = (made: Thing | undefined) => String((made?.["labels"] as Thing | undefined)?.[MENDS] ?? "").split(" ").filter(Boolean);
 /** What a way made and holds from one run of it to the next: its machine, and all that this `up` made for it. */
-type Kept = { made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean; inside?: string[]; changed?: string[] };
+type Kept = { had?: ((file: string) => boolean) | undefined; made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean; inside?: string[]; changed?: string[] };
 
 /** The Compose `text` made of what a project says, for its owner to read: each password of the project's own settings, `held`, said by its name, which
  * Compose itself fills in from the .env beside it. One inside an address has no name of its own. */
@@ -975,8 +993,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // The port its owner names is its program's, never that of the machine it runs in.
   const { name: wished, port: theirPort, ...more } = fields, listens = port ?? theirPort;
   if (listens !== undefined) project = portedAt(project, Number(listens));
-  const { sent: all, left, env: dotenv, repositories, unread: gitless } = filesOf(dir), both = project.kind === "compose" ? project.whole : undefined, settled = both ? settingsOf(dir, all, [both.front, both.back].filter(Boolean)) : above ? settingsOf(dir, all, [above]) : [];
-  const [own, read] = [[...readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), ...settled], (f: string) => textOf(readFileSync(join(dir, f)))];
+  const both = project.kind === "compose" ? project.whole : undefined, runs = ["", ...(both ? [both.front, both.back] : [above ?? ""]).filter(Boolean)];
+  const { sent: all, left, env: dotenv, repositories, unread: gitless } = filesOf(dir, runs, kept.had);
+  const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => textOf(readFileSync(join(dir, f)))];
   const { kind } = project;
   let made = kept.made;
   const product = productOf(project), worker = project.kind !== "site" && project.worker === true;
@@ -1033,7 +1052,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
   // What a site shows as it is holds no hidden file (a .env) but what a domain is asked for, nor a key: everyone could read it before a word is said.
   const shown = kind === "site" && !project.build && !project.bare, keysOf = kind === "site" ? all.filter((f) => PRIVATE[0].test(f)).sort() : [], unshown = shown ? keysOf.filter((f) => !/(^|\/)\./.test(f)) : [];
-  const ignored = kind === "compose" ? [...namedOf(dir, all), ...settled] : settled;
+  const ignored = kind === "compose" ? namedOf(dir, all) : [];
   // A build that asks Git for its version is given the newest commit of the repository its files are in, and no more of it; where git reads none here, its `.git` whole.
   const stamped = kind === "compose" ? repositories.filter((r) => own.some((f) => posix.dirname(f) === (r || ".") && BUILDERS.test(posix.basename(f)) && ASKS_GIT.test(read(f)))) : project.build ? [""] : [];
   const gits = kind === "compose" ? stamped.filter((r) => gitless.includes(r) && lstatSync(join(dir, r, ".git")).isDirectory()).map((r) => posix.join(r, ".git")) : [];
@@ -1042,9 +1061,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (unshown.length) say(`Not sent, as each page's visitor could read ${unshown.length > 1 ? "them" : "it"}: ${unshown.join(", ")}`);
   if (left.some((f) => !ignored.includes(f))) say(`Not sent, as git ignores them: ${left.filter((f) => !ignored.includes(f)).join(", ")}`);
   const dotenvs = dotenv.filter((f) => sent.includes(f));
-  if (dotenvs.length) say(`Sent though git ignores ${dotenvs.length > 1 ? "them" : "it"}, as the settings of its repository: ${dotenvs.join(", ")}`);
+  if (dotenvs.length) say(`Sent though git ignores ${dotenvs.length > 1 ? "them" : "it"}, as ${both ? "each folder's own settings" : above ? "its folder's own settings" : "the settings of its repository"}: ${dotenvs.join(", ")}`);
+  const without_ = kept.had ? filesOf(dir, runs).env.filter((f) => !dotenv.includes(f)) : [];
+  if (without_.length) say(`${name} was put online without ${without_.join(", ")}, so goes on without. To set a value of it there: npx withruntime up ${as} --name ${name} --env NAME=...`);
   if (gitless.length) say(`git reads nothing of ${gitless.map((r) => join(dir, r)).join(", ")} here, so what it ignores there was sent too${gits.length ? `, and ${gits.join(", ")}, which a build asks for its version` : ""}.`);
-  if (ignored.length) say(`Sent though git ignores them, as ${both ? "each folder's own settings" : above ? "its folder's own settings" : "its Compose file or Dockerfile names them"}: ${ignored.join(", ")}`);
+  if (ignored.length) say(`Sent though git ignores them, as its Compose file or Dockerfile names them: ${ignored.join(", ")}`);
 
   // A start it was told in place of a file is the app's own, never its machine's.
   if (bidden) delete asked["start"];
@@ -1078,10 +1099,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (choice.named.includes(k)) { stays.push(k); continue; }
     const why = whys.get(k);
     // One its app has a placeholder of already stays so: never put in it by a guess.
-    if (why && !holds.includes(k)) choice.plain.push(k), say(`${k} is in ${name} itself, where any package it runs can read it: ${why.at} ${why.why}.`);
+    if (why && !holds.includes(k) && why.why !== IN_PAGE) choice.plain.push(k), say(`${k} is in ${name} itself, where any package it runs can read it: ${why.at} ${why.why}.`);
     else if (value) {
       hidden.push({ name: k, value });
-      if (why) say(`${name} has only a placeholder of ${k}, and ${why.at} ${why.why}: that is refused. To give ${name} the key itself: ${again(k)}`);
+      // Harm: built into the page at the first up that had it, its owner's key was every visitor's before a word was said.
+      if (why?.why === IN_PAGE && !holds.includes(k)) say(`${why.at} puts ${k} in the page every visitor gets, so ${name} holds only a placeholder of it: what the page asks with it is refused. Have a server of yours ask instead. To put the key itself in the page: ${again(k)}`);
+      else if (why) say(`${name} has only a placeholder of ${k}, and ${why.at} ${why.why}: that is refused. To give ${name} the key itself: ${again(k)}`);
     } else stays.push(k), say(`${why!.at} ${why!.why.replace("it", k)}: ${name} goes on with the one it has.`);
   }
   const [news, back] = [hidden.map(({ name: k }) => k).filter((k) => !holds.includes(k)), bared.filter((k) => holds.includes(k) && hostsOf(k).length)];
@@ -1112,11 +1135,16 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (named === undefined && !ofIts && of !== folder) throw new Error(`${name} is not this folder's; ${wished === undefined ? `give this one a name of its own with --name.${orSame}` : `give this one a name of its own${orSame ? `.${orSame}` : `, or replace what ${name} runs: npx withruntime up ${quoted(realpathSync(dir))} --name ${name}`}`}`);
     // A key its owner takes back in is let go as a secret. A list is all a machine gets, so one that got all it may goes on with each stored now.
     const rest = holds.filter((k) => !back.includes(k) && !hidden.some((h) => h.name === k)), every = back.length && !settings["secrets"] && label === undefined && rest.every((k) => hostsOf(k).length > 0);
-    const stored = every ? (((await callRoute(t, routes["secrets.list"]!, { limit: 100 })) as { items?: { name: string }[] }).items ?? []).map((s) => s.name).filter((k) => !back.includes(k) && !rest.includes(k) && !hidden.some((h) => h.name === k)) : [];
+    let stored: string[] = [];
+    for (let cursor: unknown, page: { items?: { name: string }[]; next?: unknown } = {}; every && (cursor === undefined || cursor); cursor = page.next ?? null)
+      stored.push(...((page = (await callRoute(t, routes["secrets.list"]!, { limit: 100, ...(cursor !== undefined && { cursor }) })) as typeof page).items ?? []).map((s) => s.name).filter((k) => !back.includes(k) && !rest.includes(k) && !hidden.some((h) => h.name === k)));
+    // A machine is named 64 at most: of more, those its files name, as its code can use none it does not.
+    const many = stored.length + rest.length + hidden.length > 64;
+    if (many) stored = stored.filter((k) => own.some((f) => statSync(join(dir, f)).size < 512 * 1024 && readFileSync(join(dir, f)).includes(k)));
     const secrets = back.length ? withKeys(settings["secrets"] ?? [...rest, ...stored].map((k) => ({ name: k })), hidden) : withKeys(settings["secrets"], hidden);
     const its = { ...settings, ...(secrets !== undefined && { secrets }), ...(turns && news.length && { removeEnv: news }), ...(settings["labels"] ? { labels } : {}) };
     if (Object.keys(its).length) await call("update", { id: made["id"], ...its });
-    if (back.length) say(`${back.join(", ")}: in ${name} itself from now on.${every ? " It goes on with each secret you store now; one you store later, it gets only where --secrets names it." : ""}`);
+    if (back.length) say(`${back.join(", ")}: in ${name} itself from now on.${every ? ` It goes on with ${many ? `those of your stored secrets its files name (${stored.join(", ") || "none"})` : "each secret you store now"}; another, it gets only where --secrets names it.` : ""}`);
   }
   if (hidden.length || back.length) made = kept.made = { ...made, secrets: [...new Set([...holds.filter((k) => !back.includes(k)), ...hidden.map((h) => h.name)])] };
   // Kept before it runs so, so whatever ends this `up`, the next begins with it.
@@ -1161,7 +1189,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     }
   }
   if (answer) Object.assign(answer, { product, id, name, url: undefined, urls: undefined });
-  const valued = [...sent.filter((f) => /(^|\/)\.env(\.(local|production))?$/.test(f)).flatMap((f) => pairs(read(f))), ...Object.entries((asked["env"] as Record<string, string> | undefined) ?? {})].map(([k, v]): [string, string] => [k, v]).concat(placed.flatMap(({ name: k, value, placeholder }): [string, string][] => [...(value ? [[k, value] as [string, string]] : []), [k, placeholder]]));
+  const valued = [...sent.filter((f) => DOTENVS.includes(posix.basename(f))).flatMap((f) => pairs(read(f))), ...Object.entries((asked["env"] as Record<string, string> | undefined) ?? {})].map(([k, v]): [string, string] => [k, v]).concat(placed.flatMap(({ name: k, value, placeholder }): [string, string][] => [...(value ? [[k, value] as [string, string]] : []), [k, placeholder]]));
   /** The first address told; and where its top is a 404, the path its program answers at, empty where none is found ([`ERRED`]). */
   let [at0, place]: [string | undefined, string | undefined] = [undefined, undefined];
   let unlooked: Error | undefined;
@@ -1202,17 +1230,18 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // Its own Compose file says itself what runs.
   else if (workers && (kind === "app" || ownText)) say(`Not run: ${workers}, of its Procfile. Only its web is. To run them too, say each as a service in a compose.yaml, with the database they share.`);
   if (project.left) say(`Not run: ${project.left.join(", ")}, of the same workspace. To run them together, say each as a service in a compose.yaml.`);
-  const { asks, env, given, inside: held } = kind === "app" || ownText ? await wants() : NONE;
+  const { asks, env, given, inside: held } = kind === "app" || ownText || (kind === "site" && project.build) ? await wants() : NONE;
   kept.inside = held;
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
    * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */
   async function wants(): Promise<typeof NONE> {
     // Of pages and the program behind them, the program's folder says it; of one built in its place in a larger project, its own.
     const at = both ? both.back : kind === "compose" ? above : undefined, under = at ? own.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : both ? own.filter((f) => !f.startsWith(`${both.front}/`)) : own, readIts = at ? (f: string) => read(`${at}/${f}`) : read;
-    const all = needsOf(under, readIts);
-    if (kind === "app" && ![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
+    const all = needsOf(under, readIts, [], kind === "site");
+    if (kind !== "compose" && ![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
     const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
-    const needs = needsOf(under, readIts, said), env: Record<string, string> = {};
+    // What this up gives, its machine may not hold for 5 seconds yet: without it here, one given its database's address was made another.
+    const needs = needsOf(under, readIts, [...said, ...Object.keys(theirs), ...Object.keys(lacks)], kind === "site"), env: Record<string, string> = {};
     // Its own Compose file runs its databases. A secret that its .env there holds, made of the example, stays as it is; so does
     // one that a program online already does without, but its framework's own.
     if (project.kind === "compose" && project.beside && !project.stores) {
@@ -1250,7 +1279,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     else if (port) for (const [k, path] of Object.entries(needs.addresses)) env[k] = heldAt(k, `http://localhost:${port}`, path);
     if (Object.keys(env).length) say(`${name}: set ${Object.keys(env).join(", ")}, as nothing here did.${needs.secrets.length ? ` To read one: npx withruntime ${product} exec ${name} -- printenv ${needs.secrets[0]}` : ""}`);
     needs.others = needs.others.filter((k) => !ownText?.includes(`      ${k}: `));
-    const asks = needs.others.length ? `It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime ${kind === "compose" || (choice.hides && hostsOf(needs.others[0]!).length) ? `up ${as} --name ${name}` : `${product} update ${name}`} --env ${needs.others[0]}=...` : undefined;
+    const asks = needs.others.length ? `It also reads, and nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime up ${as} --name ${name} --env ${needs.others[0]}=...` : undefined;
     // All its machine was given, now or before, its one container gets too, by name; but what its own .env sets. Given
     // what this up
     // gives alone, its container would be made again, from the second on, with no database's address.

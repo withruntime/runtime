@@ -2,7 +2,7 @@
    on one machine at one address ([`wholeOf`]), as on their author's computer, where the pages' own dev server sends each call on. Run alone, the pages
    would come, and every call they make would fail. 24 of 450 strangers' projects are so. */
 
-import { ASIDE, exampleOf, needsOf, storesFor } from "./needs.js";
+import { ASIDE, exampleOf, needsOf, DOTENVS, storesFor } from "./needs.js";
 import { APART, BACK, BUILT, FRONT, heldOf, movedTo, nodeImage, programOf, projectOf, readsAbove, storedOf, type Way } from "./project.js";
 
 /** What serves the parts of a project at one address, each path by the part it is of: pages' files, and the programs behind them ([`Front`]). Beside it stand
@@ -237,7 +237,7 @@ const BEFORE = /^["']?https?:\/\/[\w.-]+\.(emergentagent\.com|emergent\.host|rep
 /** The names that `pages` are built with, each by the address of the program that is asked at `port`: what their example says of its author's computer, and what they read
  * and nothing says. A page built without them would not know where to ask. */
 export function saidOf(pages: string[], pageOf: (file: string) => string, port: string, any = false): [name: string, address: string][] {
-  const own = new Set(pages.filter((f) => /^\.env(\.(local|production))?$/.test(f)).flatMap((f) => [...pageOf(f).matchAll(/^(\w+)=(.*)$/gm)].filter(([, , v]) => !BEFORE.test(v!)).map(([, k]) => k!)));
+  const own = new Set(pages.filter((f) => DOTENVS.includes(f)).flatMap((f) => [...pageOf(f).matchAll(/^(\w+)=(.*)$/gm)].filter(([, , v]) => !BEFORE.test(v!)).map(([, k]) => k!)));
   const says = pages.filter((f) => !f.includes("/") && exampleOf(f)).flatMap((f) => [...pageOf(f).matchAll(/^(\w+)=\s*["']?((?:https?|wss?):\/\/(?:localhost|127\.0\.0\.1):\d+[\w/.-]*)["']?\s*$/gm)]).filter(([, k]) => any || OPEN.test(k!)).map(([, k, v]) => [k!, v!] as [string, string]);
   const reads = pages.filter((f) => /\.([cm]?[jt]sx?|vue|svelte|astro)$/.test(f)).flatMap((f) => [...pageOf(f).matchAll(READS)].map(([, k]) => k!)).filter((k) => !says.some(([is]) => is === k));
   return [...says, ...[...new Set(reads)].map((k) => [k, `http://localhost:${port}`] as [string, string])].filter(([k]) => !own.has(k));

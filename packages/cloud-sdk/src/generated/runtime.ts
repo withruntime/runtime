@@ -2913,6 +2913,7 @@ export class Transport {
   /** `client` and `silentMs` are for what rides this transport under a name of its own, the CLI's MCP bridge: no
    * product's client sets them. */
   constructor(options: ClientOptions & { client?: string; silentMs?: number } = {}) {
+    if (typeof crypto === "undefined") throw new Error(`withruntime needs Node.js 22.12 or later${typeof process === "undefined" ? "" : `, and this is ${process.version}`}`);
     if (typeof options === "string") options = { apiKey: options };
     const { token, key, accessToken } = options as { token?: string; key?: string; accessToken?: string };
     this.baseUrl = apiUrl(options.baseUrl);

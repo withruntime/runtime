@@ -24,6 +24,9 @@ const LOCAL = /^\w+(?:\+\w+)?:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\]|
 /** What `name` holds of the app's own address: Phoenix's, its host alone; any other's, all of it and the path after. */
 export const heldAt = (name: string, origin: string, path: string) => (name === "PHX_HOST" ? new URL(origin).hostname : `${origin}${path}`);
 
+/** The files a project keeps its own settings in, the later over the earlier. */
+export const DOTENVS = [".env", ".env.production", ".env.local"];
+
 /** The file of settings that `file` is its project's example of (`api/.env.example`, `env.sample`), where it is one. */
 export function exampleOf(file: string): string | undefined {
   const [is, at = "", of = "", rest, more = ""] = /^(.*\/)?(?:([\w-]+)\.|\.)?env((?:\.[\w-]+)*?)[.-](?:example|sample|template|dist)(\.(?:local|production|development|docker|test))?$/.exec(file) ?? [];
@@ -161,7 +164,7 @@ function openAt(open: string, name: string, path: string): string {
  * SQLite, for one on another's host and for what is no Laravel. */
 function laravelOf(files: string[], read: (file: string) => string): string | undefined {
   if (!files.includes("artisan")) return undefined;
-  const said = new Map([...files.filter((f) => !f.includes("/") && exampleOf(f)), ...files.filter((f) => /^\.env(\.local|\.production)?$/.test(f))].flatMap((f) => pairs(read(f))));
+  const said = new Map([...files.filter((f) => !f.includes("/") && exampleOf(f)), ...files.filter((f) => DOTENVS.includes(f))].flatMap((f) => pairs(read(f))));
   return HERE.test(said.get("DB_HOST") || "localhost") ? /^(pgsql|mysql|mariadb)$/.exec(said.get("DB_CONNECTION") ?? "")?.[0] : undefined;
 }
 
@@ -182,7 +185,7 @@ export function decoupledOf(files: string[], read: (file: string) => string, set
   return insists.size ? { names: [...names], insists: [...insists] } : { names: [], insists: [] };
 }
 
-export function needsOf(files: string[], read: (file: string) => string, set: string[] = []): Needs {
+export function needsOf(files: string[], read: (file: string) => string, set: string[] = [], pages = false): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => (/\.exs?$/.test(f) ? read(f).replace(/^\s*#.*$/gm, "") : read(f))).join("\n");
   // A Worker's names are its bindings', its settings in files of their own.
@@ -211,7 +214,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, symfony = files.includes("bin/console") && files.includes("composer.json"), postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
   for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], ["APP_SECRET", symfony], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
   // Its own .env counts, but for an address on its author's computer.
-  const held = new Set([...set, ...ownOf(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
+  const held = new Set([...set, ...ownOf(files.filter((f) => DOTENVS.includes(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
   const decoupled = decoupledOf(files, read, (k) => held.has(k));
   for (const k of decoupled.names) reads.add(k);
   for (const k of decoupled.insists) insisted.add(k);
@@ -220,6 +223,10 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   // cable) reads one of its own, and is a database beside the first, on the same Postgres. None where that one is its owner's.
   const besides = reads.has("DATABASE_URL") && rails && (!held.has("DATABASE_URL") || set.includes("=DATABASE_URL")) ? railsOf(its(/^config\/database\.yml$/)) : [];
   const wants = [...new Set([...reads, ...besides.map((d) => `${d.toUpperCase()}_DATABASE_URL`), ...example.keys()])].filter((k) => !held.has(k));
+  // What its author asks for: an example says it, its code insists on it, or its README names it.
+  const readme = its(/^readme(\.\w+)?$/i), asked = (k: string) => reads.has(k) && (example.has(k) || insisted.has(k) || (k.includes("_") && new RegExp(`(?<!\\w)${k}(?!\\w)`).test(readme))) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k);
+  // Pages alone are made nothing: each such name is their owner's to give.
+  if (pages) return { database: {}, secrets: [], addresses: {}, others: wants.filter(asked) };
   const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || (laravel && k === "APP_KEY") || (symfony && k === "APP_SECRET")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   // A Postgres on a private network speaks no TLS: code that asks for it is given the database's own address on the internet (`open`), which does.
@@ -245,7 +252,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
     else if (ADDRESS.test(k) && insisted.has(k) && !example.get(k)) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
   }
-  needs.others = wants.filter((k) => reads.has(k) && !(k in needs.addresses) && (example.has(k) || insisted.has(k)) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k));
+  needs.others = wants.filter((k) => asked(k) && !(k in needs.addresses) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k));
   return needs;
 }
 
@@ -266,7 +273,7 @@ export function storesFor(files: string[], read: (file: string) => string, given
   const packages = `\n${its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?)$/)}\n`;
   const laravel = /^m/.test(laravelOf(files, read) ?? "");
   if (!laravel && (files.some((f) => /^(artisan|manage\.py|config\.ru)$/.test(f)) || /laravel/.test(packages))) return undefined;
-  const own = new Map(pairs(files.filter((f) => /^\.env(\.local|\.production)?$/.test(f)).map(read).join("\n")).filter(([, v]) => v)), example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
+  const own = new Map(pairs(files.filter((f) => DOTENVS.includes(f)).map(read).join("\n")).filter(([, v]) => v)), example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
   const names = [...new Set([...[...code.matchAll(READ)].map(([, k]) => k!), ...decoupledOf(files, read, (k) => own.has(k) || given.includes(k)).names, ...[...code.matchAll(/\$\{((?:MYSQL|DB|DATABASE|MONGO\w*|REDIS)_[A-Z0-9_]+)(?=[:}])/g)].map(([, k]) => k!), ...(laravel ? ["DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"] : []), ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])])], said = (k: string) => own.get(k) ?? example.get(k) ?? "";
   const plain = (v: string) => /^[\w:/.@?=&%+~-]+$/.test(v), has = (r: RegExp) => r.test(packages);
   const [mongo, redis, driver] = [/["'\s:>](mongoose|mongodb|pymongo|motor|mongoengine|beanie|spring-boot-starter-data-mongodb)["'\s\[=~<>@,]|go\.mongodb\.org\/mongo-driver/, /["'\s:>](redis|ioredis|bullmq|bull|aioredis|celery|rq|arq|dramatiq|spring-boot-starter-data-redis|jedis|redisson(?:-spring-boot-starter)?)["'\s\[=~<>@,]|\/go-redis\//, /["'\s:>](mysql2?|pymysql|mysqlclient|aiomysql|mysql-connector-(python|java|j))["'\s\[=~<>@,]|go-sql-driver\/mysql/i].map(has), mysql = driver || laravel;

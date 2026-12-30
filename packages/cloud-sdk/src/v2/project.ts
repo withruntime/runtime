@@ -5,7 +5,7 @@ import { authorsOf } from "./authors.js";
 import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
 import { languageOf } from "./languages.js";
-import { ASIDE, configOf, needsOf, storesFor, URL_OF } from "./needs.js";
+import { ASIDE, configOf, needsOf, DOTENVS, storesFor, URL_OF } from "./needs.js";
 import { type Tables, tablesOf } from "./tables.js";
 import { askedOf, PAGE_AT, type Front, saidOf } from "./whole.js";
 
@@ -94,7 +94,7 @@ export function answers(code: string): boolean {
 /** The settings files a program is handed, a later one's word over an earlier one's: those `needsOf` counts as said, in the order Next.js reads
  * them. `.env` alone would go over a `.env.production` its framework reads itself, which then loses. One put online with `.env` alone goes on with it
  * (`up.ts`). */
-export const SETTINGS_FILES = `[${[".env", ".env.production", ".env.local"].map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
+export const SETTINGS_FILES = `[${DOTENVS.map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
 const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
 
 /** `project` with its program at `port`, as its owner says: the container `up` writes for it shares that one and is told it. Two programs in one, an

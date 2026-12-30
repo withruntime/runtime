@@ -72,6 +72,8 @@ export function without(file: string, text: string, keys: { name: string; value:
 
 /** Why a key stays as it is, and where the code says so. */
 export type Why = { at: string; why: string };
+/** Of a key its own code puts in the page: whoever opens it has it. */
+export const IN_PAGE = "puts it in the page every visitor gets";
 
 /** What sets where a client sends what it is given. */
 const BASE = /(?<![\w$])(["']?)(\w*?(?:base_?(?:url|uri)|api_?base(?:_?url)?|base_?path|end_?point|api_?(?:host|url)))["']?\]?(?:\s*:\s*[A-Za-z][\w.[\]| ]*(?==))?\s*([:=](?![=>])|(?=[,}]))/gi;
@@ -123,14 +125,14 @@ function callAt(text: string, at: number): string {
 /** The `keys` of a project that its own code or settings would break if its app held a placeholder, each by name: where, and what it does. `env`, what its
  * owner gives beside its files. What it does not see, `--plain` says. */
 export function keptPlain(files: string[], read: (file: string) => string, env: Record<string, unknown>, keys: { name: string; value: string }[]): Map<string, Why> {
-  const found = new Map<string, Why>(), tell = (its: { name: string }[], at: string, why: (name: string) => string) => { for (const { name } of its) if (!found.has(name)) found.set(name, { at, why: why(name) }); };
+  const found = new Map<string, Why>(), tell = (its: { name: string }[], at: string, why: (name: string) => string) => { for (const { name } of its) if (!found.has(name) || (found.get(name)!.why === IN_PAGE && why(name) !== IN_PAGE)) found.set(name, { at, why: why(name) }); };
   if (!keys.length) return found;
   const to = (name: string) => hostsOf(name).join(" and ");
   const words = new Map(keys.map(({ name }) => {
     const its = [name.replace(/_API_\w+$/, ""), ...hostsOf(name).map((h) => h.split(".").at(-2)!.replace(/apis$/, ""))].filter((w) => w.length > 2);
     return [name, new RegExp(its.map((w) => (w.length < 4 ? `(?<![a-z])${w}(?![a-z])` : w)).join("|"), "i")] as const;
   }));
-  const elsewhere = (name: string) => `sends it to an address of its own, not to ${to(name)}`, inPage = () => "puts it in the page every visitor gets";
+  const elsewhere = (name: string) => `sends it to an address of its own, not to ${to(name)}`, inPage = () => IN_PAGE;
   const foreign = (host: string, name: string) => !hostsOf(name).includes(host.toLowerCase());
   const hostIn = (value: string) => /^\w+:\/\/(?:[^@/]*@)?([^/:?#]+)/.exec(value)?.[1];
   // Its settings: another address for a vendor's client, and a name of the page's that holds the key too.
