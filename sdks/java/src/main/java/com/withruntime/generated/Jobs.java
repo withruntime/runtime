@@ -432,7 +432,7 @@ public final class Jobs {
     /** Its name, unique in its project. */
     public String name;
 
-    /** Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran). */
+    /** Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`). */
     public String state;
 
     /** Its labels. */

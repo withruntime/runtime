@@ -74,8 +74,8 @@ export interface JobInfo extends JobSettings {
   object: "job" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
-  /** Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran). */
-  state: "scheduled" | "paused" | "finished" | "deleted" | (string & {});
+  /** Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`). */
+  state: "scheduled" | "paused" | "finished" | "deleted" | "error" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;
   /** When its next run is made, or its next retry; none when paused or finished. */
@@ -195,8 +195,8 @@ export class Job {
     return this.info.name;
   }
 
-  /** Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran). */
-  get state(): "scheduled" | "paused" | "finished" | "deleted" | (string & {}) {
+  /** Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`). */
+  get state(): "scheduled" | "paused" | "finished" | "deleted" | "error" | (string & {}) {
     return this.info.state;
   }
 

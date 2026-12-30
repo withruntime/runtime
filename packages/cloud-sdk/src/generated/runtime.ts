@@ -492,7 +492,7 @@ function jobDoes(transport: Transport, word: string): Call | undefined {
     let now = await jobs.get(id, {}, options);
     while (now.state !== "finished") {
       if (now.schedule?.cron) throw new TypeError("it runs on a schedule, so it has no end to wait for: cronJobs.trigger(id) makes a run now, and output() is what its newest run wrote");
-      if (now.state !== "scheduled") throw new Error(`the job is ${now.state}: it does not run`);
+      if (now.state !== "scheduled") throw new Error(`the job is ${now.state}: ${now.lastError?.message ?? "it does not run"}`);
       const began = performance.now();
       if (end <= began) throw new Error(`the job had not ended after ${timeoutSeconds} s, and runs on`);
       now = await jobs.get(id, { wait: Math.max(1, Math.min(50, Math.floor((end - began) / 1000))), ifState: "scheduled" }, options);

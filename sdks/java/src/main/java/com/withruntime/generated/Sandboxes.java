@@ -1628,7 +1628,7 @@ public final class Sandboxes {
     /** Its name, unique in its project. */
     public String name;
 
-    /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+    /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused`, `finished` once its one time ran, or `error` when its last time made no run (`schedule.lastError` says why); only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
     public String state;
 
     /** Its labels. */

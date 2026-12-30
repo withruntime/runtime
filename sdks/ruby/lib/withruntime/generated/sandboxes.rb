@@ -756,7 +756,7 @@ module Withruntime
   # - +run+: The command its create's `run` named: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone.
   # - +object+: Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on.
   # - +name+: Its name, unique in its project.
-  # - +state+: Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
+  # - +state+: Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused`, `finished` once its one time ran, or `error` when its last time made no run (`schedule.lastError` says why); only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
   # - +labels+: Its labels.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted: a delete's answer alone.
@@ -3518,7 +3518,7 @@ module Withruntime
       @info.name
     end
 
-    # Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
+    # Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused`, `finished` once its one time ran, or `error` when its last time made no run (`schedule.lastError` says why); only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set.
     def state
       @info.state
     end

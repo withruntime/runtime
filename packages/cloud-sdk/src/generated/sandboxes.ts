@@ -334,7 +334,7 @@ export interface SandboxInfo extends SandboxSettings {
   object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
-  /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused` or, once its one time ran, `finished`; only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+  /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused`, `finished` once its one time ran, or `error` when its last time made no run (`schedule.lastError` says why); only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
   state: "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;

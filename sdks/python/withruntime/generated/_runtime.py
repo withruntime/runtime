@@ -1865,7 +1865,7 @@ def _job(client: Any, word: str, job: Any = None) -> Any:
                 if now.schedule is None or getattr(now.schedule, "cron", None):
                     raise TypeError("it runs on a schedule, so it has no end to wait for: cron_jobs.trigger(id) makes a run now, and output() is what its newest run wrote")
                 if now.state != "scheduled":
-                    raise RuntimeError(f"the job is {now.state}: it does not run")
+                    raise RuntimeError(f"the job is {now.state}: {getattr(now.last_error, 'message', None) or 'it does not run'}")
                 began = time.monotonic()
                 left = 50.0 if end is None else end - began
                 if left <= 0:

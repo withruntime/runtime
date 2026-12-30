@@ -265,8 +265,8 @@ class JobInfo(Answer):
     id: str
     #: Always `job`.
     object: Literal["job", "unknown"]
-    #: Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran).
-    state: Literal["scheduled", "paused", "finished", "deleted", "unknown"]
+    #: Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`).
+    state: Literal["scheduled", "paused", "finished", "deleted", "error", "unknown"]
     #: Its labels.
     labels: Dict[str, str]
     #: When it runs.
@@ -309,7 +309,7 @@ class JobInfo(Answer):
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["job", "unknown"], state: Literal["scheduled", "paused", "finished", "deleted", "unknown"], labels: Dict[str, str], schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, copies: Optional[int] = None, name: Optional[str] = None, next_run_at: Optional[str] = None, last_error: Optional["JobError"] = None, created_at: Optional[str] = None, revision: Optional[int] = None, deleted_at: Optional[str] = None) -> None:
+    def __init__(self, id: str, object: Literal["job", "unknown"], state: Literal["scheduled", "paused", "finished", "deleted", "error", "unknown"], labels: Dict[str, str], schedule: Optional["JobSchedule"] = None, run: Optional["SandboxRun"] = None, retry: Optional["JobRetry"] = None, secrets: Optional["JobSecrets"] = None, vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, image: Optional[str] = None, user: Optional[str] = None, volumes: Optional[List["VolumeMount"]] = None, max_cost: Optional[str] = None, copies: Optional[int] = None, name: Optional[str] = None, next_run_at: Optional[str] = None, last_error: Optional["JobError"] = None, created_at: Optional[str] = None, revision: Optional[int] = None, deleted_at: Optional[str] = None) -> None:
         self.id = id
         self.object = object
         self.state = state
@@ -338,7 +338,7 @@ class JobInfo(Answer):
         return cls(
             id=d["id"] if "id" in d else unsaid(),
             object=open_enum(d["object"], ("job",)) if "object" in d else unsaid(),
-            state=open_enum(d["state"], ("scheduled", "paused", "finished", "deleted",)) if "state" in d else unsaid(),
+            state=open_enum(d["state"], ("scheduled", "paused", "finished", "deleted", "error",)) if "state" in d else unsaid(),
             labels=d["labels"] if "labels" in d else unsaid(),
             schedule=JobSchedule.from_dict(d["schedule"]) if d.get("schedule") is not None else None,
             run=SandboxRun.from_dict(d["run"]) if d.get("run") is not None else None,
@@ -468,8 +468,8 @@ class Job:
         return read(self, "name")
 
     @property
-    def state(self) -> Literal["scheduled", "paused", "finished", "deleted", "unknown"]:
-        """Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran)."""
+    def state(self) -> Literal["scheduled", "paused", "finished", "deleted", "error", "unknown"]:
+        """Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`)."""
         return read(self, "state")
 
     @property
@@ -722,8 +722,8 @@ class AsyncJob:
         return read(self, "name")
 
     @property
-    def state(self) -> Literal["scheduled", "paused", "finished", "deleted", "unknown"]:
-        """Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran)."""
+    def state(self) -> Literal["scheduled", "paused", "finished", "deleted", "error", "unknown"]:
+        """Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`)."""
         return read(self, "state")
 
     @property

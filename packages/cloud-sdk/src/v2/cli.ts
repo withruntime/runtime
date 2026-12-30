@@ -810,6 +810,8 @@ async function ranJob(t: Transport, routes: Record<string, Route>, { wait: _, lo
     job = (await callRoute(t, routes["jobs.get"]!, { id, wait: 50, ifState: "scheduled" })) as Thing;
     if (job["state"] === "scheduled" && Date.now() - began < 1000) await new Promise((again) => setTimeout(again, 1000));
   }
+  const refused = job["lastError"] as Thing | undefined;
+  if (job["state"] === "error") throw new Error(`the job is made, and its run was refused: ${String(refused?.["message"] ?? "it says no reason")}`);
   const runs = ((await callRoute(t, routes["cronJobs.listRuns"]!, { id, order: "newest", limit: 100 })) as { items: Thing[] }).items;
   const last = runs.filter((r) => r["at"] === runs[0]?.["at"]), newest = last.filter((r) => !last.some((o) => o["index"] === r["index"] && Number(o["attempt"]) > Number(r["attempt"])));
   for (const r of newest.sort((a, b) => Number(a["index"] ?? 0) - Number(b["index"] ?? 0))) await logs(t, routes["cronJobs.getJobRunOutput"]!, { id, run: r["id"] });

@@ -183,7 +183,7 @@ module Withruntime
   # - +id+: Its ID.
   # - +object+: Always `job`.
   # - +name+: Its name, unique in its project.
-  # - +state+: Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran).
+  # - +state+: Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`).
   # - +labels+: Its labels.
   # - +next_run_at+: When its next run is made, or its next retry; none when paused or finished.
   # - +last_error+: Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
@@ -333,7 +333,7 @@ module Withruntime
       @info.name
     end
 
-    # Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran).
+    # Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`).
     def state
       @info.state
     end
