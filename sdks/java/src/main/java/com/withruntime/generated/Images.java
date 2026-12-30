@@ -222,7 +222,7 @@ public final class Images {
     }
   }
 
-  /** An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. */
+  /** An image to build, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. */
   public static final class ImageCreate {
     /** Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version. */
     public String name;
@@ -250,6 +250,9 @@ public final class Images {
 
     /** A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`. */
     public String context;
+
+    /** A public repository, set up as its `devcontainer.json` says: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. Its image or Dockerfile with its features, the repository in it and its setup commands run. */
+    public String devcontainer;
 
     /** The Dockerfile's path in `context`; `Dockerfile` when omitted. */
     public String dockerfilePath;
@@ -320,6 +323,11 @@ public final class Images {
       return this;
     }
 
+    public ImageCreate devcontainer(String v) {
+      this.devcontainer = v;
+      return this;
+    }
+
     public ImageCreate dockerfilePath(String v) {
       this.dockerfilePath = v;
       return this;
@@ -372,6 +380,7 @@ public final class Images {
       o.recipe = (m.get("recipe") == null ? null : ImageRecipe.of(m.get("recipe")));
       o.files = (m.get("files") == null ? null : KitJson.array(m.get("files")).stream().map(ImageFile::of).toList());
       o.context = KitJson.asString(m.get("context"));
+      o.devcontainer = KitJson.asString(m.get("devcontainer"));
       o.dockerfilePath = KitJson.asString(m.get("dockerfilePath"));
       o.target = KitJson.asString(m.get("target"));
       o.buildArgs = KitJson.asStringMap(m.get("buildArgs"));
@@ -394,6 +403,7 @@ public final class Images {
       if (recipe != null) m.put("recipe", recipe.toMap());
       if (files != null) m.put("files", files.stream().map(i -> i.toMap()).toList());
       if (context != null) m.put("context", context);
+      if (devcontainer != null) m.put("devcontainer", devcontainer);
       if (dockerfilePath != null) m.put("dockerfilePath", dockerfilePath);
       if (target != null) m.put("target", target);
       if (buildArgs != null) m.put("buildArgs", buildArgs);

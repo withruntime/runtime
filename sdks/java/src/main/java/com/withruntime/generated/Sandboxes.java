@@ -1008,6 +1008,9 @@ public final class Sandboxes {
     /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
     public GitClone git;
 
+    /** A repository's `devcontainer.json`: `owner/name`. The sandbox is set up as it says: the repository, a public one, is in its workspace folder, its setup commands run. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
+    public String devcontainer;
+
     /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
     public Packages packages;
 
@@ -1205,6 +1208,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public SandboxCreate devcontainer(String v) {
+      this.devcontainer = v;
+      return this;
+    }
+
     public SandboxCreate packages(Packages v) {
       this.packages = v;
       return this;
@@ -1265,6 +1273,7 @@ public final class Sandboxes {
       o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.git = (m.get("git") == null ? null : GitClone.of(m.get("git")));
+      o.devcontainer = KitJson.asString(m.get("devcontainer"));
       o.packages = (m.get("packages") == null ? null : Packages.of(m.get("packages")));
       o.setup = KitJson.asStringList(m.get("setup"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
@@ -1311,6 +1320,7 @@ public final class Sandboxes {
       if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
       if (files != null) m.put("files", files);
       if (git != null) m.put("git", git.toMap());
+      if (devcontainer != null) m.put("devcontainer", devcontainer);
       if (packages != null) m.put("packages", packages.toMap());
       if (setup != null) m.put("setup", setup);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
@@ -2869,6 +2879,9 @@ public final class Sandboxes {
     /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
     public GitClone git;
 
+    /** A repository's `devcontainer.json`: `owner/name`. The sandbox is set up as it says: the repository, a public one, is in its workspace folder, its setup commands run. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
+    public String devcontainer;
+
     /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
     public Packages packages;
 
@@ -3060,6 +3073,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public RunRequest devcontainer(String v) {
+      this.devcontainer = v;
+      return this;
+    }
+
     public RunRequest packages(Packages v) {
       this.packages = v;
       return this;
@@ -3132,6 +3150,7 @@ public final class Sandboxes {
       o.timeoutSeconds = KitJson.asLong(m.get("timeoutSeconds"));
       o.files = KitJson.asStringMap(m.get("files"));
       o.git = (m.get("git") == null ? null : GitClone.of(m.get("git")));
+      o.devcontainer = KitJson.asString(m.get("devcontainer"));
       o.packages = (m.get("packages") == null ? null : Packages.of(m.get("packages")));
       o.setup = KitJson.asStringList(m.get("setup"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
@@ -3178,6 +3197,7 @@ public final class Sandboxes {
       if (timeoutSeconds != null) m.put("timeoutSeconds", timeoutSeconds);
       if (files != null) m.put("files", files);
       if (git != null) m.put("git", git.toMap());
+      if (devcontainer != null) m.put("devcontainer", devcontainer);
       if (packages != null) m.put("packages", packages.toMap());
       if (setup != null) m.put("setup", setup);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
@@ -6504,6 +6524,9 @@ public final class Sandboxes {
     /** Why an image's build failed. */
     public String error;
 
+    /** The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same. */
+    public String setupError;
+
     /** When it was deleted: a delete's answer, its state `deleted`. */
     public String deletedAt;
 
@@ -6604,6 +6627,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Stored setupError(String v) {
+      this.setupError = v;
+      return this;
+    }
+
     public Stored deletedAt(String v) {
       this.deletedAt = v;
       return this;
@@ -6649,6 +6677,7 @@ public final class Sandboxes {
       o.entrypoint = KitJson.asStringList(m.get("entrypoint"));
       o.cmd = KitJson.asStringList(m.get("cmd"));
       o.error = KitJson.asString(m.get("error"));
+      o.setupError = KitJson.asString(m.get("setupError"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
       o.deleteAt = KitJson.asString(m.get("deleteAt"));
       o.deleteWaitsFor = KitJson.asString(m.get("deleteWaitsFor"));
@@ -6676,6 +6705,7 @@ public final class Sandboxes {
       if (entrypoint != null) m.put("entrypoint", entrypoint);
       if (cmd != null) m.put("cmd", cmd);
       if (error != null) m.put("error", error);
+      if (setupError != null) m.put("setupError", setupError);
       if (deletedAt != null) m.put("deletedAt", deletedAt);
       if (deleteAt != null) m.put("deleteAt", deleteAt);
       if (deleteWaitsFor != null) m.put("deleteWaitsFor", deleteWaitsFor);

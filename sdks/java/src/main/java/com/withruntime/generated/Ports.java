@@ -247,7 +247,7 @@ public final class Ports {
     return Port.of(t.request("POST", "/v2/ports", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Lists the org's public TCP ports, or those of one thing you run, oldest first. */
+  /** Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's. */
   public Page<Port> list(PortListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/ports", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Port::of);
   }

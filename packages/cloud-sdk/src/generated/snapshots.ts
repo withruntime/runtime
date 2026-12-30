@@ -137,6 +137,11 @@ export class Snapshot {
     return this.info.error;
   }
 
+  /** The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same. */
+  get setupError(): string | undefined {
+    return this.info.setupError;
+  }
+
   /** When it was deleted: a delete's answer, its state `deleted`. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;

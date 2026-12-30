@@ -163,7 +163,7 @@ class Ports:
         return Port.from_dict(self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[Port]:
-        """Lists the org's public TCP ports, or those of one thing you run, oldest first."""
+        """Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's."""
         return page(self._transport.request("GET", f"/v2/ports", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Port:
@@ -183,7 +183,7 @@ class AsyncPorts:
         return Port.from_dict(await self._transport.request("POST", f"/v2/ports", body=compact({"sandboxId": sandbox_id, "port": port, "protocol": protocol}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[Port]:
-        """Lists the org's public TCP ports, or those of one thing you run, oldest first."""
+        """Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's."""
         return async_page(self._transport.request("GET", f"/v2/ports", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Port.from_dict(d), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> Port:

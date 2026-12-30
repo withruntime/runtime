@@ -3116,10 +3116,10 @@ def _known(self: Any, name: str, said: str) -> Any:
     if type(self).__name__.endswith("SandboxPreviews"):
         return getattr(_Links(self._c, self._id), name, None)
     # What is stored has its size in bytes, as its field's name says: said by itself, with its unit.
-    if word in ("size", "sizegb", "sizegib") and hasattr(type(self), "size_bytes") | ("size_bytes" in vars(self)):
+    if word in ("size", "sizegb", "sizegib", "sizemib") and hasattr(type(self), "size_bytes") | ("size_bytes" in vars(self)):
         size = getattr(self, "size_bytes")
         if isinstance(size, int):
-            return round(size / 1e9, 2) if word == "sizegb" else round(size / 2**30, 2) if word == "sizegib" else f"{size / 2**30:g} GiB" if size >= 2**30 else f"{size / 2**20:g} MiB"
+            return round(size / 1e9, 2) if word == "sizegb" else round(size / 2**30, 2) if word == "sizegib" else round(size / 2**20) if word == "sizemib" else f"{size / 2**30:g} GiB" if size >= 2**30 else f"{size / 2**20:g} MiB"
     # A size in the units another cloud says it in, and a new key by the word its maker may use.
     size = {"memorymb": 1000, "memorymib": 1e9 / 2**20, "diskmb": 1000, "diskmib": 1e9 / 2**20}.get(word)
     if size and ("info" in vars(self) or isinstance(self, Answer)):

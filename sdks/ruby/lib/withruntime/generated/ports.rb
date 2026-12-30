@@ -117,7 +117,7 @@ module Withruntime
       Port.from(@transport.request("POST", "/v2/ports", body: Withruntime.fields({ "sandboxId" => sandbox_id, "port" => port, "protocol" => protocol }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists the org's public TCP ports, or those of one thing you run, oldest first.
+    # Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's.
     def list(sandbox_id: nil, cursor: nil, limit: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/ports", query: Withruntime.fields({ "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(sandbox_id: sandbox_id, cursor: c, limit: limit, **given) }) { |i| Port.from(i) }
     end

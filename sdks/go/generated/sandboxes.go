@@ -262,6 +262,8 @@ type SandboxCreate struct {
 	Files map[string]string `json:"files,omitzero"`
 	// Git A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
 	Git *GitClone `json:"git,omitzero"`
+	// Devcontainer A repository's `devcontainer.json`: `owner/name`. The sandbox is set up as it says: the repository, a public one, is in its workspace folder, its setup commands run. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
+	Devcontainer *string `json:"devcontainer,omitzero"`
 	// Packages Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
 	Packages *Packages `json:"packages,omitzero"`
 	// Setup Commands a sandbox or dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it. They, `packages` and `git` have 50 seconds in all. At most 64 items.
@@ -1268,6 +1270,8 @@ type Stored struct {
 	Cmd []string `json:"cmd,omitzero"`
 	// Error Why an image's build failed.
 	Error *string `json:"error,omitzero"`
+	// SetupError The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same.
+	SetupError *string `json:"setupError,omitzero"`
 	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 	// DeleteAt When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.

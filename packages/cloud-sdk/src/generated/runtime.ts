@@ -745,6 +745,22 @@ function listing<T extends { items: unknown[]; next?: string | undefined }>(it: 
   return beside(it, { length: { get: () => whole().length }, ...waysOf(whole) });
 }
 
+/** `it`, one thing, with other words for what it says of itself: how it does, whether its delete is refused, its size, who opens it. */
+function ofItself(it: unknown): void {
+  const its = it as { state?: unknown } | null | undefined;
+  if (!its || typeof its !== "object" || Array.isArray(its)) return;
+  if (typeof its.state === "string" && !("status" in its)) beside(its, { status: { get: () => its.state } });
+  // Whether its delete is refused, by another's word for it.
+  const guard: PropertyDescriptor = { get: () => (its as { deleteProtection?: boolean }).deleteProtection };
+  if ("deleteProtection" in its) beside(its, { deletionProtection: guard, terminationProtection: guard });
+  // A size in the units another says it in, as its handle answers it.
+  const { sizeBytes } = its as { sizeBytes?: unknown };
+  if (typeof sizeBytes === "number") beside(its, { sizeGb: { get: () => Math.round(sizeBytes / 1e7) / 100 }, sizeGB: { get: () => Math.round(sizeBytes / 1e7) / 100 }, sizeGiB: { get: () => sizeBytes / 2 ** 30 }, sizeMiB: { get: () => sizeBytes / 2 ** 20 } });
+  // Who opens it: its link holds a token, or anyone may.
+  const { url } = its as { url?: unknown };
+  if (typeof url === "string" && typeof its.state === "string") { const opens: PropertyDescriptor = { get: () => (url.includes("runtime_preview_token=") ? "private" : "public") }; beside(its, { access: opens, visibility: opens }); }
+}
+
 /** An answer as a loop and a print read it: a list is looped over, mapped and counted as its items are, never where a page
  * after it would be left out in silence; a process's output says each stream's text. */
 function answered<T>(it: T, by: Transport): T {
@@ -769,20 +785,9 @@ function answered<T>(it: T, by: Transport): T {
     return beside(it as T & object, Object.fromEntries([...TOTALS.map((name) => [name, { value: periodSpent }]), ...["items", "products", "breakdown"].map((name) => [name, { value: lines }])])) as T;
   }
   const { items, chunks, next, latest, memoryLimitBytes, run, process } = (it ?? {}) as { items?: unknown[]; chunks?: Output["chunks"]; next?: string; latest?: { cpuPercent: number; memoryBytes: number }; memoryLimitBytes?: number; run?: unknown; process?: unknown };
-  // How it does, by the other word for it.
-  const its = it as unknown as { state?: unknown } | null;
   // The rows a domain's owner sets at its own DNS.
   if (Array.isArray((it as { records?: unknown } | null)?.records)) { const all = (it as unknown as { records: unknown[] }).records; beside(it as T & object, { dnsRecords: { get: () => all }, dnsRecord: { get: () => all[0] } }); }
-  if (its && typeof its === "object" && !Array.isArray(its) && typeof its.state === "string" && !("status" in its)) beside(its, { status: { get: () => its.state } });
-  // Whether its delete is refused, by another's word for it.
-  const guard: PropertyDescriptor = { get: () => (its as { deleteProtection?: boolean }).deleteProtection };
-  if (its && typeof its === "object" && "deleteProtection" in its) beside(its, { deletionProtection: guard, terminationProtection: guard });
-  // A size in the units another says it in, as its handle answers it.
-  const { sizeBytes } = (its ?? {}) as { sizeBytes?: unknown };
-  if (typeof sizeBytes === "number") beside(its!, { sizeGb: { get: () => Math.round(sizeBytes / 1e7) / 100 }, sizeGB: { get: () => Math.round(sizeBytes / 1e7) / 100 }, sizeGiB: { get: () => sizeBytes / 2 ** 30 } });
-  // Who opens it: its link holds a token, or anyone may.
-  const { url } = (its ?? {}) as { url?: unknown };
-  if (typeof url === "string" && typeof its!.state === "string") { const opens: PropertyDescriptor = { get: () => (url.includes("runtime_preview_token=") ? "private" : "public") }; beside(its!, { access: opens, visibility: opens }); }
+  ofItself(it);
   // The copies a fork made are what it answers.
   const copies = Object.keys(it ?? {}).join() === "sandboxes" ? (it as { sandboxes: unknown[] }).sandboxes : undefined;
   // One copy alone is that one, its fields too (`(await db.fork({ name })).id`); `run` is its call (`copied`).
@@ -805,6 +810,7 @@ function answered<T>(it: T, by: Transport): T {
         const wrote: PropertyDescriptor = { value: (query?: object, options?: RequestOptions) => jobDoes(by, "output")!(run.job, run.id, query, options) };
         beside(run, { output: wrote, logs: wrote, status: { value: (run as { state?: string }).state }, error: { get: () => (run.succeeded || !run.endedAt ? undefined : run.lastLines || (run.exitCode === undefined ? "it was ended before its command was done" : `exit code ${run.exitCode}`)) } });
       }
+    for (const one of items) ofItself(one);
     // A process is named by its id.
     for (const p of items as { object?: string; id: string }[]) if (p?.object === "process") beside(p, { pid: { get: () => p.id } });
     return listing(it as T & { items: unknown[]; next?: string });
@@ -1774,10 +1780,10 @@ const UNKNOWN: object = new Proxy({}, {
     // What another product keeps of a machine is its links.
     if (group && !calls(o, "stat") && !calls(o, "set")) return (linksOf(...group) as Record<string, unknown>)[name] ?? (Reflect.get(none, name, o) as unknown);
     // What is stored has its size in bytes, as its field's name says: said by itself, with its unit.
-    const bytes = /^size(G[Bb]|Gi[Bb])?$/.test(name) ? (o as Record<string, unknown>)["sizeBytes"] : undefined;
+    const bytes = /^size(G[Bb]|[GM]i[Bb])?$/.test(name) ? (o as Record<string, unknown>)["sizeBytes"] : undefined;
     if (typeof bytes === "number") {
       const [gib, mib] = [bytes / 2 ** 30, bytes / 2 ** 20].map((n) => Math.round(n * 100) / 100) as [number, number];
-      return name === "size" ? (gib >= 1 ? `${gib} GiB` : `${mib} MiB`) : name.length === 6 ? Math.round(bytes / 1e7) / 100 : gib;
+      return name === "size" ? (gib >= 1 ? `${gib} GiB` : `${mib} MiB`) : name.length === 6 ? Math.round(bytes / 1e7) / 100 : name[4] === "M" ? mib : gib;
     }
     // A size in the units another cloud says it in.
     const [, size, unit] = /^(memory|disk)(M[Bb]|Mi[Bb])$/.exec(name) ?? [];

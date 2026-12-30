@@ -106,7 +106,7 @@ module Withruntime
     end
   end
 
-  # An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
+  # An image to build, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`.
   # - +name+: Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version.
   # - +labels+: Labels to find it by.
   # - +image+: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
@@ -116,6 +116,7 @@ module Withruntime
   # - +recipe+: Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
   # - +files+: The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
   # - +context+: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`.
+  # - +devcontainer+: A public repository, set up as its `devcontainer.json` says: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. Its image or Dockerfile with its features, the repository in it and its setup commands run.
   # - +dockerfile_path+: The Dockerfile's path in `context`; `Dockerfile` when omitted.
   # - +target+: The stage to build instead of the last.
   # - +build_args+: The Dockerfile's `ARG` values.
@@ -124,7 +125,7 @@ module Withruntime
   # - +build+: What its build runs on.
   # - +delete_after_seconds+: Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-  ImageCreate = Struct.new(:name, :labels, :image, :pull_secret, :registry_auth, :dockerfile, :recipe, :files, :context, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
+  ImageCreate = Struct.new(:name, :labels, :image, :pull_secret, :registry_auth, :dockerfile, :recipe, :files, :context, :devcontainer, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -140,6 +141,7 @@ module Withruntime
         recipe: ImageRecipe.from(h["recipe"]),
         files: h["files"]&.map { |i| ImageFile.from(i) },
         context: h["context"],
+        devcontainer: h["devcontainer"],
         dockerfile_path: h["dockerfilePath"],
         target: h["target"],
         build_args: h["buildArgs"],
@@ -162,6 +164,7 @@ module Withruntime
         "recipe" => self.recipe,
         "files" => self.files,
         "context" => self.context,
+        "devcontainer" => self.devcontainer,
         "dockerfilePath" => self.dockerfile_path,
         "target" => self.target,
         "buildArgs" => self.build_args,
@@ -333,6 +336,11 @@ module Withruntime
       @info.error
     end
 
+    # The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same.
+    def setup_error
+      @info.setup_error
+    end
+
     # When it was deleted: a delete's answer, its state `deleted`.
     def deleted_at
       @info.deleted_at
@@ -411,8 +419,8 @@ module Withruntime
     end
 
     # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
-    def create(name: nil, labels: nil, image: nil, pull_secret: nil, registry_auth: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
-      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
+    def create(name: nil, labels: nil, image: nil, pull_secret: nil, registry_auth: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, devcontainer: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
+      Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "devcontainer" => devcontainer, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.

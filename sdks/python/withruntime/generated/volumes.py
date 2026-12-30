@@ -330,6 +330,11 @@ class Volume:
         return read(self, "error")
 
     @property
+    def setup_error(self) -> Optional[str]:
+        """The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same."""
+        return read(self, "setup_error")
+
+    @property
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer, its state `deleted`."""
         return read(self, "deleted_at")
@@ -527,6 +532,11 @@ class AsyncVolume:
     def error(self) -> Optional[str]:
         """Why an image's build failed."""
         return read(self, "error")
+
+    @property
+    def setup_error(self) -> Optional[str]:
+        """The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same."""
+        return read(self, "setup_error")
 
     @property
     def deleted_at(self) -> Optional[str]:

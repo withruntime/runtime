@@ -253,6 +253,11 @@ module Withruntime
       @info.error
     end
 
+    # The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same.
+    def setup_error
+      @info.setup_error
+    end
+
     # When it was deleted: a delete's answer, its state `deleted`.
     def deleted_at
       @info.deleted_at

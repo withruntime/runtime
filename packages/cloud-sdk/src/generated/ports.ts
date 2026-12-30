@@ -67,7 +67,7 @@ export class Ports {
     return this.transport.request<Port>("POST", `/v2/ports`, { body: input, options, idempotent: true });
   }
 
-  /** Lists the org's public TCP ports, or those of one thing you run, oldest first. */
+  /** Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's. */
   list(query: PortListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Port> {
     return new Paginated<Port>((cursor) => this.transport.request<Page<Port>>("GET", `/v2/ports`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }

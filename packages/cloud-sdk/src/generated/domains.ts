@@ -225,7 +225,7 @@ export class Domains {
     return new Domain(this, await this.transport.request<DomainInfo>("POST", `/v2/domains`, { body: input, options, idempotent: true }));
   }
 
-  /** Lists the org's custom domains, or those of one thing you run, oldest first. */
+  /** Lists the org's custom domains, or those of one thing you run, oldest first. A key held to a project is answered that project's. */
   list(query: DomainListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<DomainInfo, Domain>> {
     return new Paginated<Listed<DomainInfo, Domain>>((cursor) => this.transport.request<Page<Listed<DomainInfo, Domain>>>("GET", `/v2/domains`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Domain(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }

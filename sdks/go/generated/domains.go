@@ -130,7 +130,7 @@ func (c *Domains) Create(ctx context.Context, in DomainCreate, opts *RequestOpti
 	return newDomain(c, out), nil
 }
 
-// List Lists the org's custom domains, or those of one thing you run, oldest first.
+// List Lists the org's custom domains, or those of one thing you run, oldest first. A key held to a project is answered that project's.
 func (c *Domains) List(ctx context.Context, q DomainListQuery, opts *RequestOptions) (*Page[DomainInfo], error) {
 	out := new(Page[DomainInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/domains", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {

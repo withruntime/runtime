@@ -53,7 +53,7 @@ export interface ImageBuild {
   timeoutSeconds?: number;
 }
 
-/** An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`. Give exactly one of `image`, `dockerfile`, `recipe` and `context`. */
+/** An image to build, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. Give exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. */
 export interface ImageCreate {
   /** Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version. */
   name?: string;
@@ -73,6 +73,8 @@ export interface ImageCreate {
   files?: ImageFile[];
   /** A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`. */
   context?: string;
+  /** A public repository, set up as its `devcontainer.json` says: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. Its image or Dockerfile with its features, the repository in it and its setup commands run. */
+  devcontainer?: string;
   /** The Dockerfile's path in `context`; `Dockerfile` when omitted. */
   dockerfilePath?: string;
   /** The stage to build instead of the last. */
@@ -242,6 +244,11 @@ export class Image {
   /** Why an image's build failed. */
   get error(): string | undefined {
     return this.info.error;
+  }
+
+  /** The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same. */
+  get setupError(): string | undefined {
+    return this.info.setupError;
   }
 
   /** When it was deleted: a delete's answer, its state `deleted`. */

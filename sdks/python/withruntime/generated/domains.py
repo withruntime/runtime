@@ -385,7 +385,7 @@ class Domains:
         return Domain(self, DomainInfo.from_dict(self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port, "redirectTo": redirect_to, "redirectStatus": redirect_status}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[DomainItem]:
-        """Lists the org's custom domains, or those of one thing you run, oldest first."""
+        """Lists the org's custom domains, or those of one thing you run, oldest first. A key held to a project is answered that project's."""
         return page(self._transport.request("GET", f"/v2/domains", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(DomainInfo.from_dict(d), (Domain, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
     def get(self, hostname: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Domain:
@@ -539,7 +539,7 @@ class AsyncDomains:
         return AsyncDomain(self, DomainInfo.from_dict(await self._transport.request("POST", f"/v2/domains", body=compact({"hostname": hostname, "sandboxId": sandbox_id, "port": port, "redirectTo": redirect_to, "redirectStatus": redirect_status}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, sandbox_id: Optional[str] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncDomainItem]:
-        """Lists the org's custom domains, or those of one thing you run, oldest first."""
+        """Lists the org's custom domains, or those of one thing you run, oldest first. A key held to a project is answered that project's."""
         return async_page(self._transport.request("GET", f"/v2/domains", query=compact({"sandboxId": sandbox_id, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(DomainInfo.from_dict(d), (AsyncDomain, self)), lambda c: self.list(sandbox_id=sandbox_id, cursor=c, limit=limit, **given), limit)
 
     async def get(self, hostname: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncDomain:

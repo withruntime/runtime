@@ -54,7 +54,7 @@ type ImageBuild struct {
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 }
 
-// ImageCreate An image to build, from exactly one of `image`, `dockerfile`, `recipe` and `context`.
+// ImageCreate An image to build, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`.
 type ImageCreate struct {
 	// Name Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version.
 	Name *string `json:"name,omitzero"`
@@ -74,6 +74,8 @@ type ImageCreate struct {
 	Files []ImageFile `json:"files,omitzero"`
 	// Context A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`.
 	Context *string `json:"context,omitzero"`
+	// Devcontainer A public repository, set up as its `devcontainer.json` says: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. Its image or Dockerfile with its features, the repository in it and its setup commands run.
+	Devcontainer *string `json:"devcontainer,omitzero"`
 	// DockerfilePath The Dockerfile's path in `context`; `Dockerfile` when omitted.
 	DockerfilePath *string `json:"dockerfilePath,omitzero"`
 	// Target The stage to build instead of the last.
