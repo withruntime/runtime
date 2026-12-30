@@ -3700,7 +3700,7 @@ module Withruntime
       self
     end
 
-    # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`.
+    # Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`.
     def exec(cmd = nil, cwd: nil, env: nil, stdin: nil, stdin_text: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil, **given)
       @c.exec(@info.id, cmd: cmd, cwd: cwd, env: env, stdin: stdin, stdin_text: stdin_text, timeout_seconds: timeout_seconds, stream: stream, wait: wait, stdin_open: stdin_open, output_encoding: output_encoding, pty: pty, user: user, idempotency_key: idempotency_key, **given)
     end
@@ -3821,7 +3821,7 @@ module Withruntime
       SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:resume", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`.
+    # Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`.
     def exec(id, cmd: nil, cwd: nil, env: nil, stdin: nil, stdin_text: nil, timeout_seconds: nil, stream: nil, wait: nil, stdin_open: nil, output_encoding: nil, pty: nil, user: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, cmd: cmd)
       raise ArgumentError, "exec answers once it ends: for its output as it comes, use exec_stream" if stream

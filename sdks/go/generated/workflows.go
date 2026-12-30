@@ -438,7 +438,7 @@ func (c *Workflows) Resume(ctx context.Context, id string, opts *RequestOptions)
 	return out, nil
 }
 
-// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`.
+// Exec Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`.
 func (c *Workflows) Exec(ctx context.Context, id string, in ExecRequest, opts *RequestOptions) (*Process, error) {
 	if in.Stream != nil && *in.Stream {
 		return nil, errors.New("Exec answers once it ends: for its output as it comes, use ExecStream")
@@ -1065,7 +1065,7 @@ func (s *WorkflowsMachine) Resume(ctx context.Context, opts *RequestOptions) err
 	return nil
 }
 
-// Exec Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`.
+// Exec Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`.
 func (s *WorkflowsMachine) Exec(ctx context.Context, cmd string, in *ExecRequest, opts *RequestOptions) (*Process, error) {
 	var b ExecRequest
 	if in != nil {

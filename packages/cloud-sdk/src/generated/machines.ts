@@ -686,7 +686,7 @@ export class Machine {
   /** With `stream: true`, its output as it comes, as `execStream` answers it. */
   exec(cmd: string | string[] | (ExecRequest & Hears), input: Omit<ExecRequest, "cmd"> & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Process>;
   exec(cmd: string | string[] | (ExecRequest & Hears), input?: Omit<ExecRequest, "cmd"> & Hears, options?: RequestOptions): Promise<Process>;
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`. */
+  /** Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`. */
   exec(cmd: string | string[] | (ExecRequest & Hears), input: Omit<ExecRequest, "cmd"> & Hears = {}, options?: RequestOptions): any {
     if (cmd && typeof cmd === "object" && !Array.isArray(cmd)) return (this as any).exec(...apart(arguments, 0, "cmd"));
     return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
@@ -938,7 +938,7 @@ export class Machines {
     return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
-  /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`. */
+  /** Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`. */
   /** With `stream: true`, its output as it comes, as `execStream` answers it. */
   exec(id: string, input: ExecRequest & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Process>;
   exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): Promise<Process>;
