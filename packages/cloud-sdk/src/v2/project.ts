@@ -5,7 +5,7 @@ import { authorsOf } from "./authors.js";
 import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
 import { languageOf } from "./languages.js";
-import { ASIDE, configOf, needsOf, DOTENVS, storesFor, URL_OF } from "./needs.js";
+import { ASIDE, configOf, needsOf, DOTENVS, runsOf, storesFor, URL_OF } from "./needs.js";
 import { type Tables, tablesOf } from "./tables.js";
 import { askedOf, PAGE_AT, type Front, saidOf } from "./whole.js";
 
@@ -55,11 +55,6 @@ const upgraded = (lock: string): string | undefined => {
   const by = { "5": [8, 9], "6": [9] }[/^lockfileVersion: ['"]?([56])/m.exec(lock)?.[1] ?? ""];
   return by && `{ cp package.json /tmp/package.json && npm pkg delete engines packageManager${by.map((v) => ` && npx -y pnpm@${v} install --lockfile-only --ignore-scripts`).join("")}; mv /tmp/package.json package.json; }`;
 };
-
-/** What `command` runs of a package's own: its `scripts` it names, and the one file it hands to node. */
-const runsOf = (command: string, scripts: Record<string, string>, files: string[], read: (file: string) => string, deep = 5): string =>
-  [command, ...[...command.matchAll(/\b(?:npm|yarn|pnpm|bun) run ([\w:.-]+)/g)].map(([, name]) => (deep && scripts[name!] ? runsOf(scripts[name!]!, scripts, files, read, deep - 1) : "")),
-    ...[...command.matchAll(/\bnode (?:\.\/)?([\w./-]+)/g)].map(([, f]) => [f!, `${f}.js`].filter((x) => files.includes(x)).map(read).join(""))].join("\n");
 
 /** What opens a chat service's client and stays, or reads a queue, and what starts it: such a program answers no visitor, so it is a worker, never
  * asleep. Python's by its file, Node's by its package. A script that sends one message and ends is none: begun again each time, it would send it for ever. */

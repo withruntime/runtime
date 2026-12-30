@@ -2,10 +2,8 @@
    is given to a new app as a secret of its own: the app has a placeholder in its place, in its environment and in every .env sent, and the key goes in on
    the way to that vendor alone. A key whose own code would break so is known first, by what the code says ([`keptPlain`]), and stays as it is. */
 import { OWN_HOSTS } from "../generated/runtime.js";
-import { ASIDE, exampleOf } from "./needs.js";
+import { ASIDE, SHOWN, exampleOf } from "./needs.js";
 
-/** What a build for browsers puts before a name whose value its pages may show. */
-export const SHOWN = /^(NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|PUBLIC|VITE|REACT_APP|VUE_APP|GATSBY)_/;
 /** What a machine holds in a hidden key's place. */
 export const PLACEHOLDER = /^rtsec_[\w-]+$/;
 /** Text that may be a key: long, plain, and neither an address nor another name's value (`$MY_KEY`). */

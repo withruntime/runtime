@@ -2,7 +2,7 @@
    on one machine at one address ([`wholeOf`]), as on their author's computer, where the pages' own dev server sends each call on. Run alone, the pages
    would come, and every call they make would fail. 24 of 450 strangers' projects are so. */
 
-import { ASIDE, exampleOf, needsOf, DOTENVS, storesFor } from "./needs.js";
+import { ASIDE, FALLS, exampleOf, needsOf, DOTENVS, storesFor } from "./needs.js";
 import { APART, BACK, BUILT, FRONT, heldOf, movedTo, nodeImage, programOf, projectOf, readsAbove, storedOf, type Way } from "./project.js";
 
 /** What serves the parts of a project at one address, each path by the part it is of: pages' files, and the programs behind them ([`Front`]). Beside it stand
@@ -230,7 +230,7 @@ const HERE = /\b(?:https?|wss?):\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d+)/
 const OPEN = /^(VITE|REACT_APP|VUE_APP|PUBLIC|NG|NEXT_PUBLIC)_\w+$/;
 
 /** A name that pages read their program's address by, with nothing in its place where none is given. */
-const READS = /\b(?:process\.env|import\.meta\.env)\.((?:VITE|REACT_APP|VUE_APP|PUBLIC|NEXT_PUBLIC)_(?:\w+_)?(?:API|BACKEND|SERVER)(?:_BASE)?_(?:URL|URI|ORIGIN|ENDPOINT))\b(?!\s*(?:\|\||\?\?|\)\s*(?:\|\||\?\?)))/g;
+const READS = new RegExp(String.raw`\b(?:process\.env|import\.meta\.env)\.((?:VITE|REACT_APP|VUE_APP|PUBLIC|NEXT_PUBLIC)_(?:\w+_)?(?:API|BACKEND|SERVER)(?:_BASE)?_(?:URL|URI|ORIGIN|ENDPOINT))\b${FALLS}`, "g");
 /** The hosts that show an app while its builder makes it: an address there is the program's of before, never one its owner chose. */
 const BEFORE = /^["']?https?:\/\/[\w.-]+\.(emergentagent\.com|emergent\.host|replit\.dev|repl\.co)\b/;
 

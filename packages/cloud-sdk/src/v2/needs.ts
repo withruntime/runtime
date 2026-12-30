@@ -1,5 +1,6 @@
 /* What a project reads from its environment that `up` can give it ([`needsOf`]): a Postgres of its own, random signing
    secrets, and its own address. Told by the names its code and its .env.example say, and none by a guess at a value. */
+import { posix } from "node:path";
 
 /** `database`: each name of a database's to what it holds, `host` the database's. `secrets`: names a random value fits.
  * `addresses`: names that hold the app's own address, each to the path after it. `others`: what is left for its owner. `theirs`: its code reads a database's
@@ -18,6 +19,11 @@ const NEON = /@neondatabase\/serverless|@prisma\/adapter-neon|drizzle-orm\/neon-
 const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
 /** Where a project keeps what is about it, not it. */
 export const ASIDE = /(^|\/)(tests?|e2e|__tests__|docs|examples?)\//;
+/** What a build for browsers puts before a name whose value its pages may show. */
+export const SHOWN = /^(NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|PUBLIC|VITE|REACT_APP|VUE_APP|GATSBY)_/;
+/** After a name that has nothing in its place where none is given: no other value, and no question whether there is one. */
+export const FALLS = String.raw`(?!(?:\s+as\s+string)?(?:\s*\|\s*undefined)?\s*\)*\s*(?:\|\||\?\?|\?(?!\.)|&&|[!=]==?))`;
+const BARELY = new RegExp(String.raw`\b(?:process\.env|import\.meta\.env)\.([A-Z][A-Z0-9_]*)\b${FALLS}`, "g");
 const ADDRESS = /(^|_)(AUTH|BASE|APP|SITE|SERVER|PUBLIC|ROOT|WEB)_UR[LI]$/;
 const LOCAL = /^\w+(?:\+\w+)?:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(\/.*)?$/;
 
@@ -223,8 +229,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   // cable) reads one of its own, and is a database beside the first, on the same Postgres. None where that one is its owner's.
   const besides = reads.has("DATABASE_URL") && rails && (!held.has("DATABASE_URL") || set.includes("=DATABASE_URL")) ? railsOf(its(/^config\/database\.yml$/)) : [];
   const wants = [...new Set([...reads, ...besides.map((d) => `${d.toUpperCase()}_DATABASE_URL`), ...example.keys()])].filter((k) => !held.has(k));
-  // What its author asks for: an example says it, its code insists on it, or its README names it.
-  const readme = its(/^readme(\.\w+)?$/i), asked = (k: string) => reads.has(k) && (example.has(k) || insisted.has(k) || (k.includes("_") && new RegExp(`(?<!\\w)${k}(?!\\w)`).test(readme))) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k);
+  // What its author asks for: an example says it, its code insists on it, its page has nothing in its place, or its README names it.
+  const readme = its(/^readme(\.\w+)?$/i), bare = new Set([...code.matchAll(BARELY)].map(([, k]) => k!).filter((k) => SHOWN.test(k) && !/VERCEL/.test(k))), asked = (k: string) => reads.has(k) && (example.has(k) || insisted.has(k) || bare.has(k) || (k.includes("_") && new RegExp(`(?<!\\w)${k}(?!\\w)`).test(readme))) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k);
   // Pages alone are made nothing: each such name is their owner's to give.
   if (pages) return { database: {}, secrets: [], addresses: {}, others: wants.filter(asked) };
   const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || (laravel && k === "APP_KEY") || (symfony && k === "APP_SECRET")), addresses: {}, others: [] };
@@ -254,6 +260,40 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   }
   needs.others = wants.filter((k) => asked(k) && !(k in needs.addresses) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k));
   return needs;
+}
+
+/** What `command` runs of a package's own: its `scripts` it names, and the one file it hands to node. */
+export const runsOf = (command: string, scripts: Record<string, string>, files: string[], read: (file: string) => string, deep = 5): string =>
+  [command, ...[...command.matchAll(/\b(?:npm|yarn|pnpm|bun) run ([\w:.-]+)/g)].map(([, name]) => (deep && scripts[name!] ? runsOf(scripts[name!]!, scripts, files, read, deep - 1) : "")),
+    ...[...command.matchAll(/\bnode (?:\.\/)?([\w./-]+)/g)].map(([, f]) => [f!, `${f}.js`].filter((x) => files.includes(x)).map(read).join(""))].join("\n");
+
+/** What runs a project's own SQL: a string of its code that ends as a file's name, a build that takes one in, or a package that applies them. */
+const RUNS_SQL = /["'`/][\w@./${}()*-]*\.sql["'`]|\\\.sql\b|go:embed[^\n]*\.sql\b/, APPLIES = /["'](postgres-migrations|node-pg-migrate|umzug|db-migrate|postgrator|marv|knex|typeorm|sequelize|@mikro-orm\/\w+|@databases\/pg-migrations)["']/;
+/** How code reads what a folder holds, whatever its files are called. */
+const LISTS = /\b(readdir(Sync)?|opendir(Sync)?|scandir|listdir|iterdir|glob(Sync)?|os\.walk|ReadDir|WalkDir|read_dir|include_dir|Files\.(list|walk))\b|\bDir(\.|\[)/;
+/** The scripts of a package that a build or a start runs by themselves. */
+const BEGINS = ["preinstall", "install", "postinstall", "prepare", "prebuild", "build", "postbuild", "prestart", "start"];
+/** The files of SQL that make a project's tables: `run`, in their order, and `left`, those that may, where it is its own to run them or to say which. They are
+ * all of the one folder that has some, as their author runs them by hand; of more folders, the one whose tables its code asks for. One that takes tables
+ * away is none, nor is a folder written for Supabase, whose own tables are there alone. `first`: they are read by a database's own first start, where the one
+ * that makes them is there whatever else would make them. */
+export function schemaOf(files: string[], read: (file: string) => string, dialect: "postgres" | "mysql", first = false): { run: string[]; left: string[] } {
+  const not = dialect === "postgres" ? /\bAUTO_?INCREMENT\b|ENGINE\s*=/i : /\b(BIG)?SERIAL\b|gen_random_uuid|::text/i, makes = (f: string) => /\bCREATE TABLE\b/i.test(read(f));
+  const its = files.filter((f) => /^([^/]+\/){0,5}[^/]+\.sql$/.test(f) && !ASIDE.test(f) && !/(^|\/)(migrations?|resources)\//.test(f) && /^[\w:/.@?=&%+~-]+$/.test(f) && !/(^|[^a-z])(down|drop|rollback|revert|reset|undo)([^a-z]|$)/i.test(posix.basename(f)) && !not.test(read(f)));
+  const code = files.filter((f) => !ASIDE.test(f) && /\.([cm]?[jt]sx?|py|rb|go|rs|java|kt|php|exs?|cs)$/.test(f)).map(read).join("\n");
+  const all = [...new Set(its.filter(makes).map((f) => posix.dirname(f)))].map((d) => its.filter((f) => posix.dirname(f) === d)).filter((of) => !of.some((f) => /\bauth\.(users|uid\(|role\()|\bstorage\.(buckets|objects)\b/i.test(read(f))));
+  const asks = (of: string[]) => of.some((f) => [...read(f).matchAll(/\bCREATE TABLE\s+(?:IF NOT EXISTS\s+)?["`]?(?:\w+["`]?\.["`]?)?(\w+)/gi)].some(([, name]) => new RegExp(`\\b(from|into|update|join)\\s+["\`]?(\\w+["\`]?\\.["\`]?)?${name}\\b`, "i").test(code)));
+  const those = all.length > 1 ? all.filter(asks) : all, numbered = (f: string) => /^\d/.test(posix.basename(f));
+  const order = (of: string[]) => [...of].sort((a, b) => (of.some(numbered) ? 0 : Number(makes(b)) - Number(makes(a))) || posix.basename(a).localeCompare(posix.basename(b), "en", { numeric: true }));
+  if (those.length !== 1) return { run: [], left: all.flatMap(order) };
+  const [of] = those, at = posix.dirname(of![0]!), run = order(of!);
+  const scripts = files.filter((f) => /(^|\/)package\.json$/.test(f)).map((f) => { try { const s = (JSON.parse(read(f)) as { scripts?: Record<string, string> }).scripts ?? {}; return BEGINS.map((k) => runsOf(s[k] ?? "", s, [], read)).join("\n"); } catch { return ""; } });
+  const begins = [...scripts, ...files.filter((f) => /(^|\/)(Procfile|[\w.-]*Dockerfile[\w.-]*|[\w.-]+\.sh)$/.test(f)).map(read)].join("\n");
+  // Its own to run: made here first, a table is there already when its program makes it, which ends that program.
+  const own = RUNS_SQL.test(code) || /\.sql\b/.test(begins) || APPLIES.test(files.filter((f) => /(^|\/)package\.json$/.test(f)).map(read).join("\n")) || files.some((f) => /(^|\/)(alembic\.ini|manage\.py|artisan|bin\/rails|knexfile\.\w+|ormconfig\.\w+)$/.test(f))
+    || ((LISTS.test(code) || /\bmigrat/i.test(`${code}\n${begins}`)) && (at === "." ? LISTS.test(code) : new RegExp(`["'\`/]${posix.basename(at).replace(/[.+]/g, "\\$&")}/?["'\`]`).test(code.replace(/\b(from|import|require\()\s*["'][^"']*["']/g, ""))));
+  if (first && own && run.filter(makes).length === 1) return { run: run.filter(makes), left: [] };
+  return own || run.reduce((n, f) => n + read(f).length, 0) > 512 * 1024 ? { run: [], left: run } : { run, left: [] };
 }
 
 /** A store on the machine a program runs on, `address` and `value` as its author's computer has it. */
@@ -314,10 +354,9 @@ export function storesFor(files: string[], read: (file: string) => string, given
     const v = new RegExp(`\\b${name}[ \\t]*[:=][ \\t]*(\\S*)`).exec(near)?.[1], [is, or] = /^\$\{\w+(?::([^}]*))?\}$/.exec(v ?? "") ?? [];
     return is ? or : v;
   };
-  // The tables its one file of them makes are there at its first start, as its README has them made.
-  const mine = jdbc?.[1] === "postgresql" ? /\bAUTO_INCREMENT\b|ENGINE\s*=/i : /\b(BIG)?SERIAL\b|gen_random_uuid|::text/i;
-  const schemas = files.filter((f) => /^([^/]+\/){0,5}[^/]+\.sql$/.test(f) && !ASIDE.test(f) && !/(^|\/)(migrations?|resources)\//.test(f) && plain(f) && /\bCREATE TABLE\b/i.test(read(f)) && !mine.test(read(f))), schema = schemas.length === 1 ? schemas[0] : undefined;
-  const first = schema ? `, "./${schema}:/docker-entrypoint-initdb.d/schema.sql:ro"` : "";
+  // The tables its files of them make are there at its first start, as its README has them made.
+  const schemas = schemaOf(files, read, jdbc?.[1] === "postgresql" ? "postgres" : "mysql", true).run, schema = schemas.find((f) => /\bCREATE DATABASE\b/i.test(read(f)));
+  const first = schemas.map((f, i) => `, "./${f}:/docker-entrypoint-initdb.d/${schemas.length > 1 ? `${i + 10}-` : ""}schema.sql:ro"`).join("");
   if (jdbc?.[1] === "postgresql" && !hosted) {
     const [user, password, port, db] = [inCode("username") || "postgres", inCode("password") || "runtime", jdbc[2] ?? "5432", jdbc[3]!];
     add("postgres", "PostgreSQL", Object.fromEntries(parts.map((k) => [k, ((m) => (m[1] ? "127.0.0.1" : m[2] ? port : m[3] ? user : m[4] ? password : db))(part(k)!)])),

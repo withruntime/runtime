@@ -15,15 +15,15 @@ import { called, parse } from "./cli.js";
 import { MACHINES, copied, copyOf } from "./copies.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
-import { BARE, MAKE_TABLES, TABLELESS, tablesOf } from "./tables.js";
-import { IN_PAGE, PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
+import { BARE, FROM_SQL, MAKE_TABLES, TABLELESS, asSql, tablesOf, whereIn } from "./tables.js";
+import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
 import { AUDIT, PNPM, saysAudit, type Setting, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
-import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, sealsOf, DOTENVS, unbuiltOf } from "./needs.js";
+import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { joinedOf, waysThere } from "./hosts.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
@@ -1459,6 +1459,13 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // What did not go well there changed nothing, and the program is online all the same: it is its owner's to see.
   const by = given && kind === "app" && !project.migrate ? project.tables : undefined, there = by?.at.replace(/\/$/, ""), holdsSome = by?.once && !(await tableless()), redo = by && `npx withruntime ${product} exec ${name} --cwd /app${there && `/${there}`} ${by.again}`;
   const tables = by && !holdsSome && `{ (${there && `cd ${there} && `}{ [ -e node_modules ] || bun install; } && ${by.run}) || echo ${quoted(`Its database is as it was: that did not end well. To run it yourself: ${redo}`)}; }`;
+  // Before the build, which may read what it holds.
+  const schema = given && kind === "app" && !project.migrate && !project.tables && !tablesOf(own, read) ? schemaOf(own, read, "postgres") : undefined, bySql = (f: string) => `npx withruntime postgres exec -i ${database} -- psql -U postgres postgres < ${quoted(f)}`;
+  if (schema?.run.length && (await tableless())) {
+    const ran = (await callRoute(t, routes["postgres.exec"]!, { id: database, cwd: "/", cmd: FROM_SQL, stdinText: asSql(schema.run, read) })) as Thing;
+    if (ran["exitCode"] === 0) say(`Its database had no tables: made once, by ${schema.run.join(", ")}`);
+    else say(`Its database had no tables, and ${schema.run.join(", ")} did not make them:\n${whereIn(schema.run, read, String(ran["stderr"] ?? "")).trim().split("\n").slice(-6).join("\n")}\n${(await tableless()) ? "It has none still" : "It has some of them now"}. Once that is mended: ${(await tableless()) ? "run this again" : bySql(schema.run[0]!)}`);
+  }
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, tables, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
   if (holdsSome && code === 0) say(`Its database's tables stay as they are. Where your code changed them since: ${redo}`);
@@ -1638,6 +1645,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // Again now that the version before is asked for nothing: what it kept while this one began.
   if (fresh && !unmet()) await call("exec", { id, cwd: "/", cmd: ["bash", "-c", fresh] }).catch(() => ({}));
   if (kind === "app" && (await erred(8080, "true"))) return MENDED;
+  if (schema?.left.length && (await tableless())) say(`Its database has no tables, and nothing it runs made them. ${schema.left.join(", ")} may: ${bySql(schema.left[0]!)}`);
   const seen = kind === "app" ? String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", STRICT, "8080"] }).catch(() => ({}) as Thing))["stdout"]).trim() : "";
   if (seen === "sample" && !own.some((f) => /\.(py|[cm]?[jt]s|rb|go|html)$/.test(f) && read(f).includes(SAMPLE))) {
     const start = (await call("get", { id }))["start"] as Thing | undefined, last = String(start?.["lastLines"] ?? "");

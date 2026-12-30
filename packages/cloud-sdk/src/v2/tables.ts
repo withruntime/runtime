@@ -9,6 +9,18 @@ import { ASIDE } from "./needs.js";
 /** What a page's error says where its database has no tables. */
 export const TABLELESS = /relation "[^"\n]+" does not exist|UndefinedTable|no such table\b|Table '[^'\n]+' doesn't exist|SQLSTATE\[42S02\]|\bP2021\b|PendingMigrationError|Migrations are pending/i;
 
+/** What runs a project's own files of SQL on its database's machine, each after the other as one: all of it is there, or none. */
+export const FROM_SQL = ["psql", "-X", "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", "-", "-U", "postgres", "postgres"];
+/** The files' text as that reads it. One that begins and ends its own would leave a part where a later one fails: those lines alone are left empty. */
+const linesOf = (text: string) => text.replace(/^\uFEFF/, "").split("\n").map((l) => (/^\s*(BEGIN|START|COMMIT)(\s+(WORK|TRANSACTION))?\s*;\s*$/i.test(l) ? "" : l)).concat(";");
+export const asSql = (files: string[], read: (file: string) => string) => `${files.flatMap((f) => linesOf(read(f))).join("\n")}\n`;
+/** What psql `said`, each line it names said by its file. */
+export const whereIn = (files: string[], read: (file: string) => string, said: string) => said.replace(/psql:<stdin>:(\d+)/g, (is, at: string) => {
+  let n = Number(at);
+  for (const f of files) { const its = linesOf(read(f)).length; if (n <= its) return `${f}:${n}`; n -= its; }
+  return is;
+});
+
 /** How a project's own Prisma or Drizzle makes its tables what its code says: `run`, in the folder `at` that holds `file`; `names` are the addresses its
  * settings read. What is written down is applied, at each `up`. Where nothing is, or its own script says push, the code itself is, `once`: a push takes
  * away each empty table, column and index its code does not name, so it runs in a database that has no table at all. `again` is
