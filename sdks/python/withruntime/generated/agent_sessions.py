@@ -347,13 +347,13 @@ class AgentSessions:
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "Sandboxes", "Sandbox"), "function": ("functions", "Functions", "FunctionMachine"), "app": ("web_services", "WebServices", "WebService"), "worker": ("workers", "Workers", "Worker"), "site": ("sites", "Sites", "Site"), "ci": ("ci_runners", "CiRunners", "CiRunner"), "browser": ("browsers", "Browsers", "Browser"), "desktop": ("desktops", "Desktops", "Desktop"), "notebook": ("notebooks", "Notebooks", "Notebook"), "workspace": ("dev_environments", "DevEnvironments", "DevEnvironment"), "container": ("containers", "Containers", "Container"), "build": ("builds", "Builds", "Build"), "job": ("cron_jobs", "CronJobs", "CronJob"), "postgres": ("postgres", "Postgres", "PostgresMachine"), "mysql": ("mysql", "Mysql", "MySQL"), "cache": ("key_value_stores", "KeyValueStores", "KeyValueStore"), "docdb": ("document_databases", "DocumentDatabases", "DocumentDatabase"), "search": ("search", "Search", "SearchMachine"), "queue": ("queues", "Queues", "Queue"), "stream": ("streams", "Streams", "StreamMachine"), "analytics": ("analytics_databases", "AnalyticsDatabases", "AnalyticsDatabase"), "workflows": ("workflows", "Workflows", "WorkflowsMachine"), "auth": ("auth", "Auth", "AuthMachine")}))
 
-    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
+    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page}, given), idempotent=True)
+        return self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page, "region": region}, given), idempotent=True)
 
     def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
@@ -684,13 +684,13 @@ class AsyncAgentSessions:
         deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"sandbox": ("sandboxes", "AsyncSandboxes", "AsyncSandbox"), "function": ("functions", "AsyncFunctions", "AsyncFunctionMachine"), "app": ("web_services", "AsyncWebServices", "AsyncWebService"), "worker": ("workers", "AsyncWorkers", "AsyncWorker"), "site": ("sites", "AsyncSites", "AsyncSite"), "ci": ("ci_runners", "AsyncCiRunners", "AsyncCiRunner"), "browser": ("browsers", "AsyncBrowsers", "AsyncBrowser"), "desktop": ("desktops", "AsyncDesktops", "AsyncDesktop"), "notebook": ("notebooks", "AsyncNotebooks", "AsyncNotebook"), "workspace": ("dev_environments", "AsyncDevEnvironments", "AsyncDevEnvironment"), "container": ("containers", "AsyncContainers", "AsyncContainer"), "build": ("builds", "AsyncBuilds", "AsyncBuild"), "job": ("cron_jobs", "AsyncCronJobs", "AsyncCronJob"), "postgres": ("postgres", "AsyncPostgres", "AsyncPostgresMachine"), "mysql": ("mysql", "AsyncMysql", "AsyncMySQL"), "cache": ("key_value_stores", "AsyncKeyValueStores", "AsyncKeyValueStore"), "docdb": ("document_databases", "AsyncDocumentDatabases", "AsyncDocumentDatabase"), "search": ("search", "AsyncSearch", "AsyncSearchMachine"), "queue": ("queues", "AsyncQueues", "AsyncQueue"), "stream": ("streams", "AsyncStreams", "AsyncStreamMachine"), "analytics": ("analytics_databases", "AsyncAnalyticsDatabases", "AsyncAnalyticsDatabase"), "workflows": ("workflows", "AsyncWorkflows", "AsyncWorkflowsMachine"), "auth": ("auth", "AsyncAuth", "AsyncAuthMachine")}))
 
-    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
+    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
         """Deprecated: agents are not offered. Returns 404: there is no such agent or session.
 
         Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
         """
         deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
-        return await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page}, given), idempotent=True)
+        return await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page, "region": region}, given), idempotent=True)
 
     async def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.

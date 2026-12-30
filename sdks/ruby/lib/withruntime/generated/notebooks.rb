@@ -569,8 +569,8 @@ module Withruntime
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     #
     # @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
-    def screenshot(format: nil, quality: nil, url: nil, full_page: nil, **given)
-      @c.screenshot(@info.id, format: format, quality: quality, url: url, full_page: full_page, **given)
+    def screenshot(format: nil, quality: nil, url: nil, full_page: nil, region: nil, **given)
+      @c.screenshot(@info.id, format: format, quality: quality, url: url, full_page: full_page, region: region, **given)
     end
 
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
@@ -915,9 +915,9 @@ module Withruntime
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
     #
     # @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
-    def screenshot(id, format: nil, quality: nil, url: nil, full_page: nil, **given)
+    def screenshot(id, format: nil, quality: nil, url: nil, full_page: nil, region: nil, **given)
       Withruntime.deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
-      @transport.request("GET", "/v2/notebooks/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality, "url" => url, "fullPage" => full_page }, given), idempotent: true)
+      @transport.request("GET", "/v2/notebooks/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality, "url" => url, "fullPage" => full_page, "region" => region }, given), idempotent: true)
     end
 
     # Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.

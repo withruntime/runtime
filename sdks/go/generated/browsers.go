@@ -318,14 +318,16 @@ func (q BrowserMetricsQuery) values() url.Values {
 
 // BrowserScreenshotQuery is what Screenshot takes in its query.
 type BrowserScreenshotQuery struct {
-	// Format `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png".
+	// Format `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png".
 	Format *string
-	// Quality A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80.
+	// Quality A jpeg's quality. At least 1. At most 100. Default: 80.
 	Quality *int64
-	// Url A browser's alone: the page it opens and loads first. At most 8192 characters.
+	// Url A browser's alone: the page it opens first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page, not only what its window shows.
+	// FullPage A browser's alone: its whole page.
 	FullPage *bool
+	// Region That part: `x,y,width,height`. At most 40 characters.
+	Region *string
 }
 
 func (q BrowserScreenshotQuery) values() url.Values {
@@ -341,6 +343,9 @@ func (q BrowserScreenshotQuery) values() url.Values {
 	}
 	if q.FullPage != nil {
 		v.Set("fullPage", strconv.FormatBool(*q.FullPage))
+	}
+	if q.Region != nil {
+		v.Set("region", *q.Region)
 	}
 	return v
 }
@@ -704,7 +709,7 @@ func (c *Browsers) Update(ctx context.Context, id string, in MachineUpdate, opts
 	return out, nil
 }
 
-// Screenshot Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+// Screenshot Returns what a browser's screen shows now: its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
 func (c *Browsers) Screenshot(ctx context.Context, id string, q BrowserScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/browsers/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -1134,7 +1139,7 @@ func (s *Browser) Update(ctx context.Context, in *MachineUpdate, opts *RequestOp
 	return nil
 }
 
-// Screenshot Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+// Screenshot Returns what a browser's screen shows now: its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
 func (s *Browser) Screenshot(ctx context.Context, q *BrowserScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var qb BrowserScreenshotQuery
 	if q != nil {

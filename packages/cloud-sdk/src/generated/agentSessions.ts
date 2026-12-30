@@ -166,14 +166,16 @@ export type AgentSessionMetricsQuery = {
 
 /** What screenshot takes in its query. */
 export type AgentSessionScreenshotQuery = {
-  /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
+  /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
   format?: "png" | "jpeg" | "pdf" | (string & {});
-  /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
+  /** A jpeg's quality. At least 1. At most 100. Default: 80. */
   quality?: number;
-  /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+  /** A browser's alone: the page it opens first. At most 8192 characters. */
   url?: string;
-  /** A browser's alone: its whole page, not only what its window shows. */
+  /** A browser's alone: its whole page. */
   fullPage?: boolean;
+  /** That part: `x,y,width,height`. At most 40 characters. */
+  region?: string;
 };
 
 /** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */

@@ -3766,9 +3766,9 @@ module Withruntime
       self
     end
 
-    # Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
-    def screenshot(format: nil, quality: nil, url: nil, full_page: nil, **given)
-      @c.screenshot(@info.id, format: format, quality: quality, url: url, full_page: full_page, **given)
+    # Returns what a machine's screen shows now: its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol). Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
+    def screenshot(format: nil, quality: nil, url: nil, full_page: nil, region: nil, **given)
+      @c.screenshot(@info.id, format: format, quality: quality, url: url, full_page: full_page, region: region, **given)
     end
 
     # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
@@ -4011,9 +4011,9 @@ module Withruntime
       SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "labels" => labels, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "user" => user, "env" => env, "removeEnv" => remove_env, "maxCost" => max_cost, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "snapshotSchedule" => snapshot_schedule, "timeoutSeconds" => timeout_seconds, "extendSeconds" => extend_seconds, "files" => files, "restart" => restart, "makePassword" => make_password, "public" => public, "healthCheck" => health_check, "copies" => copies, "maxCopies" => max_copies, "rollback" => rollback, "deleteProtection" => delete_protection, "start" => start, "secrets" => secrets, "doors" => doors, "restoreHistoryDays" => restore_history_days, "schedule" => schedule, "run" => run, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "volumes" => volumes }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
-    def screenshot(id, format: nil, quality: nil, url: nil, full_page: nil, **given)
-      @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality, "url" => url, "fullPage" => full_page }, given), raw: true, idempotent: true)
+    # Returns what a machine's screen shows now: its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol). Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
+    def screenshot(id, format: nil, quality: nil, url: nil, full_page: nil, region: nil, **given)
+      @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality, "url" => url, "fullPage" => full_page, "region" => region }, given), raw: true, idempotent: true)
     end
 
     # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.

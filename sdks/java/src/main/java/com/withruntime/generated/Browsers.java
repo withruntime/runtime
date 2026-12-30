@@ -563,17 +563,20 @@ public final class Browsers {
 
   /** What screenshot takes in its query. */
   public static final class BrowserScreenshotQuery {
-    /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
+    /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
     public String format;
 
-    /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
+    /** A jpeg's quality. At least 1. At most 100. Default: 80. */
     public Long quality;
 
-    /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+    /** A browser's alone: the page it opens first. At most 8192 characters. */
     public String url;
 
-    /** A browser's alone: its whole page, not only what its window shows. */
+    /** A browser's alone: its whole page. */
     public Boolean fullPage;
+
+    /** That part: `x,y,width,height`. At most 40 characters. */
+    public String region;
 
     public BrowserScreenshotQuery format(String v) {
       this.format = v;
@@ -595,12 +598,18 @@ public final class Browsers {
       return this;
     }
 
+    public BrowserScreenshotQuery region(String v) {
+      this.region = v;
+      return this;
+    }
+
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (format != null) q.put("format", String.valueOf(format));
       if (quality != null) q.put("quality", String.valueOf(quality));
       if (url != null) q.put("url", String.valueOf(url));
       if (fullPage != null) q.put("fullPage", String.valueOf(fullPage));
+      if (region != null) q.put("region", String.valueOf(region));
       return q;
     }
   }
@@ -799,7 +808,7 @@ public final class Browsers {
     return Sandbox.of(t.request("POST", "/v2/browsers/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns what a browser's screen shows now, as `image/png` (or `image/jpeg`): its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol, whole. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
+  /** Returns what a browser's screen shows now: its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol. Refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first. */
   public byte[] screenshot(String id, BrowserScreenshotQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/browsers/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }

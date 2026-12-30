@@ -189,14 +189,16 @@ export type MachineMetricsQuery = {
 
 /** What screenshot takes in its query. */
 export type MachineScreenshotQuery = {
-  /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
+  /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
   format?: "png" | "jpeg" | "pdf" | (string & {});
-  /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
+  /** A jpeg's quality. At least 1. At most 100. Default: 80. */
   quality?: number;
-  /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+  /** A browser's alone: the page it opens first. At most 8192 characters. */
   url?: string;
-  /** A browser's alone: its whole page, not only what its window shows. */
+  /** A browser's alone: its whole page. */
   fullPage?: boolean;
+  /** That part: `x,y,width,height`. At most 40 characters. */
+  region?: string;
 };
 
 /** A machine's run. */
@@ -738,7 +740,7 @@ export class Machine {
     return this;
   }
 
-  /** Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Returns what a machine's screen shows now: its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol). Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
   screenshot(query: string | { path?: string } & MachineScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     return this.#c.screenshot(this.id, query, options);
   }
@@ -1135,7 +1137,7 @@ export class Machines {
     return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
-  /** Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Returns what a machine's screen shows now: its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol). Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
   screenshot(id: string, query: string | { path?: string } & MachineScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
     return this.transport.request<Uint8Array>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });

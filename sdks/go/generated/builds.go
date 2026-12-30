@@ -318,14 +318,16 @@ func (q BuildMetricsQuery) values() url.Values {
 
 // BuildScreenshotQuery is what Screenshot takes in its query.
 type BuildScreenshotQuery struct {
-	// Format `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png".
+	// Format `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png".
 	Format *string
-	// Quality A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80.
+	// Quality A jpeg's quality. At least 1. At most 100. Default: 80.
 	Quality *int64
-	// Url A browser's alone: the page it opens and loads first. At most 8192 characters.
+	// Url A browser's alone: the page it opens first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page, not only what its window shows.
+	// FullPage A browser's alone: its whole page.
 	FullPage *bool
+	// Region That part: `x,y,width,height`. At most 40 characters.
+	Region *string
 }
 
 func (q BuildScreenshotQuery) values() url.Values {
@@ -341,6 +343,9 @@ func (q BuildScreenshotQuery) values() url.Values {
 	}
 	if q.FullPage != nil {
 		v.Set("fullPage", strconv.FormatBool(*q.FullPage))
+	}
+	if q.Region != nil {
+		v.Set("region", *q.Region)
 	}
 	return v
 }
@@ -704,7 +709,7 @@ func (c *Builds) Update(ctx context.Context, id string, in MachineUpdate, opts *
 	return out, nil
 }
 
-// Screenshot Returns what a build's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Screenshot Returns what a build's screen shows now: its X display `:1`. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (c *Builds) Screenshot(ctx context.Context, id string, q BuildScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/builds/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -1134,7 +1139,7 @@ func (s *Build) Update(ctx context.Context, in *MachineUpdate, opts *RequestOpti
 	return nil
 }
 
-// Screenshot Returns what a build's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Screenshot Returns what a build's screen shows now: its X display `:1`. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (s *Build) Screenshot(ctx context.Context, q *BuildScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var qb BuildScreenshotQuery
 	if q != nil {

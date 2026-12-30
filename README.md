@@ -45,9 +45,12 @@ Each guide was run on the live cloud before it was written:
 
 | Guide | Its files |
 | --- | --- |
+| [Move an Anything app before it goes offline](https://withruntime.com/how-to/deploy-anything-app) | — |
+| [Deploy a Bolt app on your own hosting](https://withruntime.com/how-to/deploy-bolt-app) | — |
 | [Deploy a BullMQ worker with Redis](https://withruntime.com/how-to/deploy-bullmq-worker) | [examples/bullmq-worker](examples/bullmq-worker) |
 | [Deploy a Celery worker with Redis](https://withruntime.com/how-to/deploy-celery-worker) | [examples/celery-worker](examples/celery-worker) |
 | [Deploy an app you built with Claude Code](https://withruntime.com/how-to/deploy-claude-code-app) | — |
+| [Move a Deno Deploy app, or deploy any Deno app](https://withruntime.com/how-to/deploy-deno-app) | — |
 | [Host a Discord bot 24/7](https://withruntime.com/how-to/deploy-discord-bot) | [examples/discord-bot](examples/discord-bot) |
 | [Deploy a Django app with Postgres](https://withruntime.com/how-to/deploy-django-postgres) | — |
 | [Deploy a Docker Compose app with one command](https://withruntime.com/how-to/deploy-docker-compose) | [examples/docker-compose](examples/docker-compose) |
@@ -72,6 +75,8 @@ Each guide was run on the live cloud before it was written:
 | [Deploy a SvelteKit app outside Vercel](https://withruntime.com/how-to/deploy-sveltekit) | — |
 | [Deploy a Symfony app with Postgres](https://withruntime.com/how-to/deploy-symfony) | — |
 | [Host a Telegram bot](https://withruntime.com/how-to/deploy-telegram-bot) | [examples/telegram-bot](examples/telegram-bot) |
+| [Deploy a v0 app on your own hosting](https://withruntime.com/how-to/deploy-v0-app) | — |
+| [Move a Val Town app before it stops](https://withruntime.com/how-to/deploy-val-town-app) | — |
 
 ## Open-source apps
 

@@ -564,17 +564,20 @@ public final class AnalyticsDatabases {
 
   /** What screenshot takes in its query. */
   public static final class AnalyticsDatabaseScreenshotQuery {
-    /** `png`; `jpeg`: smaller, for a model that reads it; `pdf`: a browser's page. Default: "png". */
+    /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
     public String format;
 
-    /** A jpeg's quality, 1 to 100. At least 1. At most 100. Default: 80. */
+    /** A jpeg's quality. At least 1. At most 100. Default: 80. */
     public Long quality;
 
-    /** A browser's alone: the page it opens and loads first. At most 8192 characters. */
+    /** A browser's alone: the page it opens first. At most 8192 characters. */
     public String url;
 
-    /** A browser's alone: its whole page, not only what its window shows. */
+    /** A browser's alone: its whole page. */
     public Boolean fullPage;
+
+    /** That part: `x,y,width,height`. At most 40 characters. */
+    public String region;
 
     public AnalyticsDatabaseScreenshotQuery format(String v) {
       this.format = v;
@@ -596,12 +599,18 @@ public final class AnalyticsDatabases {
       return this;
     }
 
+    public AnalyticsDatabaseScreenshotQuery region(String v) {
+      this.region = v;
+      return this;
+    }
+
     Map<String, Object> query() {
       Map<String, Object> q = new LinkedHashMap<>();
       if (format != null) q.put("format", String.valueOf(format));
       if (quality != null) q.put("quality", String.valueOf(quality));
       if (url != null) q.put("url", String.valueOf(url));
       if (fullPage != null) q.put("fullPage", String.valueOf(fullPage));
+      if (region != null) q.put("region", String.valueOf(region));
       return q;
     }
   }
@@ -800,7 +809,7 @@ public final class AnalyticsDatabases {
     return Sandbox.of(t.request("POST", "/v2/analytics-databases/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** Returns what an analytics database's screen shows now, as `image/png` (or `image/jpeg`): its X display `:1`, whole. Refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
+  /** Returns what an analytics database's screen shows now: its X display `:1`. Refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
   public byte[] screenshot(String id, AnalyticsDatabaseScreenshotQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/analytics-databases/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }

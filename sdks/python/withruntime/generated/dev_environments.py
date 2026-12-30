@@ -627,12 +627,12 @@ class DevEnvironment:
         keep(self, self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
+    def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        return self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, **given)
+        return self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, region=region, **given)
 
     def act(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -972,13 +972,13 @@ class DevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/dev-environments/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (DevEnvironment, self))
 
-    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
+    def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page}, given), idempotent=True)
+        return self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page, "region": region}, given), idempotent=True)
 
     def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1583,12 +1583,12 @@ class AsyncDevEnvironment:
         keep(self, await self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
-    async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
+    async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
-        return await self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, **given)
+        return await self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, region=region, **given)
 
     async def act(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
@@ -1928,13 +1928,13 @@ class AsyncDevEnvironments:
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/dev-environments/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncDevEnvironment, self))
 
-    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, **given: NoReturn) -> None:
+    async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
 
         Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
         """
         deprecated("Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.")
-        return await self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page}, given), idempotent=True)
+        return await self._transport.request("GET", f"/v2/dev-environments/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page, "region": region}, given), idempotent=True)
 
     async def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
         """Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
