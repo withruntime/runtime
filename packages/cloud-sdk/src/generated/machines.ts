@@ -743,7 +743,7 @@ export class Machine {
     return this.#c.screenshot(this.id, query, options);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
   act(actions: Action[], input: Omit<ActRequest, "actions"> = {}, options?: RequestOptions): Promise<Acted> {
     return this.#c.act(this.id, { ...input, actions: actions } as ActRequest, options);
   }
@@ -1141,7 +1141,7 @@ export class Machines {
     return this.transport.request<Uint8Array>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
   act(id: string, input: ActRequest, options?: RequestOptions): Promise<Acted> {
     return this.transport.request<Acted>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:act`, { body: input, options });
   }

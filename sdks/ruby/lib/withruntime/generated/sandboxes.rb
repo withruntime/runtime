@@ -1089,8 +1089,8 @@ module Withruntime
     end
   end
 
-  # One step: the mouse, typed text, a key chord, a wait, or a page to open.
-  # - +type+: `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box.
+  # One step of the mouse, the keyboard or a page.
+  # - +type+: `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`, `keyDown` holds them to `keyUp`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box.
   # - +x+: From the left. At least 0. At most 16384.
   # - +y+: From the top. At least 0. At most 16384.
   # - +to_x+: A drag's end. At least 0. At most 16384.
@@ -1103,9 +1103,10 @@ module Withruntime
   # - +role+: Or by role (`button`) and `name`.
   # - +name+: What `role`'s says.
   # - +clear+: Replace its text.
-  # - +text+: What `type` types or `click` presses (`Save`). At most 8192 characters.
+  # - +text+: What to type or `click` (`Save`). At most 8192 characters.
   # - +keys+: A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters.
   # - +ms+: How long. At least 0. At most 10000.
+  # - +over+: Ms a desktop's `move` glides or `type` takes. At least 1. At most 20000.
   # - +url+: A page's address. At most 8192 characters.
   # - +width+: A `viewport`'s; 0: its own. At least 0. At most 4096.
   # - +height+: Its height. At least 0. At most 4096.
@@ -1115,7 +1116,7 @@ module Withruntime
   # - +files+: Paths in the machine.
   # - +options+: By value or label.
   # - +expression+: JavaScript; promises awaited. At most 65536 characters.
-  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :selector, :role, :name, :clear, :text, :keys, :ms, :url, :width, :height, :mobile, :scale, :cookies, :files, :options, :expression, keyword_init: true) do
+  Action = Struct.new(:type, :x, :y, :to_x, :to_y, :button, :count, :dx, :dy, :selector, :role, :name, :clear, :text, :keys, :ms, :over, :url, :width, :height, :mobile, :scale, :cookies, :files, :options, :expression, keyword_init: true) do
     include Told
 
     def self.from(h)
@@ -1138,6 +1139,7 @@ module Withruntime
         text: h["text"],
         keys: h["keys"],
         ms: h["ms"],
+        over: h["over"],
         url: h["url"],
         width: h["width"],
         height: h["height"],
@@ -1168,6 +1170,7 @@ module Withruntime
         "text" => self.text,
         "keys" => self.keys,
         "ms" => self.ms,
+        "over" => self.over,
         "url" => self.url,
         "width" => self.width,
         "height" => self.height,
@@ -1181,8 +1184,8 @@ module Withruntime
     end
   end
 
-  # Steps of the mouse and keyboard, run in order as one command.
-  # - +actions+: The steps, in order, to the first that fails. At least 1 item. At most 100 items.
+  # Steps, run in order as one call.
+  # - +actions+: In order, to the first that fails. At least 1 item. At most 100 items.
   ActRequest = Struct.new(:actions, keyword_init: true) do
     include Told
 
@@ -1708,7 +1711,7 @@ module Withruntime
     end
   end
 
-  # A point on the screen, in pixels from its top left corner.
+  # A point, in pixels from the top left.
   # - +x+: 
   # - +y+: 
   Point = Struct.new(:x, :y, keyword_init: true) do
@@ -1731,7 +1734,7 @@ module Withruntime
     end
   end
 
-  # The screen's size, in pixels.
+  # In pixels.
   # - +width+: 
   # - +height+: 
   ScreenSize = Struct.new(:width, :height, keyword_init: true) do
@@ -1754,12 +1757,12 @@ module Withruntime
     end
   end
 
-  # The screen once an act's steps ran.
+  # The screen after an act.
   # - +cursor+: Where the mouse is.
   # - +screen+: The screen's size.
-  # - +url+: The address a browser's page is at.
+  # - +url+: Its page's address.
   # - +title+: Its title.
-  # - +value+: What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing.
+  # - +value+: What its last `evaluate` or `cookies` gave, as JSON; none: nothing.
   Acted = Struct.new(:cursor, :screen, :url, :title, :value, keyword_init: true) do
     include Told
 
@@ -3768,7 +3771,7 @@ module Withruntime
       @c.screenshot(@info.id, format: format, quality: quality, url: url, full_page: full_page, **given)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
+    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
     def act(actions = nil, idempotency_key: nil, **given)
       @c.act(@info.id, actions: actions, idempotency_key: idempotency_key, **given)
     end
@@ -4013,7 +4016,7 @@ module Withruntime
       @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/screenshot", query: Withruntime.fields({ "format" => format, "quality" => quality, "url" => url, "fullPage" => full_page }, given), raw: true, idempotent: true)
     end
 
-    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
+    # Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first.
     def act(id, actions: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, actions: actions)
       Acted.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:act", body: Withruntime.fields({ "actions" => actions }, given), idempotency_key: idempotency_key))

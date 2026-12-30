@@ -1606,10 +1606,10 @@ class RunScreenshot:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class Action:
-    """One step: the mouse, typed text, a key chord, a wait, or a page to open."""
+    """One step of the mouse, the keyboard or a page."""
 
-    #: `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box.
-    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies", "upload", "select", "check", "uncheck", "unknown"]
+    #: `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`, `keyDown` holds them to `keyUp`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box.
+    type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "keyDown", "keyUp", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies", "upload", "select", "check", "uncheck", "unknown"]
     #: From the left. At least 0. At most 16384.
     x: Optional[int] = None
     #: From the top. At least 0. At most 16384.
@@ -1619,7 +1619,7 @@ class Action:
     #: A drag's end. At least 0. At most 16384.
     to_y: Optional[int] = None
     #: Its button. Default: "left".
-    button: Optional[Literal["left", "middle", "right", "unknown"]] = None
+    button: Optional[Literal["left", "middle", "right", "back", "forward", "unknown"]] = None
     #: 2 a double click. At least 1. At most 3. Default: 1.
     count: Optional[int] = None
     #: Clicks right. At least -100. At most 100.
@@ -1634,12 +1634,14 @@ class Action:
     name: Optional[str] = None
     #: Replace its text.
     clear: Optional[bool] = None
-    #: What `type` types or `click` presses (`Save`). At most 8192 characters.
+    #: What to type or `click` (`Save`). At most 8192 characters.
     text: Optional[str] = None
     #: A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters.
     keys: Optional[str] = None
     #: How long. At least 0. At most 10000.
     ms: Optional[int] = None
+    #: Ms a desktop's `move` glides or `type` takes. At least 1. At most 20000.
+    over: Optional[int] = None
     #: A page's address. At most 8192 characters.
     url: Optional[str] = None
     #: A `viewport`'s; 0: its own. At least 0. At most 4096.
@@ -1662,7 +1664,7 @@ class Action:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies", "upload", "select", "check", "uncheck", "unknown"], x: Optional[int] = None, y: Optional[int] = None, to_x: Optional[int] = None, to_y: Optional[int] = None, button: Optional[Literal["left", "middle", "right", "unknown"]] = None, count: Optional[int] = None, dx: Optional[int] = None, dy: Optional[int] = None, selector: Optional[str] = None, role: Optional[str] = None, name: Optional[str] = None, clear: Optional[bool] = None, text: Optional[str] = None, keys: Optional[str] = None, ms: Optional[int] = None, url: Optional[str] = None, width: Optional[int] = None, height: Optional[int] = None, mobile: Optional[bool] = None, scale: Optional[int] = None, cookies: Optional[Any] = None, files: Optional[List[str]] = None, options: Optional[List[str]] = None, expression: Optional[str] = None) -> None:
+    def __init__(self, type: Literal["move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "keyDown", "keyUp", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies", "upload", "select", "check", "uncheck", "unknown"], x: Optional[int] = None, y: Optional[int] = None, to_x: Optional[int] = None, to_y: Optional[int] = None, button: Optional[Literal["left", "middle", "right", "back", "forward", "unknown"]] = None, count: Optional[int] = None, dx: Optional[int] = None, dy: Optional[int] = None, selector: Optional[str] = None, role: Optional[str] = None, name: Optional[str] = None, clear: Optional[bool] = None, text: Optional[str] = None, keys: Optional[str] = None, ms: Optional[int] = None, over: Optional[int] = None, url: Optional[str] = None, width: Optional[int] = None, height: Optional[int] = None, mobile: Optional[bool] = None, scale: Optional[int] = None, cookies: Optional[Any] = None, files: Optional[List[str]] = None, options: Optional[List[str]] = None, expression: Optional[str] = None) -> None:
         self.type = type
         self.x = x
         self.y = y
@@ -1679,6 +1681,7 @@ class Action:
         self.text = text
         self.keys = keys
         self.ms = ms
+        self.over = over
         self.url = url
         self.width = width
         self.height = height
@@ -1692,12 +1695,12 @@ class Action:
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Action":
         return cls(
-            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies", "upload", "select", "check", "uncheck",)) if "type" in d else unsaid(),
+            type=open_enum(d["type"], ("move", "click", "mouseDown", "mouseUp", "drag", "scroll", "type", "key", "keyDown", "keyUp", "wait", "goto", "evaluate", "viewport", "cookies", "setCookies", "upload", "select", "check", "uncheck",)) if "type" in d else unsaid(),
             x=d.get("x"),
             y=d.get("y"),
             to_x=d.get("toX"),
             to_y=d.get("toY"),
-            button=open_enum(d["button"], ("left", "middle", "right",)) if d.get("button") is not None else None,
+            button=open_enum(d["button"], ("left", "middle", "right", "back", "forward",)) if d.get("button") is not None else None,
             count=d.get("count"),
             dx=d.get("dx"),
             dy=d.get("dy"),
@@ -1708,6 +1711,7 @@ class Action:
             text=d.get("text"),
             keys=d.get("keys"),
             ms=d.get("ms"),
+            over=d.get("over"),
             url=d.get("url"),
             width=d.get("width"),
             height=d.get("height"),
@@ -1737,6 +1741,7 @@ class Action:
             "text": self.text,
             "keys": self.keys,
             "ms": self.ms,
+            "over": self.over,
             "url": self.url,
             "width": self.width,
             "height": self.height,
@@ -1752,9 +1757,9 @@ class Action:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class ActRequest:
-    """Steps of the mouse and keyboard, run in order as one command."""
+    """Steps, run in order as one call."""
 
-    #: The steps, in order, to the first that fails. At least 1 item. At most 100 items.
+    #: In order, to the first that fails. At least 1 item. At most 100 items.
     actions: List["Action"]
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -2543,7 +2548,7 @@ class FileWritten:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class Point:
-    """A point on the screen, in pixels from its top left corner."""
+    """A point, in pixels from the top left."""
 
     #: 
     x: int
@@ -2574,7 +2579,7 @@ class Point:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class ScreenSize:
-    """The screen's size, in pixels."""
+    """In pixels."""
 
     #: 
     width: int
@@ -2605,17 +2610,17 @@ class ScreenSize:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class Acted:
-    """The screen once an act's steps ran."""
+    """The screen after an act."""
 
     #: Where the mouse is.
     cursor: "Point"
     #: The screen's size.
     screen: "ScreenSize"
-    #: The address a browser's page is at.
+    #: Its page's address.
     url: Optional[str] = None
     #: Its title.
     title: Optional[str] = None
-    #: What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing.
+    #: What its last `evaluate` or `cookies` gave, as JSON; none: nothing.
     value: Optional[Any] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -5278,7 +5283,7 @@ class Machine:
         return self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, **given)
 
     def act(self, actions: List["Action"], *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
         return self._c.act(self.id, actions=actions, idempotency_key=idempotency_key, **given)
 
     def run_code_stream(self, code: str, *, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> EventStream[CodeEvent, CodeRun]:
@@ -5458,7 +5463,7 @@ class Machines(Generic[M_]):
         return self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page}, given), raw=True, idempotent=True)
 
     def act(self, id: str, *, actions: List["Action"], idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
         return Acted.from_dict(self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:act", body=compact({"actions": actions}, given), idempotency_key=idempotency_key))
 
     def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> CodeRun:
@@ -6074,7 +6079,7 @@ class AsyncMachine:
         return await self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, **given)
 
     async def act(self, actions: List["Action"], *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
         return await self._c.act(self.id, actions=actions, idempotency_key=idempotency_key, **given)
 
     def run_code_stream(self, code: str, *, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncEventStream[CodeEvent, CodeRun]:
@@ -6254,7 +6259,7 @@ class AsyncMachines(Generic[AsyncM_]):
         return await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page}, given), raw=True, idempotent=True)
 
     async def act(self, id: str, *, actions: List["Action"], idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
-        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
+        """Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first."""
         return Acted.from_dict(await self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:act", body=compact({"actions": actions}, given), idempotency_key=idempotency_key))
 
     async def run_code(self, id: str, *, code: str, language: Optional[Literal["python", "javascript", "typescript", "bash", "unknown"]] = None, context: Optional[str] = None, timeout_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> CodeRun:

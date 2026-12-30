@@ -86,6 +86,8 @@ export interface Desktop {
   moveMouse(...args: any[]): Promise<any>;
   mouseDown(...args: any[]): Promise<any>;
   mouseUp(...args: any[]): Promise<any>;
+  keyDown(...args: any[]): Promise<any>;
+  keyUp(...args: any[]): Promise<any>;
   scroll(...args: any[]): Promise<any>;
   drag(...args: any[]): Promise<any>;
   goto(...args: any[]): Promise<any>;
@@ -158,6 +160,8 @@ export interface Desktops {
   moveMouse(id: string, ...args: any[]): Promise<any>;
   mouseDown(id: string, ...args: any[]): Promise<any>;
   mouseUp(id: string, ...args: any[]): Promise<any>;
+  keyDown(id: string, ...args: any[]): Promise<any>;
+  keyUp(id: string, ...args: any[]): Promise<any>;
   scroll(id: string, ...args: any[]): Promise<any>;
   drag(id: string, ...args: any[]): Promise<any>;
   goto(id: string, ...args: any[]): Promise<any>;

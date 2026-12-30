@@ -713,7 +713,7 @@ func (c *Streams) Screenshot(ctx context.Context, id string, q StreamScreenshotQ
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a stream's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a stream's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (c *Streams) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/streams/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
@@ -1152,7 +1152,7 @@ func (s *StreamMachine) Screenshot(ctx context.Context, q *StreamScreenshotQuery
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a stream's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a stream's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (s *StreamMachine) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
 	var b ActRequest
 	if in != nil {

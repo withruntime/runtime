@@ -478,10 +478,10 @@ export interface RunScreenshot {
   quality?: number;
 }
 
-/** One step: the mouse, typed text, a key chord, a wait, or a page to open. */
+/** One step of the mouse, the keyboard or a page. */
 export interface Action {
-  /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box. */
-  type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "wait" | "goto" | "evaluate" | "viewport" | "cookies" | "setCookies" | "upload" | "select" | "check" | "uncheck" | (string & {});
+  /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`, `keyDown` holds them to `keyUp`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box. */
+  type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "keyDown" | "keyUp" | "wait" | "goto" | "evaluate" | "viewport" | "cookies" | "setCookies" | "upload" | "select" | "check" | "uncheck" | (string & {});
   /** From the left. At least 0. At most 16384. */
   x?: number;
   /** From the top. At least 0. At most 16384. */
@@ -491,7 +491,7 @@ export interface Action {
   /** A drag's end. At least 0. At most 16384. */
   toY?: number;
   /** Its button. Default: "left". */
-  button?: "left" | "middle" | "right" | (string & {});
+  button?: "left" | "middle" | "right" | "back" | "forward" | (string & {});
   /** 2 a double click. At least 1. At most 3. Default: 1. */
   count?: number;
   /** Clicks right. At least -100. At most 100. */
@@ -506,12 +506,14 @@ export interface Action {
   name?: string;
   /** Replace its text. */
   clear?: boolean;
-  /** What `type` types or `click` presses (`Save`). At most 8192 characters. */
+  /** What to type or `click` (`Save`). At most 8192 characters. */
   text?: string;
   /** A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters. */
   keys?: string;
   /** How long. At least 0. At most 10000. */
   ms?: number;
+  /** Ms a desktop's `move` glides or `type` takes. At least 1. At most 20000. */
+  over?: number;
   /** A page's address. At most 8192 characters. */
   url?: string;
   /** A `viewport`'s; 0: its own. At least 0. At most 4096. */
@@ -532,9 +534,9 @@ export interface Action {
   expression?: string;
 }
 
-/** Steps of the mouse and keyboard, run in order as one command. */
+/** Steps, run in order as one call. */
 export interface ActRequest {
-  /** The steps, in order, to the first that fails. At least 1 item. At most 100 items. */
+  /** In order, to the first that fails. At least 1 item. At most 100 items. */
   actions: Action[];
 }
 
@@ -712,7 +714,7 @@ export interface FileWritten {
   offset?: number;
 }
 
-/** A point on the screen, in pixels from its top left corner. */
+/** A point, in pixels from the top left. */
 export interface Point {
   /**  */
   x: number;
@@ -720,7 +722,7 @@ export interface Point {
   y: number;
 }
 
-/** The screen's size, in pixels. */
+/** In pixels. */
 export interface ScreenSize {
   /**  */
   width: number;
@@ -728,17 +730,17 @@ export interface ScreenSize {
   height: number;
 }
 
-/** The screen once an act's steps ran. */
+/** The screen after an act. */
 export interface Acted {
   /** Where the mouse is. */
   cursor: Point;
   /** The screen's size. */
   screen: ScreenSize;
-  /** The address a browser's page is at. */
+  /** Its page's address. */
   url?: string;
   /** Its title. */
   title?: string;
-  /** What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing. */
+  /** What its last `evaluate` or `cookies` gave, as JSON; none: nothing. */
   value?: any;
 }
 

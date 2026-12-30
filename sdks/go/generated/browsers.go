@@ -713,7 +713,7 @@ func (c *Browsers) Screenshot(ctx context.Context, id string, q BrowserScreensho
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
 func (c *Browsers) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/browsers/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
@@ -1143,7 +1143,7 @@ func (s *Browser) Screenshot(ctx context.Context, q *BrowserScreenshotQuery, opt
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a browser's screen (its page, opened by the step `goto` with its `url`, read and driven by the browser itself over the Chrome DevTools Protocol), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `browser_not_running` when its Chromium does not answer. A paused one is resumed first.
 func (s *Browser) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
 	var b ActRequest
 	if in != nil {

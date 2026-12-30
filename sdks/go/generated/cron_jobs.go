@@ -813,7 +813,7 @@ func (c *CronJobs) Screenshot(ctx context.Context, id string, q CronJobScreensho
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cron job's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a cron job's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (c *CronJobs) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/cron-jobs/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {

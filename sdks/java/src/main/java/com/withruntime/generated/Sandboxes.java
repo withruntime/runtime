@@ -2433,9 +2433,9 @@ public final class Sandboxes {
     }
   }
 
-  /** One step: the mouse, typed text, a key chord, a wait, or a page to open. */
+  /** One step of the mouse, the keyboard or a page. */
   public static final class Action {
-    /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box. */
+    /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`, `keyDown` holds them to `keyUp`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box. */
     public String type;
 
     /** From the left. At least 0. At most 16384. */
@@ -2474,7 +2474,7 @@ public final class Sandboxes {
     /** Replace its text. */
     public Boolean clear;
 
-    /** What `type` types or `click` presses (`Save`). At most 8192 characters. */
+    /** What to type or `click` (`Save`). At most 8192 characters. */
     public String text;
 
     /** A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters. */
@@ -2482,6 +2482,9 @@ public final class Sandboxes {
 
     /** How long. At least 0. At most 10000. */
     public Long ms;
+
+    /** Ms a desktop's `move` glides or `type` takes. At least 1. At most 20000. */
+    public Long over;
 
     /** A page's address. At most 8192 characters. */
     public String url;
@@ -2590,6 +2593,11 @@ public final class Sandboxes {
       return this;
     }
 
+    public Action over(Long v) {
+      this.over = v;
+      return this;
+    }
+
     public Action url(String v) {
       this.url = v;
       return this;
@@ -2654,6 +2662,7 @@ public final class Sandboxes {
       o.text = KitJson.asString(m.get("text"));
       o.keys = KitJson.asString(m.get("keys"));
       o.ms = KitJson.asLong(m.get("ms"));
+      o.over = KitJson.asLong(m.get("over"));
       o.url = KitJson.asString(m.get("url"));
       o.width = KitJson.asLong(m.get("width"));
       o.height = KitJson.asLong(m.get("height"));
@@ -2684,6 +2693,7 @@ public final class Sandboxes {
       if (text != null) m.put("text", text);
       if (keys != null) m.put("keys", keys);
       if (ms != null) m.put("ms", ms);
+      if (over != null) m.put("over", over);
       if (url != null) m.put("url", url);
       if (width != null) m.put("width", width);
       if (height != null) m.put("height", height);
@@ -2697,9 +2707,9 @@ public final class Sandboxes {
     }
   }
 
-  /** Steps of the mouse and keyboard, run in order as one command. */
+  /** Steps, run in order as one call. */
   public static final class ActRequest {
-    /** The steps, in order, to the first that fails. At least 1 item. At most 100 items. */
+    /** In order, to the first that fails. At least 1 item. At most 100 items. */
     public List<Action> actions;
 
     public ActRequest actions(List<Action> v) {
@@ -3971,7 +3981,7 @@ public final class Sandboxes {
     }
   }
 
-  /** A point on the screen, in pixels from its top left corner. */
+  /** A point, in pixels from the top left. */
   public static final class Point {
     /**  */
     public Long x;
@@ -4005,7 +4015,7 @@ public final class Sandboxes {
     }
   }
 
-  /** The screen's size, in pixels. */
+  /** In pixels. */
   public static final class ScreenSize {
     /**  */
     public Long width;
@@ -4039,7 +4049,7 @@ public final class Sandboxes {
     }
   }
 
-  /** The screen once an act's steps ran. */
+  /** The screen after an act. */
   public static final class Acted {
     /** Where the mouse is. */
     public Point cursor;
@@ -4047,13 +4057,13 @@ public final class Sandboxes {
     /** The screen's size. */
     public ScreenSize screen;
 
-    /** The address a browser's page is at. */
+    /** Its page's address. */
     public String url;
 
     /** Its title. */
     public String title;
 
-    /** What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing. */
+    /** What its last `evaluate` or `cookies` gave, as JSON; none: nothing. */
     public Object value;
 
     public Acted cursor(Point v) {
@@ -8040,7 +8050,7 @@ public final class Sandboxes {
     return t.requestBytes("GET", "/v2/sandboxes/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
+  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
   public Acted act(String id, ActRequest input, Transport.RequestOptions opts) {
     return Acted.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }

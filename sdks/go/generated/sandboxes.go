@@ -484,9 +484,9 @@ type RunScreenshot struct {
 	Quality *int64 `json:"quality,omitzero"`
 }
 
-// Action One step: the mouse, typed text, a key chord, a wait, or a page to open.
+// Action One step of the mouse, the keyboard or a page.
 type Action struct {
-	// Type `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page from now on; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box.
+	// Type `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`, `keyDown` holds them to `keyUp`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box.
 	Type string `json:"type"`
 	// X From the left. At least 0. At most 16384.
 	X *int64 `json:"x,omitzero"`
@@ -512,12 +512,14 @@ type Action struct {
 	Name *string `json:"name,omitzero"`
 	// Clear Replace its text.
 	Clear *bool `json:"clear,omitzero"`
-	// Text What `type` types or `click` presses (`Save`). At most 8192 characters.
+	// Text What to type or `click` (`Save`). At most 8192 characters.
 	Text *string `json:"text,omitzero"`
 	// Keys A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters.
 	Keys *string `json:"keys,omitzero"`
 	// Ms How long. At least 0. At most 10000.
 	Ms *int64 `json:"ms,omitzero"`
+	// Over Ms a desktop's `move` glides or `type` takes. At least 1. At most 20000.
+	Over *int64 `json:"over,omitzero"`
 	// Url A page's address. At most 8192 characters.
 	Url *string `json:"url,omitzero"`
 	// Width A `viewport`'s; 0: its own. At least 0. At most 4096.
@@ -538,9 +540,9 @@ type Action struct {
 	Expression *string `json:"expression,omitzero"`
 }
 
-// ActRequest Steps of the mouse and keyboard, run in order as one command.
+// ActRequest Steps, run in order as one call.
 type ActRequest struct {
-	// Actions The steps, in order, to the first that fails. At least 1 item. At most 100 items.
+	// Actions In order, to the first that fails. At least 1 item. At most 100 items.
 	Actions []Action `json:"actions"`
 }
 
@@ -714,7 +716,7 @@ type FileWritten struct {
 	Offset *int64 `json:"offset,omitzero"`
 }
 
-// Point A point on the screen, in pixels from its top left corner.
+// Point A point, in pixels from the top left.
 type Point struct {
 	// X
 	X int64 `json:"x"`
@@ -722,7 +724,7 @@ type Point struct {
 	Y int64 `json:"y"`
 }
 
-// ScreenSize The screen's size, in pixels.
+// ScreenSize In pixels.
 type ScreenSize struct {
 	// Width
 	Width int64 `json:"width"`
@@ -730,17 +732,17 @@ type ScreenSize struct {
 	Height int64 `json:"height"`
 }
 
-// Acted The screen once an act's steps ran.
+// Acted The screen after an act.
 type Acted struct {
 	// Cursor Where the mouse is.
 	Cursor Point `json:"cursor"`
 	// Screen The screen's size.
 	Screen ScreenSize `json:"screen"`
-	// Url The address a browser's page is at.
+	// Url Its page's address.
 	Url *string `json:"url,omitzero"`
 	// Title Its title.
 	Title *string `json:"title,omitzero"`
-	// Value What its last `evaluate` or `cookies` gave, as JSON; none when it gave nothing.
+	// Value What its last `evaluate` or `cookies` gave, as JSON; none: nothing.
 	Value *any `json:"value,omitzero"`
 }
 
@@ -2097,7 +2099,7 @@ func (c *Sandboxes) Screenshot(ctx context.Context, id string, q SandboxScreensh
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (c *Sandboxes) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
@@ -2544,7 +2546,7 @@ func (s *Sandbox) Screenshot(ctx context.Context, q *SandboxScreenshotQuery, opt
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn as one command, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
 func (s *Sandbox) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
 	var b ActRequest
 	if in != nil {
