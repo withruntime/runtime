@@ -180,7 +180,7 @@ export interface SandboxSettings {
   cpu?: "standard" | "max" | (string & {});
   /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted. */
   image?: string;
-  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
+  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one that is not there, or whose scope leaves it out, is refused (a list from a key limited to what it makes is taken, that one not given). Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
   secrets?: string[];
   /** The command it keeps running, from each fresh boot. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
   start?: MachineStart | string;
@@ -202,7 +202,7 @@ export interface SandboxSettings {
 
 /** SandboxSettings as a call takes it. */
 export type SandboxSettingsGiven = Omit<SandboxSettings, "secrets"> & {
-  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
+  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one that is not there, or whose scope leaves it out, is refused (a list from a key limited to what it makes is taken, that one not given). Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
   secrets?: (MachineSecret | string)[] | Record<string, string>;
 };
 
@@ -268,7 +268,7 @@ export interface SandboxCreate extends SandboxSettings {
 
 /** SandboxCreate as a call takes it. */
 export type SandboxCreateGiven = Omit<SandboxCreate, "secrets"> & {
-  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
+  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one that is not there, or whose scope leaves it out, is refused (a list from a key limited to what it makes is taken, that one not given). Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
   secrets?: (MachineSecret | string)[] | Record<string, string>;
 };
 
@@ -566,7 +566,7 @@ export interface RunRequest extends SandboxCreate {
 
 /** RunRequest as a call takes it. */
 export type RunRequestGiven = Omit<RunRequest, "secrets"> & {
-  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one only where its scope admits it. Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
+  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one that is not there, or whose scope leaves it out, is refused (a list from a key limited to what it makes is taken, that one not given). Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
   secrets?: (MachineSecret | string)[] | Record<string, string>;
 };
 
@@ -1334,7 +1334,7 @@ export interface MachineUpdate {
   deleteProtection?: boolean;
   /** Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then. */
   start?: MachineStart | string;
-  /** The secrets it may get, as a create's: a map adds (`NAME: value`, or null for a stored one), a list takes the place of all, one of its own named alone keeping its value; [] none. A running one holds the change within 5 seconds. At most 64 items. */
+  /** The secrets it may get, as a create's: a map adds (`NAME: value`, or null for a stored one), a list takes the place of all, one of its own named alone keeping its value; [] none. A stored one it had not, not there or left out by its scope, is refused (a list from a key limited to what it makes is taken, that one not given). A running one holds the change within 5 seconds. At most 64 items. */
   secrets?: string[];
   /** Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items. */
   doors?: Door[];
@@ -1356,7 +1356,7 @@ export interface MachineUpdate {
 
 /** MachineUpdate as a call takes it. */
 export type MachineUpdateGiven = Omit<MachineUpdate, "secrets"> & {
-  /** The secrets it may get, as a create's: a map adds (`NAME: value`, or null for a stored one), a list takes the place of all, one of its own named alone keeping its value; [] none. A running one holds the change within 5 seconds. At most 64 items. */
+  /** The secrets it may get, as a create's: a map adds (`NAME: value`, or null for a stored one), a list takes the place of all, one of its own named alone keeping its value; [] none. A stored one it had not, not there or left out by its scope, is refused (a list from a key limited to what it makes is taken, that one not given). A running one holds the change within 5 seconds. At most 64 items. */
   secrets?: (MachineSecret | string)[] | Record<string, string>;
 };
 

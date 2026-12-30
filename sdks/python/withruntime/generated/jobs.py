@@ -22,7 +22,7 @@ from .sandboxes import JobError
 class JobSecrets:
     """Which of its org's secrets each run gets, and under which variables."""
 
-    #: The secrets each run gets in their own variables, by name: only those of them whose scope admits it; [] none. At most 64 items.
+    #: The secrets each run gets in their own variables, by name: each one stored, its scope admitting this job, or it is refused; [] none. At most 64 items.
     only: Optional[List[str]] = None
     #: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
     env: Optional[Dict[str, str]] = None
