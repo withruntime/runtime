@@ -1,0 +1,28 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    command:
+      - sh
+      - -c
+      - |
+        python - <<'PY'
+        import os, yaml
+        path = "/opt/data/config.yaml"
+        config = yaml.safe_load(open(path)) or {}
+        config.setdefault("webapp", {}).update(enabled=True, host="0.0.0.0")
+        config.setdefault("dashboard", {}).update(public_url=os.environ["ORIGIN"], trusted_proxies=["172.16.0.0/12"])
+        yaml.safe_dump(config, open(path, "w"), sort_keys=False)
+        PY
+        grep -q basic_auth: /opt/data/config.yaml || echo "$$WEB_PASSWORD" | hermes webapp password --username admin --password-stdin
+        exec hermes gateway run
+    ports:
+      - "9120:9120"
+    environment:
+      ORIGIN: ${PUBLIC_URL:?}
+      WEB_PASSWORD: ${WEB_PASSWORD:?}
+    volumes:
+      - data:/opt/data
+    restart: unless-stopped
+volumes:
+  data:

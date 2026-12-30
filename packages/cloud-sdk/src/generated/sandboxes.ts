@@ -378,7 +378,7 @@ export interface SandboxInfo extends SandboxSettings {
   previousImage?: string;
   /** What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it. */
   refused?: Record<string, string>;
-  /** The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again. */
+  /** The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. In a database's, `user` is who signs in with it. A database's `connection` answers it again. */
   password?: string;
   /** Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it. */
   connectionString?: string;

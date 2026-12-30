@@ -778,7 +778,7 @@ module Withruntime
   # - +only_answers+: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
   # - +previous_image+: After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost.
   # - +refused+: What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it.
-  # - +password+: The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again.
+  # - +password+: The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. In a database's, `user` is who signs in with it. A database's `connection` answers it again.
   # - +connection_string+: Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it.
   # - +url+: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
   # - +cdp_url+: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
@@ -3656,7 +3656,7 @@ module Withruntime
       @info.refused
     end
 
-    # The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again.
+    # The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. In a database's, `user` is who signs in with it. A database's `connection` answers it again.
     def password
       @info.password || (@c.connection(@info.id).password if @c.respond_to?(:connection))
     end

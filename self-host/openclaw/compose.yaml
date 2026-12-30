@@ -1,0 +1,23 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  openclaw:
+    image: ghcr.io/openclaw/openclaw:latest
+    command:
+      - sh
+      - -c
+      - |
+        openclaw config set --batch-json "[
+          {\"path\":\"gateway.mode\",\"value\":\"local\"},
+          {\"path\":\"gateway.publicOrigin\",\"value\":\"$$ORIGIN\"},
+          {\"path\":\"gateway.trustedProxies\",\"value\":[\"172.16.0.0/12\"]}
+        ]" && exec openclaw gateway --bind lan --port 18789
+    ports:
+      - "18789:18789"
+    environment:
+      ORIGIN: ${PUBLIC_URL:?}
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:?}
+    volumes:
+      - state:/home/node/.openclaw
+    restart: unless-stopped
+volumes:
+  state:

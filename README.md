@@ -96,6 +96,7 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [Gitea](self-host/gitea) | your own Git server with pull requests | `npx withruntime up gitea` |
 | [GlitchTip](self-host/glitchtip) | error tracking that Sentry's SDKs talk to | `npx withruntime up glitchtip` |
 | [Grafana](self-host/grafana) | dashboards and alerts for everything you run | `npx withruntime up grafana` |
+| [Hermes Agent](self-host/hermes) | Nous Research's agent that learns how you work, awake day and night and online in a minute. It has a machine and an HTTPS address of its own, with its web app behind a password. | `npx withruntime up hermes` |
 | [Jenkins](self-host/jenkins) | your own build server | `npx withruntime up jenkins` |
 | [Kestra](self-host/kestra) | data pipelines and jobs written in YAML | `npx withruntime up kestra` |
 | [Keycloak](self-host/keycloak) | single sign-on for everything you run | `npx withruntime up keycloak` |
@@ -112,6 +113,7 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [Nextcloud](self-host/nextcloud) | files, calendars and contacts for a team | `npx withruntime up nextcloud` |
 | [NocoDB](self-host/nocodb) | your own Airtable over real Postgres | `npx withruntime up nocodb` |
 | [Open WebUI](self-host/open-webui) | a private AI chat for your team | `npx withruntime up open-webui` |
+| [OpenClaw](self-host/openclaw) | your own AI assistant, awake day and night | `npx withruntime up openclaw` |
 | [Paperless-ngx](self-host/paperless) | scans you can search | `npx withruntime up paperless` |
 | [Plausible](self-host/plausible) | light, cookie-free web analytics | `npx withruntime up plausible` |
 | [Qdrant](self-host/qdrant) | a vector database behind a key | `npx withruntime up qdrant` |

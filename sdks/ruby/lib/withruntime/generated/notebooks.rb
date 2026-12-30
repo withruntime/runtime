@@ -432,7 +432,7 @@ module Withruntime
       @info.refused
     end
 
-    # The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again.
+    # The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. In a database's, `user` is who signs in with it. A database's `connection` answers it again.
     def password
       @info.password || (@c.connection(@info.id).password if @c.respond_to?(:connection))
     end
