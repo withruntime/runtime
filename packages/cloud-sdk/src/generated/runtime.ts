@@ -369,28 +369,117 @@ const ARCHIVE = /\.(tar|tar\.gz|tgz)$/i;
 
 /** The folder at `path` as the one archive `here`, on this computer: gzip, but by a name that ends in `.tar`. */
 async function archived(files: object, path: string, here: string, options?: unknown): Promise<string> {
-  const { rename, writeFile } = native<typeof import("node:fs/promises")>("node:fs/promises", "an archive is written on this computer, and there is none to write here: downloadFolder(path) gives its bytes");
+  const { rename, rm, writeFile } = native<typeof import("node:fs/promises")>("node:fs/promises", "an archive is written on this computer, and there is none to write here: downloadFolder(path) gives its bytes");
   const part = `${here}.${process.pid}.part`;
-  await writeFile(part, (await (files as Record<string, Call>)["downloadFolder"]!(path, { gzip: !/\.tar$/i.test(here) }, options)) as Uint8Array);
-  await rename(part, here);
+  try {
+    await writeFile(part, archiveOf(files, { path, gzip: !/\.tar$/i.test(here) }, options));
+    await rename(part, here);
+  } catch (e) {
+    await rm(part, { force: true });
+    throw e;
+  }
   return here;
+}
+
+/** The archive of a folder there, as its bytes come. */
+function archiveOf(files: object, query: Query, options?: unknown): AsyncGenerator<Uint8Array, void> {
+  const [client, id] = (files as { [ONE]: [Handles, string] })[ONE];
+  return chunks((more) => client.transport.request<Live>("GET", `/v2/${client.at}/${encodeURIComponent(id)}/files/archive`, { query, raw: true, events: true, idempotent: true, ...(more && { options: more }) }), options as RequestOptions | undefined);
+}
+
+/** The end of `tar`: well, or `none` and what it said. */
+function ending(tar: import("node:child_process").ChildProcess, none: string): Promise<void> {
+  let said = "";
+  tar.stderr?.on("data", (d) => void (said = (said + String(d)).slice(-2000)));
+  const ended = new Promise<void>((done, failed) => tar.on("error", failed).on("close", (code) => (code === 0 ? done() : failed(new Error(`${none}: ${said.trim() || `tar ended with exit code ${code}`}`)))));
+  ended.catch(() => undefined);
+  return ended;
+}
+
+/** The archive `pieces` bring, unpacked at `here` as it comes: whole, or nothing of it is left there. */
+export async function untarred(pieces: AsyncIterable<Uint8Array>, here: string): Promise<void> {
+  const none = "a folder is written on this computer, and there is none to write here";
+  const { lstat, mkdir, rm } = native<typeof import("node:fs/promises")>("node:fs/promises", none);
+  const { spawn } = native<typeof import("node:child_process")>("node:child_process", none);
+  const { pipeline } = native<typeof import("node:stream/promises")>("node:stream/promises", none);
+  const there = await lstat(here).then(() => true, () => false);
+  const all = pieces[Symbol.asyncIterator](), first = await all.next();
+  await mkdir(here, { recursive: true });
+  const tar = spawn("tar", ["-xzf", "-", "-C", here, "--no-same-owner", "--no-same-permissions"], { stdio: ["pipe", "ignore", "pipe"] });
+  const ended = ending(tar, `${here} was not unpacked`);
+  const rest = async function* () { for (let next = first; !next.done; next = await all.next()) yield next.value; };
+  try {
+    const [cut, wrong] = (await Promise.allSettled([pipeline(rest(), tar.stdin), ended])).map((r) => (r.status === "rejected" ? (r.reason as Error & { code?: string }) : undefined));
+    if (cut && cut.code !== "EPIPE") throw cut;
+    if (wrong) throw wrong;
+  } catch (e) {
+    await rm(here, { recursive: true, force: true });
+    if (there) await mkdir(here);
+    throw e;
+  }
+}
+
+/** The most of what comes with no length said that is held to be sent; more goes through a file. */
+const HELD = 8 << 20;
+
+/** What `pieces` bring given to `use` with its length known: held while it is small, else kept in a file of its own, read as it is
+ * sent and gone after, so what is sent takes no more memory for being large. */
+export async function sized<T>(pieces: AsyncIterable<Uint8Array>, use: (data: Uint8Array<ArrayBuffer> | Blob) => Promise<T>, none = "there is no computer here to read it of"): Promise<T> {
+  const { mkdtempSync, openAsBlob, rmSync } = native<typeof import("node:fs")>("node:fs", none);
+  const { open } = native<typeof import("node:fs/promises")>("node:fs/promises", none);
+  const { join } = native<typeof import("node:path")>("node:path", none);
+  const { tmpdir } = native<typeof import("node:os")>("node:os", none);
+  const piece = new Uint8Array(HELD);
+  let at = 0, dir: string | undefined, file: import("node:fs/promises").FileHandle | undefined;
+  const gone = () => { if (dir) rmSync(dir, { recursive: true, force: true }); };
+  try {
+    for await (let bytes of pieces)
+      while (bytes.length) {
+        const some = bytes.subarray(0, HELD - at);
+        piece.set(some, at);
+        [at, bytes] = [at + some.length, bytes.subarray(some.length)];
+        if (at < HELD) continue;
+        if (!file) {
+          process.once("exit", gone);
+          file = await open(join((dir = mkdtempSync(join(tmpdir(), "runtime-send-"))), "all"), "wx", 0o600);
+        }
+        await file.writeFile(piece);
+        at = 0;
+      }
+    if (!file) return await use(piece.slice(0, at));
+    await file.writeFile(piece.subarray(0, at));
+    await file.close();
+    return await use(await openAsBlob(join(dir!, "all")));
+  } finally {
+    await file?.close().catch(() => undefined);
+    gone();
+    process.removeListener("exit", gone);
+  }
+}
+
+/** The folder `dir` of this computer as a gzipped tar, as tar packs it: its files `names` and nothing beneath one that is a folder; all it
+ * holds when none are given. */
+export async function* tarOf(dir: string, names?: string[], none = "there is no computer here to read it of"): AsyncGenerator<Uint8Array, void> {
+  const { spawn } = native<typeof import("node:child_process")>("node:child_process", none);
+  const tar = spawn("tar", ["-czf", "-", "-C", dir, ...(names ? ["--no-recursion"] : []), "--null", "-T", "-"], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, COPYFILE_DISABLE: "1" } });
+  const ended = ending(tar, `${dir} was not packed`);
+  tar.stdin.on("error", () => undefined).end((names ?? ["."]).join("\0"));
+  try {
+    yield* tar.stdout as AsyncIterable<Uint8Array>;
+    await ended;
+  } finally {
+    tar.kill();
+  }
 }
 
 /** The folder at `path` written at `here` on this computer: into a new folder or an empty one alone, as what runs in a machine may
  * be anyone's, and a link left by one copy would carry the next one's files out of the folder. */
 export async function unpacked(files: object, path: string, here: string, options?: unknown): Promise<never> {
   const none = "a folder is written on this computer, and there is none to write here: downloadFolder(path) gives its tar archive's bytes";
-  const { lstat, mkdir, readdir } = native<typeof import("node:fs/promises")>("node:fs/promises", none);
-  const { spawn } = native<typeof import("node:child_process")>("node:child_process", none);
+  const { lstat, readdir } = native<typeof import("node:fs/promises")>("node:fs/promises", none);
   const there = await lstat(here).catch(() => undefined);
   if (there && (await readdir(here).catch(() => ["a file"])).length) throw new Error(`${here} is there already: a folder is copied into a new one or an empty one`);
-  const data = (await (files as Record<string, Call>)["downloadFolder"]!(path, { gzip: true }, options)) as Uint8Array;
-  await mkdir(here, { recursive: true });
-  await new Promise<void>((done, failed) => {
-    const tar = spawn("tar", ["-xzf", "-", "-C", here, "--no-same-owner", "--no-same-permissions"], { stdio: ["pipe", "ignore", "inherit"] });
-    tar.on("error", failed).on("close", (code) => (code === 0 ? done() : failed(new Error(`${here}: tar ended with exit code ${code}`))));
-    tar.stdin.on("error", () => undefined).end(data);
-  });
+  await untarred(archiveOf(files, { path, gzip: true }, options), here);
   return here as never;
 }
 
@@ -519,6 +608,15 @@ function jobDoes(transport: Transport, word: string): Call | undefined {
   }) as Call;
 }
 
+type Ended = { exitCode?: number; stdout: string };
+
+/** `job`, once its run is over, says how it went as that run does: its exit code, and what it wrote, still a call too. */
+function over(job: { info: { id: string } }, run: Ended, output: Call): Ended {
+  const said = () => run.stdout, wrote = Object.assign((...args: unknown[]) => output(job.info.id, ...args), { toString: said, toJSON: said, [Symbol.for("nodejs.util.inspect.custom")]: said });
+  for (const [name, value] of Object.entries({ exitCode: run.exitCode, stdout: run.stdout, output: wrote, logs: wrote })) Object.defineProperty(job, name, { value, configurable: true });
+  return run;
+}
+
 /** What a cron job answered by its client does: each of the client's calls, of its own id. */
 export interface CronJobCalls {
   update(input: object, options?: RequestOptions): Promise<any>;
@@ -535,6 +633,8 @@ export interface CronJobCalls {
   logs(...args: any[]): Promise<any>;
   /** Whether its times make runs: false once it is paused. */
   readonly enabled: boolean;
+  /** When it runs next: its `schedule.nextRunAt`. */
+  readonly nextRunAt: string | undefined;
 }
 
 /** `it`, a cron job, with what it does beside its fields. */
@@ -555,6 +655,7 @@ export function cronJob<T extends { id: string }>(client: object, it: T): T & Cr
     lastRun: { value: last }, latestRun: { value: last },
     output: of(jobDoes(c.transport, "output")!), logs: of(jobDoes(c.transport, "logs")!),
     enabled: { get: () => (it as { schedule?: { paused?: boolean } }).schedule?.paused !== true },
+    ...Object.fromEntries(["nextRunAt", "nextRun", "nextRunTime"].map((name) => [name, { get: () => readOf(it, "schedule.nextRunAt")[1] }])),
   }) as T & CronJobCalls;
 }
 
@@ -860,13 +961,6 @@ function native<T>(name: string, none: string): T {
   return of(name) as T;
 }
 
-/** The folder at `here`, on this computer, as one archive. */
-function packed(here: string, said: string): Promise<Uint8Array> {
-  const { execFile } = native<typeof import("node:child_process")>("node:child_process", said);
-  return new Promise((done, failed) =>
-    execFile("tar", ["-czf", "-", "-C", here, "."], { encoding: "buffer", maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } }, (e, out) => (e ? failed(e) : done(out))));
-}
-
 /** An image whose context is a folder of this computer: that folder sent and built (`images.build("./app", { name: "app:v1" })`); none when it is not. */
 export async function imageOf<T>(client: object, input: object, options?: unknown): Promise<T | undefined> {
   // One text is a folder or a repository to build of, or a registry's image.
@@ -886,7 +980,7 @@ export async function imageOf<T>(client: object, input: object, options?: unknow
   const c = client as { transport: Transport } & Record<string, Call>;
   const image = (await c["create"]!({ ...rest, ...(inside ? { dockerfilePath: relative(here, inside) } : dockerfile === undefined ? {} : { dockerfile }), context: "upload" }, options)) as { id: string; uploadTo: string };
   try {
-    await c.transport.request("PUT", image.uploadTo, { data: await packed(here, said), idempotent: true });
+    await sized(tarOf(here, undefined, said), (data) => c.transport.request("PUT", image.uploadTo, { data, idempotent: true }), said);
   } catch (e) {
     await Promise.resolve(c["delete"]!(image.id)).catch(() => undefined);
     throw e;
@@ -896,11 +990,11 @@ export async function imageOf<T>(client: object, input: object, options?: unknow
 
 /** The file or the folder at `here`, on this computer, written at `there`. */
 async function uploaded(files: Record<string, Call>, here: string, there: string, options: unknown, said: string): Promise<unknown> {
-  const { readFile, stat } = native<typeof import("node:fs/promises")>("node:fs/promises", said);
+  const { readFile, stat } = native<typeof import("node:fs/promises")>("node:fs/promises", said), { openAsBlob } = native<typeof import("node:fs")>("node:fs", said);
   const at = await stat(here).catch(() => undefined);
   if (!at) throw new TypeError(said);
-  if (!at.isDirectory()) return files["write"]!(there, await readFile(here), options);
-  return files["uploadFolder"]!(there, await packed(here, said), options);
+  if (!at.isDirectory()) return files["write"]!(there, at.isFile() && at.size > 0 ? await openAsBlob(here) : await readFile(here), options);
+  return sized(tarOf(here, undefined, said), (data) => files["uploadFolder"]!(there, data, options) as Promise<unknown>, said);
 }
 
 /** `upload("#file", "./data.csv")`: a page's field given files, each by its path here, by its path in the browser, or as `{ name, buffer }`. */
@@ -1801,7 +1895,8 @@ const UNKNOWN: object = new Proxy({}, {
     if (meaning("machine", name) === "waits" && "info" in o && !(name in o) && calls(o, "wait")) return (options?: object) => (o as Record<string, Call>)["wait"]!(options);
     // What a job's runs say: by its id of a client of jobs, by itself of one.
     if (["Jobs", "CronJobs", "Job", "CronJob"].includes(o.constructor.name) && !(name in Object.prototype) && !(/^Jobs?$/.test(o.constructor.name) && /^run/.test(name))) {
-      const does = jobDoes("transport" in o ? (o as Handles).transport : Array.isArray(one) ? one[0].transport : (o as Record<symbol, Transport>)[OF]!, name);
+      const by = "transport" in o ? (o as Handles).transport : Array.isArray(one) ? one[0].transport : (o as Record<symbol, Transport>)[OF]!, does = jobDoes(by, name);
+      if (does && name === "wait" && "info" in o) return async (...args: unknown[]) => over(o as never, (await does((o as { info: { id: string } }).info.id, ...args)) as Ended, jobDoes(by, "output")!);
       if (does) return "info" in o ? (...args: unknown[]) => does((o as { info: { id: string } }).info.id, ...args) : does;
     }
     // One of a machine's groups: its processes, its network, its files.
@@ -2005,6 +2100,12 @@ export function apart(args: IArguments, at: number, name: string): unknown[] {
 /** A picture of a page or a screen, asked with the page to open or the file here to keep it in first (`screenshot("https://example.com", { fullPage: true })`,
  * `screenshot({ path: "page.png" })`): its bytes, kept in that file too. */
 export async function pictured(client: object, args: IArguments): Promise<Uint8Array> {
+  // A page asked for with no browser named goes in its ID's place: the API makes one for it alone.
+  if (typeof args[0] === "object" && args[0]) {
+    const { url, ...its } = args[0] as { url?: string };
+    if (typeof url !== "string") throw new TypeError("screenshot takes a browser's ID, or the page to take a picture of: screenshot(\"https://example.com\", { fullPage: true })");
+    return (client as Record<string, Call>)["screenshot"]!(url, its, args[1]) as Promise<Uint8Array>;
+  }
   const [id, first, more, options] = args as unknown as [string, string | object, object?, unknown?], shown = typeof first === "string";
   const file = shown && !/^[a-z][\w+.-]*:/i.test(first) && /^[/.~]|\.(png|jpe?g|pdf)$/i.test(first);
   const { path, ...query } = (shown ? { [file ? "path" : "url"]: first, ...more } : first) as Record<string, unknown>;

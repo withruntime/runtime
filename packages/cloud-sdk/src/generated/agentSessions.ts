@@ -500,7 +500,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
    */
   screenshot(id: string, query: AgentSessionScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
-    if (typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
+    if (typeof id !== "string" || typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
     return this.transport.request<void>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, options, idempotent: true });
   }
 

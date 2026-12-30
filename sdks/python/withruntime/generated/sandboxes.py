@@ -125,7 +125,7 @@ class Door:
 
     #: The port in it. At least 1. At most 65535.
     port: int
-    #: What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (redis-cli `--tls --sni` and the host of its `address`), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's.
+    #: What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (or in its Redis user name), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's.
     protocol: Optional[Literal["postgres", "tls", "kafka", "mongodb", "opensearch", "clickhouse", "mysql", "ssh", "raw", "unknown"]] = None
     #: A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
     name: Optional[str] = None
@@ -729,7 +729,7 @@ class SandboxCreate:
     registry_auth: Optional["RegistryAuth"] = None
     #: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
     snapshot: Optional[str] = None
-    #: Where it may connect out from its first start; every public host when omitted.
+    #: Where it may connect out from its first start. When omitted, every public host; from a snapshot, or an image kept with `memory`, where its source could when that was taken. `{}` is every public host.
     network: Optional["NetworkRules"] = None
     #: Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not.
     env: Optional[Dict[str, str]] = None
@@ -745,7 +745,7 @@ class SandboxCreate:
     files: Optional[Dict[str, str]] = None
     #: A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
     git: Optional[Union["GitClone", str]] = None
-    #: A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
+    #: A public repository set up to work in: `owner/name`. Set up as its `devcontainer.json`, GitHub Actions job or package files say, in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
     devcontainer: Optional[str] = None
     #: Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
     packages: Optional["Packages"] = None
@@ -1155,7 +1155,7 @@ class SandboxInfo(Answer):
     ready: Optional["MachineReady"] = None
     #: `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
     only_answers: Optional[bool] = None
-    #: After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer.
+    #: After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost.
     previous_image: Optional[str] = None
     #: What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it.
     refused: Optional[Dict[str, str]] = None
@@ -1163,7 +1163,7 @@ class SandboxInfo(Answer):
     password: Optional[str] = None
     #: Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it.
     connection_string: Optional[str] = None
-    #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
+    #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
     url: Optional[str] = None
     #: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
     cdp_url: Optional[str] = None
@@ -1179,7 +1179,7 @@ class SandboxInfo(Answer):
     pauses_at: Optional[str] = None
     #: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
     delete_protection: Optional[bool] = None
-    #: Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
+    #: Where it may connect out, as it stands, in its create's answer, its fork's and its get's: what its create named, else what it was copied from had, else every public host; an organization's first sandbox before its card reaches nothing.
     network: Optional["NetworkRules"] = None
     #: Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
     v1_limit: Optional["V1Limit"] = None
@@ -1574,32 +1574,47 @@ class RunWrite:
 
 @told
 @dataclass(init=False, repr=False, eq=False)
-class RunScreenshot:
-    """The screen a step reads."""
+class Screenshot:
+    """A screen's picture, as it is asked for."""
 
-    #: `png`, or `jpeg`.
-    format: Optional[str] = None
-    #: A jpeg's quality, 1 to 100.
+    #: `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png".
+    format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None
+    #: A jpeg's quality. At least 1. At most 100. Default: 80.
     quality: Optional[int] = None
+    #: A browser's alone: the page it opens first. At most 8192 characters.
+    url: Optional[str] = None
+    #: A browser's alone: its whole page.
+    full_page: Optional[bool] = None
+    #: That part: `x,y,width,height`. At most 40 characters.
+    region: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, format: Optional[str] = None, quality: Optional[int] = None) -> None:
+    def __init__(self, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None) -> None:
         self.format = format
         self.quality = quality
+        self.url = url
+        self.full_page = full_page
+        self.region = region
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "RunScreenshot":
+    def from_dict(cls, d: Dict[str, Any]) -> "Screenshot":
         return cls(
-            format=d.get("format"),
+            format=open_enum(d["format"], ("png", "jpeg", "pdf",)) if d.get("format") is not None else None,
             quality=d.get("quality"),
+            url=d.get("url"),
+            full_page=d.get("fullPage"),
+            region=d.get("region"),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return compact({
             "format": self.format,
             "quality": self.quality,
+            "url": self.url,
+            "fullPage": self.full_page,
+            "region": self.region,
         })
 
 
@@ -1794,14 +1809,14 @@ class RunStep:
     #: A file written, as write takes it.
     write: Optional["RunWrite"] = None
     #: The screen, as screenshot takes it.
-    screenshot: Optional["RunScreenshot"] = None
+    screenshot: Optional["Screenshot"] = None
     #: Mouse and keyboard steps, as act takes them.
     act: Optional["ActRequest"] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, exec: Optional[Union["ExecRequest", str]] = None, run_code: Optional[Union["RunCode", str]] = None, read: Optional[Union["RunRead", str]] = None, write: Optional["RunWrite"] = None, screenshot: Optional["RunScreenshot"] = None, act: Optional["ActRequest"] = None) -> None:
+    def __init__(self, exec: Optional[Union["ExecRequest", str]] = None, run_code: Optional[Union["RunCode", str]] = None, read: Optional[Union["RunRead", str]] = None, write: Optional["RunWrite"] = None, screenshot: Optional["Screenshot"] = None, act: Optional["ActRequest"] = None) -> None:
         self.exec = exec
         self.run_code = run_code
         self.read = read
@@ -1816,7 +1831,7 @@ class RunStep:
             run_code=RunCode.from_dict(d["runCode"]) if d.get("runCode") is not None else None,
             read=RunRead.from_dict(d["read"]) if d.get("read") is not None else None,
             write=RunWrite.from_dict(d["write"]) if d.get("write") is not None else None,
-            screenshot=RunScreenshot.from_dict(d["screenshot"]) if d.get("screenshot") is not None else None,
+            screenshot=Screenshot.from_dict(d["screenshot"]) if d.get("screenshot") is not None else None,
             act=ActRequest.from_dict(d["act"]) if d.get("act") is not None else None,
         )
 
@@ -1836,7 +1851,7 @@ class RunStep:
 class RunRequest:
     """A run: a create's settings, then its steps."""
 
-    #: The calls to make on it, in order, at most 64: each one field, the call's name, and its own input (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items.
+    #: The calls to make on it, in order, at most 64: each one field, the call's name, and its own input (`{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). Anything but these calls is a command in an `exec` step. At least 1 item. At most 64 items.
     steps: List["RunStep"]
     #: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
     vcpu: Optional[int] = None
@@ -1890,7 +1905,7 @@ class RunRequest:
     registry_auth: Optional["RegistryAuth"] = None
     #: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
     snapshot: Optional[str] = None
-    #: Where it may connect out from its first start; every public host when omitted.
+    #: Where it may connect out from its first start. When omitted, every public host; from a snapshot, or an image kept with `memory`, where its source could when that was taken. `{}` is every public host.
     network: Optional["NetworkRules"] = None
     #: Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not.
     env: Optional[Dict[str, str]] = None
@@ -1906,7 +1921,7 @@ class RunRequest:
     files: Optional[Dict[str, str]] = None
     #: A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
     git: Optional[Union["GitClone", str]] = None
-    #: A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
+    #: A public repository set up to work in: `owner/name`. Set up as its `devcontainer.json`, GitHub Actions job or package files say, in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
     devcontainer: Optional[str] = None
     #: Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
     packages: Optional["Packages"] = None
@@ -2752,7 +2767,7 @@ class Run:
 
     #: Always `run`.
     object: str
-    #: Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`.
+    #: Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`.
     steps: List["RunAnswer"]
     #: What it made; none when its create failed (its `error` says why).
     machine: Optional["RunMachine"] = None
@@ -4550,7 +4565,7 @@ class MachineUpdate:
     extend_seconds: Optional[int] = None
     #: Text files to write in it before it answers, over what is there, each path to its text, as a create's `files`. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. At most 256.
     files: Optional[Dict[str, str]] = None
-    #: true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site.
+    #: true ends its start and begins it again, once, after all else this update changes is in it. It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site.
     restart: Optional[bool] = None
     #: true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on.
     make_password: Optional[bool] = None
@@ -4578,7 +4593,7 @@ class MachineUpdate:
     schedule: Optional["Schedule"] = None
     #: A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
     run: Optional[Union["SandboxRun", str]] = None
-    #: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. It is billed at the normal disk price for the bytes it holds until then, or until you delete it as an image. A cron job's: what each of its runs boots from then on. Refused on anything else.
+    #: A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`, billed as disk for the bytes it holds until you delete it as an image; an update to that brings it back. A cron job's: what each run boots from then on. Refused on anything else.
     image: Optional[str] = None
     #: The secret holding a private `image`'s registry login, as an images create takes it.
     pull_secret: Optional[str] = None
@@ -5174,7 +5189,7 @@ class Machine:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost."""
         return read(self, "previous_image")
 
     @property
@@ -5194,7 +5209,7 @@ class Machine:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
         return read(self, "url")
 
     @property
@@ -5970,7 +5985,7 @@ class AsyncMachine:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost."""
         return read(self, "previous_image")
 
     @property
@@ -5990,7 +6005,7 @@ class AsyncMachine:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
         return read(self, "url")
 
     @property
@@ -6463,4 +6478,4 @@ else:
     AsyncProcessListItem = ProcessList
     AsyncSnapshotItem = Stored
 
-__all__ = ["MachineSecret", "MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "HealthCheck", "SandboxRun", "RegistryAuth", "HostHeaders", "NetworkRules", "GitClone", "Packages", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "SnapshotSchedule", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "RunScreenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeForms", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FileEvent", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "Stored", "MachineUpdate", "CodeEvent", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]
+__all__ = ["MachineSecret", "MachineStart", "Door", "JobRetry", "VolumeMount", "JobError", "Schedule", "HealthCheck", "SandboxRun", "RegistryAuth", "HostHeaders", "NetworkRules", "GitClone", "Packages", "SandboxSettings", "SandboxCreate", "MachineStartState", "MachineReady", "SnapshotSchedule", "V1Limit", "SandboxInfo", "Terminal", "ExecRequest", "RunCode", "RunRead", "RunWrite", "Screenshot", "Action", "ActRequest", "RunStep", "RunRequest", "RunMachine", "Process", "CodeForms", "CodeResult", "CodeError", "CodeRun", "RunBytes", "FileWritten", "Point", "ScreenSize", "Acted", "RunAnswer", "RunError", "Run", "RunEvent", "ExecEventError", "ExecEvent", "OutputChunk", "ProcessOutput", "ProcessInput", "ProcessWritten", "ProcessSignal", "ProcessList", "FileRemove", "FileRemoved", "FileInfo", "FileList", "FileEvent", "FolderUnpacked", "FolderUploadBegin", "FolderUpload", "FolderUploadReceived", "FolderUploadAborted", "FileMkdir", "FileMade", "FileRename", "FileRenamed", "FileLinkCreate", "FileLink", "FileLinksRevoked", "SandboxNetwork", "MetricPoint", "MetricsBase", "SandboxMetrics", "ForkRequest", "Forked", "RestoreRequest", "SnapshotRequest", "Stored", "MachineUpdate", "CodeEvent", "Sandboxes", "Sandbox", "SandboxRunCalls", "SandboxFiles", "SandboxProcesses", "SandboxNetworkCalls", "SandboxPreviews", "AsyncSandboxes", "AsyncSandbox", "AsyncSandboxRunCalls", "AsyncSandboxFiles", "AsyncSandboxProcesses", "AsyncSandboxNetworkCalls", "AsyncSandboxPreviews"]

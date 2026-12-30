@@ -32,7 +32,7 @@ import com.withruntime.generated.Sandboxes.ExecRequest;
 import com.withruntime.generated.Sandboxes.RunCode;
 import com.withruntime.generated.Sandboxes.RunRead;
 import com.withruntime.generated.Sandboxes.RunWrite;
-import com.withruntime.generated.Sandboxes.RunScreenshot;
+import com.withruntime.generated.Sandboxes.Screenshot;
 import com.withruntime.generated.Sandboxes.Action;
 import com.withruntime.generated.Sandboxes.ActRequest;
 import com.withruntime.generated.Sandboxes.RunStep;

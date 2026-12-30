@@ -9,13 +9,14 @@
    `next` (a page a person opens) is followed: the page opened, the same
    call made again until no person is waited on. */
 
+import { once } from "node:events";
 import { execFileSync } from "node:child_process";
-import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, fstatSync, openAsBlob, readFileSync, statSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, locked, NO_UNDO, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, deployed, endEach, meaning, ofFolder, quiet, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, locked, NO_UNDO, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, chunks, deployed, endEach, meaning, ofFolder, quiet, routesOf, sized, tarOf, type Live, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
-import { cp, folder, tarOf } from "./cp.js";
+import { cp, folder, saved } from "./cp.js";
 import { login, logout, openBrowser, savedKey, sitePage, waitsForCard } from "./login.js";
 
 /** This package's version, from its package.json. */
@@ -285,7 +286,7 @@ function guess(raw: string): unknown {
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
  * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; whether a list is
  * printed there as a `table`, as its `ids` alone or as their `count`; the file here its bytes go `out` to; and `each` thing a delete of several names. */
-type Here = { out?: string; field?: string; plain?: boolean; waits?: boolean; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; exists?: boolean; gone?: boolean; each?: string[]; labels?: Record<string, string>; stops?: boolean; halt?: Halt };
+type Here = { out?: string; from?: string; field?: string; plain?: boolean; waits?: boolean; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; exists?: boolean; gone?: boolean; each?: string[]; labels?: Record<string, string>; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -439,7 +440,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     if (from) {
       const path = from[1] ?? argv[++i];
       if (!path) throw new Error(`${a} needs the file whose bytes it is.`);
-      args["data"] = new Uint8Array(readFileSync(path));
+      args[GIVEN] = { ...(args[GIVEN] as Here | undefined), from: path };
       continue;
     }
     // docker's and kubectl's own two flags of `logs`.
@@ -595,7 +596,11 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   // The one field its verb takes bare, after its path's (`runtime sandboxes read ID /etc/hosts`); a command's text a shell line.
   const bare = c.flags.find((f) => f.field === c.bare);
   // A file's text given last (`write ID /tmp/a.txt hello`), in place of standard input.
-  if (c.stdin && bare && positional.length === c.args.length + 2 && args[bare.field] === undefined) args["data"] = new TextEncoder().encode(positional.pop()!);
+  if (c.stdin && bare && positional.length === c.args.length + 2 && args[bare.field] === undefined) {
+    const text = positional.pop()!;
+    if (existsSync(text)) process.stderr.write(`runtime: its text is ${JSON.stringify(text)} itself: --file ${text} sends that file.\n`);
+    args["data"] = new TextEncoder().encode(text);
+  }
   // A new one's name, where its command follows `--`.
   if (c.verb === "create" && c.bare !== "name" && positional.length === c.args.length + 1 && args["run"] !== undefined && args["name"] === undefined && c.flags.some((f) => f.field === "name")) args["name"] = positional.pop();
   const other = c.verb === "create" && c.bare === "name" && all.find((x) => !x.shortcut && kebab(x.product) === positional[0] && x.product !== c.product);
@@ -1317,7 +1322,7 @@ function filed(of: string, verb: string, given: string[]): string[] | undefined 
   if (does === "search" && two && !more.length && a.startsWith("/") !== b.startsWith("/")) return [of, "exec", id, "--", "grep", "-rn", "--", ...(a.startsWith("/") ? [b, a] : [a, b])];
   if (does === "upload" && two) return ["cp", a, `${id}:${b}`, ...more];
   if (does === "write" && given.length > 1 && given.slice(1).every((v) => /^\/[^=]+=/.test(v))) return [of, "update", id, `--files=${JSON.stringify(Object.fromEntries(given.slice(1).map((v) => v.split(/=(.*)/s).slice(0, 2))))}`];
-  const ours = does && FILED[does];
+  const ours = verb === "link" && !two ? "link" : does && FILED[does];
   if (ours === "rename" && two) return [of, ours, id, "--from", a, "--to", b, ...more];
   // A file or a whole folder brought here: which it is, its copy asks.
   if (ours === "read" && two && !more.length && /^(download|pull|fetch)$/.test(verb)) return ["cp", `${id}:${a}`, b];
@@ -1669,6 +1674,12 @@ function worded(commands: Command[], argv: string[]): string[] {
   }
   // A verb of ours is ours, whatever another cloud means by it (`sandboxes link ID --path FILE`).
   const own = commands.some((x) => !x.shortcut && x.product === product && x.verb === verb) && !rest.slice(1).some((a) => /^(--port(=|$)|\d{1,5}$)/.test(a));
+  // A page asked for with no browser named goes in its ID's place: the API makes one for it alone.
+  const page = verb === "screenshot" && !bareWords(rest, 1) ? rest.findIndex((a) => /^--url(=|$)/.test(a)) : -1;
+  if (page >= 0) {
+    const [, inline] = rest[page]!.split(/=(.*)/s);
+    return [first, verb, inline ?? rest[page + 1] ?? "", ...rest.slice(0, page), ...rest.slice(page + (inline === undefined ? 2 : 1))];
+  }
   // The page to open first, or the file here its picture goes to (`browser screenshot br https://example.com -o page.png`).
   if (verb === "screenshot" && bareWords(rest, 2)) return [first, verb, rest[0]!, /\.(png|jpe?g|pdf)$/i.test(rest[1]!) && !rest[1]!.includes("://") ? "-o" : "--url", ...rest.slice(1)];
   // Another cloud's word for what one of it does (`queue pull jobs`), before what a word is of every machine (`pull`, a file's copy).
@@ -1708,6 +1719,7 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (/^(command|cmd|cli)$/.test(verb) && product === "keyValueStores" && more.length) return [first, "exec", id, "--", ...VALKEY, ...(more[0] === "--" ? more.slice(1) : more)];
     if (meaning("machine", verb) === "restart" && id) return [first, "update", id, "--restart", ...more];
     if (/^(password|credentials)$/.test(verb) && /^(rotate|reset|new|regenerate)$/.test(id ?? "") && more[0]) return [first, "update", more[0], "--make-password", ...more.slice(1)];
+    if (/^(password|credentials)$/.test(verb) && bareWords(rest, 1)) return [first, "connection", ...rest];
     if (meaning("machine", verb) === "repassword" && id) return [first, "update", id, "--make-password", ...more];
     const at = meaning("ports", id);
     if (what === "open" && verb !== "port") return ["previews", "create", ...ported(rest)];
@@ -1850,6 +1862,7 @@ function ofShell([first = "", verb = "", id = "", ...rest]: string[]): { c: Comm
 export function find(commands: Command[], argv: string[]): { c: Command; rest: string[] } {
   // What runs in one (`ps box`).
   if (argv[0] === "ps" && argv.length === 2 && !argv[1]!.startsWith("-")) argv = ["sandboxes", "list-processes", argv[1]!];
+  if (argv[0] === "ps" && bareWords(argv.slice(1), 2)) argv = ["process", "get", ...argv.slice(1)];
   // Everything that runs, whatever product each is of: `ps`, `ps -a`, `resources list`, `list --status running`.
   const all = argv[0] === "ps" ? argv.slice(1) : /^resources?$/.test(argv[0] ?? "") && /^(list|ls)$/.test(argv[1] ?? "list") ? argv.slice(2) : argv[0] === "list" && (argv[1] ?? "-").startsWith("-") ? argv.slice(1) : undefined;
   const lists = commands.find((x) => x.name === "sandboxes.list");
@@ -1930,7 +1943,7 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
 async function engined(baseUrl: string, commands: Command[], argv: string[]): Promise<string[]> {
   const flag = argv.findIndex((a) => a.startsWith("-")), [first = "", verb = "", ...names] = argv.slice(0, flag < 0 ? undefined : flag);
   if (!/^(db|databases?)$/.test(first) || !verb || ofShell(argv) || /^(create|new|list|ls|help|psql)$/.test(verb) || productOf(commands, verb) || argv.some((a) => /^--(engine|type|help)(=|$)/.test(a))) return argv;
-  const name = /^(backups?|snapshots?|connections?|tables?|branch|branches)$/.test(verb) && names.length > 1 ? names[1] : names[0];
+  const name = /^(backups?|snapshots?|connections?|tables?|branch|branches|passwords?|credentials)$/.test(verb) && names.length > 1 ? names[1] : names[0];
   if (name === undefined) return argv;
   const it = obj(await new Transport({ baseUrl }).request("GET", `/v2/databases/${encodeURIComponent(name)}`));
   const of = productOf(commands, str(it["object"]) ?? "");
@@ -2019,7 +2032,6 @@ export async function main(argv: string[]): Promise<number> {
     delete args[GIVEN];
     if (attaches(c) && !here.input && args["stdin"] === undefined && piped()) process.stderr.write("runtime: the input piped to this is not sent to the command: -i sends it.\n");
     if (here.tty && !process.stdin.isTTY) process.stderr.write("runtime: there is no terminal here, so the command is given none (-t).\n");
-    if (c.stdin) args["data"] ??= new Uint8Array(readFileSync(0));
     if (c.name.endsWith(".writeProcess") && args["data"] === undefined && args["eof"] === undefined && piped()) args["data"] = readFileSync(0).toString("base64");
     readSecret(c, args, () => (process.stdin.isTTY ? undefined : readFileSync(0, "utf8")));
   } catch (e) {
@@ -2028,18 +2040,20 @@ export async function main(argv: string[]): Promise<number> {
   // A folder of this computer's as an image's context is sent once its build waits for it.
   const context = args["context"];
   const ours = c.name === "images.create" && typeof context === "string" && context !== "upload" && folder(context) ? context : undefined;
-  return keyed(baseUrl, async () => {
+  const does = () => keyed(baseUrl, async () => {
     const t = new Transport({ baseUrl });
     if (ours) {
-      const [data, sent] = [tarOf(ours), (await import("./up.js")).privateOf(ours)];
+      const sent = (await import("./up.js")).privateOf(ours);
       if (sent.length) process.stderr.write(`Sent with ${ours}: ${sent.join(", ")}. The image holds each that its Dockerfile copies and its .dockerignore does not name.\n`);
-      const { uploadTo, ...image } = (await called(t, routes, c.name, { ...args, context: "upload" })) as Thing;
-      await t.request("PUT", String(uploadTo), { data, idempotent: true }).catch(async (e: Error) => {
-        const gone = await t.request("DELETE", `/v2/images/${String(image["id"])}`, { options: NO_UNDO, idempotent: true }).then(() => true, () => false);
-        process.stderr.write(gone ? "Its folder could not be sent, so no image was made.\n" : `${String(image["id"])} was made, but its folder could not be sent, so it will fail.\n`);
-        throw e;
+      return sized(tarOf(ours), async (data) => {
+        const { uploadTo, ...image } = (await called(t, routes, c.name, { ...args, context: "upload" })) as Thing;
+        await t.request("PUT", String(uploadTo), { data, idempotent: true }).catch(async (e: Error) => {
+          const gone = await t.request("DELETE", `/v2/images/${String(image["id"])}`, { options: NO_UNDO, idempotent: true }).then(() => true, () => false);
+          process.stderr.write(gone ? "Its folder could not be sent, so no image was made.\n" : `${String(image["id"])} was made, but its folder could not be sent, so it will fail.\n`);
+          throw e;
+        });
+        return print(image);
       });
-      return print(image);
     }
     if (here.labels) {
       // Ours of its maker and its key stay its own: an update never takes them.
@@ -2100,6 +2114,12 @@ export async function main(argv: string[]): Promise<number> {
     if (here.waits) await t.request("POST", `/v2/sandboxes/${encodeURIComponent(String(args["id"]))}/ports/${Number(args["port"])}/wait`, { idempotent: true, runs: true }).catch((e: { status?: number }) => {
       if (e.status !== 404) throw e;
     });
+    if (/\.(read|downloadFolder|dump)$/.test(c.name) && !c.shortcut && !here.field) {
+      const bytes = chunks(() => callRoute(t, routes[c.name]!, args, undefined, true) as Promise<Live>);
+      if (here.out) await saved(here.out, bytes);
+      else for await (const part of bytes) if (!process.stdout.write(part)) await once(process.stdout, "drain");
+      return 0;
+    }
     const answer = await follow(() => (c.shortcut ? shortcut(t, routes, c, args, here) : called(t, routes, c.name, args, { ...here, stops: true })), baseUrl);
     // Made larger than asked, to hold the disk or the memory asked with it: said, as it is billed.
     const { vcpu, memoryGB } = (answer ?? {}) as { vcpu?: number; memoryGB?: number };
@@ -2126,6 +2146,10 @@ export async function main(argv: string[]): Promise<number> {
     }
     return print(answer);
   }, c);
+  if (!c.stdin || args["data"] !== undefined) return does();
+  const whole = async (data: Uint8Array | Blob) => ((args["data"] = data), does());
+  const sends = async () => (here.from && here.from !== "-" && statSync(here.from).size > 0 && statSync(here.from).isFile() ? whole(await openAsBlob(here.from)) : sized(here.from && here.from !== "-" ? createReadStream(here.from) : process.stdin, whole));
+  return sends().catch((e) => failed(e, c));
 }
 
 /** Runs `command`, which calls the API: refused for having no key on this computer, it logs in as `runtime login` does

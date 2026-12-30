@@ -232,7 +232,7 @@ func (c *Images) Delete(ctx context.Context, id string, opts *RequestOptions) (*
 	return out, nil
 }
 
-// Create Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
 func (c *Images) Create(ctx context.Context, in ImageCreate, opts *RequestOptions) (*Image, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/images", nil, in, Call{Idempotent: true}, opts, out); err != nil {

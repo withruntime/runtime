@@ -464,7 +464,7 @@ class DevEnvironment:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost."""
         return read(self, "previous_image")
 
     @property
@@ -484,7 +484,7 @@ class DevEnvironment:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
         return read(self, "url")
 
     @property
@@ -1420,7 +1420,7 @@ class AsyncDevEnvironment:
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer."""
+        """After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost."""
         return read(self, "previous_image")
 
     @property
@@ -1440,7 +1440,7 @@ class AsyncDevEnvironment:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
         return read(self, "url")
 
     @property

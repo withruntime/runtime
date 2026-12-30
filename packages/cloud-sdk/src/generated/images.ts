@@ -353,7 +353,7 @@ export class Images {
     return this.transport.request<Stored>("DELETE", `/v2/images/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true} });
   }
 
-  /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
   async create(input: ImageCreate = {}, options?: RequestOptions): Promise<Image> {
     const folder = await imageOf<Image>(this, input, options);
     if (folder) return folder;

@@ -654,7 +654,7 @@ public final class Images {
     return Stored.of(t.request("DELETE", "/v2/images/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
   public Stored create(ImageCreate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/images", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

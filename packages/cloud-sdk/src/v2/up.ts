@@ -9,8 +9,7 @@ import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, mkdtempSyn
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 import { byProxy } from "../generated/kept.js";
-import { NO_UNDO, Transport, apiUrl, callRoute, routesOf } from "../generated/runtime.js";
-import { tarOf } from "./cp.js";
+import { NO_UNDO, Transport, apiUrl, callRoute, routesOf, sized, tarOf } from "../generated/runtime.js";
 import { called, parse } from "./cli.js";
 import { MACHINES, copied, copyOf } from "./copies.js";
 import { handed } from "./hand.js";
@@ -1383,7 +1382,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** The files `its` of the folder put there, those that held a hidden key without it. */
   const put = async (its: string[]) => {
     const whole = its.filter((f) => !sentAs.has(f));
-    if (whole.length || !its.length) await call("uploadFolder", { id: name, path: at, ...user, data: tarOf(dir, whole) });
+    if (whole.length || !its.length) await sized(tarOf(dir, whole), (data) => call("uploadFolder", { id: name, path: at, ...user, data }));
     for (const f of its) if (sentAs.has(f)) await call("write", { id: name, path: `${at}/${f}`, mode: (statSync(join(dir, f)).mode & 0o777).toString(8), data: sentAs.get(f)! });
   };
   // By its name, which goes to the API's own address: a file call by an ID goes to the machine's, where a key kept as a

@@ -48,7 +48,7 @@ type MachineStart struct {
 type Door struct {
 	// Port The port in it. At least 1. At most 65535.
 	Port int64 `json:"port"`
-	// Protocol What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (redis-cli `--tls --sni` and the host of its `address`), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's.
+	// Protocol What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (or in its Redis user name), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's.
 	Protocol *string `json:"protocol,omitzero"`
 	// Name A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
 	Name *string `json:"name,omitzero"`
@@ -246,7 +246,7 @@ type SandboxCreate struct {
 	RegistryAuth *RegistryAuth `json:"registryAuth,omitzero"`
 	// Snapshot Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
 	Snapshot *string `json:"snapshot,omitzero"`
-	// Network Where it may connect out from its first start; every public host when omitted.
+	// Network Where it may connect out from its first start. When omitted, every public host; from a snapshot, or an image kept with `memory`, where its source could when that was taken. `{}` is every public host.
 	Network *NetworkRules `json:"network,omitzero"`
 	// Env Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not.
 	Env map[string]string `json:"env,omitzero"`
@@ -262,7 +262,7 @@ type SandboxCreate struct {
 	Files map[string]string `json:"files,omitzero"`
 	// Git A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
 	Git *GitClone `json:"git,omitzero"`
-	// Devcontainer A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
+	// Devcontainer A public repository set up to work in: `owner/name`. Set up as its `devcontainer.json`, GitHub Actions job or package files say, in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
 	Devcontainer *string `json:"devcontainer,omitzero"`
 	// Packages Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
 	Packages *Packages `json:"packages,omitzero"`
@@ -378,7 +378,7 @@ type SandboxInfo struct {
 	Ready *MachineReady `json:"ready,omitzero"`
 	// OnlyAnswers `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each.
 	OnlyAnswers *bool `json:"onlyAnswers,omitzero"`
-	// PreviousImage After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer.
+	// PreviousImage After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost.
 	PreviousImage *string `json:"previousImage,omitzero"`
 	// Refused What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it.
 	Refused map[string]string `json:"refused,omitzero"`
@@ -386,7 +386,7 @@ type SandboxInfo struct {
 	Password *string `json:"password,omitzero"`
 	// ConnectionString Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it.
 	ConnectionString *string `json:"connectionString,omitzero"`
-	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
+	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
 	Url *string `json:"url,omitzero"`
 	// CdpUrl A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
 	CdpUrl *string `json:"cdpUrl,omitzero"`
@@ -402,7 +402,7 @@ type SandboxInfo struct {
 	PausesAt *string `json:"pausesAt,omitzero"`
 	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
-	// Network Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
+	// Network Where it may connect out, as it stands, in its create's answer, its fork's and its get's: what its create named, else what it was copied from had, else every public host; an organization's first sandbox before its card reaches nothing.
 	Network *NetworkRules `json:"network,omitzero"`
 	// V1Limit Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
 	V1Limit *V1Limit `json:"v1Limit,omitzero"`
@@ -476,12 +476,18 @@ type RunWrite struct {
 	Mode *string `json:"mode,omitzero"`
 }
 
-// RunScreenshot The screen a step reads.
-type RunScreenshot struct {
-	// Format `png`, or `jpeg`.
+// Screenshot A screen's picture, as it is asked for.
+type Screenshot struct {
+	// Format `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png".
 	Format *string `json:"format,omitzero"`
-	// Quality A jpeg's quality, 1 to 100.
+	// Quality A jpeg's quality. At least 1. At most 100. Default: 80.
 	Quality *int64 `json:"quality,omitzero"`
+	// Url A browser's alone: the page it opens first. At most 8192 characters.
+	Url *string `json:"url,omitzero"`
+	// FullPage A browser's alone: its whole page.
+	FullPage *bool `json:"fullPage,omitzero"`
+	// Region That part: `x,y,width,height`. At most 40 characters.
+	Region *string `json:"region,omitzero"`
 }
 
 // Action One step of the mouse, the keyboard or a page.
@@ -557,7 +563,7 @@ type RunStep struct {
 	// Write A file written, as write takes it.
 	Write *RunWrite `json:"write,omitzero"`
 	// Screenshot The screen, as screenshot takes it.
-	Screenshot *RunScreenshot `json:"screenshot,omitzero"`
+	Screenshot *Screenshot `json:"screenshot,omitzero"`
 	// Act Mouse and keyboard steps, as act takes them.
 	Act *ActRequest `json:"act,omitzero"`
 }
@@ -565,7 +571,7 @@ type RunStep struct {
 // RunRequest A run: a create's settings, then its steps.
 type RunRequest struct {
 	SandboxCreate
-	// Steps The calls to make on it, in order, at most 64: each one field, the call's name, and its own input (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items.
+	// Steps The calls to make on it, in order, at most 64: each one field, the call's name, and its own input (`{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). Anything but these calls is a command in an `exec` step. At least 1 item. At most 64 items.
 	Steps []RunStep `json:"steps"`
 	// Keep Keep it once its steps have run, its `id` in the answer; deleted otherwise, whatever its steps did. Default: false.
 	Keep *bool `json:"keep,omitzero"`
@@ -780,7 +786,7 @@ type Run struct {
 	Object string `json:"object"`
 	// Machine What it made; none when its create failed (its `error` says why).
 	Machine *RunMachine `json:"machine,omitzero"`
-	// Steps Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`.
+	// Steps Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`.
 	Steps []RunAnswer `json:"steps"`
 	// Error The call's error that stopped the run, naming its step; none when every step answered.
 	Error *RunError `json:"error,omitzero"`
@@ -1330,7 +1336,7 @@ type MachineUpdate struct {
 	ExtendSeconds *int64 `json:"extendSeconds,omitzero"`
 	// Files Text files to write in it before it answers, over what is there, each path to its text, as a create's `files`. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. At most 256.
 	Files map[string]string `json:"files,omitzero"`
-	// Restart true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site.
+	// Restart true ends its start and begins it again, once, after all else this update changes is in it. It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site.
 	Restart *bool `json:"restart,omitzero"`
 	// MakePassword true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on.
 	MakePassword *bool `json:"makePassword,omitzero"`
@@ -1358,7 +1364,7 @@ type MachineUpdate struct {
 	Schedule *Schedule `json:"schedule,omitzero"`
 	// Run A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job.
 	Run *SandboxRun `json:"run,omitzero"`
-	// Image A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. It is billed at the normal disk price for the bytes it holds until then, or until you delete it as an image. A cron job's: what each of its runs boots from then on. Refused on anything else.
+	// Image A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`, billed as disk for the bytes it holds until you delete it as an image; an update to that brings it back. A cron job's: what each run boots from then on. Refused on anything else.
 	Image *string `json:"image,omitzero"`
 	// PullSecret The secret holding a private `image`'s registry login, as an images create takes it.
 	PullSecret *string `json:"pullSecret,omitzero"`

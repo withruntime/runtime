@@ -32,7 +32,7 @@ module Withruntime
   autoload :RunCode, File.expand_path("sandboxes", __dir__)
   autoload :RunRead, File.expand_path("sandboxes", __dir__)
   autoload :RunWrite, File.expand_path("sandboxes", __dir__)
-  autoload :RunScreenshot, File.expand_path("sandboxes", __dir__)
+  autoload :Screenshot, File.expand_path("sandboxes", __dir__)
   autoload :Action, File.expand_path("sandboxes", __dir__)
   autoload :ActRequest, File.expand_path("sandboxes", __dir__)
   autoload :RunStep, File.expand_path("sandboxes", __dir__)

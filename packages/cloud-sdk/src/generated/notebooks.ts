@@ -645,7 +645,7 @@ export class Notebook {
     return this.info.onlyAnswers;
   }
 
-  /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer. */
+  /** After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost. */
   get previousImage(): string | undefined {
     return this.info.previousImage;
   }
@@ -665,7 +665,7 @@ export class Notebook {
     return this.info.connectionString;
   }
 
-  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
+  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port. */
   get url(): string | undefined {
     return this.info.url;
   }
@@ -1178,7 +1178,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   screenshot(id: string, query: NotebookScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
-    if (typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
+    if (typeof id !== "string" || typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
     return this.transport.request<void>("GET", `/v2/notebooks/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, options, idempotent: true });
   }
 

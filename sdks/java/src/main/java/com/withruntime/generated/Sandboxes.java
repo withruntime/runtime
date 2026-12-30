@@ -168,7 +168,7 @@ public final class Sandboxes {
     /** The port in it. At least 1. At most 65535. */
     public Long port;
 
-    /** What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (redis-cli `--tls --sni` and the host of its `address`), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's. */
+    /** What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (or in its Redis user name), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's. */
     public String protocol;
 
     /** A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters. */
@@ -984,7 +984,7 @@ public final class Sandboxes {
     /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
     public String snapshot;
 
-    /** Where it may connect out from its first start; every public host when omitted. */
+    /** Where it may connect out from its first start. When omitted, every public host; from a snapshot, or an image kept with `memory`, where its source could when that was taken. `{}` is every public host. */
     public NetworkRules network;
 
     /** Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not. */
@@ -1008,7 +1008,7 @@ public final class Sandboxes {
     /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
     public GitClone git;
 
-    /** A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
+    /** A public repository set up to work in: `owner/name`. Set up as its `devcontainer.json`, GitHub Actions job or package files say, in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
     public String devcontainer;
 
     /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
@@ -1688,7 +1688,7 @@ public final class Sandboxes {
     /** `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each. */
     public Boolean onlyAnswers;
 
-    /** After an update of its `image`: the image that holds its disk as the version before left it, kept for 7 days and billed at the normal disk price for the bytes it holds. An update to it brings that disk back; an images delete of it ends it, and its cost, at once. It is made once that version has given its last answer. An images update that sets its lifetime keeps it longer. */
+    /** After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost. */
     public String previousImage;
 
     /** What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it. */
@@ -1700,7 +1700,7 @@ public final class Sandboxes {
     /** Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it. */
     public String connectionString;
 
-    /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create. */
+    /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port. */
     public String url;
 
     /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
@@ -1724,7 +1724,7 @@ public final class Sandboxes {
     /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
     public Boolean deleteProtection;
 
-    /** Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing. */
+    /** Where it may connect out, as it stands, in its create's answer, its fork's and its get's: what its create named, else what it was copied from had, else every public host; an organization's first sandbox before its card reaches nothing. */
     public NetworkRules network;
 
     /** Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit. */
@@ -2399,29 +2399,56 @@ public final class Sandboxes {
     }
   }
 
-  /** The screen a step reads. */
-  public static final class RunScreenshot {
-    /** `png`, or `jpeg`. */
+  /** A screen's picture, as it is asked for. */
+  public static final class Screenshot {
+    /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
     public String format;
 
-    /** A jpeg's quality, 1 to 100. */
+    /** A jpeg's quality. At least 1. At most 100. Default: 80. */
     public Long quality;
 
-    public RunScreenshot format(String v) {
+    /** A browser's alone: the page it opens first. At most 8192 characters. */
+    public String url;
+
+    /** A browser's alone: its whole page. */
+    public Boolean fullPage;
+
+    /** That part: `x,y,width,height`. At most 40 characters. */
+    public String region;
+
+    public Screenshot format(String v) {
       this.format = v;
       return this;
     }
 
-    public RunScreenshot quality(Long v) {
+    public Screenshot quality(Long v) {
       this.quality = v;
       return this;
     }
 
-    static RunScreenshot of(Object raw) {
+    public Screenshot url(String v) {
+      this.url = v;
+      return this;
+    }
+
+    public Screenshot fullPage(Boolean v) {
+      this.fullPage = v;
+      return this;
+    }
+
+    public Screenshot region(String v) {
+      this.region = v;
+      return this;
+    }
+
+    static Screenshot of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      RunScreenshot o = new RunScreenshot();
+      Screenshot o = new Screenshot();
       o.format = KitJson.asString(m.get("format"));
       o.quality = KitJson.asLong(m.get("quality"));
+      o.url = KitJson.asString(m.get("url"));
+      o.fullPage = (m.get("fullPage") instanceof Boolean b ? b : null);
+      o.region = KitJson.asString(m.get("region"));
       return o;
     }
 
@@ -2429,6 +2456,9 @@ public final class Sandboxes {
       Map<String, Object> m = new LinkedHashMap<>();
       if (format != null) m.put("format", format);
       if (quality != null) m.put("quality", quality);
+      if (url != null) m.put("url", url);
+      if (fullPage != null) m.put("fullPage", fullPage);
+      if (region != null) m.put("region", region);
       return m;
     }
   }
@@ -2746,7 +2776,7 @@ public final class Sandboxes {
     public RunWrite write;
 
     /** The screen, as screenshot takes it. */
-    public RunScreenshot screenshot;
+    public Screenshot screenshot;
 
     /** Mouse and keyboard steps, as act takes them. */
     public ActRequest act;
@@ -2771,7 +2801,7 @@ public final class Sandboxes {
       return this;
     }
 
-    public RunStep screenshot(RunScreenshot v) {
+    public RunStep screenshot(Screenshot v) {
       this.screenshot = v;
       return this;
     }
@@ -2788,7 +2818,7 @@ public final class Sandboxes {
       o.runCode = (m.get("runCode") == null ? null : RunCode.of(m.get("runCode")));
       o.read = (m.get("read") == null ? null : RunRead.of(m.get("read")));
       o.write = (m.get("write") == null ? null : RunWrite.of(m.get("write")));
-      o.screenshot = (m.get("screenshot") == null ? null : RunScreenshot.of(m.get("screenshot")));
+      o.screenshot = (m.get("screenshot") == null ? null : Screenshot.of(m.get("screenshot")));
       o.act = (m.get("act") == null ? null : ActRequest.of(m.get("act")));
       return o;
     }
@@ -2885,7 +2915,7 @@ public final class Sandboxes {
     /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
     public String snapshot;
 
-    /** Where it may connect out from its first start; every public host when omitted. */
+    /** Where it may connect out from its first start. When omitted, every public host; from a snapshot, or an image kept with `memory`, where its source could when that was taken. `{}` is every public host. */
     public NetworkRules network;
 
     /** Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not. */
@@ -2909,7 +2939,7 @@ public final class Sandboxes {
     /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
     public GitClone git;
 
-    /** A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
+    /** A public repository set up to work in: `owner/name`. Set up as its `devcontainer.json`, GitHub Actions job or package files say, in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
     public String devcontainer;
 
     /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
@@ -2924,7 +2954,7 @@ public final class Sandboxes {
     /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
     public Long restoreHistoryDays;
 
-    /** The calls to make on it, in order, at most 64: each one field, the call's name, and its own input (`{"exec": {"cmd": "npm test"}}`, `{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). A step is `exec`, `runCode`, `read`, `write`, `screenshot` or `act`; anything else is a command in an `exec` step. At least 1 item. At most 64 items. */
+    /** The calls to make on it, in order, at most 64: each one field, the call's name, and its own input (`{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). Anything but these calls is a command in an `exec` step. At least 1 item. At most 64 items. */
     public List<RunStep> steps;
 
     /** Keep it once its steps have run, its `id` in the answer; deleted otherwise, whatever its steps did. Default: false. */
@@ -4249,7 +4279,7 @@ public final class Sandboxes {
     /** What it made; none when its create failed (its `error` says why). */
     public RunMachine machine;
 
-    /** Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run and not answered. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`. */
+    /** Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`. */
     public List<RunAnswer> steps;
 
     /** The call's error that stopped the run, naming its step; none when every step answered. */
@@ -6818,7 +6848,7 @@ public final class Sandboxes {
     /** Text files to write in it before it answers, over what is there, each path to its text, as a create's `files`. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. At most 256. */
     public Map<String, String> files;
 
-    /** true ends its start and begins it again, once, after everything else this update changes is in it (`env`, `memoryGB`, `files`). It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site. */
+    /** true ends its start and begins it again, once, after all else this update changes is in it. It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site. */
     public Boolean restart;
 
     /** true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on. */
@@ -6860,7 +6890,7 @@ public final class Sandboxes {
     /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job. */
     public SandboxRun run;
 
-    /** A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`; an update to that brings it back. It is billed at the normal disk price for the bytes it holds until then, or until you delete it as an image. A cron job's: what each of its runs boots from then on. Refused on anything else. */
+    /** A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`, billed as disk for the bytes it holds until you delete it as an image; an update to that brings it back. A cron job's: what each run boots from then on. Refused on anything else. */
     public String image;
 
     /** The secret holding a private `image`'s registry login, as an images create takes it. */

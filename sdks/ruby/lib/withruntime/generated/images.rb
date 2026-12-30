@@ -428,7 +428,7 @@ module Withruntime
       Stored.from(@transport.request("DELETE", "/v2/images/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
+    # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
     def create(name: nil, labels: nil, image: nil, pull_secret: nil, registry_auth: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, devcontainer: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "devcontainer" => devcontainer, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
     end

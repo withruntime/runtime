@@ -1,15 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, openAsBlob, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, posix, resolve } from "node:path";
-import { type Live, type Route, type Transport, callRoute, chunks } from "../generated/runtime.js";
-
-/** `dir`'s files `names` as a tar, gzipped, and nothing beneath one that is a folder; all `dir` holds when none are given. */
-export function tarOf(dir: string, names?: string[]): Uint8Array {
-  return execFileSync("tar", ["-czf", "-", "-C", dir, ...(names ? ["--no-recursion"] : []), "--null", "-T", "-"], { input: (names ?? ["."]).join("\0"), maxBuffer: 2 ** 31 - 1, env: { ...process.env, COPYFILE_DISABLE: "1" } });
-}
+import { type Live, type Route, type Transport, callRoute, chunks, sized, tarOf, untarred } from "../generated/runtime.js";
 
 /** Whether `path` is a folder on this computer. */
 export const folder = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
@@ -17,6 +11,18 @@ export const folder = (path: string) => statSync(path, { throwIfNoEntry: false }
 /** Where a thing named `name` lands when copied to `to`: in it by its name when `to` is empty, ends in `/`, or is `.` or
  * `..`; else at `to` itself. */
 const lands = (to: string, name: string) => (/(^|\/)\.{0,2}$/.test(to) ? posix.join(to, name) : to);
+
+/** `bytes` written at `here` as they come: beside its name until it is whole, or into what is there when that is no file (`/dev/stdout`). */
+export async function saved(here: string, bytes: AsyncIterable<Uint8Array>): Promise<void> {
+  const into = existsSync(here) && !statSync(here).isFile() ? here : `${here}.part-${process.pid}`;
+  try {
+    await writeFile(into, bytes);
+    if (into !== here) renameSync(into, here);
+  } catch (e) {
+    if (into !== here) rmSync(into, { force: true });
+    throw e;
+  }
+}
 
 type At = { exists: boolean; type?: string; mode?: string; symlinkTarget?: string };
 
@@ -55,12 +61,12 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
     if (args[0] === "-") {
       const path = to[2]!;
       if (/(^|\/)\.{0,2}$/.test(path) || (await look(path))[1].type === "directory") throw new Error(`${args[1]}: what is piped here has no name of its own: end the path with one.`);
-      await call("write", { path, data: readFileSync(0) });
+      await sized(process.stdin, (data) => call("write", { path, data }));
       return 0;
     }
     const [file, name] = [args[0]!, basename(resolve(args[0]!))];
     let path = lands(to[2]!, name);
-    if (folder(file)) await call("uploadFolder", { path, data: tarOf(file) });
+    if (folder(file)) await sized(tarOf(file), (data) => call("uploadFolder", { path, data }));
     else {
       const stat = statSync(file);
       // A pipe's length, or a kernel's own file's, is known once it is read.
@@ -84,23 +90,13 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
     // The sandbox packs it, and what runs there may be anyone's: unpacked over files of yours, a link left by one copy
     // would carry the next one's files out of the folder.
     if (existsSync(here) && !(folder(here) && readdirSync(here).length === 0)) throw new Error(`${here} is there already: a folder is copied to a new path, or into one by its name (${posix.join(here, "/")}).`);
-    const data = (await call("downloadFolder", { path, gzip: true })) as Uint8Array;
-    mkdirSync(here, { recursive: true });
-    execFileSync("tar", ["-xzf", "-", "-C", here, "--no-same-owner", "--no-same-permissions"], { input: data });
+    await untarred(chunks(() => callRoute(t, route("downloadFolder"), { id, path, gzip: true }, undefined, true) as Promise<Live>), here);
     return 0;
   }
   if (folder(here)) here = posix.join(here, name);
   mkdirSync(dirname(here), { recursive: true });
   if (existsSync(here)) here = realpathSync(here);
-  // Beside its name until it is whole, or into what is there when that is no file (`/dev/stdout`).
-  const into = existsSync(here) && !statSync(here).isFile() ? here : `${here}.part-${process.pid}`;
-  try {
-    await writeFile(into, chunks(() => callRoute(t, route("read"), { id, path }, undefined, true) as Promise<Live>));
-    if (into !== here) renameSync(into, here);
-  } catch (e) {
-    if (into !== here) rmSync(into, { force: true });
-    throw e;
-  }
+  await saved(here, chunks(() => callRoute(t, route("read"), { id, path }, undefined, true) as Promise<Live>));
   if (at.mode) chmodSync(here, Number.parseInt(at.mode, 8) & 0o777);
   return 0;
 }

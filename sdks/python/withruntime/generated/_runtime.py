@@ -1742,67 +1742,70 @@ def _passed(ran: Any) -> Any:
 _ARCHIVE = re.compile(r"\.(tar|tar\.gz|tgz)$", re.I)
 
 
+def _kept_here(later: bool, pieces: Callable[[], Any], at: str, done: Callable[[str, str], Any] = os.replace) -> Any:
+    """``at``, on this computer, made by ``done`` of the one file ``pieces`` were written to, once every byte of them came."""
+    part = f"{at}.{os.getpid()}.part"
+
+    def undone() -> None:
+        with contextlib.suppress(OSError):
+            os.remove(part)
+
+    async def awaited() -> str:
+        try:
+            with open(part, "wb") as f:
+                async for piece in pieces():
+                    f.write(piece)
+            done(part, at)
+        finally:
+            undone()
+        return at
+    if later:
+        return awaited()
+    try:
+        with open(part, "wb") as f:
+            f.writelines(pieces())
+        done(part, at)
+    finally:
+        undone()
+    return at
+
+
+def _streamed(client: Any, path: str, query: Dict[str, Any]) -> Any:
+    """What ``path`` answers, as its bytes come."""
+    def asked() -> Any:
+        return client._transport.request("GET", path, query=compact(query), raw=True, idempotent=True, events=True)
+    return async_chunks(asked) if isinstance(client._transport, AsyncTransport) else chunks(asked)
+
+
+def _folder_here(files: Any, path: str, at: str, query: Dict[str, Any], *done: Any) -> Any:
+    c = files._c
+    return _kept_here(isinstance(c._transport, AsyncTransport), lambda: _streamed(c, f"/v2/{c._at}/{quoted(files._id)}/files/archive", {"path": path, **query}), at, *done)
+
+
 def _archived(files: Any, path: str, here: Any, **given: Any) -> Any:
     """The folder at ``path`` as the one archive ``here``, on this computer: gzip, but by a name that ends in ``.tar``."""
     at = os.fspath(here)
-
-    def write(data: bytes) -> str:
-        part = f"{at}.{os.getpid()}.part"
-        with open(part, "wb") as f:
-            f.write(data)
-        os.replace(part, at)
-        return at
-    return _then(files.download_folder(path, **{"gzip": not at.lower().endswith(".tar"), **given}), write)
+    return _folder_here(files, path, at, {"gzip": not at.lower().endswith(".tar"), **given})
 
 
 def _unpacked(files: Any, path: str, here: Any, **given: Any) -> Any:
     """The folder at ``path`` written at ``here`` on this computer: into a new folder or an empty one alone, as what runs in a
     machine may be anyone's, and a link left by one copy would carry the next one's files out of the folder."""
     import subprocess
-    at = os.fspath(here)
+    at = os.path.normpath(os.fspath(here))
     if os.path.lexists(at) and not (os.path.isdir(at) and not os.listdir(at)):
         raise FileExistsError(f"{at} is there already: a folder is copied into a new one or an empty one")
 
-    def write(data: bytes) -> str:
+    def laid(part: str, at: str) -> None:
         os.makedirs(at, exist_ok=True)
-        subprocess.run(["tar", "-xzf", "-", "-C", at, "--no-same-owner", "--no-same-permissions"], input=data, check=True)
-        return at
-    return _then(files.download_folder(path, **{**given, "gzip": True}), write)
+        subprocess.run(["tar", "-xzf", part, "-C", at, "--no-same-owner", "--no-same-permissions"], check=True)
+    os.makedirs(os.path.dirname(at) or ".", exist_ok=True)
+    return _then(_folder_here(files, path, at, {**given, "gzip": True}, laid), lambda _: os.fspath(here))
 
 
 def _dumped(client: Any, id: str, to: Any, **given: Any) -> Any:
     """A database's dump, written at ``to`` on this computer once every byte of it came."""
-    at = os.fspath(to)
-    part, is_async = f"{at}.{os.getpid()}.part", isinstance(client._transport, AsyncTransport)
-    query = compact(given)
-
-    def asked() -> Any:
-        return client._transport.request("GET", f"/v2/{client._at}/{quoted(id)}/dump", query=query, raw=True, idempotent=True, events=True)
-
-    def undone() -> None:
-        with contextlib.suppress(OSError):
-            os.remove(part)
-
-    async def later() -> str:
-        try:
-            with open(part, "wb") as f:
-                async for piece in async_chunks(asked):
-                    f.write(piece)
-        except BaseException:
-            undone()
-            raise
-        os.replace(part, at)
-        return at
-    if is_async:
-        return later()
-    try:
-        with open(part, "wb") as f:
-            f.writelines(chunks(asked))
-    except BaseException:
-        undone()
-        raise
-    os.replace(part, at)
-    return at
+    return _kept_here(isinstance(client._transport, AsyncTransport), lambda: _streamed(client, f"/v2/{client._at}/{quoted(id)}/dump", given), os.fspath(to))
 
 
 # What a run's error output is told.
@@ -2267,45 +2270,25 @@ def _file(files: Any, word: str) -> Any:
         at = os.fspath(to)
         at = os.path.join(at, os.path.basename(path)) if os.path.isdir(at) or at.endswith(os.sep) else at
         # Whole or not there: it takes its place once every byte came.
-        part = f"{at}.{os.getpid()}.part"
+        later = isinstance(files._c._transport, AsyncTransport)
 
-        async def later() -> str:
-            with open(part, "wb") as f:
-                async for piece in files.read_stream(path, **given):
-                    f.write(piece)
-            os.replace(part, at)
-            return at
-
-        def now() -> str:
-            with open(part, "wb") as f:
-                f.writelines(files.read_stream(path, **given))
-            os.replace(part, at)
-            return at
-
-        def folder(why: BaseException) -> bool:
+        def whole(why: BaseException) -> Any:
             # A folder comes whole, each file of it in its place.
-            return isinstance(why, RuntimeApiError) and (why.details or {}).get("reason") == "is_a_directory"
-
-        async def tidied() -> str:
-            try:
-                return await later()
-            except BaseException as why:
-                with contextlib.suppress(OSError):
-                    os.remove(part)
-                if folder(why):
-                    whole: str = await (_archived if _ARCHIVE.search(at) else _unpacked)(files, path, to)
-                    return whole
-                raise
-        if isinstance(files._c._transport, AsyncTransport):
-            return tidied()
-        try:
-            return now()
-        except BaseException as why:
-            with contextlib.suppress(OSError):
-                os.remove(part)
-            if folder(why):
+            if isinstance(why, RuntimeApiError) and (why.details or {}).get("reason") == "is_a_directory":
                 return (_archived if _ARCHIVE.search(at) else _unpacked)(files, path, to)
-            raise
+            raise why
+
+        async def awaited() -> Any:
+            try:
+                return await _kept_here(True, lambda: files.read_stream(path, **given), at)
+            except BaseException as why:
+                return await whole(why)
+        if later:
+            return awaited()
+        try:
+            return _kept_here(False, lambda: files.read_stream(path, **given), at)
+        except BaseException as why:
+            return whole(why)
     return download
 
 
@@ -3442,6 +3425,9 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     after = {"create": "name", "snapshot": "name", "fork": "name", "set": "value"}.get(f.__name__)
     if after and len(args) == most + 1 and isinstance(args[most], str) and after not in given and after in _own(f)[most:] and not (after == "name" and re.search("[:/]", args[most])):
         return functools.partial(getattr(client, f.__name__), *args[1:most], **{after: args[most]})
+    # A page asked for with no browser named goes in its ID's place: the API makes one for it alone.
+    if f.__name__ == "screenshot" and most == 2 and len(args) == 1 and "url" in given and "id" not in given:
+        return functools.partial(getattr(client, "screenshot"), given.pop("url"))
     if f.__name__ == "screenshot" and (len(args) == most + 1 and isinstance(args[most], (str, os.PathLike)) or "path" in given):
         # The page to open, or the file here to keep it in.
         first, shot = args[most] if len(args) > most else None, getattr(client, "screenshot")
