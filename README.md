@@ -57,6 +57,7 @@ Each guide was run on the live cloud before it was written:
 | [Move a Firebase Studio app to your own hosting](https://withruntime.com/how-to/deploy-firebase-studio-app) | — |
 | [Deploy a Flask app with a Postgres database](https://withruntime.com/how-to/deploy-flask-postgres) | [examples/flask-postgres](examples/flask-postgres) |
 | [Deploy a Go app with Postgres](https://withruntime.com/how-to/deploy-go-postgres) | — |
+| [Deploy a Google AI Studio app on your own hosting](https://withruntime.com/how-to/deploy-google-ai-studio-app) | — |
 | [Deploy a Laravel app with Postgres, MySQL or SQLite](https://withruntime.com/how-to/deploy-laravel) | — |
 | [Deploy a Lovable app on your own hosting](https://withruntime.com/how-to/deploy-lovable-app) | — |
 | [Host an MCP server](https://withruntime.com/how-to/deploy-mcp-server) | [examples/mcp-server](examples/mcp-server) |
@@ -64,6 +65,7 @@ Each guide was run on the live cloud before it was written:
 | [Deploy a Next.js app without a Dockerfile](https://withruntime.com/how-to/deploy-nextjs) | — |
 | [Deploy a Rails app with Postgres](https://withruntime.com/how-to/deploy-rails) | — |
 | [Deploy a Replit app on your own hosting](https://withruntime.com/how-to/deploy-replit-app) | — |
+| [Move a Rocket.new app before it goes offline](https://withruntime.com/how-to/deploy-rocket-app) | — |
 | [Deploy a Socket.IO or WebSocket server](https://withruntime.com/how-to/deploy-socket-io-websockets) | [examples/socket-io-websockets](examples/socket-io-websockets) |
 | [Deploy a Spring Boot app with Postgres](https://withruntime.com/how-to/deploy-spring-boot) | — |
 | [Deploy a Streamlit app, private or public](https://withruntime.com/how-to/deploy-streamlit-app) | [examples/streamlit-app](examples/streamlit-app) |

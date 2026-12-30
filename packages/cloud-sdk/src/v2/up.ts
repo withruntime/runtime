@@ -894,7 +894,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     for (;;) {
       const project = keys.reduce((p, k) => mended(p, k, its) ?? p, way.project), origin = new URL(String(kept.made?.["url"] ?? "http://localhost:8080")).origin;
       const mends = (said: string, moved?: "any" | "only") => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => its_.has(k), holds: (k) => kept.inside?.includes(k) ?? false, origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim(), ...(moved && { moved }), ...(kept.changed && { changed: kept.changed }) }, its_)).length > 0;
-      code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above && { above: way.at }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, plain, keys, lacks, mends: (last, moved) => mends(last ?? said(), moved), undo: n < tried.length - 1 }, say));
+      code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above ? { above: way.at } : before && { over: { files: own.filter((f) => !f.startsWith(before)), read } }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, plain, keys, lacks, mends: (last, moved) => mends(last ?? said(), moved), undo: n < tried.length - 1 }, say));
       if (code !== MENDED) break;
       for (const m of more) {
         say(m.said);
@@ -988,7 +988,7 @@ export function mendOf(project: Project, as: string, fetched: boolean, held: (re
 /** One way of a folder ([`Way`]) run under `name`: `dir` the folder it is at, or the one that holds it where its folder `above` reads files over it, named as [`By`] says, `kept` what holds that name already, `its` whether that is this folder's, `same`
  * whether its owner says so of all that has its names, `orSame` how they would. `plain`: the keys its owner says it holds itself. `keys`: how it is mended, `lacks`: settings made up for
  * it, `mends`: whether a rule mends what it said. `undo`: what it makes is deleted again where it does not answer. */
-async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, above, fields, answer }: { as: string; label: string | undefined; above?: string } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, kept, its: ofIts, same, orSame, plain: bared, keys, lacks, mends, undo }: { bidden: boolean; kept: Kept; its: boolean; same: boolean; orSame: string; plain: string[]; keys: string[]; lacks: Record<string, string>; mends: (last?: string, moved?: "any" | "only") => boolean; undo: boolean }, say: (line: string) => void): Promise<number> {
+async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: string, { as, label, above, over, fields, answer }: { as: string; label: string | undefined; above?: string; over?: { files: string[]; read: (file: string) => string } } & Pick<By, "fields" | "answer">, project: Project, argv: string[], name: string, { bidden, kept, its: ofIts, same, orSame, plain: bared, keys, lacks, mends, undo }: { bidden: boolean; kept: Kept; its: boolean; same: boolean; orSame: string; plain: string[]; keys: string[]; lacks: Record<string, string>; mends: (last?: string, moved?: "any" | "only") => boolean; undo: boolean }, say: (line: string) => void): Promise<number> {
   const doc = document(), said = commandsOf(doc).find((c) => c.name === `${productOf(project)}.create`)!, { name: named, port, ...flags } = parse(said, argv);
   // The port its owner names is its program's, never that of the machine it runs in.
   const { name: wished, port: theirPort, ...more } = fields, listens = port ?? theirPort;
@@ -1460,11 +1460,13 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const by = given && kind === "app" && !project.migrate ? project.tables : undefined, there = by?.at.replace(/\/$/, ""), holdsSome = by?.once && !(await tableless()), redo = by && `npx withruntime ${product} exec ${name} --cwd /app${there && `/${there}`} ${by.again}`;
   const tables = by && !holdsSome && `{ (${there && `cd ${there} && `}{ [ -e node_modules ] || bun install; } && ${by.run}) || echo ${quoted(`Its database is as it was: that did not end well. To run it yourself: ${redo}`)}; }`;
   // Before the build, which may read what it holds.
-  const schema = given && kind === "app" && !project.migrate && !project.tables && !tablesOf(own, read) ? schemaOf(own, read, "postgres") : undefined, bySql = (f: string) => `npx withruntime postgres exec -i ${database} -- psql -U postgres postgres < ${quoted(f)}`;
+  // Beside its folder too: the database of a project whose program is in a folder of it is often at the top.
+  const reads = (f: string) => (f.startsWith("../") ? over!.read(f.slice(3)) : read(f)), named_ = (of: string[]) => of.map((f) => f.replace("../", "")).join(", ");
+  const schema = given && kind === "app" && !project.migrate && !project.tables && !tablesOf(own, read) ? [schemaOf(own, read, "postgres"), ...(over?.files.some((f) => f.endsWith(".sql")) ? [schemaOf([...own, ...over.files.map((f) => `../${f}`)], reads, "postgres")] : [])].find((s) => s.run.length || s.left.length) : undefined, bySql = (f: string) => `npx withruntime postgres exec -i ${database} -- psql -U postgres postgres < ${quoted(f.replace("../", ""))}`;
   if (schema?.run.length && (await tableless())) {
-    const ran = (await callRoute(t, routes["postgres.exec"]!, { id: database, cwd: "/", cmd: FROM_SQL, stdinText: asSql(schema.run, read) })) as Thing;
-    if (ran["exitCode"] === 0) say(`Its database had no tables: made once, by ${schema.run.join(", ")}`);
-    else say(`Its database had no tables, and ${schema.run.join(", ")} did not make them:\n${whereIn(schema.run, read, String(ran["stderr"] ?? "")).trim().split("\n").slice(-6).join("\n")}\n${(await tableless()) ? "It has none still" : "It has some of them now"}. Once that is mended: ${(await tableless()) ? "run this again" : bySql(schema.run[0]!)}`);
+    const ran = (await callRoute(t, routes["postgres.exec"]!, { id: database, cwd: "/", cmd: FROM_SQL, stdinText: asSql(schema.run, reads) })) as Thing;
+    if (ran["exitCode"] === 0) say(`Its database had no tables: made once, by ${named_(schema.run)}`);
+    else say(`Its database had no tables, and ${named_(schema.run)} did not make them:\n${whereIn(schema.run, reads, String(ran["stderr"] ?? "")).replaceAll("../", "").trim().split("\n").slice(-6).join("\n")}\n${(await tableless()) ? "It has none still" : "It has some of them now"}. Once that is mended: ${(await tableless()) ? "run this again" : bySql(schema.run[0]!)}`);
   }
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, tables, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
@@ -1645,7 +1647,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // Again now that the version before is asked for nothing: what it kept while this one began.
   if (fresh && !unmet()) await call("exec", { id, cwd: "/", cmd: ["bash", "-c", fresh] }).catch(() => ({}));
   if (kind === "app" && (await erred(8080, "true"))) return MENDED;
-  if (schema?.left.length && (await tableless())) say(`Its database has no tables, and nothing it runs made them. ${schema.left.join(", ")} may: ${bySql(schema.left[0]!)}`);
+  if (schema?.left.length && (await tableless())) say(`Its database has no tables, and nothing it runs made them. ${named_(schema.left)} may: ${bySql(schema.left[0]!)}`);
   const seen = kind === "app" ? String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", STRICT, "8080"] }).catch(() => ({}) as Thing))["stdout"]).trim() : "";
   if (seen === "sample" && !own.some((f) => /\.(py|[cm]?[jt]s|rb|go|html)$/.test(f) && read(f).includes(SAMPLE))) {
     const start = (await call("get", { id }))["start"] as Thing | undefined, last = String(start?.["lastLines"] ?? "");

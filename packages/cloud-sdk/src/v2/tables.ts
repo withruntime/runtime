@@ -12,8 +12,18 @@ export const TABLELESS = /relation "[^"\n]+" does not exist|UndefinedTable|no su
 /** What runs a project's own files of SQL on its database's machine, each after the other as one: all of it is there, or none. */
 export const FROM_SQL = ["psql", "-X", "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", "-", "-U", "postgres", "postgres"];
 /** The files' text as that reads it. One that begins and ends its own would leave a part where a later one fails: those lines alone are left empty. */
-const linesOf = (text: string) => text.replace(/^\uFEFF/, "").split("\n").map((l) => (/^\s*(BEGIN|START|COMMIT)(\s+(WORK|TRANSACTION))?\s*;\s*$/i.test(l) ? "" : l)).concat(";");
-export const asSql = (files: string[], read: (file: string) => string) => `${files.flatMap((f) => linesOf(read(f))).join("\n")}\n`;
+const linesOf = (text: string, all = text) => {
+  // A dump names the roles of the server it is of, which are not here; the rows it copies are nobody's lines to change.
+  const made = new Set(["postgres", "public", "current_user", "session_user", ...[...all.matchAll(/^\s*CREATE (?:ROLE|USER)\s+(?:IF NOT EXISTS\s+)?"?(\w+)/gim)].map(([, r]) => r!.toLowerCase())]);
+  let rows = false;
+  return text.replace(/^\uFEFF/, "").split("\n").map((l) => {
+    if (rows) return (rows = l.trimEnd() !== "\\."), l;
+    rows = /^COPY\s.*\bFROM\s+stdin\b/i.test(l);
+    const role = /^(?:ALTER\s.*\sOWNER TO|(?:GRANT|ALTER DEFAULT PRIVILEGES)\s.*\sTO|(?:REVOKE|ALTER DEFAULT PRIVILEGES)\s.*\sFROM)\s+"?(\w+)"?(?:\s+WITH GRANT OPTION)?;\s*$/i.exec(l)?.[1] ?? /^ALTER DEFAULT PRIVILEGES FOR ROLE\s+"?(\w+)"?\s.*;\s*$/i.exec(l)?.[1];
+    return /^\s*(BEGIN|START|COMMIT)(\s+(WORK|TRANSACTION))?\s*;\s*$/i.test(l) || (role && !made.has(role.toLowerCase())) ? "" : l;
+  }).concat(";");
+};
+export const asSql = (files: string[], read: (file: string) => string) => `${files.flatMap((f) => linesOf(read(f), files.map(read).join("\n"))).join("\n")}\n`;
 /** What psql `said`, each line it names said by its file. */
 export const whereIn = (files: string[], read: (file: string) => string, said: string) => said.replace(/psql:<stdin>:(\d+)/g, (is, at: string) => {
   let n = Number(at);

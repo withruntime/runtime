@@ -4421,7 +4421,7 @@ class _Base:
         # A bearer key, acting in ``project`` (default RUNTIME_PROJECT).
         self.project = project or os.environ.get("RUNTIME_PROJECT")
         self.base_url = (base_url or os.environ.get("RUNTIME_API_URL") or "https://api.withruntime.com").rstrip("/")
-        given = re.sub(r"(?i)^bearer\s+", "", re.sub(r"""^(["'])(.*)\1$""", r"\2", (api_key or os.environ.get("RUNTIME_API_KEY") or "").strip()))
+        given = re.sub(r"(?i)^bearer\s+", "", re.sub(r"""^(["'])(.*)\1$""", r"\2", re.sub(r"^(export\s+)?RUNTIME_API_KEY\s*=\s*", "", (api_key or os.environ.get("RUNTIME_API_KEY") or "").strip())))
         # In a GitHub Actions job with RUNTIME_KEY_ID set, its key is assumed at the first call and again near its end.
         job = None if given else _job_key_id()
         # A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.

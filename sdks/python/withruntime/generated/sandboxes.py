@@ -4882,7 +4882,7 @@ class MachineFiles:
         return self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path, **given)
 
     def upload_folder(self, path: str, data: Data, *, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
+        """Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
         return self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key, **given)
 
     def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
@@ -5407,7 +5407,7 @@ class Machines(Generic[M_]):
         return self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files/archive", query=compact({"path": path, "gzip": gzip, "user": user, "exclude": exclude}, given), raw=True, idempotent=True)
 
     def upload_folder(self, id: str, data: Data, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
+        """Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
         return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files/archive", query=compact({"path": path, "user": user}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
@@ -5678,7 +5678,7 @@ class AsyncMachineFiles:
         return await self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path, **given)
 
     async def upload_folder(self, path: str, data: Data, *, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
+        """Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
         return await self._c.upload_folder(self._id, data, user=user, path=path, idempotency_key=idempotency_key, **given)
 
     async def begin_folder_upload(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
@@ -6203,7 +6203,7 @@ class AsyncMachines(Generic[AsyncM_]):
         return await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files/archive", query=compact({"path": path, "gzip": gzip, "user": user, "exclude": exclude}, given), raw=True, idempotent=True)
 
     async def upload_folder(self, id: str, data: Data, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
+        """Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first."""
         return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files/archive", query=compact({"path": path, "user": user}, given), data=to_send(data), idempotency_key=idempotency_key, idempotent=True))
 
     async def begin_folder_upload(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:

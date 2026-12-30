@@ -3335,7 +3335,7 @@ module Withruntime
       @c.download_folder(@id, path: path, gzip: gzip, user: user, exclude: exclude, **given)
     end
 
-    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+    # Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
     def upload_folder(path, data, user: nil, idempotency_key: nil, **given)
       @c.upload_folder(@id, data, path: path, user: user, idempotency_key: idempotency_key, **given)
     end
@@ -3925,7 +3925,7 @@ module Withruntime
       @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive", query: Withruntime.fields({ "path" => path, "gzip" => gzip, "user" => user, "exclude" => exclude }, given), raw: true, idempotent: true)
     end
 
-    # Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+    # Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
     def upload_folder(id, data, path: nil, user: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, path: path)
       FolderUnpacked.from(@transport.request("PUT", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files/archive", query: Withruntime.fields({ "path" => path, "user" => user }, given), data: data, idempotency_key: idempotency_key, idempotent: true))

@@ -2935,7 +2935,7 @@ export class Transport {
     this.baseUrl = apiUrl(options.baseUrl);
     this.#client = options.client ?? "ts";
     this.#silentMs = options.silentMs ?? SILENT_MS;
-    const given = (options.apiKey ?? token ?? key ?? accessToken ?? env("RUNTIME_API_KEY"))?.trim().replace(/^(["'])(.*)\1$/, "$2").replace(/^Bearer\s+/i, "");
+    const given = (options.apiKey ?? token ?? key ?? accessToken ?? env("RUNTIME_API_KEY"))?.trim().replace(/^(export\s+)?RUNTIME_API_KEY\s*=\s*/, "").replace(/^(["'])(.*)\1$/, "$2").replace(/^Bearer\s+/i, "");
     const job = given ? undefined : jobKeyId();
     // A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.
     this.#apiKey = given || (job && env("ACTIONS_ID_TOKEN_REQUEST_URL") ? undefined : savedKey(this.baseUrl));

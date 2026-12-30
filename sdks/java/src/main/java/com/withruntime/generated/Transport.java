@@ -106,7 +106,7 @@ public final class Transport {
   /** {@code apiKey}: a bearer key, acting in {@code project} (default RUNTIME_PROJECT). */
   public Transport(String apiKey, String baseUrl, int maxRetries, String project) {
     String given = apiKey != null ? apiKey : System.getenv("RUNTIME_API_KEY");
-    given = given == null ? "" : given.strip().replaceAll("^([\"'])(.*)\\1$", "$2").replaceFirst("(?i)^Bearer\\s+", "");
+    given = given == null ? "" : given.strip().replaceFirst("^(export\\s+)?RUNTIME_API_KEY\\s*=\\s*", "").replaceAll("^([\"'])(.*)\\1$", "$2").replaceFirst("(?i)^Bearer\\s+", "");
     this.apiKey = given.isEmpty() ? null : given;
     this.keyId = this.apiKey == null ? jobKeyId() : null;
     this.project = project != null ? project : System.getenv("RUNTIME_PROJECT");

@@ -272,7 +272,7 @@ export class MachineFiles {
     return this.#c.downloadFolder(this.#id, { ...query, path: path } as MachineDownloadFolderQuery, options);
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
+  /** Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
   uploadFolder(path: string, data: Data, query: Omit<MachineUploadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.#c.uploadFolder(this.#id, data, { ...query, path: path } as MachineUploadFolderQuery, options);
   }
@@ -1048,7 +1048,7 @@ export class Machines {
     return this.transport.request<Uint8Array>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Unpacks the request's tar archive (gzip-compressed or not, told by its first bytes) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
+  /** Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
   uploadFolder(id: string, data: Data, query: MachineUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
     if (typeof query === "string") return byOne(this, "uploadFolder", arguments);
     return this.transport.request<FolderUnpacked>("PUT", `/v2/${this.at}/${encodeURIComponent(id)}/files/archive`, { data, query: { ...query }, options, idempotent: true });

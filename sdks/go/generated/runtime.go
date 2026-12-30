@@ -693,6 +693,9 @@ func NewTransport(o Options) *Transport {
 		t.apiKey = os.Getenv("RUNTIME_API_KEY")
 	}
 	t.apiKey = strings.TrimSpace(t.apiKey)
+	if name, value, line := strings.Cut(strings.TrimPrefix(t.apiKey, "export "), "="); line && strings.TrimSpace(name) == "RUNTIME_API_KEY" {
+		t.apiKey = strings.TrimSpace(value)
+	}
 	if n := len(t.apiKey); n > 1 && (t.apiKey[0] == '"' || t.apiKey[0] == '\'') && t.apiKey[n-1] == t.apiKey[0] {
 		t.apiKey = t.apiKey[1 : n-1]
 	}

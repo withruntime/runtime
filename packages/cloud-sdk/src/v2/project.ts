@@ -32,10 +32,13 @@ export const ELSEWHERE = `x=; while IFS= read -r u; do u=\${u#*/}; [ ! -f "$d/$u
 if [ -n "$x" ]; then t=$(mktemp -d); mkdir -p "$t/$x"; cp -a "$d/." "$t/$x/"; cp -al "$t/$x/." "$t/"; rm "$t/index.html"; echo "<!doctype html><script>location.replace('/$x/' + location.search + location.hash)</script><meta http-equiv=\\"refresh\\" content=\\"1; url=/$x/\\">" > "$t/index.html"; d=$t; fi`;
 
 /** Where builds write a site, looked for in this order once one has run. */
-export const BUILT = ["dist", "build", "out", ".output/public", "public", "_site", "dist/*/browser", "dist/*"];
+export const BUILT = ["dist", "build", "out", "build/client", ".output/public", "public", "_site", "dist/*/browser", "dist/*"];
 
 /** A `start` that is a framework's server for its author's own computer, or a build's watcher: no start of a service. */
 const DEV = /^(npx |bunx )?(vite(?! preview)|(react-scripts|craco|react-app-rewired) start|vue-cli-service serve|ng serve|(astro|next|nuxt|nuxi|gatsby|docusaurus|remix|react-router) (dev|develop|start$)|(vercel|vc|netlify|ntl) dev|webpack|parcel)\b/;
+
+/** The tool of such a start whose own `build` is what a service begins from. */
+const BUILDS = /^(?:npx |bunx )?(vite|react-scripts|craco|react-app-rewired|vue-cli-service|ng|astro|next|nuxt|nuxi|gatsby|docusaurus|remix|react-router)\b/;
 
 /** Webpack 4 and older hash by an OpenSSL call that Node has refused since 17, unless told: asked of the one installed, for this build alone. */
 export const OLD = `{ [ "$(node -p 'parseInt(require("webpack/package.json").version)' 2>/dev/null || echo 5)" -ge 5 ] || export NODE_OPTIONS=--openssl-legacy-provider; }`;
@@ -712,6 +715,8 @@ export function tabledOf(files: string[], read: (file: string) => string, runs: 
 
 function nodeOf(files: string[], read: (file: string) => string, web?: string, shares?: string, works?: string | true): Project | undefined {
   const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; homepage?: string; packageManager?: string; workspaces?: unknown };
+  // Its framework's own build, where its author wrote only how to work on it (`"dev": "react-router dev"`, as Create.xyz's builder does).
+  const works_ = p.scripts?.["start"] ?? p.scripts?.["dev"] ?? "", tool = web === undefined && !p.scripts?.["build"] && DEV.test(works_) ? BUILDS.exec(works_)?.[1] : undefined, builds = p.scripts?.["build"] ?? (tool && `${tool} build`);
   const first = (...names: string[]) => names.find((f) => files.includes(f));
   const text = (...names: string[]) => files.filter((f) => names.includes(f)).map(read).join("\n");
   const uses = (name: string) => name in { ...p.dependencies, ...p.devDependencies };
@@ -729,7 +734,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const svelte = uses("@sveltejs/adapter-auto");
   // SvelteKit's automatic adapter makes a Node server where it is told this, as Google's builder tells it.
   // A site made for a folder of another address (GitHub Pages') has one of its own here.
-  const root = p.homepage && uses("react-scripts") ? ["PUBLIC_URL=/ ", ""] : /\bvite build$/.test(p.scripts?.["build"] ?? "") && /\bbase:\s*["'`]\/[\w-]/.test(text("vite.config.js", "vite.config.ts", "vite.config.mjs")) ? ["", " -- --base=/"] : ["", ""];
+  const root = p.homepage && uses("react-scripts") ? ["PUBLIC_URL=/ ", ""] : /\bvite build$/.test(builds ?? "") && /\bbase:\s*["'`]\/[\w-]/.test(text("vite.config.js", "vite.config.ts", "vite.config.mjs")) ? ["", " -- --base=/"] : ["", ""];
   // An adapter for another host's own servers writes nothing that runs elsewhere (adapter-vercel's build writes no index.html):
   // SvelteKit's and Astro's own for Node takes its place,
   // of the version its framework takes, in the machine's copy alone.
@@ -752,32 +757,32 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const lent = Object.keys(p.devDependencies ?? {}).filter((d) => /^(@[\w.-]+\/)?[\w.-]+$/.test(d) && !(d in (p.dependencies ?? {})) && (worker || new RegExp(`(^|[\\s/;&|(])${(({ "@nestjs/cli": "nest", "npm-run-all": "(npm-run-all|run-[sp])", "dotenv-cli": "dotenv", "env-cmd": "env-cmd" }) as Record<string, string>)[d] ?? d.replace(/[^\w/@-]/g, "\\$&")}(?=$|[\\s/;&|)])`).test(runs)));
   const named = lent.length && !shares ? `node -e 'const f = require("fs"), p = JSON.parse(f.readFileSync("package.json")); for (const d of process.argv.slice(1)) { (p.dependencies ??= {})[d] = p.devDependencies[d]; delete p.devDependencies[d]; } f.writeFileSync("package.json", JSON.stringify(p, null, 2));' ${lent.join(" ")}` : "";
   // Astro writes the types of what it holds at its first start: a build that checks types before it has none in a folder just cloned.
-  const synced = uses("astro") && /\btsc\b(?=.*\bastro build\b)/.test(p.scripts?.["build"] ?? "") ? "npx astro sync && " : "";
+  const synced = uses("astro") && /\btsc\b(?=.*\bastro build\b)/.test(builds ?? "") ? "npx astro sync && " : "";
   // Prisma writes its client by its own command, and from its seventh version no install of it does: a project whose scripts leave that to its reader has none in a
   // folder just cloned ("Can't resolve '../generated/prisma/client'").
   const written = ["preinstall", "install", "postinstall", "prepare", "prebuild", "build"].map((k) => runsOf(p.scripts?.[k] ?? "", p.scripts ?? {}, [], read)).join("\n");
   const client = uses("prisma") && !/\bprisma generate\b/.test(written) && files.some((f) => /\.prisma$/.test(f) && !ASIDE.test(f) && /^\s*generator\s+\w+\s*\{/m.test(read(f))) ? 'DATABASE_URL="${DATABASE_URL:-postgresql://localhost/none}" npx prisma generate' : "";
   const types = `${client && `{ ${client} || true; } && `}${synced}`;
   // A Worker is built of its source as it starts, by packages it names for its author: each is there, and Cloudflare's own command line.
-  if (!worker && bound && p.scripts?.["build"]) {
+  if (!worker && bound && builds) {
     const dirs = [...new Set(files.filter((f) => WRANGLER.test(f)).flatMap((f) => [...read(f).matchAll(/"?database_name"?\s*[:=]\s*["']([\w-]+)["']/g)].map(([, d]) => d!)))], tables = files.some((f) => /^migrations\/.*\.sql$/.test(f)) ? dirs.map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
-    return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}npm run build`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${WRANGLED}` };
+    return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}${tool ? `npx -y ${builds}` : "npm run build"}`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${WRANGLED}` };
   }
-  if (worker) return { kind: "app", build: [named, !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : p.scripts?.["build"] && "npm run build"].filter(Boolean).join(" && "), web: worker };
-  const build = !p.scripts?.["build"] ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${handler ? "bun add srvx@1 && " : ""}${install} && ${OLD} && ${swap}${elsewhere}${types}${svelte ? "GCP_BUILDPACKS=1 " : nitro ? "NITRO_PRESET=node-server " : root[0]}npm run build${root[1]}`;
+  if (worker) return { kind: "app", build: [named, !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : builds && (tool ? `npx -y ${builds}` : "npm run build")].filter(Boolean).join(" && "), web: worker };
+  const build = !builds ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${handler ? "bun add srvx@1 && " : ""}${install} && ${OLD} && ${swap}${elsewhere}${types}${svelte ? "GCP_BUILDPACKS=1 " : nitro ? "NITRO_PRESET=node-server " : root[0]}${tool ? `npx -y ${builds}${root[1]!.replace(" --", "")}` : `npm run build${root[1]}`}`;
   // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
-  const dev = DEV.test(start ?? "") || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
+  const dev = DEV.test(start ?? "") || /\b(expo|react-native) start\b/.test(runs) || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   // One that applies what is written, never one that writes, resets or asks (`prisma migrate dev`).
   const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
   const migrate = { ...(applies && { migrate: `npm run ${applies[0]}` }), ...(!applies && tabledOf(files, read, `${written}\n${runs}`)) };
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   // A library's build writes modules for other programs and no page: what shows it is its documentation or an example, in a folder of it.
-  const made = runsOf(p.scripts?.["build"] ?? "", p.scripts ?? {}, [], read), modules = LIBRARY.test(made) && !SITES.some(uses) && !/\b(vite|webpack|parcel|rsbuild|farm|eleventy|hugo)\b(?! build --(mode|config) \S*lib)/.test(made) && !files.some((f) => /(^|\/)index\.html?$/.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|examples?|playground|docs?|website)\//.test(f));
+  const made = runsOf(builds ?? "", p.scripts ?? {}, [], read), modules = LIBRARY.test(made) && !SITES.some(uses) && !/\b(vite|webpack|parcel|rsbuild|farm|eleventy|hugo)\b(?! build --(mode|config) \S*lib)/.test(made) && !files.some((f) => /(^|\/)index\.html?$/.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|examples?|playground|docs?|website)\//.test(f));
   // A library has a main file too, and it opens nothing: begun, it ends (28 Dec: 3 of 20 strangers' projects ran one of their workspace's libraries).
   // An editor's language server (`server.ts` too) is asked by that editor, over its own pipe.
   const opens = main && !uses("vscode-languageserver") && (/(^|\/)server\.[cm]?[jt]s$/.test(main) || (!modules && Object.keys(p.dependencies ?? {}).some((d) => /^(express|fastify|koa|hono|polka|restify|elysia|@hapi\/hapi)$/.test(d))) || begunBy(main, files, read).some((f) => OPENS.test(read(f))));
   const run = opens && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
-  if (shares && (web || (start ? !dev : run))) return image(nodeImage(["WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`], web ?? begins ?? (start ? "npm start" : run || "")), shares);
+  if (shares && (web || (start ? !dev : run))) return image(nodeImage(["WORKDIR /app", "COPY . .", `RUN ${builds ? build : install}`], web ?? begins ?? (start ? "npm start" : run || "")), shares);
   // A top that is a site or a program itself runs as it is, whatever packages are beside it: many keep pnpm's settings in a workspace file.
   const itself = SITES.some(uses) || files.includes("index.html") || /^(NODE_ENV=\w+ )?(node|bun|tsx|ts-node) [\w./-]+\.[cm]?[jt]s\b/.test(runs);
   const member = web === undefined && !itself && (!start || dev || files.includes("pnpm-workspace.yaml")) ? memberOf(files, read, p, install) : undefined;
@@ -800,8 +805,13 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   if (uses("@astrojs/node")) return app("HOST=0.0.0.0 node dist/server/entry.mjs");
   if (astro) return app("if [ -f dist/server/entry.mjs ]; then HOST=0.0.0.0 exec node dist/server/entry.mjs; else exec python3 -m http.server $PORT -d dist; fi");
   if (svelte || kit || uses("@sveltejs/adapter-node")) return app("node build");
+  // React Router's build is a server and what it hands out, unless told to write pages alone.
+  if (uses("@react-router/dev") && builds && !/\bssr:\s*false/.test(text("react-router.config.ts", "react-router.config.js", "react-router.config.mjs"))) {
+    if (uses("react-router-hono-server")) return app("node build/server/index.js");
+    if (uses("@react-router/serve")) return app("node_modules/.bin/react-router-serve build/server/index.js");
+  }
   // Its pages, unless its main file listens at a port (a router's `history.listen(` takes a function).
-  if (p.scripts?.["build"] && !modules && !first("server.js", "server.ts") && !(main && /\.listen\(\s*(\d|((Number|parseInt)\()?[^()]*port\b)/i.test(read(main)))) return { kind: "site", build };
+  if (builds && !modules && !first("server.js", "server.ts") && !(main && /\.listen\(\s*(\d|((Number|parseInt)\()?[^()]*port\b)/i.test(read(main)))) return { kind: "site", build };
   return run ? app(run) : first("index.html") ? { kind: "site" } : undefined;
 }
 
@@ -866,7 +876,7 @@ function begunBy(file: string, files: string[], read: (file: string) => string):
 const LIBRARY = /(^|[\s;&|/])(tsc|tsup|tsdown|unbuild|rollup|microbundle|esbuild|swc|babel|pkgroll|bunchee|father|tshy|ng-packagr|zshy|svelte-package|bun build|obuild|vp pack)(?=\s|$)/m;
 /** A page of Next.js's own. */
 const NEXTS = /^(src\/)?(app|pages)\/.*\.(jsx?|tsx?|mdx?)$/;
-const SITES = ["next", "nuxt", "nitro", "@tanstack/react-start", "@tanstack/solid-start", "@sveltejs/kit", ...PAGES];
+const SITES = ["next", "nuxt", "nitro", "@react-router/dev", "@tanstack/react-start", "@tanstack/solid-start", "@sveltejs/kit", ...PAGES];
 
 /** Whether Next.js's settings have it write plain pages at each build, not under a switch of its author's alone (`...(isPages ? { output: "export" } : {})`). */
 const exported = (settings: string) => [...settings.matchAll(/(?:^|[{,])\s*output:\s*["']export/gm)].some(({ index }) => { const to = settings.slice(0, index + 1); return !/(?:\?|&&)\s*\{[^{}]*$/.test(to) || /NODE_ENV[^\n?&]*(?:\?|&&)\s*\{[^{}]*$/.test(to); });
@@ -886,7 +896,7 @@ function memberOf(files: string[], read: (file: string) => string, top: { packag
   const all = files.filter((f) => /^([^/]+\/){1,3}package\.json$/.test(f) && !ASIDE.test(f.replace(/(^|\/)docs\//, "$1")) && inIt(f.slice(0, -"/package.json".length))).map((f) => ({ at: f.slice(0, -"/package.json".length), p: JSON.parse(read(f)) as Package }));
   const uses = (p: Package) => Object.keys({ ...p.dependencies, ...p.devDependencies });
   const found = all.flatMap(({ at, p }) => {
-    if (uses(p).some((d) => /^(electron|expo|react-native|@tauri-apps\/cli|@capacitor\/core|vscode)$/.test(d))) return [];
+    if (uses(p).some((d) => /^(electron|@tauri-apps\/cli|@capacitor\/core|vscode)$/.test(d))) return [];
     const own = files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), its = nodeOf(own, (f) => read(`${at}/${f}`));
     const pages = its?.kind === "site" && its.build && (own.includes("index.html") || uses(p).some((d) => PAGES.includes(d)) || (uses(p).includes("next") && own.some((f) => NEXTS.test(f))));
     return its?.kind === "app" || pages ? [{ at, its: its as { kind: "app" | "site"; build?: string; web?: string; migrate?: string; worker?: true } }] : [];
