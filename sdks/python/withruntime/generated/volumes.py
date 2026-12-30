@@ -75,7 +75,7 @@ class VolumeSettings:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class VolumeCreate:
-    """A volume to create: an empty disk, formatted ext4 at its first mount. Give exactly one of `sizeMiB` and `from`."""
+    """A volume to create: an empty disk, formatted ext4 at its first mount. Give at most one of `sizeMiB` and `from`."""
 
     #: Its snapshots on a timer; off when omitted.
     snapshot_schedule: Optional["SnapshotSchedule"] = None
@@ -83,7 +83,7 @@ class VolumeCreate:
     name: Optional[str] = None
     #: Labels to find it by.
     labels: Optional[Dict[str, str]] = None
-    #: Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600.
+    #: Its size in MiB, 64 to 409600 (400 GiB); 10240 (10 GiB) when omitted. An update can grow it, never shrink it. It bills its size while attached to something running, and only the bytes it holds at rest. Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. Default: 10240.
     size_mib: Optional[int] = None
     #: A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
     from_: Optional[str] = None

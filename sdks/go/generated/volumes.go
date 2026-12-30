@@ -31,7 +31,7 @@ type VolumeCreate struct {
 	Name *string `json:"name,omitzero"`
 	// Labels Labels to find it by.
 	Labels map[string]string `json:"labels,omitzero"`
-	// SizeMib Its size in MiB, 64 to 409600 (400 GiB). Not with `from`, whose snapshot's size it takes. At least 64. At most 409600.
+	// SizeMib Its size in MiB, 64 to 409600 (400 GiB); 10240 (10 GiB) when omitted. An update can grow it, never shrink it. It bills its size while attached to something running, and only the bytes it holds at rest. Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. Default: 10240.
 	SizeMib *int64 `json:"sizeMiB,omitzero"`
 	// From A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
 	From *string `json:"from,omitzero"`
