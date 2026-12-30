@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, EventStream, pictured, running, text, Transport } from "./runtime.js";
+import { One, Paginated, told, EventStream, pictured, running, text, snapped, Transport } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
@@ -793,7 +793,7 @@ export class Notebook {
    * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
-  snapshot(options?: RequestOptions): Promise<Stored> {
+  snapshot(options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     return this.#c.snapshot(this.id, options);
   }
 
@@ -1149,8 +1149,8 @@ export class Notebooks {
    * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
-  snapshot(id: string, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("POST", `/v2/notebooks/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true });
+  snapshot(id: string, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
+    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/notebooks/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true }));
   }
 
   /**

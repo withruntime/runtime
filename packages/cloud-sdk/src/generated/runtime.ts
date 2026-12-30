@@ -121,6 +121,8 @@ function several(of: Record<string, Record<string, Call>>, names: string[], said
 /** What a machine's handle says to [`UNKNOWN`] it is, its product's client and its id; and what that client answers for the
  * handle of an id. */
 export const ONE: unique symbol = Symbol("one");
+/** What does all that a thing a client answered does. */
+export const ITS: unique symbol = Symbol("its");
 type Handles = { transport: Transport; at: string; [ONE]: (id: string) => Record<string, object> };
 
 /** What is under a machine, asked of its product (`sandboxes.files`): each call takes the machine's id first. What deletes is
@@ -2133,6 +2135,12 @@ export async function copied<T extends { sandboxes: object[] }>(asked: Promise<T
   const it = await asked, copies = it?.sandboxes ?? [];
   for (const copy of copies) carrying(copy, one);
   return copies.length === 1 ? carrying(it, () => one(copies[0]!), doesOf(one(copies[0]!))) : it;
+}
+
+/** The snapshot `asked` answers, which does what a snapshot does (`(await box.snapshot()).delete()`). */
+export async function snapped<T extends object>(transport: Transport, asked: Promise<T>): Promise<any> {
+  const [it, { Snapshot, Snapshots }] = await Promise.all([asked, import("./snapshots.js")]);
+  return it && typeof it === "object" ? carrying(it, (its) => new Snapshot(new Snapshots(transport), its as never)) : it;
 }
 
 /** What `asked` answers of one machine, which does what its handle does (`(await rt.functions.update("hello", { code })).invoke()`). */

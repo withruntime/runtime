@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, OF, named, Transport } from "./runtime.js";
+import { One, Paginated, told, OF, named, snapped, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
@@ -229,7 +229,7 @@ export class Volume {
   }
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  snapshot(input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Stored> {
+  snapshot(input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     return this.#c.snapshot(this.id, input, options);
   }
 
@@ -290,9 +290,9 @@ export class Volumes {
   }
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  snapshot(id: string, input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Stored> {
+  snapshot(id: string, input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     if (typeof input === "string") return named(this, "snapshot", arguments, id);
-    return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true });
+    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true }));
   }
 
   /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
