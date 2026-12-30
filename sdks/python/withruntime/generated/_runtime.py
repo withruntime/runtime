@@ -3762,7 +3762,7 @@ def _no_call(self: Any, *_: Any, **__: Any) -> Any:
     if not _ and set(__) <= {"wait"} and "_now" in vars(self):
         return vars(self)["_now"](**__)
     # A machine's is an exec too (`box.run("npm test")`).
-    if _ and hasattr(self, "_id"):
+    if (_ or not {"cmd", "command"}.isdisjoint(__)) and hasattr(self, "_id"):
         return self._c._one(self._c, types.SimpleNamespace(id=self._id)).exec(*_, **__)
     raise TypeError("run is no call here: exec runs a command in it (a cron job's run starts now by trigger)")
 

@@ -1946,6 +1946,12 @@ export function named(client: object, call: string, args: IArguments, ...of: str
   return (client as Record<string, Call>)[call]!(...of, { ...more, [call === "create" && /[:/]/.test(first) ? "image" : "name"]: first }, options) as never;
 }
 
+/** A call's `args` whose first, `name`, came in one object with its fields (`exec({ cmd: "ls", cwd: "/" })`): each in its own place. */
+export function apart(args: IArguments, at: number, name: string): unknown[] {
+  const all = [...args] as unknown[], { [name]: first, ...more } = all[at] as Record<string, unknown>;
+  return [...all.slice(0, at), first, more, ...all.slice(at + 1)];
+}
+
 /** A picture of a page or a screen, asked with the page to open or the file here to keep it in first (`screenshot("https://example.com", { fullPage: true })`,
  * `screenshot({ path: "page.png" })`): its bytes, kept in that file too. */
 export async function pictured(client: object, args: IArguments): Promise<Uint8Array> {

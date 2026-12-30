@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, running, doing, rulesOf, writeEach, appended, text, led, living, copied } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, running, doing, rulesOf, writeEach, appended, text, led, living, copied, apart } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
@@ -251,7 +251,8 @@ export class MachineFiles {
   }
 
   /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
-  remove(path: string, input: Omit<FileRemove, "path"> = {}, options?: RequestOptions): Promise<FileRemoved> {
+  remove(path: string | FileRemove, input: Omit<FileRemove, "path"> = {}, options?: RequestOptions): Promise<FileRemoved> {
+    if (path && typeof path === "object" && !Array.isArray(path)) return (this as any).remove(...apart(arguments, 0, "path"));
     return this.#c.remove(this.#id, { ...input, path: path } as FileRemove, options);
   }
 
@@ -277,7 +278,8 @@ export class MachineFiles {
   }
 
   /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
-  beginFolderUpload(path: string, input: Omit<FolderUploadBegin, "path"> = {}, options?: RequestOptions): Promise<FolderUpload> {
+  beginFolderUpload(path: string | FolderUploadBegin, input: Omit<FolderUploadBegin, "path"> = {}, options?: RequestOptions): Promise<FolderUpload> {
+    if (path && typeof path === "object" && !Array.isArray(path)) return (this as any).beginFolderUpload(...apart(arguments, 0, "path"));
     return this.#c.beginFolderUpload(this.#id, { ...input, path: path } as FolderUploadBegin, options);
   }
 
@@ -297,7 +299,8 @@ export class MachineFiles {
   }
 
   /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
-  mkdir(path: string, input: Omit<FileMkdir, "path"> = {}, options?: RequestOptions): Promise<FileMade> {
+  mkdir(path: string | FileMkdir, input: Omit<FileMkdir, "path"> = {}, options?: RequestOptions): Promise<FileMade> {
+    if (path && typeof path === "object" && !Array.isArray(path)) return (this as any).mkdir(...apart(arguments, 0, "path"));
     return this.#c.mkdir(this.#id, { ...input, path: path } as FileMkdir, options);
   }
 
@@ -308,7 +311,8 @@ export class MachineFiles {
   }
 
   /** Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. */
-  link(path: string, input: Omit<FileLinkCreate, "path"> = {}, options?: RequestOptions): Promise<FileLink> {
+  link(path: string | FileLinkCreate, input: Omit<FileLinkCreate, "path"> = {}, options?: RequestOptions): Promise<FileLink> {
+    if (path && typeof path === "object" && !Array.isArray(path)) return (this as any).link(...apart(arguments, 0, "path"));
     return this.#c.link(this.#id, { ...input, path: path } as FileLinkCreate, options);
   }
 
@@ -680,10 +684,11 @@ export class Machine {
   }
 
   /** With `stream: true`, its output as it comes, as `execStream` answers it. */
-  exec(cmd: string | string[], input: Omit<ExecRequest, "cmd"> & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Process>;
-  exec(cmd: string | string[], input?: Omit<ExecRequest, "cmd"> & Hears, options?: RequestOptions): Promise<Process>;
+  exec(cmd: string | string[] | (ExecRequest & Hears), input: Omit<ExecRequest, "cmd"> & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Process>;
+  exec(cmd: string | string[] | (ExecRequest & Hears), input?: Omit<ExecRequest, "cmd"> & Hears, options?: RequestOptions): Promise<Process>;
   /** Runs a command as a process and returns it once it ended, with its output; with wait false, at once, while it runs. A paused one is resumed first, unless it was made with autoWake false: then refused 409 `sandbox_paused`. Asked again with the same Idempotency-Key, it runs nothing more: it returns the first run's process, waiting for its end while it runs. Another command under that key is refused 409 `idempotency_key_reused`. */
-  exec(cmd: string | string[], input: Omit<ExecRequest, "cmd"> & Hears = {}, options?: RequestOptions): any {
+  exec(cmd: string | string[] | (ExecRequest & Hears), input: Omit<ExecRequest, "cmd"> & Hears = {}, options?: RequestOptions): any {
+    if (cmd && typeof cmd === "object" && !Array.isArray(cmd)) return (this as any).exec(...apart(arguments, 0, "cmd"));
     return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
   }
 
@@ -734,12 +739,14 @@ export class Machine {
   }
 
   /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
-  runCodeStream(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+  runCodeStream(code: string | RunCode, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
+    if (code && typeof code === "object" && !Array.isArray(code)) return (this as any).runCodeStream(...apart(arguments, 0, "code"));
     return this.#c.runCodeStream(this.id, { ...input, code: code } as RunCode, options);
   }
 
   /** Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first. */
-  runCode(code: string, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): Promise<CodeRun> {
+  runCode(code: string | RunCode, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): Promise<CodeRun> {
+    if (code && typeof code === "object" && !Array.isArray(code)) return (this as any).runCode(...apart(arguments, 0, "code"));
     return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
   }
 
@@ -750,7 +757,8 @@ export class Machine {
   }
 
   /** Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that. */
-  execStream(cmd: string | string[], input: Omit<ExecRequest, "cmd"> = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+  execStream(cmd: string | string[] | ExecRequest, input: Omit<ExecRequest, "cmd"> = {}, options?: RequestOptions): Stream<OutputChunk, Process> {
+    if (cmd && typeof cmd === "object" && !Array.isArray(cmd)) return (this as any).execStream(...apart(arguments, 0, "cmd"));
     return this.#c.execStream(this.id, { ...input, cmd }, options);
   }
 

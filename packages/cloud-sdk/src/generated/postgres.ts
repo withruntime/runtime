@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, Data, InTransaction, Got } from "./runtime.js";
-import { One, EventStream, ONE, byOne, named, dumped, transacted, csvOf, alike, Transport } from "./runtime.js";
+import { One, EventStream, ONE, byOne, named, dumped, transacted, csvOf, alike, apart, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
@@ -155,7 +155,8 @@ export class PostgresMachine extends Machine {
   }
 
   /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
-  query(sql: string, input: Omit<Query, "sql"> | any[] = {}, options?: RequestOptions): Promise<QueryResult> {
+  query(sql: string | Query, input: Omit<Query, "sql"> | any[] = {}, options?: RequestOptions): Promise<QueryResult> {
+    if (sql && typeof sql === "object" && !Array.isArray(sql)) return (this as any).query(...apart(arguments, 0, "sql"));
     return this.#c.query(this.id, { ...(Array.isArray(input) ? { params: input } : input), sql: sql } as Query, options);
   }
 

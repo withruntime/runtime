@@ -139,7 +139,7 @@ export class Project {
   }
 
   /** Renames a project; what is in it stays as it is. A name another project has returns 409. */
-  async update(name: string, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
+  async update(name: string | Rename, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, { ...input, name: name } as Rename, options);
     return this;
   }

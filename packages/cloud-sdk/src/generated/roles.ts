@@ -102,7 +102,7 @@ export class Role {
   }
 
   /** Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409, as does renaming a role Runtime manages (its name starts with `runtime.`) or to such a name. */
-  async update(name: string, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
+  async update(name: string | Rename, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, { ...input, name: name } as Rename, options);
     return this;
   }

@@ -93,7 +93,7 @@ export class Identity {
   }
 
   /** Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409. */
-  async update(name: string, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
+  async update(name: string | Rename, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, { ...input, name: name } as Rename, options);
     return this;
   }
