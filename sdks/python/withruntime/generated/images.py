@@ -507,6 +507,11 @@ class Image:
         keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
+    def wait(self, *, timeout: Optional[float] = None) -> "Image":
+        """Waits until it is ready, its fields brought up to date. One that failed raises, saying why; so does one still being made after ``timeout`` seconds, which goes on."""
+        from ._runtime import until_made
+        return until_made(self, timeout, False)
+
     def delete(self, *, idempotency_key: Optional[str] = None) -> ImageItem:
         """Deletes an image version, for good. Everything already started from it keeps running."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
@@ -710,6 +715,11 @@ class AsyncImage:
         """Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`)."""
         keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
+
+    async def wait(self, *, timeout: Optional[float] = None) -> "AsyncImage":
+        """Waits until it is ready, its fields brought up to date. One that failed raises, saying why; so does one still being made after ``timeout`` seconds, which goes on."""
+        from ._runtime import until_made
+        return await until_made(self, timeout, True)
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncImageItem:
         """Deletes an image version, for good. Everything already started from it keeps running."""

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, OF, named, snapped, NO_UNDO, Transport } from "./runtime.js";
+import { One, Paginated, told, OF, named, snapped, NO_UNDO, untilMade, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
@@ -236,6 +236,11 @@ export class Volume {
   async refresh(query: VolumeGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
+  }
+
+  /** Waits until it is ready, its fields brought up to date. One that failed throws, saying why; so does one still being made after `timeout` seconds, which goes on. */
+  wait(options?: { timeout?: number }): Promise<this> {
+    return untilMade(this, options);
   }
 
   /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */

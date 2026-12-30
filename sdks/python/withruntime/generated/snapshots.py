@@ -189,6 +189,11 @@ class Snapshot:
         keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
+    def wait(self, *, timeout: Optional[float] = None) -> "Snapshot":
+        """Waits until it is ready, its fields brought up to date. One that failed raises, saying why; so does one still being made after ``timeout`` seconds, which goes on."""
+        from ._runtime import until_made
+        return until_made(self, timeout, False)
+
     def delete(self, *, idempotency_key: Optional[str] = None) -> SnapshotItem:
         """Deletes a snapshot, its memory and its disk."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
@@ -374,6 +379,11 @@ class AsyncSnapshot:
         """Returns a snapshot."""
         keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
+
+    async def wait(self, *, timeout: Optional[float] = None) -> "AsyncSnapshot":
+        """Waits until it is ready, its fields brought up to date. One that failed raises, saying why; so does one still being made after ``timeout`` seconds, which goes on."""
+        from ._runtime import until_made
+        return await until_made(self, timeout, True)
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncSnapshotItem:
         """Deletes a snapshot, its memory and its disk."""

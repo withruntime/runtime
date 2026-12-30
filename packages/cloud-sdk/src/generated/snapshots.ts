@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Listed, Got, Transport } from "./runtime.js";
-import { One, Paginated, told, NO_UNDO } from "./runtime.js";
+import { One, Paginated, told, NO_UNDO, untilMade } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 
@@ -181,6 +181,11 @@ export class Snapshot {
   async refresh(query: SnapshotGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
+  }
+
+  /** Waits until it is ready, its fields brought up to date. One that failed throws, saying why; so does one still being made after `timeout` seconds, which goes on. */
+  wait(options?: { timeout?: number }): Promise<this> {
+    return untilMade(this, options);
   }
 
   /** Deletes a snapshot, its memory and its disk. */

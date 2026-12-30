@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, imageOf, text, NO_UNDO, Transport } from "./runtime.js";
+import { One, Paginated, told, imageOf, text, NO_UNDO, untilMade, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { RegistryAuth } from "./sandboxes.js";
@@ -295,6 +295,11 @@ export class Image {
   async refresh(query: ImageGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
+  }
+
+  /** Waits until it is ready, its fields brought up to date. One that failed throws, saying why; so does one still being made after `timeout` seconds, which goes on. */
+  wait(options?: { timeout?: number }): Promise<this> {
+    return untilMade(this, options);
   }
 
   /** Deletes an image version, for good. Everything already started from it keeps running. */

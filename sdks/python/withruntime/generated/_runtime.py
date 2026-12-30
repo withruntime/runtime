@@ -14,6 +14,7 @@ import functools
 import importlib
 import inspect
 import json
+import math
 import opcode
 import os
 import re
@@ -2953,6 +2954,8 @@ def _known(self: Any, name: str, said: str) -> Any:
             files = _on_volume(self._c._transport, self.id)
             return files if word == "files" else getattr(files, does)
         return _ByVolume(self._transport) if word == "files" else getattr(_ByVolume(self._transport), does)
+    if _SAID["machine"].get(word) == "waits" and "info" in vars(self) and hasattr(type(self), "wait"):
+        return getattr(self, "wait")
     if kind == "Snapshots" and word in ("create", "take", "make"):
         def snapshot(sandbox: Any = None, name: Optional[str] = None, **given: Any) -> Any:
             """A snapshot is made of a machine, by its own call."""
@@ -3694,6 +3697,23 @@ def owned(handle: Any, info: Any) -> Any:
     if not hasattr(info, "_make"):
         info._make = (type(handle), handle._c)
     return info
+
+
+def until_made(one: Any, timeout: Optional[float], later: bool) -> Any:
+    """``one``, an image, a snapshot or a volume, once it is ready: read again as its state changes."""
+    def steps() -> Any:
+        end = None if timeout is None else time.monotonic() + timeout
+        while one.info.state == "making":
+            began = time.monotonic()
+            if end is not None and began >= end:
+                raise TimeoutError(f"the {one.info.object} was not ready after {timeout} s, and is still being made")
+            yield one.refresh(wait=50 if end is None else max(1, min(50, math.ceil(end - began))), if_state="making")
+            if one.info.state == "making" and time.monotonic() - began < 1:
+                yield _asleep(1 if end is None else max(0, min(1, end - time.monotonic())), later)
+        if one.info.state != "ready":
+            raise RuntimeError(f"the {one.info.object} is {one.info.state}: {one.info.error or 'it was not made'}")
+        return one
+    return _steps(steps(), later)
 
 
 def keep(handle: Any, now: Any) -> None:

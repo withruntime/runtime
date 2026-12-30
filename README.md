@@ -51,6 +51,7 @@ Each guide was run on the live cloud before it was written:
 | [Host a Discord bot 24/7](https://withruntime.com/how-to/deploy-discord-bot) | [examples/discord-bot](examples/discord-bot) |
 | [Deploy a Django app with Postgres](https://withruntime.com/how-to/deploy-django-postgres) | — |
 | [Deploy a Docker Compose app with one command](https://withruntime.com/how-to/deploy-docker-compose) | [examples/docker-compose](examples/docker-compose) |
+| [Deploy an Emergent app on your own hosting](https://withruntime.com/how-to/deploy-emergent-app) | — |
 | [Deploy a Node.js and Express app with Postgres](https://withruntime.com/how-to/deploy-express-postgres) | [examples/express-postgres](examples/express-postgres) |
 | [Deploy a FastAPI app with Postgres](https://withruntime.com/how-to/deploy-fastapi-postgres) | [examples/fastapi-postgres](examples/fastapi-postgres) |
 | [Deploy a Flask app with a Postgres database](https://withruntime.com/how-to/deploy-flask-postgres) | [examples/flask-postgres](examples/flask-postgres) |
@@ -61,6 +62,7 @@ Each guide was run on the live cloud before it was written:
 | [Deploy a NestJS app with Postgres](https://withruntime.com/how-to/deploy-nestjs) | — |
 | [Deploy a Next.js app without a Dockerfile](https://withruntime.com/how-to/deploy-nextjs) | — |
 | [Deploy a Rails app with Postgres](https://withruntime.com/how-to/deploy-rails) | — |
+| [Deploy a Replit app on your own hosting](https://withruntime.com/how-to/deploy-replit-app) | — |
 | [Deploy a Socket.IO or WebSocket server](https://withruntime.com/how-to/deploy-socket-io-websockets) | [examples/socket-io-websockets](examples/socket-io-websockets) |
 | [Deploy a Spring Boot app with Postgres](https://withruntime.com/how-to/deploy-spring-boot) | — |
 | [Deploy a Streamlit app, private or public](https://withruntime.com/how-to/deploy-streamlit-app) | [examples/streamlit-app](examples/streamlit-app) |

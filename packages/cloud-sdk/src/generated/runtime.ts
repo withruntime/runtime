@@ -458,6 +458,19 @@ export async function running<T extends object>(transport: Transport, id: string
   return Object.defineProperty(run, "wait", { value: wait });
 }
 
+/** `one`, an image, a snapshot or a volume, once it is ready: read again as its state changes. */
+export async function untilMade<T extends { id: string; info: { object: string; state: string; error?: string }; refresh: (query: { wait: number; ifState: string }) => Promise<unknown> }>(one: T, { timeout }: { timeout?: number } = {}): Promise<T> {
+  const end = timeout === undefined ? Infinity : performance.now() + timeout * 1000;
+  while (one.info.state === "making") {
+    const began = performance.now();
+    if (began >= end) throw new Error(`the ${one.info.object} was not ready after ${String(timeout)} s, and is still being made`);
+    await one.refresh({ wait: Math.max(1, Math.min(50, Math.ceil((end - began) / 1000))), ifState: "making" });
+    if (one.info.state === "making" && performance.now() - began < 1000) await new Promise((again) => setTimeout(again, Math.max(0, Math.min(1000, end - performance.now()))));
+  }
+  if (one.info.state !== "ready") throw new Error(`the ${one.info.object} is ${one.info.state}: ${one.info.error ?? "it was not made"}`);
+  return one;
+}
+
 /** What `word` does on a job by its runs: what its newest one wrote, and a wait for one that runs once. */
 function jobDoes(transport: Transport, word: string): Call | undefined {
   const runs = async () => new (await import("./cronJobs.js")).CronJobs(transport);
@@ -513,6 +526,8 @@ export interface CronJobCalls {
   pause(options?: RequestOptions): Promise<any>;
   resume(options?: RequestOptions): Promise<any>;
   trigger(options?: RequestOptions): Promise<any>;
+  /** A run made now; with `wait`, once it ended, with what it wrote in `stdout`. */
+  run(options?: { wait?: boolean }): Promise<any>;
   readonly runs: { (...args: any[]): Promise<any>; list(...args: any[]): Promise<any> };
   lastRun(options?: RequestOptions): Promise<any>;
   latestRun(options?: RequestOptions): Promise<any>;
@@ -1762,6 +1777,7 @@ const UNKNOWN: object = new Proxy({}, {
     if (name === "createMany" && typeof one === "function" && calls(o, "create"))
       return (a: unknown, b?: unknown, c?: unknown) => Array.isArray(a) ? Promise.all(a.map((its) => (o as Record<string, Call>)["create"]!(typeof its === "string" ? { ...(b as object | undefined), name: its } : { ...(b as object | undefined), ...(its as object) }, c))) : typeof a === "number" ? (o as Record<string, Call>)["create"]!({ ...(b as object | undefined), count: a }, c) : typeof b === "number" ? (o as Record<string, Call>)["create"]!({ ...(a as object), count: b }, c) : (o as Record<string, Call>)["create"]!(a, b);
     if (name === "resources" && calls(o, "ciRunners")) return resourcesOf((o as unknown as Handles).transport);
+    if (meaning("machine", name) === "waits" && "info" in o && !(name in o) && calls(o, "wait")) return (options?: object) => (o as Record<string, Call>)["wait"]!(options);
     // What a job's runs say: by its id of a client of jobs, by itself of one.
     if (["Jobs", "CronJobs", "Job", "CronJob"].includes(o.constructor.name) && !(name in Object.prototype) && !(/^Jobs?$/.test(o.constructor.name) && /^run/.test(name))) {
       const does = jobDoes("transport" in o ? (o as Handles).transport : Array.isArray(one) ? one[0].transport : (o as Record<symbol, Transport>)[OF]!, name);
