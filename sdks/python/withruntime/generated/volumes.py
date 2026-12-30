@@ -87,7 +87,7 @@ class VolumeCreate:
     size_mib: Optional[int] = None
     #: A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
     from_: Optional[str] = None
-    #: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes it and what it holds, with no undo; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
     delete_protection: Optional[bool] = None
@@ -174,7 +174,7 @@ class VolumeSnapshot:
 class VolumeUpdate:
     """A change to a volume: each field left out stays as it is."""
 
-    #: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+    #: Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
     delete_protection: Optional[bool] = None
@@ -331,17 +331,27 @@ class Volume:
 
     @property
     def setup_error(self) -> Optional[str]:
-        """The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same."""
+        """The setup command of its repository that failed, on an image that is there all the same."""
         return read(self, "setup_error")
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     @property
+    def undo(self) -> Optional[str]:
+        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        return read(self, "undo")
+
+    @property
+    def undo_until(self) -> Optional[str]:
+        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        return read(self, "undo_until")
+
+    @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted."""
         return read(self, "delete_at")
 
     @property
@@ -382,7 +392,7 @@ class Volume:
         return self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key, **given)
 
     def update(self, path: Optional[str] = None, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Volume":
-        """Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept."""
+        """Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept."""
         keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, size_mib=size_mib, snapshot_schedule=snapshot_schedule, attached_to=attached_to, detach_from=detach_from, path=path, idempotency_key=idempotency_key, **given))
         return self
 
@@ -425,7 +435,7 @@ class Volumes:
         return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
 
     def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, path: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> VolumeItem:
-        """Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept."""
+        """Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept."""
         return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "sizeMiB": size_mib, "snapshotSchedule": snapshot_schedule, "attachedTo": attached_to, "path": path, "detachFrom": detach_from}, given), idempotency_key=idempotency_key, idempotent=True)), (Volume, self))
 
 
@@ -535,17 +545,27 @@ class AsyncVolume:
 
     @property
     def setup_error(self) -> Optional[str]:
-        """The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same."""
+        """The setup command of its repository that failed, on an image that is there all the same."""
         return read(self, "setup_error")
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     @property
+    def undo(self) -> Optional[str]:
+        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        return read(self, "undo")
+
+    @property
+    def undo_until(self) -> Optional[str]:
+        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        return read(self, "undo_until")
+
+    @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted."""
         return read(self, "delete_at")
 
     @property
@@ -586,7 +606,7 @@ class AsyncVolume:
         return await self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key, **given)
 
     async def update(self, path: Optional[str] = None, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
-        """Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept."""
+        """Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept."""
         keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, size_mib=size_mib, snapshot_schedule=snapshot_schedule, attached_to=attached_to, detach_from=detach_from, path=path, idempotency_key=idempotency_key, **given))
         return self
 
@@ -629,7 +649,7 @@ class AsyncVolumes:
         return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
 
     async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, path: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncVolumeItem:
-        """Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept."""
+        """Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept."""
         return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "sizeMiB": size_mib, "snapshotSchedule": snapshot_schedule, "attachedTo": attached_to, "path": path, "detachFrom": detach_from}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncVolume, self))
 
 

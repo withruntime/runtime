@@ -62,7 +62,7 @@ export interface DomainInfo extends DomainSettings {
   records?: Record<string, string>[];
   /** Its certificate. */
   certificate?: DomainCertificate;
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
 }
 
@@ -176,7 +176,7 @@ export class Domain {
     return this.info.certificate;
   }
 
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }

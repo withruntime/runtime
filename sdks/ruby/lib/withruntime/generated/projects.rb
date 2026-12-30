@@ -44,7 +44,7 @@ module Withruntime
   # - +default+: Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone.
   # - +created_at+: When it was made.
   # - +state+: `active`; `deleted` once deleted: a delete's answer.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   # - +limits+: Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's.
   ProjectInfo = Struct.new(:id, :object, :name, :default, :created_at, :state, :deleted_at, :limits, keyword_init: true) do
     include Told
@@ -184,7 +184,7 @@ module Withruntime
       @info.state
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end

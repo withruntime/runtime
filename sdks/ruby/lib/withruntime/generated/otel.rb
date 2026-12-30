@@ -39,7 +39,7 @@ module Withruntime
   # - +events+: The events it is sent; `*` for every one.
   # - +state+: `active` while it is sent to; `deleted` once deleted: a delete's answer.
   # - +created_at+: When it was made.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   Export = Struct.new(:id, :object, :endpoint, :header_names, :events, :state, :created_at, :deleted_at, keyword_init: true) do
     include Told
 

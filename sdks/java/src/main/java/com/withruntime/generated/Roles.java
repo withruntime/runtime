@@ -36,7 +36,7 @@ public final class Roles {
     /** `active`; `deleted` once deleted: a delete's answer. */
     public String state;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Role id(String v) {

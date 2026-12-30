@@ -36,7 +36,7 @@ class AuthMachine(Machine):
     """One of auth: Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> AuthMachineItem:
-        """Deletes an auth server, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes an auth server, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AuthMachine":
@@ -75,7 +75,7 @@ class Auth(Machines["AuthMachine"]):
         return page(self._transport.request("GET", f"/v2/auth", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AuthMachine, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AuthMachineItem:
-        """Deletes an auth server, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes an auth server, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/auth/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AuthMachine, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AuthMachineItem:
@@ -112,7 +112,7 @@ class AsyncAuthMachine(AsyncMachine):
     """One of auth: Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. What it keeps (users, sessions, codes, its signing keys) is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so it keeps nothing on its own disk and any number of its copies over one database serve as one. Its secret is never in that database: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. That secret signs every session and seals every key, so a reader of the database (a read-only role, a backup) holds no session, code, link or key it can use. Its tokens are signed ES256 and their public keys published at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncAuthMachineItem:
-        """Deletes an auth server, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes an auth server, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncAuthMachine":
@@ -151,7 +151,7 @@ class AsyncAuth(AsyncMachines["AsyncAuthMachine"]):
         return async_page(self._transport.request("GET", f"/v2/auth", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncAuthMachine, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncAuthMachineItem:
-        """Deletes an auth server, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes an auth server, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/auth/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncAuthMachine, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncAuthMachineItem:

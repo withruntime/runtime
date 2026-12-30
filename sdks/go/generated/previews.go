@@ -56,7 +56,7 @@ type PreviewInfo struct {
 	HasPassword *bool `json:"hasPassword,omitzero"`
 	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

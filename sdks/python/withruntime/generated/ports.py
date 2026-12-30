@@ -100,7 +100,7 @@ class Port:
     disabled: bool
     #: When it was opened.
     created_at: str
-    #: When it was deleted: a delete's answer, its state `deleted`.
+    #: When it was deleted.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr

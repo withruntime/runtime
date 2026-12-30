@@ -32,6 +32,8 @@ GB_PER_GIB = 1.073741824
 """Runtime's GB is 10^9 bytes; docker's and Harbor's are 2^30, so a task is given what it asked for in theirs."""
 MEMORY_GB_PER_VCPU = 8
 """The most memory a sandbox may have for each of its vCPUs."""
+MEMORY_GB_PER_MAX_VCPU = 4
+"""The same for a sandbox on ``cpu="max"``."""
 DISK_GB_PER_MEMORY_GB = 8
 """The most disk a sandbox may have for each GB of its memory."""
 IMAGE_SECONDS = 7 * 24 * 3600

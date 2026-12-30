@@ -28,7 +28,7 @@ export interface Webhook {
   createdAt: string;
   /** Its signing secret (`whsec_...`): returned when it is made, and never again. */
   secret?: string;
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
 }
 

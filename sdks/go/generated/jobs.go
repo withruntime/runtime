@@ -90,7 +90,7 @@ type JobInfo struct {
 	CreatedAt *string `json:"createdAt,omitzero"`
 	// Revision Its revision, changed by every change to it.
 	Revision *int64 `json:"revision,omitzero"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

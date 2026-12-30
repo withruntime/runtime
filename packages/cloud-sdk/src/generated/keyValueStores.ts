@@ -197,7 +197,7 @@ export class KeyValueStores extends Machines {
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<KeyValueStore>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/key-value-stores`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new KeyValueStore(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/key-value-stores`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new KeyValueStore(this, it));
   }
 
   /** Returns a key-value store. */
@@ -205,7 +205,7 @@ export class KeyValueStores extends Machines {
   get(id: string, query?: KeyValueStoreGetQuery & RequestOptions, options?: RequestOptions): Promise<KeyValueStore>;
   get(id: string, query: KeyValueStoreGetQuery & RequestOptions = {}, options?: RequestOptions): any {
     if (typeof arguments[1] === "string") return byOne(this, "get", arguments);
-    const read = async () => new KeyValueStore(this, await this.transport.request<SandboxInfo>("GET", `/v2/key-value-stores/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => new KeyValueStore(this, await this.transport.request<SandboxInfo>("GET", `/v2/key-value-stores/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new KeyValueStore(this, info as never), { id: id });
   }
 

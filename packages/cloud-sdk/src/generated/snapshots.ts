@@ -8,7 +8,7 @@ import type { Stored } from "./sandboxes.js";
 
 /** A change to a snapshot, an image version or a volume: each field left out stays as it is. */
 export interface StoredUpdate {
-  /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
+  /** Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
   deleteProtection?: boolean;
@@ -137,17 +137,27 @@ export class Snapshot {
     return this.info.error;
   }
 
-  /** The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same. */
+  /** The setup command of its repository that failed, on an image that is there all the same. */
   get setupError(): string | undefined {
     return this.info.setupError;
   }
 
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
+  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  get undo(): string | undefined {
+    return this.info.undo;
+  }
+
+  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  get undoUntil(): string | undefined {
+    return this.info.undoUntil;
+  }
+
+  /** When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
@@ -178,7 +188,7 @@ export class Snapshot {
     return this.#c.delete(this.id, options);
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
   async update(input: StoredUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
@@ -203,25 +213,25 @@ export class Snapshots {
 
   /** Lists the project's snapshots, newest first. */
   list(query: SnapshotListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<Stored, Snapshot>> {
-    return new Paginated<Listed<Stored, Snapshot>>((cursor) => this.transport.request<Page<Listed<Stored, Snapshot>>>("GET", `/v2/snapshots`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Snapshot(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
+    return new Paginated<Listed<Stored, Snapshot>>((cursor) => this.transport.request<Page<Listed<Stored, Snapshot>>>("GET", `/v2/snapshots`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"undo":true}} }), (it) => new Snapshot(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns a snapshot. */
   get(id: string): Got<Snapshot, keyof Stored>;
   get(id: string, query?: SnapshotGetQuery & RequestOptions, options?: RequestOptions): Promise<Snapshot>;
   get(id: string, query: SnapshotGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new Snapshot(this, await this.transport.request<Stored>("GET", `/v2/snapshots/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    const read = async () => new Snapshot(this, await this.transport.request<Stored>("GET", `/v2/snapshots/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Snapshot(this, info as never), { id: id });
   }
 
   /** Deletes a snapshot, its memory and its disk. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("DELETE", `/v2/snapshots/${encodeURIComponent(id)}`, { options, idempotent: true });
+    return this.transport.request<Stored>("DELETE", `/v2/snapshots/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true} });
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
   update(id: string, input: StoredUpdate = {}, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("POST", `/v2/snapshots/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
+    return this.transport.request<Stored>("POST", `/v2/snapshots/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true} });
   }
 }
 

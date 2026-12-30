@@ -99,7 +99,7 @@ public final class Projects {
     /** `active`; `deleted` once deleted: a delete's answer. */
     public String state;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     /** Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's. */

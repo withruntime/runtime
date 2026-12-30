@@ -74,7 +74,7 @@ export interface AgentInfo extends AgentSettings {
   createdAt?: string;
   /** When its current version was made. */
   updatedAt?: string;
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
 }
 
@@ -223,7 +223,7 @@ export class Agent {
     return this.info.updatedAt;
   }
 
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }
@@ -335,7 +335,7 @@ export class Agents {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   start(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/agents/${encodeURIComponent(id)}:start`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/agents/${encodeURIComponent(id)}:start`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 }
 

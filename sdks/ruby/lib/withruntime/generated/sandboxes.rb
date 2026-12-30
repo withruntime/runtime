@@ -496,7 +496,7 @@ module Withruntime
   # - +get_or_create+: With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner.
   # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
   # - +idle_pause_seconds+: Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
-  # - +from+: What it starts as, by ID or name: a snapshot (a running copy, disk and memory as they were) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+  # - +from+: What it starts as, a snapshot or an image, by ID or name. A snapshot is a running copy, disk and memory as they were; an image is as `image` takes it, and one kept with `memory` wakes. A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
   # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +registry_auth+: A private `image`'s registry login, for this pull alone. Stored nowhere.
   # - +snapshot+: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
@@ -504,11 +504,11 @@ module Withruntime
   # - +env+: Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not.
   # - +auto_wake+: Whether a call or a preview's visitor resumes it when paused; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it.
   # - +delete_after_seconds+: Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000.
-  # - +delete_paused_after_seconds+: Seconds paused until it is deleted, by you or its idling, never by Runtime; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_paused_after_seconds+: Seconds paused until it is deleted. It counts from a pause of yours or its idling, never of Runtime's; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +timeout_seconds+: Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400.
   # - +files+: Text files written in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` of an app, worker or function, `/site` of a site, else where its commands start); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256.
   # - +git+: A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
-  # - +devcontainer+: A repository's `devcontainer.json`: `owner/name`. The sandbox is set up as it says: the repository, a public one, is in its workspace folder, its setup commands run. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
+  # - +devcontainer+: A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
   # - +packages+: Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
   # - +setup+: Commands a sandbox or dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it. They, `packages` and `git` have 50 seconds in all. At most 64 items.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off. False when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own.
@@ -738,7 +738,7 @@ module Withruntime
     end
   end
 
-  # It, as it is now: its ID, state, settings and size.
+  # It, as it is now.
   # - +vcpu+: Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32.
   # - +memory_gb+: Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0.
   # - +disk_gb+: Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1.
@@ -760,6 +760,8 @@ module Withruntime
   # - +labels+: Its labels.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted: a delete's answer alone.
+  # - +undo+: Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+  # - +undo_until+: Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
   # - +revision+: Its revision, changed by every change to it: what an update's If-Match names.
   # - +idle_pause_seconds+: Seconds with nothing happening before it pauses; 0 never. Default: 60.
   # - +restore_history_days+: Days of its disk's history kept off-site; 0 none. Default: 0.
@@ -788,12 +790,12 @@ module Withruntime
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +network+: Where it may connect out, as it stands, in its create's answer and its get's: what its create named, else every public host; an organization's first sandbox before its card reaches nothing.
   # - +v1_limit+: Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
-  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :user, :doors, :copies, :max_copies, :make_password, :id, :secrets, :schedule, :health_check, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :only_answers, :previous_image, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_paused_after_seconds, :snapshot_schedule, :timeout_seconds, :pauses_at, :delete_protection, :network, :v1_limit, keyword_init: true) do
+  SandboxInfo = Struct.new(:vcpu, :memory_gb, :disk_gb, :cpu, :image, :user, :doors, :copies, :max_copies, :make_password, :id, :secrets, :schedule, :health_check, :run, :object, :name, :state, :labels, :created_at, :deleted_at, :undo, :undo_until, :revision, :idle_pause_seconds, :restore_history_days, :restored_to, :max_cost, :spent, :auto_wake, :exit_code, :ended_at, :last_lines, :paused_at, :start, :ready, :only_answers, :previous_image, :refused, :password, :connection_string, :url, :cdp_url, :delete_at, :delete_paused_after_seconds, :snapshot_schedule, :timeout_seconds, :pauses_at, :delete_protection, :network, :v1_limit, keyword_init: true) do
     include Told
 
     include Hiding
 
-    def self.hides = %i[password connection_string url cdp_url]
+    def self.hides = %i[undo password connection_string url cdp_url]
 
     def self.from(h)
       return nil if h.nil?
@@ -820,6 +822,8 @@ module Withruntime
         labels: h["labels"],
         created_at: h["createdAt"],
         deleted_at: h["deletedAt"],
+        undo: h["undo"],
+        undo_until: h["undoUntil"],
         revision: h["revision"],
         idle_pause_seconds: h["idlePauseSeconds"],
         restore_history_days: h["restoreHistoryDays"],
@@ -874,6 +878,8 @@ module Withruntime
         "labels" => self.labels,
         "createdAt" => self.created_at,
         "deletedAt" => self.deleted_at,
+        "undo" => self.undo,
+        "undoUntil" => self.undo_until,
         "revision" => self.revision,
         "idlePauseSeconds" => self.idle_pause_seconds,
         "restoreHistoryDays" => self.restore_history_days,
@@ -1253,7 +1259,7 @@ module Withruntime
   # - +labels+: Labels to find it by.
   # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave.
   # - +idle_pause_seconds+: Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
-  # - +from+: What it starts as, by ID or name: a snapshot (a running copy, disk and memory as they were) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+  # - +from+: What it starts as, a snapshot or an image, by ID or name. A snapshot is a running copy, disk and memory as they were; an image is as `image` takes it, and one kept with `memory` wakes. A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
   # - +pull_secret+: The secret holding a private `image`'s registry login, as an images create takes it.
   # - +registry_auth+: A private `image`'s registry login, for this pull alone. Stored nowhere.
   # - +snapshot+: Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`.
@@ -1261,11 +1267,11 @@ module Withruntime
   # - +env+: Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not.
   # - +auto_wake+: Whether a call or a preview's visitor resumes it when paused; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it.
   # - +delete_after_seconds+: Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000.
-  # - +delete_paused_after_seconds+: Seconds paused until it is deleted, by you or its idling, never by Runtime; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_paused_after_seconds+: Seconds paused until it is deleted. It counts from a pause of yours or its idling, never of Runtime's; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +timeout_seconds+: Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400.
   # - +files+: Text files written in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` of an app, worker or function, `/site` of a site, else where its commands start); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256.
   # - +git+: A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
-  # - +devcontainer+: A repository's `devcontainer.json`: `owner/name`. The sandbox is set up as it says: the repository, a public one, is in its workspace folder, its setup commands run. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
+  # - +devcontainer+: A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
   # - +packages+: Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
   # - +setup+: Commands a sandbox or dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it. They, `packages` and `git` have 50 seconds in all. At most 64 items.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off. False when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own.
@@ -2856,7 +2862,7 @@ module Withruntime
   # - +max_cost+: The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses. When omitted, the least of its key's caps and its source's maxCost.
   # - +idle_pause_seconds+: Seconds with nothing happening before each pauses, 60 to 86400; 0 never. When omitted, its source's, or its product's default (60 for a sandbox) where that is 0. At least 0. At most 86400.
   # - +vcpu+: The vCPUs each copy runs, at most its source's, the default. With fewer, only this many are online (`nproc` says it) and billed. Its memory is its source's; a number with under 1 or over 8 GB of it per vCPU is refused, naming those that fit. At least 1. At most 32.
-  # - +delete_after_seconds+: Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds until Runtime deletes each copy, with no undo. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`.
   # - +at+: A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` naming the earliest and latest. When omitted, its memory and disk as they are now.
   # - +network+: Where each may connect out from its first moment; as its source when omitted. No `headers`: set them on the copy.
@@ -2946,7 +2952,7 @@ module Withruntime
   # - +labels+: Labels to find it by.
   # - +image+: Keeps its disk, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. `name` is ignored.
   # - +memory+: With `image`, true keeps its memory in that version too, billed as stored: a create naming it as `from` wakes with its programs running, one naming it as `image` boots fresh. False when omitted; a snapshot always keeps its memory.
-  # - +delete_after_seconds+: Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds until Runtime deletes the snapshot (or, with image, that image version), with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
   SnapshotRequest = Struct.new(:name, :labels, :image, :memory, :delete_after_seconds, :delete_protection, keyword_init: true) do
     include Told
@@ -2976,7 +2982,7 @@ module Withruntime
     end
   end
 
-  # Stored data: a snapshot, an image or a volume.
+  # A snapshot, image or volume.
   # - +id+: Its ID.
   # - +object+: Its kind: `snapshot`, `image` or `volume`.
   # - +name+: Its name in its project.
@@ -2994,14 +3000,20 @@ module Withruntime
   # - +entrypoint+: An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after.
   # - +cmd+: An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given.
   # - +error+: Why an image's build failed.
-  # - +setup_error+: The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
-  # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
+  # - +setup_error+: The setup command of its repository that failed, on an image that is there all the same.
+  # - +deleted_at+: When it was deleted.
+  # - +undo+: Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+  # - +undo_until+: Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+  # - +delete_at+: When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted.
   # - +delete_waits_for+: Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off.
   # - +snapshot_schedule+: A volume's snapshot schedule; none: off.
-  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :moving, :created_at, :version, :upload_to, :tags, :entrypoint, :cmd, :error, :setup_error, :deleted_at, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
+  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :moving, :created_at, :version, :upload_to, :tags, :entrypoint, :cmd, :error, :setup_error, :deleted_at, :undo, :undo_until, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
     include Told
+
+    include Hiding
+
+    def self.hides = %i[undo]
 
     def self.from(h)
       return nil if h.nil?
@@ -3026,6 +3038,8 @@ module Withruntime
         error: h["error"],
         setup_error: h["setupError"],
         deleted_at: h["deletedAt"],
+        undo: h["undo"],
+        undo_until: h["undoUntil"],
         delete_at: h["deleteAt"],
         delete_waits_for: h["deleteWaitsFor"],
         delete_protection: h["deleteProtection"],
@@ -3054,6 +3068,8 @@ module Withruntime
         "error" => self.error,
         "setupError" => self.setup_error,
         "deletedAt" => self.deleted_at,
+        "undo" => self.undo,
+        "undoUntil" => self.undo_until,
         "deleteAt" => self.delete_at,
         "deleteWaitsFor" => self.delete_waits_for,
         "deleteProtection" => self.delete_protection,
@@ -3074,7 +3090,7 @@ module Withruntime
   # - +remove_env+: Names of environment variables to take out, the same way: gone from the next process it starts; processes already running keep them.
   # - +max_cost+: The most it may cost in all, in US dollars (`"5.00"`), in place of its own: one paused at its old maxCost wakes at its next call under a higher one.
   # - +auto_wake+: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`.
-  # - +delete_after_seconds+: Seconds from now until Runtime deletes it. As its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
   # - +delete_paused_after_seconds+: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000.
   # - +snapshot_schedule+: Its snapshots on a timer (`{ "cron": "0 3 * * *", "keep": 7 }`). A database keeps its history instead.
   # - +timeout_seconds+: Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400.
@@ -3538,6 +3554,16 @@ module Withruntime
       @info.deleted_at
     end
 
+    # Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    def undo
+      @info.undo
+    end
+
+    # Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    def undo_until
+      @info.undo_until
+    end
+
     # Its revision, changed by every change to it: what an update's If-Match names.
     def revision
       @info.revision
@@ -3683,7 +3709,7 @@ module Withruntime
       self
     end
 
-    # Deletes a machine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
+    # Deletes a machine, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
@@ -3806,7 +3832,7 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/#{self.class::AT}", query: Withruntime.fields({ "state" => state, "name" => name, "createdAfter" => created_after, "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(state: state, name: name, created_after: created_after, label: label, cursor: c, limit: limit, **given) }) { |i| SandboxInfo.from(i) }
     end
 
-    # Deletes a machine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
+    # Deletes a machine, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
     def delete(id, idempotency_key: nil)
       SandboxInfo.from(@transport.request("DELETE", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

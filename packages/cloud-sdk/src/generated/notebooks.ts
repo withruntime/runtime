@@ -563,6 +563,16 @@ export class Notebook {
     return this.info.deletedAt;
   }
 
+  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  get undo(): string | undefined {
+    return this.info.undo;
+  }
+
+  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  get undoUntil(): string | undefined {
+    return this.info.undoUntil;
+  }
+
   /** Its revision, changed by every change to it: what an update's If-Match names. */
   get revision(): number | undefined {
     return this.info.revision;
@@ -857,7 +867,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   async create(options?: RequestOptions): Promise<Notebook> {
-    return new Notebook(this, await this.transport.request<SandboxInfo>("POST", `/v2/notebooks`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    return new Notebook(this, await this.transport.request<SandboxInfo>("POST", `/v2/notebooks`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
   }
 
   /**
@@ -892,7 +902,7 @@ export class Notebooks {
   get(id: string): Got<Notebook, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "watch" | "network">>;
   get(id: string, query?: NotebookGetQuery & RequestOptions, options?: RequestOptions): Promise<Notebook>;
   get(id: string, query: NotebookGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new Notebook(this, await this.transport.request<SandboxInfo>("GET", `/v2/notebooks/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => new Notebook(this, await this.transport.request<SandboxInfo>("GET", `/v2/notebooks/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Notebook(this, info as never), { id: id });
   }
 
@@ -901,7 +911,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns an empty page.
    */
   list(query: NotebookListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<SandboxInfo, Notebook>> {
-    return new Paginated<Listed<SandboxInfo, Notebook>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, Notebook>>>("GET", `/v2/notebooks`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Notebook(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
+    return new Paginated<Listed<SandboxInfo, Notebook>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, Notebook>>>("GET", `/v2/notebooks`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Notebook(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /**
@@ -909,7 +919,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("DELETE", `/v2/notebooks/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("DELETE", `/v2/notebooks/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -917,7 +927,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -925,7 +935,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -1134,7 +1144,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   fork(id: string, options?: RequestOptions): Promise<Forked> {
-    return this.transport.request<Forked>("POST", `/v2/notebooks/${encodeURIComponent(id)}:fork`, { options, idempotent: true, hides: {"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
+    return this.transport.request<Forked>("POST", `/v2/notebooks/${encodeURIComponent(id)}:fork`, { options, idempotent: true, hides: {"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
   }
 
   /**
@@ -1142,7 +1152,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   restore(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:restore`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:restore`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -1150,7 +1160,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   snapshot(id: string, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
-    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/notebooks/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true }));
+    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/notebooks/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true, hides: {"undo":true} }));
   }
 
   /**
@@ -1158,7 +1168,7 @@ export class Notebooks {
    * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
    */
   update(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:update`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/notebooks/${encodeURIComponent(id)}:update`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**

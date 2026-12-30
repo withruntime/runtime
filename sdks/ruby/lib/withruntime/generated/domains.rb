@@ -112,7 +112,7 @@ module Withruntime
   # - +created_at+: When it was added.
   # - +records+: The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs.
   # - +certificate+: Its certificate.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   DomainInfo = Struct.new(:port, :token, :verified_at, :checked_at, :check_error, :redirect_to, :redirect_status, :id, :object, :hostname, :sandbox_id, :state, :disabled, :created_at, :records, :certificate, :deleted_at, keyword_init: true) do
     include Told
 
@@ -256,7 +256,7 @@ module Withruntime
       @info.certificate
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end

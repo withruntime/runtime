@@ -93,7 +93,7 @@ public final class Networks {
     /** When it was made. */
     public String createdAt;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Network members(List<String> v) {

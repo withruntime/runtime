@@ -78,14 +78,14 @@ export class Sites extends Machines {
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
     if (ofFolder(input)) return deployed(this.transport, input, {}, this.at) as never;
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/sites`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Site(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/sites`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Site(this, it));
   }
 
   /** Returns a site. */
   get(id: string): Got<Site, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "run" | "files" | "processes" | "network">>;
   get(id: string, query?: SiteGetQuery & RequestOptions, options?: RequestOptions): Promise<Site>;
   get(id: string, query: SiteGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new Site(this, await this.transport.request<SandboxInfo>("GET", `/v2/sites/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => new Site(this, await this.transport.request<SandboxInfo>("GET", `/v2/sites/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Site(this, info as never), { id: id });
   }
 }

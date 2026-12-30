@@ -73,7 +73,7 @@ export interface ImageCreate {
   files?: ImageFile[];
   /** A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`. */
   context?: string;
-  /** A public repository, set up as its `devcontainer.json` says: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. Its image or Dockerfile with its features, the repository in it and its setup commands run. */
+  /** A public repository, set up as its `devcontainer.json`, its GitHub Actions job or its package files say: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. */
   devcontainer?: string;
   /** The Dockerfile's path in `context`; `Dockerfile` when omitted. */
   dockerfilePath?: string;
@@ -87,7 +87,7 @@ export interface ImageCreate {
   start?: MachineStart | string;
   /** What its build runs on. */
   build?: ImageBuild;
-  /** Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Seconds until Runtime deletes this version, with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
@@ -246,17 +246,27 @@ export class Image {
     return this.info.error;
   }
 
-  /** The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same. */
+  /** The setup command of its repository that failed, on an image that is there all the same. */
   get setupError(): string | undefined {
     return this.info.setupError;
   }
 
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
+  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  get undo(): string | undefined {
+    return this.info.undo;
+  }
+
+  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  get undoUntil(): string | undefined {
+    return this.info.undoUntil;
+  }
+
+  /** When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
@@ -297,7 +307,7 @@ export class Image {
     return this.#c.logs(this.id, query, options);
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
   async update(input: StoredUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
@@ -324,25 +334,25 @@ export class Images {
   get(id: string): Got<Image, keyof Stored>;
   get(id: string, query?: ImageGetQuery & RequestOptions, options?: RequestOptions): Promise<Image>;
   get(id: string, query: ImageGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new Image(this, await this.transport.request<Stored>("GET", `/v2/images/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    const read = async () => new Image(this, await this.transport.request<Stored>("GET", `/v2/images/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Image(this, info as never), { id: id });
   }
 
   /** Lists the project's images, newest first. */
   list(query: ImageListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<Stored, Image>> {
-    return new Paginated<Listed<Stored, Image>>((cursor) => this.transport.request<Page<Listed<Stored, Image>>>("GET", `/v2/images`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Image(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
+    return new Paginated<Listed<Stored, Image>>((cursor) => this.transport.request<Page<Listed<Stored, Image>>>("GET", `/v2/images`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"undo":true}} }), (it) => new Image(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Deletes an image version, for good. Everything already started from it keeps running. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("DELETE", `/v2/images/${encodeURIComponent(id)}`, { options, idempotent: true });
+    return this.transport.request<Stored>("DELETE", `/v2/images/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true} });
   }
 
   /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
   async create(input: ImageCreate = {}, options?: RequestOptions): Promise<Image> {
     const folder = await imageOf<Image>(this, input, options);
     if (folder) return folder;
-    return new Image(this, await this.transport.request<Stored>("POST", `/v2/images`, { body: input, options, idempotent: true }));
+    return new Image(this, await this.transport.request<Stored>("POST", `/v2/images`, { body: input, options, idempotent: true, hides: {"undo":true} }));
   }
 
   /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
@@ -350,9 +360,9 @@ export class Images {
     return this.transport.request<ImageLogs>("GET", `/v2/images/${encodeURIComponent(id)}/logs`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
   update(id: string, input: StoredUpdate = {}, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("POST", `/v2/images/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
+    return this.transport.request<Stored>("POST", `/v2/images/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true} });
   }
 }
 

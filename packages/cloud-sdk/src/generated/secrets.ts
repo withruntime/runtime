@@ -86,7 +86,7 @@ export interface SecretInfo extends SecretSettings {
   valueBytes?: number;
   /** When it was last changed. */
   updatedAt?: string;
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
 }
 
@@ -196,7 +196,7 @@ export class Secret {
     return this.info.updatedAt;
   }
 
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }

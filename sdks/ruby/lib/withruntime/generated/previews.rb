@@ -59,7 +59,7 @@ module Withruntime
   # - +host+: `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
   # - +has_password+: true: whoever opens it is asked for its password.
   # - +created_at+: When it was created.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :host, :has_password, :created_at, :deleted_at, keyword_init: true) do
     include Told
 
@@ -193,7 +193,7 @@ module Withruntime
       @info.created_at
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end

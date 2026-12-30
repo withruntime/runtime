@@ -133,7 +133,7 @@ public final class Previews {
     /** When it was created. */
     public String createdAt;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Preview id(String v) {

@@ -93,7 +93,7 @@ type SecretInfo struct {
 	ValueBytes *int64 `json:"valueBytes,omitzero"`
 	// UpdatedAt When it was last changed.
 	UpdatedAt *string `json:"updatedAt,omitzero"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

@@ -87,7 +87,7 @@ class NetworkInfo(Answer):
     created_at: str
     #: What is in it, by ID.
     members: Optional[List[str]] = None
-    #: When it was deleted: a delete's answer, its state `deleted`.
+    #: When it was deleted.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -209,7 +209,7 @@ class Network:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     def __repr__(self) -> str:
@@ -313,7 +313,7 @@ class AsyncNetwork:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     def __repr__(self) -> str:

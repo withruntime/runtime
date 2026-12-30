@@ -36,7 +36,7 @@ class Desktop(Machine):
     """One of desktops: A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was."""
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> DesktopItem:
-        """Deletes a desktop, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a desktop, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Desktop":
@@ -75,7 +75,7 @@ class Desktops(Machines["Desktop"]):
         return page(self._transport.request("GET", f"/v2/desktops", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (Desktop, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> DesktopItem:
-        """Deletes a desktop, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a desktop, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/desktops/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Desktop, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> DesktopItem:
@@ -112,7 +112,7 @@ class AsyncDesktop(AsyncMachine):
     """One of desktops: A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was."""
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncDesktopItem:
-        """Deletes a desktop, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a desktop, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncDesktop":
@@ -151,7 +151,7 @@ class AsyncDesktops(AsyncMachines["AsyncDesktop"]):
         return async_page(self._transport.request("GET", f"/v2/desktops", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncDesktop, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncDesktopItem:
-        """Deletes a desktop, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a desktop, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/desktops/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncDesktop, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncDesktopItem:

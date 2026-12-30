@@ -34,7 +34,7 @@ type Webhook struct {
 	CreatedAt string `json:"createdAt"`
 	// Secret Its signing secret (`whsec_...`): returned when it is made, and never again.
 	Secret *string `json:"secret,omitzero"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

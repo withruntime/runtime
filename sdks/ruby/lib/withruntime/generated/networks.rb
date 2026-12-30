@@ -55,7 +55,7 @@ module Withruntime
   # - +name+: Its name.
   # - +state+: Its state: `ready` once every member's host serves it.
   # - +created_at+: When it was made.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   NetworkInfo = Struct.new(:members, :id, :object, :name, :state, :created_at, :deleted_at, keyword_init: true) do
     include Told
 
@@ -158,7 +158,7 @@ module Withruntime
       @info.created_at
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end

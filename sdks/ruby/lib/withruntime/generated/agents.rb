@@ -138,7 +138,7 @@ module Withruntime
   # - +labels+: Its labels.
   # - +created_at+: When it was created.
   # - +updated_at+: When its current version was made.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   AgentInfo = Struct.new(:harness, :image, :model, :accounts, :instructions, :tools, :mcp_servers, :secrets, :vcpu, :memory_gb, :disk_gb, :network, :idle_pause_seconds, :max_cost, :max_concurrent, :id, :object, :name, :version, :state, :labels, :created_at, :updated_at, :deleted_at, keyword_init: true) do
     include Told
 
@@ -331,7 +331,7 @@ module Withruntime
       @info.updated_at
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end

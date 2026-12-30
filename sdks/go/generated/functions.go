@@ -459,7 +459,7 @@ func (c *Functions) ListAll(ctx context.Context, q FunctionListQuery, opts *Requ
 	})
 }
 
-// Delete Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a function, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
 func (c *Functions) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/functions/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1122,7 +1122,7 @@ func (s *FunctionMachine) Refresh(ctx context.Context, q *FunctionGetQuery, opts
 	return nil
 }
 
-// Delete Deletes a function, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a function, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
 func (s *FunctionMachine) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

@@ -721,7 +721,7 @@ class SandboxCreate:
     max_cost: Optional[str] = None
     #: Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
     idle_pause_seconds: Optional[int] = None
-    #: What it starts as, by ID or name: a snapshot (a running copy, disk and memory as they were) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+    #: What it starts as, a snapshot or an image, by ID or name. A snapshot is a running copy, disk and memory as they were; an image is as `image` takes it, and one kept with `memory` wakes. A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
     from_: Optional[str] = None
     #: The secret holding a private `image`'s registry login, as an images create takes it.
     pull_secret: Optional[str] = None
@@ -737,7 +737,7 @@ class SandboxCreate:
     auto_wake: Optional[bool] = None
     #: Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
-    #: Seconds paused until it is deleted, by you or its idling, never by Runtime; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+    #: Seconds paused until it is deleted. It counts from a pause of yours or its idling, never of Runtime's; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
     delete_paused_after_seconds: Optional[int] = None
     #: Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400.
     timeout_seconds: Optional[int] = None
@@ -745,7 +745,7 @@ class SandboxCreate:
     files: Optional[Dict[str, str]] = None
     #: A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
     git: Optional[Union["GitClone", str]] = None
-    #: A repository's `devcontainer.json`: `owner/name`. The sandbox is set up as it says: the repository, a public one, is in its workspace folder, its setup commands run. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
+    #: A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
     devcontainer: Optional[str] = None
     #: Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
     packages: Optional["Packages"] = None
@@ -1079,7 +1079,7 @@ class V1Limit:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class SandboxInfo(Answer):
-    """It, as it is now: its ID, state, settings and size."""
+    """It, as it is now."""
 
     #: Its ID.
     id: str
@@ -1123,6 +1123,10 @@ class SandboxInfo(Answer):
     created_at: Optional[str] = None
     #: When it was deleted: a delete's answer alone.
     deleted_at: Optional[str] = None
+    #: Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    undo: Optional[str] = None
+    #: Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    undo_until: Optional[str] = None
     #: Its revision, changed by every change to it: what an update's If-Match names.
     revision: Optional[int] = None
     #: Seconds with nothing happening before it pauses; 0 never. Default: 60.
@@ -1180,10 +1184,10 @@ class SandboxInfo(Answer):
     #: Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit.
     v1_limit: Optional["V1Limit"] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = hiding("password", "connection_string", "url", "cdp_url")
+    __repr__ = hiding("undo", "password", "connection_string", "url", "cdp_url")
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, make_password: Optional[bool] = None, secrets: Optional[List[str]] = None, schedule: Optional["Schedule"] = None, health_check: Optional["HealthCheck"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, only_answers: Optional[bool] = None, previous_image: Optional[str] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, delete_paused_after_seconds: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, timeout_seconds: Optional[int] = None, pauses_at: Optional[str] = None, delete_protection: Optional[bool] = None, network: Optional["NetworkRules"] = None, v1_limit: Optional["V1Limit"] = None) -> None:
+    def __init__(self, id: str, object: Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"], state: Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"], labels: Dict[str, str], vcpu: Optional[int] = None, memory_gb: Optional[float] = None, disk_gb: Optional[float] = None, cpu: Optional[Literal["standard", "max", "unknown"]] = None, image: Optional[str] = None, user: Optional[str] = None, doors: Optional[List["Door"]] = None, copies: Optional[int] = None, max_copies: Optional[int] = None, make_password: Optional[bool] = None, secrets: Optional[List[str]] = None, schedule: Optional["Schedule"] = None, health_check: Optional["HealthCheck"] = None, run: Optional["SandboxRun"] = None, name: Optional[str] = None, created_at: Optional[str] = None, deleted_at: Optional[str] = None, undo: Optional[str] = None, undo_until: Optional[str] = None, revision: Optional[int] = None, idle_pause_seconds: Optional[int] = None, restore_history_days: Optional[int] = None, restored_to: Optional[str] = None, max_cost: Optional[str] = None, spent: Optional[str] = None, auto_wake: Optional[bool] = None, exit_code: Optional[int] = None, ended_at: Optional[str] = None, last_lines: Optional[str] = None, paused_at: Optional[str] = None, start: Optional["MachineStartState"] = None, ready: Optional["MachineReady"] = None, only_answers: Optional[bool] = None, previous_image: Optional[str] = None, refused: Optional[Dict[str, str]] = None, password: Optional[str] = None, connection_string: Optional[str] = None, url: Optional[str] = None, cdp_url: Optional[str] = None, delete_at: Optional[str] = None, delete_paused_after_seconds: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, timeout_seconds: Optional[int] = None, pauses_at: Optional[str] = None, delete_protection: Optional[bool] = None, network: Optional["NetworkRules"] = None, v1_limit: Optional["V1Limit"] = None) -> None:
         self.id = id
         self.object = object
         self.state = state
@@ -1205,6 +1209,8 @@ class SandboxInfo(Answer):
         self.name = name
         self.created_at = created_at
         self.deleted_at = deleted_at
+        self.undo = undo
+        self.undo_until = undo_until
         self.revision = revision
         self.idle_pause_seconds = idle_pause_seconds
         self.restore_history_days = restore_history_days
@@ -1258,6 +1264,8 @@ class SandboxInfo(Answer):
             name=d.get("name"),
             created_at=when(d.get("createdAt")),
             deleted_at=when(d.get("deletedAt")),
+            undo=d.get("undo"),
+            undo_until=when(d.get("undoUntil")),
             revision=d.get("revision"),
             idle_pause_seconds=d.get("idlePauseSeconds"),
             restore_history_days=d.get("restoreHistoryDays"),
@@ -1311,6 +1319,8 @@ class SandboxInfo(Answer):
             "name": self.name,
             "createdAt": self.created_at,
             "deletedAt": self.deleted_at,
+            "undo": self.undo,
+            "undoUntil": self.undo_until,
             "revision": self.revision,
             "idlePauseSeconds": self.idle_pause_seconds,
             "restoreHistoryDays": self.restore_history_days,
@@ -1867,7 +1877,7 @@ class RunRequest:
     max_cost: Optional[str] = None
     #: Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400.
     idle_pause_seconds: Optional[int] = None
-    #: What it starts as, by ID or name: a snapshot (a running copy, disk and memory as they were) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
+    #: What it starts as, a snapshot or an image, by ID or name. A snapshot is a running copy, disk and memory as they were; an image is as `image` takes it, and one kept with `memory` wakes. A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s.
     from_: Optional[str] = None
     #: The secret holding a private `image`'s registry login, as an images create takes it.
     pull_secret: Optional[str] = None
@@ -1883,7 +1893,7 @@ class RunRequest:
     auto_wake: Optional[bool] = None
     #: Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
-    #: Seconds paused until it is deleted, by you or its idling, never by Runtime; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+    #: Seconds paused until it is deleted. It counts from a pause of yours or its idling, never of Runtime's; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000.
     delete_paused_after_seconds: Optional[int] = None
     #: Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400.
     timeout_seconds: Optional[int] = None
@@ -1891,7 +1901,7 @@ class RunRequest:
     files: Optional[Dict[str, str]] = None
     #: A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`.
     git: Optional[Union["GitClone", str]] = None
-    #: A repository's `devcontainer.json`: `owner/name`. The sandbox is set up as it says: the repository, a public one, is in its workspace folder, its setup commands run. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
+    #: A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`.
     devcontainer: Optional[str] = None
     #: Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`.
     packages: Optional["Packages"] = None
@@ -4185,7 +4195,7 @@ class ForkRequest:
     idle_pause_seconds: Optional[int] = None
     #: The vCPUs each copy runs, at most its source's, the default. With fewer, only this many are online (`nproc` says it) and billed. Its memory is its source's; a number with under 1 or over 8 GB of it per vCPU is refused, naming those that fit. At least 1. At most 32.
     vcpu: Optional[int] = None
-    #: Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes each copy, with no undo. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`.
     delete_protection: Optional[bool] = None
@@ -4312,7 +4322,7 @@ class SnapshotRequest:
     image: Optional[str] = None
     #: With `image`, true keeps its memory in that version too, billed as stored: a create naming it as `from` wakes with its programs running, one naming it as `image` boots fresh. False when omitted; a snapshot always keeps its memory.
     memory: Optional[bool] = None
-    #: Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+    #: Seconds until Runtime deletes the snapshot (or, with image, that image version), with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
     delete_protection: Optional[bool] = None
@@ -4353,7 +4363,7 @@ class SnapshotRequest:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class Stored(Answer):
-    """Stored data: a snapshot, an image or a volume."""
+    """A snapshot, image or volume."""
 
     #: Its ID.
     id: str
@@ -4389,11 +4399,15 @@ class Stored(Answer):
     cmd: Optional[List[str]] = None
     #: Why an image's build failed.
     error: Optional[str] = None
-    #: The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same.
+    #: The setup command of its repository that failed, on an image that is there all the same.
     setup_error: Optional[str] = None
-    #: When it was deleted: a delete's answer, its state `deleted`.
+    #: When it was deleted.
     deleted_at: Optional[str] = None
-    #: When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
+    #: Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    undo: Optional[str] = None
+    #: Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    undo_until: Optional[str] = None
+    #: When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted.
     delete_at: Optional[str] = None
     #: Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
     delete_waits_for: Optional[str] = None
@@ -4402,10 +4416,10 @@ class Stored(Answer):
     #: A volume's snapshot schedule; none: off.
     snapshot_schedule: Optional["SnapshotSchedule"] = None
     __hash__ = None  # type: ignore[assignment]
-    __repr__ = record_repr
+    __repr__ = hiding("undo")
     __eq__ = record_eq
 
-    def __init__(self, id: str, object: Literal["snapshot", "image", "volume", "unknown"], state: Literal["making", "ready", "failed", "deleted", "unknown"], labels: Dict[str, str], size_bytes: int, stored_bytes: int, name: Optional[str] = None, parent_id: Optional[str] = None, attached_to: Optional[str] = None, moving: Optional[Literal["attaching", "detaching", "unknown"]] = None, created_at: Optional[str] = None, version: Optional[int] = None, upload_to: Optional[str] = None, tags: Optional[List[str]] = None, entrypoint: Optional[List[str]] = None, cmd: Optional[List[str]] = None, error: Optional[str] = None, setup_error: Optional[str] = None, deleted_at: Optional[str] = None, delete_at: Optional[str] = None, delete_waits_for: Optional[str] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None) -> None:
+    def __init__(self, id: str, object: Literal["snapshot", "image", "volume", "unknown"], state: Literal["making", "ready", "failed", "deleted", "unknown"], labels: Dict[str, str], size_bytes: int, stored_bytes: int, name: Optional[str] = None, parent_id: Optional[str] = None, attached_to: Optional[str] = None, moving: Optional[Literal["attaching", "detaching", "unknown"]] = None, created_at: Optional[str] = None, version: Optional[int] = None, upload_to: Optional[str] = None, tags: Optional[List[str]] = None, entrypoint: Optional[List[str]] = None, cmd: Optional[List[str]] = None, error: Optional[str] = None, setup_error: Optional[str] = None, deleted_at: Optional[str] = None, undo: Optional[str] = None, undo_until: Optional[str] = None, delete_at: Optional[str] = None, delete_waits_for: Optional[str] = None, delete_protection: Optional[bool] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None) -> None:
         self.id = id
         self.object = object
         self.state = state
@@ -4425,6 +4439,8 @@ class Stored(Answer):
         self.error = error
         self.setup_error = setup_error
         self.deleted_at = deleted_at
+        self.undo = undo
+        self.undo_until = undo_until
         self.delete_at = delete_at
         self.delete_waits_for = delete_waits_for
         self.delete_protection = delete_protection
@@ -4452,6 +4468,8 @@ class Stored(Answer):
             error=d.get("error"),
             setup_error=d.get("setupError"),
             deleted_at=when(d.get("deletedAt")),
+            undo=d.get("undo"),
+            undo_until=when(d.get("undoUntil")),
             delete_at=when(d.get("deleteAt")),
             delete_waits_for=d.get("deleteWaitsFor"),
             delete_protection=d.get("deleteProtection"),
@@ -4479,6 +4497,8 @@ class Stored(Answer):
             "error": self.error,
             "setupError": self.setup_error,
             "deletedAt": self.deleted_at,
+            "undo": self.undo,
+            "undoUntil": self.undo_until,
             "deleteAt": self.delete_at,
             "deleteWaitsFor": self.delete_waits_for,
             "deleteProtection": self.delete_protection,
@@ -4513,7 +4533,7 @@ class MachineUpdate:
     max_cost: Optional[str] = None
     #: Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`.
     auto_wake: Optional[bool] = None
-    #: Seconds from now until Runtime deletes it. As its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+    #: Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000.
     delete_paused_after_seconds: Optional[int] = None
@@ -5068,6 +5088,16 @@ class Machine:
         return read(self, "deleted_at")
 
     @property
+    def undo(self) -> Optional[str]:
+        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        return read(self, "undo")
+
+    @property
+    def undo_until(self) -> Optional[str]:
+        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        return read(self, "undo_until")
+
+    @property
     def revision(self) -> Optional[int]:
         """Its revision, changed by every change to it: what an update's If-Match names."""
         return read(self, "revision")
@@ -5491,7 +5521,7 @@ class Sandbox(Machine):
         from .previews import Previews
         self.previews = SandboxPreviews(Previews(client._transport), info.id)
     def delete(self, *, idempotency_key: Optional[str] = None) -> SandboxItem:
-        """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a sandbox, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Sandbox":
@@ -5560,7 +5590,7 @@ class Sandboxes(Machines["Sandbox"]):
         return page(self._transport.request("GET", f"/v2/sandboxes", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (Sandbox, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> SandboxItem:
-        """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a sandbox, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/sandboxes/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Sandbox, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxItem:
@@ -5850,6 +5880,16 @@ class AsyncMachine:
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer alone."""
         return read(self, "deleted_at")
+
+    @property
+    def undo(self) -> Optional[str]:
+        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        return read(self, "undo")
+
+    @property
+    def undo_until(self) -> Optional[str]:
+        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        return read(self, "undo_until")
 
     @property
     def revision(self) -> Optional[int]:
@@ -6275,7 +6315,7 @@ class AsyncSandbox(AsyncMachine):
         from .previews import AsyncPreviews
         self.previews = AsyncSandboxPreviews(AsyncPreviews(client._transport), info.id)
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
-        """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a sandbox, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSandbox":
@@ -6344,7 +6384,7 @@ class AsyncSandboxes(AsyncMachines["AsyncSandbox"]):
         return async_page(self._transport.request("GET", f"/v2/sandboxes", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncSandbox, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncSandboxItem:
-        """Deletes a sandbox, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a sandbox, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/sandboxes/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSandbox, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSandboxItem:

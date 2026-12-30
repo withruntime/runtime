@@ -450,7 +450,7 @@ public final class Jobs {
     /** Its revision, changed by every change to it. */
     public Long revision;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Job schedule(JobSchedule v) {

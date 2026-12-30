@@ -347,7 +347,7 @@ public final class Secrets {
     /** When it was last changed. */
     public String updatedAt;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Secret visible(Boolean v) {

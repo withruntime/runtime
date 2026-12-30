@@ -12,7 +12,7 @@ import (
 
 // StoredUpdate A change to a snapshot, an image version or a volume: each field left out stays as it is.
 type StoredUpdate struct {
-	// DeleteAfterSeconds Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+	// DeleteAfterSeconds Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
@@ -121,7 +121,7 @@ func (c *Snapshots) Delete(ctx context.Context, id string, opts *RequestOptions)
 	return out, nil
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`).
+// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
 func (c *Snapshots) Update(ctx context.Context, id string, in StoredUpdate, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/snapshots/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -163,7 +163,7 @@ func (s *Snapshot) Delete(ctx context.Context, opts *RequestOptions) (*Stored, e
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`).
+// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
 func (s *Snapshot) Update(ctx context.Context, in *StoredUpdate, opts *RequestOptions) error {
 	var b StoredUpdate
 	if in != nil {

@@ -196,7 +196,7 @@ module Withruntime
   # - +version+: Raised by each change.
   # - +value_bytes+: Its value's length in bytes.
   # - +updated_at+: When it was last changed.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   SecretInfo = Struct.new(:visible, :hosts, :header, :format, :env_name, :scope, :policies, :name, :object, :state, :placeholder, :version, :value_bytes, :updated_at, :deleted_at, keyword_init: true) do
     include Told
 
@@ -374,7 +374,7 @@ module Withruntime
       @info.updated_at
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end

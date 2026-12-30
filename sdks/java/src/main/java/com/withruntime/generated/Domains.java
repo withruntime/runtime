@@ -237,7 +237,7 @@ public final class Domains {
     /** Its certificate. */
     public DomainCertificate certificate;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Domain port(Long v) {

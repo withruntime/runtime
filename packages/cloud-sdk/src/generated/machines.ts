@@ -525,6 +525,16 @@ export class Machine {
     return this.info.deletedAt;
   }
 
+  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  get undo(): string | undefined {
+    return this.info.undo;
+  }
+
+  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  get undoUntil(): string | undefined {
+    return this.info.undoUntil;
+  }
+
   /** Its revision, changed by every change to it: what an update's If-Match names. */
   get revision(): number | undefined {
     return this.info.revision;
@@ -666,7 +676,7 @@ export class Machine {
     return this;
   }
 
-  /** Deletes a machine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes. */
+  /** Deletes a machine, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
@@ -819,6 +829,8 @@ export interface Machine {
   getPreviewUrl(...args: any[]): Promise<any>;
   publicUrl(...args: any[]): Promise<any>;
   getPublicUrl(...args: any[]): Promise<any>;
+  domain(...args: any[]): Promise<any>;
+  getHost(...args: any[]): Promise<any>;
   ssh(...args: any[]): Promise<any>;
   tunnel(...args: any[]): Promise<any>;
   portForward(...args: any[]): Promise<any>;
@@ -920,22 +932,22 @@ export class Machines {
 
   /** Lists the project's machines, newest first. */
   list(query: MachineListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<SandboxInfo, Machine>> {
-    return new Paginated<Listed<SandboxInfo, Machine>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, Machine>>>("GET", `/v2/${this.at}`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ITS](it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
+    return new Paginated<Listed<SandboxInfo, Machine>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, Machine>>>("GET", `/v2/${this.at}`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ITS](it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Deletes a machine, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes. */
+  /** Deletes a machine, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("DELETE", `/v2/${this.at}/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("DELETE", `/v2/${this.at}/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /** Pauses a machine: stopped with its memory and disk kept, until a call to it resumes it. */
   pause(id: string, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
-    return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
+    return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
   /** Resumes a machine that is paused where it was, its memory and processes as they were. */
   resume(id: string, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
-    return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
+    return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
   /** Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`. */
@@ -1102,25 +1114,25 @@ export class Machines {
   /** Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
   fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked & { sandboxes: Listed<SandboxInfo, Machine>[] }> {
     if (typeof input === "string") return named(this, "fork", arguments, id);
-    return copied(this.transport.request<Forked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true, hides: {"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ITS](it));
+    return copied(this.transport.request<Forked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true, hides: {"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ITS](it));
   }
 
   /** Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
   restore(id: string, input: RestoreRequest, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
-    return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
+    return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
   /** Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: SnapshotRequest = {}, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     if (typeof input === "string") return named(this, "snapshot", arguments, id);
-    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true }));
+    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true, hides: {"undo":true} }));
   }
 
   /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdateGiven = {}, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
     const rules = rulesOf(input);
     if (rules) return this.setNetwork(id, rules, options) as never;
-    return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
+    return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
   /** Returns what a machine's screen shows now, as `image/png` (or `image/jpeg`): its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol), whole. Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
@@ -1369,6 +1381,8 @@ export interface Machines {
   getPreviewUrl(id: string, ...args: any[]): Promise<any>;
   publicUrl(id: string, ...args: any[]): Promise<any>;
   getPublicUrl(id: string, ...args: any[]): Promise<any>;
+  domain(id: string, ...args: any[]): Promise<any>;
+  getHost(id: string, ...args: any[]): Promise<any>;
   ssh(id: string, ...args: any[]): Promise<any>;
   tunnel(id: string, ...args: any[]): Promise<any>;
   portForward(id: string, ...args: any[]): Promise<any>;

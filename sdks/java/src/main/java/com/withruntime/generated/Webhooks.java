@@ -72,7 +72,7 @@ public final class Webhooks {
     /** Its signing secret (`whsec_...`): returned when it is made, and never again. */
     public String secret;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Webhook id(String v) {

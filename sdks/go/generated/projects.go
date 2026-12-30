@@ -38,7 +38,7 @@ type ProjectInfo struct {
 	CreatedAt string `json:"createdAt"`
 	// State `active`; `deleted` once deleted: a delete's answer.
 	State string `json:"state"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 	// Limits Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's.
 	Limits ProjectLimits `json:"limits"`

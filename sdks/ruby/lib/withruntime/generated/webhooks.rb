@@ -36,7 +36,7 @@ module Withruntime
   # - +state+: `active` while it is sent to; `deleted` once deleted: a delete's answer.
   # - +created_at+: When it was made.
   # - +secret+: Its signing secret (`whsec_...`): returned when it is made, and never again.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   Webhook = Struct.new(:id, :object, :url, :events, :state, :created_at, :secret, :deleted_at, keyword_init: true) do
     include Told
 

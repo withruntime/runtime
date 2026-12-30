@@ -20,7 +20,7 @@ from .sandboxes import Stored
 class StoredUpdate:
     """A change to a snapshot, an image version or a volume: each field left out stays as it is."""
 
-    #: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+    #: Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
     delete_after_seconds: Optional[int] = None
     #: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
     delete_protection: Optional[bool] = None
@@ -143,17 +143,27 @@ class Snapshot:
 
     @property
     def setup_error(self) -> Optional[str]:
-        """The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same."""
+        """The setup command of its repository that failed, on an image that is there all the same."""
         return read(self, "setup_error")
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     @property
+    def undo(self) -> Optional[str]:
+        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        return read(self, "undo")
+
+    @property
+    def undo_until(self) -> Optional[str]:
+        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        return read(self, "undo_until")
+
+    @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted."""
         return read(self, "delete_at")
 
     @property
@@ -184,7 +194,7 @@ class Snapshot:
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Snapshot":
-        """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`)."""
+        """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`)."""
         keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given))
         return self
 
@@ -216,7 +226,7 @@ class Snapshots:
         return made(Stored.from_dict(self._transport.request("DELETE", f"/v2/snapshots/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Snapshot, self))
 
     def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
-        """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`)."""
+        """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`)."""
         return made(Stored.from_dict(self._transport.request("POST", f"/v2/snapshots/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (Snapshot, self))
 
 
@@ -317,17 +327,27 @@ class AsyncSnapshot:
 
     @property
     def setup_error(self) -> Optional[str]:
-        """The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same."""
+        """The setup command of its repository that failed, on an image that is there all the same."""
         return read(self, "setup_error")
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     @property
+    def undo(self) -> Optional[str]:
+        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        return read(self, "undo")
+
+    @property
+    def undo_until(self) -> Optional[str]:
+        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        return read(self, "undo_until")
+
+    @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted."""
+        """When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted."""
         return read(self, "delete_at")
 
     @property
@@ -358,7 +378,7 @@ class AsyncSnapshot:
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def update(self, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncSnapshot":
-        """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`)."""
+        """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`)."""
         keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, idempotency_key=idempotency_key, **given))
         return self
 
@@ -390,7 +410,7 @@ class AsyncSnapshots:
         return made(Stored.from_dict(await self._transport.request("DELETE", f"/v2/snapshots/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncSnapshot, self))
 
     async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
-        """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`)."""
+        """Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`)."""
         return made(Stored.from_dict(await self._transport.request("POST", f"/v2/snapshots/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncSnapshot, self))
 
 

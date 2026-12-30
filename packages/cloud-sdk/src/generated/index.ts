@@ -57,6 +57,7 @@ import { Networks } from "./networks.js";
 import { Webhooks } from "./webhooks.js";
 import { Events } from "./events.js";
 import { Otel } from "./otel.js";
+import { Undo } from "./undo.js";
 import { FeedbackClient } from "./feedback.js";
 
 export * from "./runtime.js";
@@ -110,6 +111,7 @@ export * from "./networks.js";
 export * from "./webhooks.js";
 export * from "./events.js";
 export * from "./otel.js";
+export * from "./undo.js";
 export * from "./feedback.js";
 export * from "./routes.js";
 
@@ -193,6 +195,7 @@ export class Runtime {
   readonly webhooks: Webhooks;
   readonly events: Events;
   readonly otel: Otel;
+  readonly undo: Undo;
   readonly feedback: FeedbackClient;
 
   constructor(options: ClientOptions = {}) {
@@ -247,6 +250,7 @@ export class Runtime {
     this.webhooks = new Webhooks(this.transport);
     this.events = new Events(this.transport);
     this.otel = new Otel(this.transport);
+    this.undo = new Undo(this.transport);
     this.feedback = new FeedbackClient(this.transport);
   }
 

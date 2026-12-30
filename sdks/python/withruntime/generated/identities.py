@@ -30,7 +30,7 @@ class IdentityInfo(Answer):
     created_at: str
     #: `active`; `deleted` once deleted: a delete's answer.
     state: Literal["active", "deleted", "unknown"]
-    #: When it was deleted: a delete's answer, its state `deleted`.
+    #: When it was deleted.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -111,7 +111,7 @@ class Identity:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     def __repr__(self) -> str:
@@ -205,7 +205,7 @@ class AsyncIdentity:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     def __repr__(self) -> str:

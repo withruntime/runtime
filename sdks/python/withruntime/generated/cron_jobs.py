@@ -104,7 +104,7 @@ class CronJob(Machine):
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> CronJobItem:
-        """Deletes a cron job, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a cron job, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "CronJob":
@@ -155,7 +155,7 @@ class CronJobs(Machines["CronJob"]):
         return page(self._transport.request("GET", f"/v2/cron-jobs", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (CronJob, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> CronJobItem:
-        """Deletes a cron job, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a cron job, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/cron-jobs/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (CronJob, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> CronJobItem:
@@ -245,7 +245,7 @@ class AsyncCronJob(AsyncMachine):
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncCronJobItem:
-        """Deletes a cron job, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a cron job, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncCronJob":
@@ -296,7 +296,7 @@ class AsyncCronJobs(AsyncMachines["AsyncCronJob"]):
         return async_page(self._transport.request("GET", f"/v2/cron-jobs", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncCronJob, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncCronJobItem:
-        """Deletes a cron job, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes."""
+        """Deletes a cron job, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/cron-jobs/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncCronJob, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncCronJobItem:

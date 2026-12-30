@@ -40,7 +40,7 @@ export interface Port extends PortSettings {
   disabled: boolean;
   /** When it was opened. */
   createdAt: string;
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
 }
 

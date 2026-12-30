@@ -116,14 +116,14 @@ module Withruntime
   # - +recipe+: Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
   # - +files+: The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
   # - +context+: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`.
-  # - +devcontainer+: A public repository, set up as its `devcontainer.json` says: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. Its image or Dockerfile with its features, the repository in it and its setup commands run.
+  # - +devcontainer+: A public repository, set up as its `devcontainer.json`, its GitHub Actions job or its package files say: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file.
   # - +dockerfile_path+: The Dockerfile's path in `context`; `Dockerfile` when omitted.
   # - +target+: The stage to build instead of the last.
   # - +build_args+: The Dockerfile's `ARG` values.
   # - +env+: Environment everything you run from it starts with, over the Dockerfile's `ENV`.
   # - +start+: What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
   # - +build+: What its build runs on.
-  # - +delete_after_seconds+: Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds until Runtime deletes this version, with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
   ImageCreate = Struct.new(:name, :labels, :image, :pull_secret, :registry_auth, :dockerfile, :recipe, :files, :context, :devcontainer, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
     include Told
@@ -336,17 +336,27 @@ module Withruntime
       @info.error
     end
 
-    # The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same.
+    # The setup command of its repository that failed, on an image that is there all the same.
     def setup_error
       @info.setup_error
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end
 
-    # When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
+    # Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    def undo
+      @info.undo
+    end
+
+    # Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    def undo_until
+      @info.undo_until
+    end
+
+    # When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted.
     def delete_at
       @info.delete_at
     end
@@ -386,7 +396,7 @@ module Withruntime
       @c.logs(@info.id, after: after, limit: limit, **given)
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`).
+    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
     def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key, **given)
       self
@@ -428,7 +438,7 @@ module Withruntime
       ImageLogs.from(@transport.request("GET", "/v2/images/#{Withruntime.quoted(id)}/logs", query: Withruntime.fields({ "after" => after, "limit" => limit }, given), idempotent: true))
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`).
+    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
     def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       Stored.from(@transport.request("POST", "/v2/images/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true))
     end

@@ -248,6 +248,12 @@ module Withruntime
     ["stats", "metrics", ""],
     ["code", "run_code", ""],
     ["kill", "signal", ""],
+    ["kill", "delete", ", which ends it and what it holds for good"],
+    ["terminate", "delete", ", which ends it and what it holds for good"],
+    ["destroy", "delete", ", which ends it and what it holds for good"],
+    ["remove", "delete", ", which ends it and what it holds for good"],
+    ["gethost", "url", ", which answers the whole address, https:// first"],
+    ["install", "exec", " with the machine's own installer (pip install, npm install, apt-get install)"],
     ["runs", "list_runs", ""],
     ["ps", "list_processes", ""],
     ["ls", "list_files", " (list names the machines)"],
@@ -890,7 +896,7 @@ module Withruntime
       q = (query || {}).reject { |_, v| v.nil? }
       target.query = URI.encode_www_form(q) unless q.empty?
       accept = raw ? "application/octet-stream" : events ? "application/x-ndjson" : "application/json"
-      headers = { "accept" => accept, "runtime-version" => API_VERSION, "x-runtime-client" => "ruby" }
+      headers = { "accept" => accept, "runtime-version" => API_VERSION, "x-runtime-client" => "ruby", "x-runtime-undo" => "1" }
       @api_key = job_key if @key_id
       headers["authorization"] = "Bearer #{@api_key}" if @api_key
       # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in

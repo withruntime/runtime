@@ -30,7 +30,7 @@ export interface Export {
   state: "active" | "deleted" | (string & {});
   /** When it was made. */
   createdAt: string;
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
 }
 

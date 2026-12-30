@@ -31,7 +31,7 @@ export interface VolumeCreate extends VolumeSettings {
   sizeMiB?: number;
   /** A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
   from?: string;
-  /** Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Seconds until Runtime deletes it and what it holds, with no undo; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
@@ -187,17 +187,27 @@ export class Volume {
     return this.info.error;
   }
 
-  /** The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same. */
+  /** The setup command of its repository that failed, on an image that is there all the same. */
   get setupError(): string | undefined {
     return this.info.setupError;
   }
 
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
+  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  get undo(): string | undefined {
+    return this.info.undo;
+  }
+
+  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  get undoUntil(): string | undefined {
+    return this.info.undoUntil;
+  }
+
+  /** When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
@@ -238,7 +248,7 @@ export class Volume {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
+  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
   async update(input: VolumeUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
@@ -273,36 +283,36 @@ export class Volumes {
   /** Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one. */
   async create(input: VolumeCreate = {}, options?: RequestOptions): Promise<Volume> {
     if (typeof input === "string") return named(this, "create", arguments);
-    return new Volume(this, await this.transport.request<Stored>("POST", `/v2/volumes`, { body: input, options, idempotent: true }));
+    return new Volume(this, await this.transport.request<Stored>("POST", `/v2/volumes`, { body: input, options, idempotent: true, hides: {"undo":true} }));
   }
 
   /** Lists the project's volumes, newest first. */
   list(query: VolumeListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<Stored, Volume>> {
-    return new Paginated<Listed<Stored, Volume>>((cursor) => this.transport.request<Page<Listed<Stored, Volume>>>("GET", `/v2/volumes`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Volume(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
+    return new Paginated<Listed<Stored, Volume>>((cursor) => this.transport.request<Page<Listed<Stored, Volume>>>("GET", `/v2/volumes`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"undo":true}} }), (it) => new Volume(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /** Returns a volume. */
   get(id: string): Got<Volume, keyof Stored>;
   get(id: string, query?: VolumeGetQuery & RequestOptions, options?: RequestOptions): Promise<Volume>;
   get(id: string, query: VolumeGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new Volume(this, await this.transport.request<Stored>("GET", `/v2/volumes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true }));
+    const read = async () => new Volume(this, await this.transport.request<Stored>("GET", `/v2/volumes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Volume(this, info as never), { id: id });
   }
 
   /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("DELETE", `/v2/volumes/${encodeURIComponent(id)}`, { options, idempotent: true });
+    return this.transport.request<Stored>("DELETE", `/v2/volumes/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true} });
   }
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
   snapshot(id: string, input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     if (typeof input === "string") return named(this, "snapshot", arguments, id);
-    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true }));
+    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true, hides: {"undo":true} }));
   }
 
-  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
+  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
   update(id: string, input: VolumeUpdate = {}, options?: RequestOptions): Promise<Stored> {
-    return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
+    return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true} });
   }
 }
 

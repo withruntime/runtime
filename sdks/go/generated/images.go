@@ -74,7 +74,7 @@ type ImageCreate struct {
 	Files []ImageFile `json:"files,omitzero"`
 	// Context A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`.
 	Context *string `json:"context,omitzero"`
-	// Devcontainer A public repository, set up as its `devcontainer.json` says: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. Its image or Dockerfile with its features, the repository in it and its setup commands run.
+	// Devcontainer A public repository, set up as its `devcontainer.json`, its GitHub Actions job or its package files say: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file.
 	Devcontainer *string `json:"devcontainer,omitzero"`
 	// DockerfilePath The Dockerfile's path in `context`; `Dockerfile` when omitted.
 	DockerfilePath *string `json:"dockerfilePath,omitzero"`
@@ -88,7 +88,7 @@ type ImageCreate struct {
 	Start *MachineStart `json:"start,omitzero"`
 	// Build What its build runs on.
 	Build *ImageBuild `json:"build,omitzero"`
-	// DeleteAfterSeconds Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+	// DeleteAfterSeconds Seconds until Runtime deletes this version, with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
 	// DeleteProtection Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
@@ -250,7 +250,7 @@ func (c *Images) Logs(ctx context.Context, id string, q ImageLogsQuery, opts *Re
 	return out, nil
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`).
+// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
 func (c *Images) Update(ctx context.Context, id string, in StoredUpdate, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/images/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -301,7 +301,7 @@ func (s *Image) Logs(ctx context.Context, q *ImageLogsQuery, opts *RequestOption
 	return s.c.Logs(ctx, s.Info.ID, qb, opts)
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`).
+// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
 func (s *Image) Update(ctx context.Context, in *StoredUpdate, opts *RequestOptions) error {
 	var b StoredUpdate
 	if in != nil {

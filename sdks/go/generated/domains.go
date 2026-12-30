@@ -69,7 +69,7 @@ type DomainInfo struct {
 	Records []map[string]string `json:"records,omitzero"`
 	// Certificate Its certificate.
 	Certificate *DomainCertificate `json:"certificate,omitzero"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

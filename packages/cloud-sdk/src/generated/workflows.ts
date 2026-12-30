@@ -85,14 +85,14 @@ export class Workflows extends Machines {
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<WorkflowsMachine>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/workflows`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new WorkflowsMachine(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/workflows`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new WorkflowsMachine(this, it));
   }
 
   /** Returns a workflow engine. */
   get(id: string): Got<WorkflowsMachine, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "run" | "files" | "processes" | "network">>;
   get(id: string, query?: WorkflowsGetQuery & RequestOptions, options?: RequestOptions): Promise<WorkflowsMachine>;
   get(id: string, query: WorkflowsGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new WorkflowsMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/workflows/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => new WorkflowsMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/workflows/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new WorkflowsMachine(this, info as never), { id: id });
   }
 

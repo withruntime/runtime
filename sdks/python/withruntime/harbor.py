@@ -54,10 +54,11 @@ except ImportError:
     # A Harbor before its options takes any.
     RuntimeOptions = None
 
-from withruntime import AsyncRuntime, NetworkRules
+from withruntime import AsyncRuntime, NetworkRules, RuntimeApiError
 from withruntime.adapters import (
     DISK_GB_PER_MEMORY_GB,
     GB_PER_GIB,
+    MEMORY_GB_PER_MAX_VCPU,
     MEMORY_GB_PER_VCPU,
     AsyncLease,
     acreate,
@@ -67,12 +68,15 @@ from withruntime.adapters import (
     folder_held,
     kept_disk,
     kept_image,
+    logger,
     once,
     packed,
     unpacked,
 )
 
 COPY_SECONDS = 600
+FILE_SYSTEM = 1.02
+"""A disk's GB for each GB of files it holds: its file system takes the rest."""
 SERVICES_GB = 2
 """The memory a sandbox of several services has beside its task's own: for its Docker and the services."""
 SERVICES_AT = "/opt/harbor"
@@ -291,11 +295,12 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
     async def start(self, force_build: bool) -> None:
         asked, services = self.task_env_config, self._uses_compose
         memory = max(1, (asked.memory_mb or 2048) / 1024 * GB_PER_GIB) + (SERVICES_GB if services else 0)
+        storage = (asked.storage_mb or 10240) / 1024 * GB_PER_GIB
+        most = MEMORY_GB_PER_MAX_VCPU if (self._create or {}).get("cpu") == "max" else MEMORY_GB_PER_VCPU
         size: Dict[str, Any] = {
-            "vcpu": max(1, int(asked.cpus or 1), math.ceil(memory / MEMORY_GB_PER_VCPU)),
+            "vcpu": max(1, int(asked.cpus or 1), math.ceil(memory / most)),
             "memory_gb": memory,
-            # Its image is on it too, and a task's storage is what it may write beside that.
-            "disk_gb": max((asked.storage_mb or 10240) / 1024 * GB_PER_GIB, memory * DISK_GB_PER_MEMORY_GB),
+            "disk_gb": max(storage, memory * DISK_GB_PER_MEMORY_GB),
         }
         reach = self._reach(self.network_policy)
         image = await self._image(force_build)
@@ -309,8 +314,26 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
             await self._main.up()
         else:
             self._main = _Host(self._sandbox)
-        await self.ensure_dirs(self._mount_targets(writable_only=True))
+        used = await self._ready()
+        if used and "disk_gb" not in (self._create or {}):
+            await self._hold((used + storage) * FILE_SYSTEM)
         await self._upload_environment_dir_after_start()
+
+    async def _ready(self) -> float:
+        """The GB its image fills, read by the call that makes the folders of Harbor's ``ensure_dirs``."""
+        dirs = " ".join(shlex.quote(str(at)) for at in self._mount_targets(writable_only=True))
+        ran = await self.exec((f"mkdir -p {dirs} && chmod 777 {dirs}; " if dirs else "") + "df -Pk / | tail -1", user="root")
+        said = (ran.stdout or "").split()
+        return int(said[2]) * 1024 / 1e9 if len(said) > 2 and said[2].isdigit() else 0
+
+    async def _hold(self, disk_gb: float) -> None:
+        """A task's storage is what it may write beside its image, whose size only the started sandbox tells."""
+        if disk_gb <= self._sandbox.disk_gb:
+            return
+        try:
+            await self._sandbox.update(disk_gb=disk_gb)
+        except RuntimeApiError as error:
+            logger.warning("Runtime: sandbox %s keeps its disk of %s GB, its task may need %.1f: %s", self._sandbox.id, self._sandbox.disk_gb, disk_gb, error)
 
     async def stop(self, delete: bool) -> None:
         sandbox, lease = self._sandbox, self._lease

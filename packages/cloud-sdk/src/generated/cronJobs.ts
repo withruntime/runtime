@@ -90,14 +90,14 @@ export class CronJobs extends Machines {
   /** Creates a cron job, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
   create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<SandboxInfo & CronJobCalls> {
     if (typeof input === "string") return named(this, "create", arguments);
-    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }).then((it) => cronJob(this, it));
+    return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }).then((it) => cronJob(this, it));
   }
 
   /** Returns a cron job. */
   get(id: string): Got<SandboxInfo & CronJobCalls, keyof SandboxInfo>;
   get(id: string, query?: CronJobGetQuery & RequestOptions, options?: RequestOptions): Promise<SandboxInfo & CronJobCalls>;
   get(id: string, query: CronJobGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => cronJob(this, await this.transport.request<SandboxInfo>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => cronJob(this, await this.transport.request<SandboxInfo>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => cronJob(this, info as SandboxInfo), { id });
   }
 

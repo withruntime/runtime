@@ -230,7 +230,7 @@ export interface SandboxCreate extends SandboxSettings {
   maxCost?: string;
   /** Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
   idlePauseSeconds?: number;
-  /** What it starts as, by ID or name: a snapshot (a running copy, disk and memory as they were) or an image (as `image` takes it; one kept with `memory` wakes). A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
+  /** What it starts as, a snapshot or an image, by ID or name. A snapshot is a running copy, disk and memory as they were; an image is as `image` takes it, and one kept with `memory` wakes. A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
   from?: string;
   /** The secret holding a private `image`'s registry login, as an images create takes it. */
   pullSecret?: string;
@@ -246,7 +246,7 @@ export interface SandboxCreate extends SandboxSettings {
   autoWake?: boolean;
   /** Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Seconds paused until it is deleted, by you or its idling, never by Runtime; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Seconds paused until it is deleted. It counts from a pause of yours or its idling, never of Runtime's; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
   /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400. */
   timeoutSeconds?: number;
@@ -254,7 +254,7 @@ export interface SandboxCreate extends SandboxSettings {
   files?: Record<string, string>;
   /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
   git?: GitClone | string;
-  /** A repository's `devcontainer.json`: `owner/name`. The sandbox is set up as it says: the repository, a public one, is in its workspace folder, its setup commands run. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
+  /** A public repository set up to work in: `owner/name`. It is set up as its `devcontainer.json`, its GitHub Actions job or its package files say, and is in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
   devcontainer?: string;
   /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
   packages?: Packages;
@@ -318,7 +318,7 @@ export interface V1Limit {
   onEnd: "pause" | "delete" | (string & {});
 }
 
-/** It, as it is now: its ID, state, settings and size. */
+/** It, as it is now. */
 export interface SandboxInfo extends SandboxSettings {
   /** Its ID. */
   id: string;
@@ -342,6 +342,10 @@ export interface SandboxInfo extends SandboxSettings {
   createdAt?: string;
   /** When it was deleted: a delete's answer alone. */
   deletedAt?: string;
+  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  undo?: string;
+  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  undoUntil?: string;
   /** Its revision, changed by every change to it: what an update's If-Match names. */
   revision?: number;
   /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
@@ -1182,7 +1186,7 @@ export interface ForkRequest {
   idlePauseSeconds?: number;
   /** The vCPUs each copy runs, at most its source's, the default. With fewer, only this many are online (`nproc` says it) and billed. Its memory is its source's; a number with under 1 or over 8 GB of it per vCPU is refused, naming those that fit. At least 1. At most 32. */
   vcpu?: number;
-  /** Seconds until Runtime deletes each copy, as its delete does: final, and it can't be undone. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000. */
+  /** Seconds until Runtime deletes each copy, with no undo. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
@@ -1216,13 +1220,13 @@ export interface SnapshotRequest {
   image?: string;
   /** With `image`, true keeps its memory in that version too, billed as stored: a create naming it as `from` wakes with its programs running, one naming it as `image` boots fresh. False when omitted; a snapshot always keeps its memory. */
   memory?: boolean;
-  /** Seconds until Runtime deletes the snapshot (or, with image, that image version), as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Seconds until Runtime deletes the snapshot (or, with image, that image version), with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
 }
 
-/** Stored data: a snapshot, an image or a volume. */
+/** A snapshot, image or volume. */
 export interface Stored {
   /** Its ID. */
   id: string;
@@ -1258,11 +1262,15 @@ export interface Stored {
   cmd?: string[];
   /** Why an image's build failed. */
   error?: string;
-  /** The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same. */
+  /** The setup command of its repository that failed, on an image that is there all the same. */
   setupError?: string;
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
-  /** When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted. */
+  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  undo?: string;
+  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  undoUntil?: string;
+  /** When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted. */
   deleteAt?: string;
   /** Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is. */
   deleteWaitsFor?: string;
@@ -1296,7 +1304,7 @@ export interface MachineUpdate {
   maxCost?: string;
   /** Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. */
   autoWake?: boolean;
-  /** Seconds from now until Runtime deletes it. As its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
+  /** Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
   /** Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
@@ -1506,14 +1514,14 @@ export class Sandboxes extends Machines {
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Sandbox>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/sandboxes`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Sandbox(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/sandboxes`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Sandbox(this, it));
   }
 
   /** Returns a sandbox. */
   get(id: string): Got<Sandbox, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "previews" | "run" | "files" | "processes" | "network">>;
   get(id: string, query?: SandboxGetQuery & RequestOptions, options?: RequestOptions): Promise<Sandbox>;
   get(id: string, query: SandboxGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new Sandbox(this, await this.transport.request<SandboxInfo>("GET", `/v2/sandboxes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => new Sandbox(this, await this.transport.request<SandboxInfo>("GET", `/v2/sandboxes/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Sandbox(this, info as never), { id: id });
   }
 }

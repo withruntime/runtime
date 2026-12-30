@@ -62,7 +62,7 @@ module Withruntime
   # - +state+: Its state: `ready` once every edge carries it.
   # - +disabled+: Turned off by Runtime: no connection passes.
   # - +created_at+: When it was opened.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   Port = Struct.new(:port, :id, :object, :connect, :address, :public_port, :sandbox_id, :state, :disabled, :created_at, :deleted_at, keyword_init: true) do
     include Told
 

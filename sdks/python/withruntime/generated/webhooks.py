@@ -63,7 +63,7 @@ class Webhook:
     created_at: str
     #: Its signing secret (`whsec_...`): returned when it is made, and never again.
     secret: Optional[str] = None
-    #: When it was deleted: a delete's answer, its state `deleted`.
+    #: When it was deleted.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = hiding("secret")

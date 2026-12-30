@@ -56,7 +56,7 @@ module Withruntime
   # - +labels+: Labels to find it by.
   # - +size_mib+: Its size in MiB, 64 to 409600 (400 GiB); 10240 (10 GiB) when omitted. An update can grow it, never shrink it. It bills its size while attached to something running, and only the bytes it holds at rest. Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. Default: 10240.
   # - +from+: A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
-  # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, as its delete does: final, and it can't be undone; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, with no undo; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
   # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
   # - +attach+: What to attach it to once it is made, as an update's `attachedTo` does.
   # - +scratch+: Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
@@ -118,7 +118,7 @@ module Withruntime
   end
 
   # A change to a volume: each field left out stays as it is.
-  # - +delete_after_seconds+: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
   # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
   # - +size_mib+: A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600.
   # - +snapshot_schedule+: Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
@@ -253,17 +253,27 @@ module Withruntime
       @info.error
     end
 
-    # The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same.
+    # The setup command of its repository that failed, on an image that is there all the same.
     def setup_error
       @info.setup_error
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end
 
-    # When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
+    # Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    def undo
+      @info.undo
+    end
+
+    # Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    def undo_until
+      @info.undo_until
+    end
+
+    # When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted.
     def delete_at
       @info.delete_at
     end
@@ -303,7 +313,7 @@ module Withruntime
       @c.snapshot(@info.id, name: name, labels: labels, idempotency_key: idempotency_key, **given)
     end
 
-    # Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
+    # Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
     def update(delete_after_seconds: nil, delete_protection: nil, size_mib: nil, snapshot_schedule: nil, attached_to: nil, path: nil, detach_from: nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, size_mib: size_mib, snapshot_schedule: snapshot_schedule, attached_to: attached_to, path: path, detach_from: detach_from, idempotency_key: idempotency_key, **given)
       self
@@ -345,7 +355,7 @@ module Withruntime
       Stored.from(@transport.request("POST", "/v2/volumes/#{Withruntime.quoted(id)}:snapshot", body: Withruntime.fields({ "name" => name, "labels" => labels }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
+    # Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
     def update(id, delete_after_seconds: nil, delete_protection: nil, size_mib: nil, snapshot_schedule: nil, attached_to: nil, path: nil, detach_from: nil, idempotency_key: nil, **given)
       Stored.from(@transport.request("POST", "/v2/volumes/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "sizeMiB" => size_mib, "snapshotSchedule" => snapshot_schedule, "attachedTo" => attached_to, "path" => path, "detachFrom" => detach_from }, given), idempotency_key: idempotency_key, idempotent: true))
     end

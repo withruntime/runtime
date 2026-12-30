@@ -189,7 +189,7 @@ module Withruntime
   # - +last_error+: Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
   # - +created_at+: When it was created.
   # - +revision+: Its revision, changed by every change to it.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   JobInfo = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :copies, :id, :object, :name, :state, :labels, :next_run_at, :last_error, :created_at, :revision, :deleted_at, keyword_init: true) do
     include Told
 
@@ -363,7 +363,7 @@ module Withruntime
       @info.revision
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end

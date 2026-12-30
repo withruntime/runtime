@@ -36,7 +36,7 @@ type Export struct {
 	State string `json:"state"`
 	// CreatedAt When it was made.
 	CreatedAt string `json:"createdAt"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

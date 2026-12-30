@@ -191,7 +191,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   create(options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -224,7 +224,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
    */
   get(id: string, query: AgentSessionGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -232,7 +232,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns an empty page.
    */
   list(query: AgentSessionListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<SandboxInfo> {
-    return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/agent-sessions`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
+    return new Paginated<SandboxInfo>((cursor) => this.transport.request<Page<SandboxInfo>>("GET", `/v2/agent-sessions`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
   /**
@@ -240,7 +240,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("DELETE", `/v2/agent-sessions/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("DELETE", `/v2/agent-sessions/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -248,7 +248,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -256,7 +256,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -466,7 +466,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   fork(id: string, options?: RequestOptions): Promise<Forked> {
-    return this.transport.request<Forked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:fork`, { options, idempotent: true, hides: {"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
+    return this.transport.request<Forked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:fork`, { options, idempotent: true, hides: {"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
   }
 
   /**
@@ -474,7 +474,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   restore(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:restore`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:restore`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
@@ -482,7 +482,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   snapshot(id: string, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
-    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true }));
+    return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true, hides: {"undo":true} }));
   }
 
   /**
@@ -490,7 +490,7 @@ export class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   update(id: string, options?: RequestOptions): Promise<SandboxInfo> {
-    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:update`, { options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
+    return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:update`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**

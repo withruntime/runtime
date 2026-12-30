@@ -251,7 +251,7 @@ public final class Images {
     /** A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`. */
     public String context;
 
-    /** A public repository, set up as its `devcontainer.json` says: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. Its image or Dockerfile with its features, the repository in it and its setup commands run. */
+    /** A public repository, set up as its `devcontainer.json`, its GitHub Actions job or its package files say: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. */
     public String devcontainer;
 
     /** The Dockerfile's path in `context`; `Dockerfile` when omitted. */
@@ -272,7 +272,7 @@ public final class Images {
     /** What its build runs on. */
     public ImageBuild build;
 
-    /** Seconds until Runtime deletes this version, as its delete does: final, and it can't be undone. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+    /** Seconds until Runtime deletes this version, with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
     /** Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
@@ -664,7 +664,7 @@ public final class Images {
     return ImageLogs.of(t.request("GET", "/v2/images/" + Transport.path(id) + "/logs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
   public Stored update(String id, StoredUpdate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/images/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

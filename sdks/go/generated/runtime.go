@@ -936,6 +936,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		}
 		req.Header.Set("runtime-version", APIVersion)
 		req.Header.Set("x-runtime-client", "go")
+		req.Header.Set("x-runtime-undo", "1")
 		if apiKey != "" {
 			authorize(req, apiKey, t.project)
 		}

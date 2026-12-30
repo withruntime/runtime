@@ -125,14 +125,14 @@ export class DocumentDatabases extends Machines {
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<DocumentDatabase>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/document-databases`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new DocumentDatabase(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/document-databases`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new DocumentDatabase(this, it));
   }
 
   /** Returns a document database. */
   get(id: string): Got<DocumentDatabase, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "run" | "files" | "processes" | "network">>;
   get(id: string, query?: DocumentDatabaseGetQuery & RequestOptions, options?: RequestOptions): Promise<DocumentDatabase>;
   get(id: string, query: DocumentDatabaseGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new DocumentDatabase(this, await this.transport.request<SandboxInfo>("GET", `/v2/document-databases/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => new DocumentDatabase(this, await this.transport.request<SandboxInfo>("GET", `/v2/document-databases/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new DocumentDatabase(this, info as never), { id: id });
   }
 

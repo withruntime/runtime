@@ -32,7 +32,7 @@ export interface ProjectInfo {
   createdAt: string;
   /** `active`; `deleted` once deleted: a delete's answer. */
   state: "active" | "deleted" | (string & {});
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
   /** Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's. */
   limits: ProjectLimits;
@@ -116,7 +116,7 @@ export class Project {
     return this.info.state;
   }
 
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }

@@ -19,7 +19,7 @@ public final class Snapshots {
 
   /** A change to a snapshot, an image version or a volume: each field left out stays as it is. */
   public static final class StoredUpdate {
-    /** Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
+    /** Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
     /** true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
@@ -163,7 +163,7 @@ public final class Snapshots {
     return Stored.of(t.request("DELETE", "/v2/snapshots/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
   public Stored update(String id, StoredUpdate input, Transport.RequestOptions opts) {
     return Stored.of(t.request("POST", "/v2/snapshots/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }

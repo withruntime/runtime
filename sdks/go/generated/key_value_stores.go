@@ -411,7 +411,7 @@ func (c *KeyValueStores) ListAll(ctx context.Context, q KeyValueStoreListQuery, 
 	})
 }
 
-// Delete Deletes a key-value store, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a key-value store, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
 func (c *KeyValueStores) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/key-value-stores/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1040,7 +1040,7 @@ func (s *KeyValueStore) Refresh(ctx context.Context, q *KeyValueStoreGetQuery, o
 	return nil
 }
 
-// Delete Deletes a key-value store, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a key-value store, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
 func (s *KeyValueStore) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

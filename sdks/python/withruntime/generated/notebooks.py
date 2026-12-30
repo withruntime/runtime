@@ -383,6 +383,16 @@ class Notebook:
         return read(self, "deleted_at")
 
     @property
+    def undo(self) -> Optional[str]:
+        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        return read(self, "undo")
+
+    @property
+    def undo_until(self) -> Optional[str]:
+        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        return read(self, "undo_until")
+
+    @property
     def revision(self) -> Optional[int]:
         """Its revision, changed by every change to it: what an update's If-Match names."""
         return read(self, "revision")
@@ -1325,6 +1335,16 @@ class AsyncNotebook:
     def deleted_at(self) -> Optional[str]:
         """When it was deleted: a delete's answer alone."""
         return read(self, "deleted_at")
+
+    @property
+    def undo(self) -> Optional[str]:
+        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        return read(self, "undo")
+
+    @property
+    def undo_until(self) -> Optional[str]:
+        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        return read(self, "undo_until")
 
     @property
     def revision(self) -> Optional[int]:

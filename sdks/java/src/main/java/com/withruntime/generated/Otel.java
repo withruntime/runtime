@@ -82,7 +82,7 @@ public final class Otel {
     /** When it was made. */
     public String createdAt;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Export id(String v) {

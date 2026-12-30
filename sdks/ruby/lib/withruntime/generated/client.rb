@@ -396,6 +396,11 @@ module Withruntime
   autoload :ExportCreate, File.expand_path("otel", __dir__)
   autoload :Export, File.expand_path("otel", __dir__)
   autoload :Otel, File.expand_path("otel", __dir__)
+  autoload :UndoCreate, File.expand_path("undo", __dir__)
+  autoload :Undone, File.expand_path("undo", __dir__)
+  autoload :UndoEnd, File.expand_path("undo", __dir__)
+  autoload :UndoEnded, File.expand_path("undo", __dir__)
+  autoload :Undo, File.expand_path("undo", __dir__)
   autoload :FeedbackCreate, File.expand_path("feedback", __dir__)
   autoload :Feedback, File.expand_path("feedback", __dir__)
   autoload :FeedbackClient, File.expand_path("feedback", __dir__)
@@ -610,6 +615,10 @@ module Withruntime
 
     def otel
       @otel ||= Otel.new(@transport)
+    end
+
+    def undo
+      @undo ||= Undo.new(@transport)
     end
 
     def feedback

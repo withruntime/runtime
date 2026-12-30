@@ -56,6 +56,7 @@ public final class Kit {
   public final Webhooks webhooks;
   public final Events events;
   public final Otel otel;
+  public final Undo undo;
   public final FeedbackClient feedback;
 
   /** Reads RUNTIME_API_KEY, RUNTIME_PROJECT and RUNTIME_API_URL. */
@@ -115,6 +116,7 @@ public final class Kit {
     this.webhooks = new Webhooks(transport);
     this.events = new Events(transport);
     this.otel = new Otel(transport);
+    this.undo = new Undo(transport);
     this.feedback = new FeedbackClient(transport);
   }
 }

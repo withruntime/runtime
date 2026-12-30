@@ -13,7 +13,7 @@ module Withruntime
   # - +name+: Its name, unique in the organization for its kind.
   # - +created_at+: When it was made.
   # - +state+: `active`; `deleted` once deleted: a delete's answer.
-  # - +deleted_at+: When it was deleted: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was deleted.
   IdentityInfo = Struct.new(:id, :object, :kind, :name, :created_at, :state, :deleted_at, keyword_init: true) do
     include Told
 
@@ -87,7 +87,7 @@ module Withruntime
       @info.state
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end

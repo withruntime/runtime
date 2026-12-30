@@ -123,14 +123,14 @@ export class Containers extends Machines {
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
     if (ofFolder(input)) return deployed(this.transport, input, {}, this.at) as never;
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/containers`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Container(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/containers`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new Container(this, it));
   }
 
   /** Returns a container. */
   get(id: string): Got<Container, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "run" | "files" | "processes" | "network">>;
   get(id: string, query?: ContainerGetQuery & RequestOptions, options?: RequestOptions): Promise<Container>;
   get(id: string, query: ContainerGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new Container(this, await this.transport.request<SandboxInfo>("GET", `/v2/containers/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => new Container(this, await this.transport.request<SandboxInfo>("GET", `/v2/containers/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new Container(this, info as never), { id: id });
   }
 }

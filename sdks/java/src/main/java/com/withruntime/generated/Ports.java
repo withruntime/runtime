@@ -115,7 +115,7 @@ public final class Ports {
     /** When it was opened. */
     public String createdAt;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Port port(Long v) {

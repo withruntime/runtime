@@ -178,7 +178,7 @@ module Withruntime
   # - +delete_paused_after_seconds+: Its default `deletePausedAfterSeconds` for what is made with it.
   # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
   # - +made_with+: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
-  # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was revoked.
   # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
   # - +members_joined+: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
   # - +members_changed+: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
@@ -372,7 +372,7 @@ module Withruntime
   # - +delete_paused_after_seconds+: Its default `deletePausedAfterSeconds` for what is made with it.
   # - +spent+: What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
   # - +made_with+: The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
-  # - +deleted_at+: When it was revoked: a delete's answer, its state `deleted`.
+  # - +deleted_at+: When it was revoked.
   # - +still_working+: The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
   # - +members_joined+: The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
   # - +members_changed+: The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.

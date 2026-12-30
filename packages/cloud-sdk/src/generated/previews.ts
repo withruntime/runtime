@@ -50,7 +50,7 @@ export interface PreviewInfo {
   hasPassword?: boolean;
   /** When it was created. */
   createdAt: string;
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   deletedAt?: string;
 }
 
@@ -160,7 +160,7 @@ export class Preview {
     return this.info.createdAt;
   }
 
-  /** When it was deleted: a delete's answer, its state `deleted`. */
+  /** When it was deleted. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }

@@ -457,7 +457,8 @@ public final class Transport {
       HttpRequest.Builder b = HttpRequest.newBuilder(uri)
           .header("accept", accept)
           .header("runtime-version", API_VERSION)
-          .header("x-runtime-client", "java");
+          .header("x-runtime-client", "java")
+          .header("x-runtime-undo", "1");
       boolean bySilence = !events && !call.runs();
       if (events) b.timeout(Duration.ofMillis(silentMs));
       else if (!bySilence && call.timeout() != null) b.timeout(call.timeout());

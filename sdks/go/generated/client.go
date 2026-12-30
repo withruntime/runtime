@@ -57,6 +57,7 @@ type Runtime struct {
 	Webhooks           *Webhooks
 	Events             *Events
 	Otel               *Otel
+	Undo               *Undo
 	Feedback           *FeedbackClient
 }
 
@@ -115,6 +116,7 @@ func New(o Options) *Runtime {
 		Webhooks:           &Webhooks{t: t},
 		Events:             &Events{t: t},
 		Otel:               &Otel{t: t},
+		Undo:               &Undo{t: t},
 		Feedback:           &FeedbackClient{t: t},
 	}
 }

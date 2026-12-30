@@ -24,7 +24,7 @@ type IdentityInfo struct {
 	CreatedAt string `json:"createdAt"`
 	// State `active`; `deleted` once deleted: a delete's answer.
 	State string `json:"state"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

@@ -7,7 +7,7 @@ require_relative "sandboxes"
 
 module Withruntime
   # A change to a snapshot, an image version or a volume: each field left out stays as it is.
-  # - +delete_after_seconds+: Seconds from now until Runtime deletes it, as its delete does: final, and it can't be undone. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+  # - +delete_after_seconds+: Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
   # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
   StoredUpdate = Struct.new(:delete_after_seconds, :delete_protection, keyword_init: true) do
     include Told
@@ -127,17 +127,27 @@ module Withruntime
       @info.error
     end
 
-    # The setup command of its repository's `devcontainer.json` that failed, on an image that is there all the same.
+    # The setup command of its repository that failed, on an image that is there all the same.
     def setup_error
       @info.setup_error
     end
 
-    # When it was deleted: a delete's answer, its state `deleted`.
+    # When it was deleted.
     def deleted_at
       @info.deleted_at
     end
 
-    # When Runtime deletes it (`deleteAfterSeconds`), finally: it can't be undone, as its delete can't; none: kept until deleted.
+    # Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    def undo
+      @info.undo
+    end
+
+    # Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    def undo_until
+      @info.undo_until
+    end
+
+    # When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted.
     def delete_at
       @info.delete_at
     end
@@ -172,7 +182,7 @@ module Withruntime
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`).
+    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
     def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key, **given)
       self
@@ -204,7 +214,7 @@ module Withruntime
       Stored.from(@transport.request("DELETE", "/v2/snapshots/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it as its delete does: final, and it can't be undone. A lifetime and protection are never set together (409 `delete_protected`).
+    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
     def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       Stored.from(@transport.request("POST", "/v2/snapshots/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true))
     end

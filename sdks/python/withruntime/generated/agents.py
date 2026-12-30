@@ -224,7 +224,7 @@ class AgentInfo(Answer):
     created_at: Optional[str] = None
     #: When its current version was made.
     updated_at: Optional[str] = None
-    #: When it was deleted: a delete's answer, its state `deleted`.
+    #: When it was deleted.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -441,7 +441,7 @@ class Agent:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     def __repr__(self) -> str:
@@ -677,7 +677,7 @@ class AsyncAgent:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     def __repr__(self) -> str:

@@ -99,14 +99,14 @@ export class Search extends Machines {
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<SearchMachine>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
-    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/search`, { body: input, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new SearchMachine(this, it));
+    return alike(input, await this.transport.request<SandboxInfo>("POST", `/v2/search`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true,"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => new SearchMachine(this, it));
   }
 
   /** Returns a search engine. */
   get(id: string): Got<SearchMachine, Exclude<keyof SandboxInfo, "run" | "files" | "processes" | "network" | "run" | "files" | "processes" | "network">>;
   get(id: string, query?: SearchGetQuery & RequestOptions, options?: RequestOptions): Promise<SearchMachine>;
   get(id: string, query: SearchGetQuery & RequestOptions = {}, options?: RequestOptions): any {
-    const read = async () => new SearchMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/search/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
+    const read = async () => new SearchMachine(this, await this.transport.request<SandboxInfo>("GET", `/v2/search/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }));
     return arguments.length > 1 ? read() : new One(read, (info) => new SearchMachine(this, info as never), { id: id });
   }
 

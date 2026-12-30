@@ -47,7 +47,7 @@ type Port struct {
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was opened.
 	CreatedAt string `json:"createdAt"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

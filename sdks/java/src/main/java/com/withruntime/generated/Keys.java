@@ -371,7 +371,7 @@ public final class Keys {
     /** The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in. */
     public List<String> madeWith;
 
-    /** When it was revoked: a delete's answer, its state `deleted`. */
+    /** When it was revoked. */
     public String deletedAt;
 
     /** The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too. */
@@ -847,7 +847,7 @@ public final class Keys {
     /** The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in. */
     public List<String> madeWith;
 
-    /** When it was revoked: a delete's answer, its state `deleted`. */
+    /** When it was revoked. */
     public String deletedAt;
 
     /** The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too. */

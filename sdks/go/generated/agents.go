@@ -79,7 +79,7 @@ type AgentInfo struct {
 	CreatedAt *string `json:"createdAt,omitzero"`
 	// UpdatedAt When its current version was made.
 	UpdatedAt *string `json:"updatedAt,omitzero"`
-	// DeletedAt When it was deleted: a delete's answer, its state `deleted`.
+	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 

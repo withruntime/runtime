@@ -342,6 +342,16 @@ module Withruntime
       @info.deleted_at
     end
 
+    # Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    def undo
+      @info.undo
+    end
+
+    # Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    def undo_until
+      @info.undo_until
+    end
+
     # Its revision, changed by every change to it: what an update's If-Match names.
     def revision
       @info.revision

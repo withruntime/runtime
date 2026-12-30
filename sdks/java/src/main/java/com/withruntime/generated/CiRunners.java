@@ -1024,7 +1024,7 @@ public final class CiRunners {
     return Page.of(t.request("GET", "/v2/ci-runners", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
   }
 
-  /** Deletes a CI runner, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes. */
+  /** Deletes a CI runner, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(t.request("DELETE", "/v2/ci-runners/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }

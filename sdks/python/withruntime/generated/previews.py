@@ -97,7 +97,7 @@ class PreviewInfo(Answer):
     host: Optional[Literal["public", "localhost", "unknown"]] = None
     #: true: whoever opens it is asked for its password.
     has_password: Optional[bool] = None
-    #: When it was deleted: a delete's answer, its state `deleted`.
+    #: When it was deleted.
     deleted_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = hiding("token")
@@ -242,7 +242,7 @@ class Preview:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     def __repr__(self) -> str:
@@ -389,7 +389,7 @@ class AsyncPreview:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer, its state `deleted`."""
+        """When it was deleted."""
         return read(self, "deleted_at")
 
     def __repr__(self) -> str:

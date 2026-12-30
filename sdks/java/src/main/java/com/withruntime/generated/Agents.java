@@ -334,7 +334,7 @@ public final class Agents {
     /** When its current version was made. */
     public String updatedAt;
 
-    /** When it was deleted: a delete's answer, its state `deleted`. */
+    /** When it was deleted. */
     public String deletedAt;
 
     public Agent harness(String v) {

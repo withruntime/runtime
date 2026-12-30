@@ -528,7 +528,7 @@ func (c *Postgres) ListAll(ctx context.Context, q PostgresListQuery, opts *Reque
 	})
 }
 
-// Delete Deletes a Postgres database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a Postgres database, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
 func (c *Postgres) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/postgres/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -1193,7 +1193,7 @@ func (s *PostgresMachine) Refresh(ctx context.Context, q *PostgresGetQuery, opts
 	return nil
 }
 
-// Delete Deletes a Postgres database, its memory, disk and restore history, final at once, and answers it as it was, with `deletedAt`. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a Postgres database, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
 func (s *PostgresMachine) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
