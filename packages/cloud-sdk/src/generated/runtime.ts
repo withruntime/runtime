@@ -25,6 +25,8 @@ export function meaning(group: string, word: string): string | undefined {
 
 /** Each call that deletes, and each product's client by what its ids begin with. */
 const ENDS: string[] = ["delete","remove"];
+/** Words that are a field of a thing and a group of its calls (`run`, `network`): of a record of it, the field. */
+const BOTH: string[] = ["network","run"];
 const BY_ID: Record<string, string> = {"sbx":"sandboxes","fn":"functions","app":"webServices","wrk":"workers","site":"sites","ci":"ciRunners","brw":"browsers","dsk":"desktops","ctr":"containers","bld":"builds","job":"cronJobs","pg":"postgres","my":"mysql","cch":"keyValueStores","ddb":"documentDatabases","srch":"search","que":"queues","stm":"streams","an":"analyticsDatabases","wf":"workflows","auth":"auth"};
 /** Each product's own port, and what a client of its connects with where that port is on this computer. */
 const PORTS: Record<string, [number, string | null]> = {"functions":[8080,null],"web-services":[8080,null],"sites":[8080,null],"browsers":[9222,null],"desktops":[6080,null],"containers":[80,null],"postgres":[5432,"postgresql://postgres:{password}@{address}/postgres"],"mysql":[3306,"mysql://root:{password}@{address}/"],"key-value-stores":[6379,"redis://default:{password}@{address}"],"document-databases":[27017,"mongodb://app:{password}@{address}/"],"search":[9200,"http://runtime:{password}@{address}"],"queues":[6379,"redis://default:{password}@{address}"],"streams":[9092,null],"analytics-databases":[8123,"http://admin:{password}@{address}"],"workflows":[5432,null],"auth":[8080,null]};
@@ -781,8 +783,8 @@ function answered<T>(it: T, by: Transport): T {
   if (typeof url === "string" && typeof its!.state === "string") { const opens: PropertyDescriptor = { get: () => (url.includes("runtime_preview_token=") ? "private" : "public") }; beside(its!, { access: opens, visibility: opens }); }
   // The copies a fork made are what it answers.
   const copies = Object.keys(it ?? {}).join() === "sandboxes" ? (it as { sandboxes: unknown[] }).sandboxes : undefined;
-  // One copy alone is that one, its fields too (`(await db.fork({ name })).id`).
-  if (Array.isArray(copies) && copies.length === 1) beside(it as T & object, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(copies[0] as object)).map(([name]) => [name, { get: () => (copies[0] as Record<string, unknown>)[name] }])));
+  // One copy alone is that one, its fields too (`(await db.fork({ name })).id`); `run` is its call (`copied`).
+  if (Array.isArray(copies) && copies.length === 1) beside(it as T & object, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(copies[0] as object)).filter(([name]) => name !== "run").map(([name]) => [name, { get: () => (copies[0] as Record<string, unknown>)[name] }])));
   if (Array.isArray(copies)) return beside(Object.defineProperty(it as T & object, Symbol.iterator, { configurable: true, enumerable: false, value: () => copies[Symbol.iterator]() }), { length: { get: () => copies.length }, ...waysOf(() => copies) }) as T;
   // A reading by its short name is the latest one: none where it has none, never an old point.
   if (memoryLimitBytes !== undefined) {
@@ -2108,9 +2110,23 @@ function retryable(status: number, code: string, retryAfterMs: number | undefine
   return RETRIES.some(([s, c, needsWait]) => s === status && (c === null || c === code) && (!needsWait || retryAfterMs !== undefined));
 }
 
+/** The name of each call `one`, a handle, has, and of each group of its calls (`run`, `files`, `git`). */
+function doesOf(one: object): string[] {
+  const read = (word: string) => { try { return (one as Record<string, unknown>)[word]; } catch { return undefined; } };
+  const groups = [...Object.getOwnPropertyNames(one).filter((name) => name !== "info"), ...["git", "ports", "links"].filter((word) => typeof read(word) === "object")];
+  return [...callsOf(one), ...groups];
+}
+
 /** `it`, an answer about one thing, with what that thing's handle does beside its fields. */
-function carrying<T extends object>(it: T, one: (item: T) => object, names = callsOf(one(it))): T {
-  return beside(it, Object.fromEntries(names.map((name) => [name, { get: () => { const its = one(it) as Record<string, Call>; return its[name]!.bind(its); } }])));
+function carrying<T extends object>(it: T, one: (item: T) => object, names = doesOf(one(it)).filter((name) => !BOTH.includes(name))): T {
+  return beside(it, Object.fromEntries(names.map((name) => [name, { get: () => { const its = one(it) as Record<string, Call>; return Object.hasOwn(its, name) || typeof its[name] !== "function" ? its[name] : its[name]!.bind(its); } }])));
+}
+
+/** What a fork answers: each copy does what its handle does, and one copy alone is that one (`(await box.fork()).run("ls")`). */
+export async function copied<T extends { sandboxes: object[] }>(asked: Promise<T>, one: (item: any) => object): Promise<any> {
+  const it = await asked, copies = it?.sandboxes ?? [];
+  for (const copy of copies) carrying(copy, one);
+  return copies.length === 1 ? carrying(it, () => one(copies[0]!), doesOf(one(copies[0]!))) : it;
 }
 
 /** What `asked` answers of one machine, which does what its handle does (`(await rt.functions.update("hello", { code })).invoke()`). */
@@ -2143,7 +2159,7 @@ export class Paginated<T> implements PromiseLike<Page<T>>, AsyncIterable<T> {
       ? async (cursor) => {
           const page = await fetch(cursor);
           const [first] = page.items;
-          const names = first === undefined ? [] : callsOf(one(first));
+          const names = first === undefined ? [] : doesOf(one(first)).filter((name) => !BOTH.includes(name));
           for (const item of page.items) carrying(item as T & object, one, names);
           return page;
         }

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, running, doing, rulesOf, writeEach, appended, text, led, living } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, running, doing, rulesOf, writeEach, appended, text, led, living, copied } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
@@ -698,7 +698,7 @@ export class Machine {
   }
 
   /** Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
-  fork(input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
+  fork(input: ForkRequest = {}, options?: RequestOptions): Promise<Forked & { sandboxes: Listed<SandboxInfo, Machine>[] }> {
     return this.#c.fork(this.id, input, options);
   }
 
@@ -1087,9 +1087,9 @@ export class Machines {
   }
 
   /** Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
-  fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked> {
+  fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked & { sandboxes: Listed<SandboxInfo, Machine>[] }> {
     if (typeof input === "string") return named(this, "fork", arguments, id);
-    return this.transport.request<Forked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true, hides: {"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
+    return copied(this.transport.request<Forked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true, hides: {"sandboxes":{"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ONE](it.id));
   }
 
   /** Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */

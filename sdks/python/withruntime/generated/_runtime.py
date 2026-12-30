@@ -3009,7 +3009,8 @@ def _known(self: Any, name: str, said: str) -> Any:
     # One copy alone is that one, its fields too.
     copies = vars(self).get("sandboxes") if kind == "Forked" else None
     if copies and len(copies) == 1 and hasattr(copies[0], name):
-        return getattr(copies[0], name)
+        # ``run`` is a field of the copy, what it was made to run, and none of a fork's answer: here it is the call.
+        return getattr(copies[0]._make[0](*copies[0]._make[1:], copies[0]) if name == "run" and hasattr(copies[0], "_make") else copies[0], name)
     if kind == "CronJob" and word == "enabled":
         return not getattr(getattr(self, "schedule", None), "paused", False)
     if kind == "UsageExport" and word in _SAID["spent"]:
