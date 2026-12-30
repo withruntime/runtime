@@ -56,6 +56,7 @@ except ImportError:
 
 from withruntime import AsyncRuntime, NetworkRules
 from withruntime.adapters import (
+    DISK_GB_PER_MEMORY_GB,
     GB_PER_GIB,
     MEMORY_GB_PER_VCPU,
     AsyncLease,
@@ -293,7 +294,8 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
         size: Dict[str, Any] = {
             "vcpu": max(1, int(asked.cpus or 1), math.ceil(memory / MEMORY_GB_PER_VCPU)),
             "memory_gb": memory,
-            "disk_gb": max(10, (asked.storage_mb or 10240) / 1024 * GB_PER_GIB),
+            # Its image is on it too, and a task's storage is what it may write beside that.
+            "disk_gb": max((asked.storage_mb or 10240) / 1024 * GB_PER_GIB, memory * DISK_GB_PER_MEMORY_GB),
         }
         reach = self._reach(self.network_policy)
         image = await self._image(force_build)
