@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, OF, named, snapped, Transport } from "./runtime.js";
+import { One, Paginated, told, OF, named, snapped, NO_UNDO, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
@@ -256,7 +256,7 @@ export class Volume {
 
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await this.delete();
+    await this.delete(NO_UNDO);
   }
 }
 

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, EventStream, pictured, running, text, snapped, Transport } from "./runtime.js";
+import { One, Paginated, told, EventStream, pictured, running, text, snapped, NO_UNDO, Transport } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
@@ -847,7 +847,7 @@ export class DevEnvironment {
 
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await this.delete();
+    await this.delete(NO_UNDO);
   }
 }
 

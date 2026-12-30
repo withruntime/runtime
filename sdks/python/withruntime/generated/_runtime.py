@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import collections.abc
 import contextlib
+import contextvars
 import copy
 import dataclasses
 import datetime
@@ -4160,6 +4161,19 @@ def compact(pairs: Dict[str, Any], given: Optional[Dict[str, Any]] = None) -> Di
     return out
 
 
+_SHOWN: "contextvars.ContextVar[bool]" = contextvars.ContextVar("runtime_undo_shown", default=True)
+
+
+@contextlib.contextmanager
+def no_undo() -> Iterator[None]:
+    """A delete in it keeps no undo: its caller is never shown one, and what is kept for one is billed."""
+    was = _SHOWN.set(False)
+    try:
+        yield
+    finally:
+        _SHOWN.reset(was)
+
+
 class _Request:
     """One request's parts, shared by both transports."""
 
@@ -4186,7 +4200,7 @@ class _Request:
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
                         # Never httpx's own zstd, which fails at a file sent as several frames, as an older machine sends one over
                         # 1 MiB: a file read whole asks for it below, and is unpacked here.
-                        "accept-encoding": "gzip, deflate", "runtime-version": API_VERSION, "x-runtime-client": t.client, "x-runtime-undo": "1"}
+                        "accept-encoding": "gzip, deflate", "runtime-version": API_VERSION, "x-runtime-client": t.client, "x-runtime-undo": "1" if _SHOWN.get() else "none"}
         # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
         # every project.
         if t.project:

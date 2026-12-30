@@ -2105,6 +2105,9 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** The options of a delete whose caller is never shown its undo: none is kept, so none is billed. */
+export const NO_UNDO = { undo: false } as RequestOptions;
+
 /** The error body the API sends: `{"error": {code, message, requestId, hint, retryable, docUrl, param?, details?}}`. */
 export interface ErrorBody {
   code: string;
@@ -3033,7 +3036,7 @@ export class Transport {
       // every project.
       "runtime-project": this.#project || undefined,
     });
-    const headers: Record<string, string> = { ...this.#alike, accept: init.raw ? "application/octet-stream" : init.events ? "application/x-ndjson" : "application/json" };
+    const headers: Record<string, string> = { ...this.#alike, ...((init.options as { undo?: boolean } | undefined)?.undo === false && { "x-runtime-undo": "none" }), accept: init.raw ? "application/octet-stream" : init.events ? "application/x-ndjson" : "application/json" };
     // A key said among a call's fields is the call's.
     const { idempotencyKey: said, ...fields } = (init.body !== null && typeof init.body === "object" && !Array.isArray(init.body) ? init.body : {}) as Record<string, unknown>;
     if (said !== undefined) init = { ...init, body: fields };

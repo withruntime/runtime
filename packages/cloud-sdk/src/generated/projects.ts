@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, named, Transport } from "./runtime.js";
+import { One, Paginated, told, named, NO_UNDO, Transport } from "./runtime.js";
 
 /** A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's. */
 export interface ProjectLimits {
@@ -151,7 +151,7 @@ export class Project {
 
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await this.delete();
+    await this.delete(NO_UNDO);
   }
 }
 

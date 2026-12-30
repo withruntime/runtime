@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, locked, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, deployed, endEach, meaning, ofFolder, quiet, routesOf, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, locked, NO_UNDO, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, deployed, endEach, meaning, ofFolder, quiet, routesOf, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { cp, folder, tarOf } from "./cp.js";
@@ -1991,7 +1991,7 @@ export async function main(argv: string[]): Promise<number> {
       if (sent.length) process.stderr.write(`Sent with ${ours}: ${sent.join(", ")}. The image holds each that its Dockerfile copies and its .dockerignore does not name.\n`);
       const { uploadTo, ...image } = (await called(t, routes, c.name, { ...args, context: "upload" })) as Thing;
       await t.request("PUT", String(uploadTo), { data, idempotent: true }).catch(async (e: Error) => {
-        const gone = await t.request("DELETE", `/v2/images/${String(image["id"])}`, { idempotent: true }).then(() => true, () => false);
+        const gone = await t.request("DELETE", `/v2/images/${String(image["id"])}`, { options: NO_UNDO, idempotent: true }).then(() => true, () => false);
         process.stderr.write(gone ? "Its folder could not be sent, so no image was made.\n" : `${String(image["id"])} was made, but its folder could not be sent, so it will fail.\n`);
         throw e;
       });

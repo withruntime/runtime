@@ -525,7 +525,9 @@ class Image:
 
     def __exit__(self, *exc: Any) -> None:
         """Deletes it when the ``with`` block that holds it ends."""
-        self.delete()
+        from ._runtime import no_undo
+        with no_undo():
+            self.delete()
 
 
 @told
@@ -727,7 +729,9 @@ class AsyncImage:
 
     async def __aexit__(self, *exc: Any) -> None:
         """Deletes it when the ``async with`` block that holds it ends."""
-        await self.delete()
+        from ._runtime import no_undo
+        with no_undo():
+            await self.delete()
 
 
 @told

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Listed, Got, Transport } from "./runtime.js";
-import { One, Paginated, told } from "./runtime.js";
+import { One, Paginated, told, NO_UNDO } from "./runtime.js";
 import type { Rename } from "./projects.js";
 
 /** An agent or CI pipeline: who a key acts as, besides a person. */
@@ -105,7 +105,7 @@ export class Identity {
 
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await this.delete();
+    await this.delete(NO_UNDO);
   }
 }
 

@@ -9,13 +9,13 @@ import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, mkdtempSyn
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 import { byProxy } from "../generated/kept.js";
-import { Transport, apiUrl, callRoute, routesOf } from "../generated/runtime.js";
+import { NO_UNDO, Transport, apiUrl, callRoute, routesOf } from "../generated/runtime.js";
 import { tarOf } from "./cp.js";
 import { called, parse } from "./cli.js";
 import { MACHINES, copied, copyOf } from "./copies.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
-import { MAKE_TABLES, TABLELESS } from "./tables.js";
+import { BARE, MAKE_TABLES, TABLELESS, tablesOf } from "./tables.js";
 import { PLACEHOLDER, SHOWN, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
@@ -1008,15 +1008,17 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (!status) return false;
     if (unmet() && mends(words)) return true;
     // Its tables are made once, in a database its own stack runs ([`MAKE_TABLES`]); in any other, its owner makes them.
-    const [, how, by, told = ""] = (stack && unmet() && TABLELESS.test(words) && /^(made|left)\n(.*)\n?([^]*)$/.exec(String((await call("exec", { id: made!["id"], user: "root", cwd: "/", cmd: MAKE_TABLES(stack.at, stack.service, stack.made) }).catch(() => ({} as Thing)))["stdout"] ?? ""))) || [];
+    const [, how, by, told = ""] = (stack && unmet() && TABLELESS.test(words) && /^(made|left)\n(.*)\n?([^]*)$/.exec(String((await call("exec", { id: made!["id"], user: "root", cwd: "/", cmd: MAKE_TABLES(stack.at, stack.service, stack.made, tablesOf(own, read)) }).catch(() => ({} as Thing)))["stdout"] ?? ""))) || [];
     if (how === "made") return say(`Its database had no tables yet: made once, by its own ${by}`), erred(port, logs);
     say(`Its page answers ${status}, an error of its own. What it says:\n${words.trim().split("\n").slice(-12).join("\n")}`);
     if (how) (untabled = true), say(`Its database has no tables, and ${by} made none in a database of this stack:\n${told.trim().split("\n").slice(-6).join("\n")}\nWhere its database is elsewhere, up changes nothing in it. To make them: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${stack!.at} exec ${stack!.service} ${by}`);
     return false;
   };
+  /** Whether the database `up` made has no table yet, as it says itself. */
+  const tableless = async () => ((await callRoute(t, routes["postgres.query"]!, { id: database, sql: BARE }).catch(() => ({}))) as { rows?: unknown[] }).rows?.length === 0;
   const failed = async (code: number) => {
     if (unmet() && mends()) return MENDED;
-    if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id });
+    if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id }, NO_UNDO);
     else {
       say(mendOf(project, as, label !== undefined, valued));
       // What never served is marked so, where nothing but this `up`, or one that failed before it, put anything there. Who listened at first stays said.
@@ -1051,7 +1053,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const marks = (made?.["labels"] as Thing | undefined) ?? {}, was = String(marks[PRODUCT]), old = made?.["id"], [, since, then] = /^(\d+)\/(.*)$/.exec(String(marks[UNSERVED])) ?? [];
   if (made && was !== product && (ofIts || marks[FOLDER] === folder) && Date.now() - Number(since ?? 0) < 3_600_000 && (was === "sites" || (await listening(was, old)) === then)) {
     say(`${name} was a ${NOUN[was]} that never served, and its folder now runs as a ${NOUN[product]}: that one is deleted, and this one takes its name.`);
-    await callRoute(t, routes[`${was}.delete`]!, { id: old });
+    await callRoute(t, routes[`${was}.delete`]!, { id: old }, NO_UNDO);
     made = undefined;
   }
   // The keys of known vendors its settings hold, for an app or a build that runs its own code there: no container's, whose programs trust no
@@ -1254,7 +1256,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     // gives alone, its container would be made again, from the second on, with no database's address.
     const its = new Set([...said.filter((l) => l.startsWith("-")).map((l) => l.slice(1)), ...(under.includes(".env") ? ownOf(readIts(".env")) : [])]);
     const inside = [...new Set([...said.filter((k) => /^[A-Za-z_]\w*$/.test(k) && !MACHINES.test(k) && !its.has(k)), ...Object.keys(asked["env"] ?? {}), ...Object.keys(env)])];
-    return { asks, inside, env: Object.keys(env).length ? env : undefined, given: names.length > 0 || said.some((l) => l.startsWith("=")) };
+    return { asks, inside, env: Object.keys(env).length ? env : undefined, given: !needs.theirs && (names.length > 0 || said.some((l) => l.startsWith("="))) };
   }
   const user = kind === "compose" ? { user: "root" } : {};
   // Sent and built aside: a build in the folder being served takes away what still answers from it.
@@ -1424,8 +1426,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // A copy of what this very checkout runs as already begins from that build. Each other up builds, since what a build fetches may be new.
   const stamp = `python3 -I -c ${quoted(STAMP)} ${at} ${createHash("sha256").update(String(builds_)).digest("hex")} ${Object.keys(kind === "compose" ? {} : needsOf(own, read).database).join(" ")}`;
   const build = builds_ && `{ s=$(${stamp}); if ${kept.copied ? `[ "$s" = "$(cat ${at}.built 2> /dev/null)" ]` : "false"}; then echo "The same code and settings as what it was copied of: its build is there."; else rm -f ${at}.built; ${builds_} && echo "$s" > ${at}.built; fi; }`;
-  const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, publish].filter(Boolean).join(" && ")}; } >&2`);
+  // What did not go well there changed nothing, and the program is online all the same: it is its owner's to see.
+  const by = given && kind === "app" && !project.migrate ? project.tables : undefined, holdsSome = by?.once && !(await tableless()), redo = by && `npx withruntime ${product} exec ${name} --cwd /app ${by.again}`;
+  const tables = by && !holdsSome && `{ { [ -e node_modules ] || bun install; } && ${by.run} || echo ${quoted(`Its database is as it was: that did not end well. To run it yourself: ${redo}`)}; }`;
+  const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, tables, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
+  if (holdsSome && code === 0) say(`Its database's tables stay as they are. Where your code changed them since: ${redo}`);
   // Settings the folder leaves out of git: what its start says it lacks.
   const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !ownOf(aside[`${pre}.env`] ?? (own.includes(`${pre}.env`) ? read(`${pre}.env`) : "")).includes(k));
   const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", UNREAD, "up", ...insists] }))["stdout"]);

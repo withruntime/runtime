@@ -7,14 +7,33 @@
 /** What a page's error says where its database has no tables. */
 export const TABLELESS = /relation "[^"\n]+" does not exist|UndefinedTable|no such table\b|Table '[^'\n]+' doesn't exist|SQLSTATE\[42S02\]|\bP2021\b|PendingMigrationError|Migrations are pending/i;
 
+/** How a project's own Prisma or Drizzle makes its tables what its code says: `run`, in the folder `at` that holds `file`; `names` are the addresses its
+ * settings read. What is written down is applied, at each `up`. Where nothing is, or its own script says push, the code itself is, `once`: a push takes
+ * away each empty table, column and index its code does not name, so it runs in a database that has no table at all. `again` is
+ * how its owner has it run later: Postgres 18 lists each NOT NULL as a constraint, which a drizzle-kit before 0.31 tries to drop, and stops at. */
+export type Tables = { at: string; file: string; run: string; again: string; names: string[]; once: boolean };
+/** Whether a database has none, for `postgres.query`. */
+export const BARE = "select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and n.nspname !~ '^pg_|^information_schema$' limit 1";
+export function tablesOf(files: string[], read: (file: string) => string): Tables | undefined {
+  const [is, at = "", file] = files.map((f) => /^((?:[\w@.-]+\/)*?)(prisma\/(?:[\w-]+\/)*[\w-]+\.prisma|drizzle\.config\.[cm]?[jt]s)$/.exec(f)).filter((m) => m && files.includes(`${m[1]}package.json`) && (m[2]!.startsWith("drizzle") || /^\s*datasource\s/m.test(read(m[0]))))
+    .sort((a, b) => a![1]!.split("/").length - b![1]!.split("/").length)[0] ?? [];
+  if (!is || !file) return undefined;
+  const text = [is, ...files.filter((f) => f.startsWith(`${at}prisma.config.`))].map(read).join("\n").replace(/^\s*\/\/.*$/gm, ""), has = (path: string) => files.some((f) => f.startsWith(`${at}${path}`));
+  const names = [...new Set([...text.matchAll(/\benv(?:\.|\??\.?\[\s*["']|\(\s*["'])([A-Z][A-Z0-9_]*)/g)].map(([, k]) => k!))].filter((k) => /UR[LI]|DSN|HOST|CONN/.test(k));
+  const its = read(`${at}package.json`), scripts = its.replaceAll("\\n", "\n"), out = /\bout:\s*["'`](?:\.\/)?([\w./-]+?)\/?["'`]/.exec(text)?.[1] ?? "drizzle";
+  const does = !file.startsWith("drizzle") ? `prisma ${has("prisma/migrations/") ? "migrate deploy" : "db push"}` : `drizzle-kit ${/drizzle-kit (push(:\w+)?)/.exec(scripts)?.[1] ?? (has(`${out}/meta/_journal.json`) ? "migrate" : "push")}`;
+  const run = `npx --no-install ${does}`, older = /^drizzle-kit push/.test(does) && /"drizzle-kit"\s*:\s*"[~^>=v\s]*0\.(2\d|30)\b/.test(its);
+  return { at, file, run, again: older ? `--cmd "bun add -d drizzle-kit@0.31 && ${run}"` : `-- ${run}`, names, once: /push/.test(does) };
+}
+
 /** The framework's own command, where its file is highest: the first line of what this prints is that command. */
-const MAKES = String.raw`f=$(find . -maxdepth 5 \( -name node_modules -o -name site-packages -o -name vendor -o -name .venv \) -prune -o \( -name manage.py -o -name artisan -o -path '*/bin/rails' -o -path '*/prisma/migrations' \) -print 2> /dev/null | awk -F/ '!n || NF < n { n = NF; f = $0 } END { print f }')
+const MAKES = ({ file, run }: Pick<Tables, "file" | "run"> = { file: "prisma/migrations", run: "npx --no-install prisma migrate deploy" }) => String.raw`f=$(find . -maxdepth 5 \( -name node_modules -o -name site-packages -o -name vendor -o -name .venv \) -prune -o \( -name manage.py -o -name artisan -o -path '*/bin/rails' -o -path '*/${file}' \) -print 2> /dev/null | awk -F/ '!n || NF < n { n = NF; f = $0 } END { print f }')
 of=$PWD; run() { echo "$*"; exec "$@" 2>&1; }
 case $f in
 */manage.py) for p in "$of/.venv/bin/python" "$of/venv/bin/python" python python3; do "$p" -c 'import django' > /dev/null 2>&1 && run "$p" "$f" migrate --noinput; done;;
 */rails) cd "$(dirname "$f")/.." && run ruby bin/rails db:prepare;;
 */artisan) cd "$(dirname "$f")" && run php artisan migrate --force;;
-*/migrations) cd "$(dirname "$f")/.." && run npx --no-install prisma migrate deploy;;
+*/${file}) cd "$(dirname "$f")${"/..".repeat(file.split("/").length - 1)}" && run ${run};;
 esac; exit 3`;
 
 /** Run on the stack's machine, in its folder, with the page's service and the name of the database `up` made it, if one: prints made, left or none; then the command, and what it said. */
@@ -79,4 +98,4 @@ finally:
     for c in stores: docker("network", "disconnect", "-f", net, c["Id"])
     docker("network", "rm", net)
 `;
-export const MAKE_TABLES = (its: string, service: string, made = ""): string[] => ["bash", "-c", 'cd "$0" && exec python3 -I -c "$@"', its, TABLES, service, MAKES, made];
+export const MAKE_TABLES = (its: string, service: string, made = "", by?: Tables): string[] => ["bash", "-c", 'cd "$0" && exec python3 -I -c "$@"', its, TABLES, service, MAKES(by), made];

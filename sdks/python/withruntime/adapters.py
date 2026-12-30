@@ -19,6 +19,7 @@ from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Set
 from urllib.parse import parse_qs, urlsplit
 
 from withruntime import ImageFile, NotFoundError, RuntimeApiError
+from withruntime.generated._runtime import no_undo
 
 WORKSPACE = "/workspace"
 DEFAULT_TIMEOUT_SECONDS = 300
@@ -164,7 +165,8 @@ async def acreate(runtime: Any, **fields: Any) -> Any:
 def delete(sandbox: Any) -> None:
     """Deletes a sandbox; one already gone is fine."""
     try:
-        sandbox.delete()
+        with no_undo():
+            sandbox.delete()
     except NotFoundError:
         pass
 
@@ -175,7 +177,8 @@ async def adelete(sandbox: Any) -> None:
 
     async def run() -> None:
         try:
-            await sandbox.delete()
+            with no_undo():
+                await sandbox.delete()
         except NotFoundError:
             pass
         _ours.discard(sandbox.id)

@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, Transport } from "./runtime.js";
+import { One, Paginated, told, NO_UNDO, Transport } from "./runtime.js";
 import type { NetworkRules } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";
 
@@ -272,7 +272,7 @@ export class Agent {
 
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await this.delete();
+    await this.delete(NO_UNDO);
   }
 }
 

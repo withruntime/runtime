@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Listed, Got, Transport } from "./runtime.js";
-import { One, Paginated, told } from "./runtime.js";
+import { One, Paginated, told, NO_UNDO } from "./runtime.js";
 
 /** A preview of what its path names to create, or its visibility and sites to change. */
 export interface PreviewCreate {
@@ -190,7 +190,7 @@ export class Preview {
 
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await this.delete();
+    await this.delete(NO_UNDO);
   }
 }
 

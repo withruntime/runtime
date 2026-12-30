@@ -2,12 +2,13 @@
    secrets, and its own address. Told by the names its code and its .env.example say, and none by a guess at a value. */
 
 /** `database`: each name of a database's to what it holds, `host` the database's. `secrets`: names a random value fits.
- * `addresses`: names that hold the app's own address, each to the path after it. `others`: what is left for its owner. */
-export type Needs = { database: Record<string, (host: string, open?: string) => string>; tls?: true; secrets: string[]; addresses: Record<string, string>; others: string[] };
+ * `addresses`: names that hold the app's own address, each to the path after it. `others`: what is left for its owner. `theirs`: its code reads a database's
+ * address that its owner gives, so none is made and nothing is changed in one. */
+export type Needs = { database: Record<string, (host: string, open?: string) => string>; theirs?: true; tls?: true; secrets: string[]; addresses: Record<string, string>; others: string[] };
 
 /** How code reads one, in each language `up` runs. */
 const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*"|(?:get|fetch)_env!?\(\s*"|GetEnvironmentVariable\(\s*"|Environment\.get\(\s*"|Platform\.environment\[\s*["']|System\/getenv\s+"|(?:lookupEnv|getEnv)\s+"|Sys\.getenv\(\s*["'])([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
-const URL_OF = /^((PG|DB|DATABASE|POSTGRES|POSTGRESQL)_(PRISMA_)?UR[LI](_NON_POOLING|_UNPOOLED)?|DIRECT_(DATABASE_)?URL|SQLALCHEMY_DATABASE_URI)$/;
+export const URL_OF = /^((PG|DB|DATABASE|POSTGRES|POSTGRESQL)_(PRISMA_)?UR[LI](_NON_POOLING|_UNPOOLED)?|DIRECT_(DATABASE_)?URL|SQLALCHEMY_DATABASE_URI)$/;
 const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
 const CLIENT = /["'\s/](pg|postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b/;
@@ -221,7 +222,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   // A Postgres on a private network speaks no TLS: code that asks for it is given the database's own address on the internet (`open`), which does.
   const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
-  if (postgres || CLIENT.test(`${packages}\n${code}`)) {
+  if ([...reads].some((k) => URL_OF.test(k) && held.has(k) && !set.includes(`=${k}`))) needs.theirs = true;
+  else if (postgres || CLIENT.test(`${packages}\n${code}`)) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
     const its = (path: string) => (host: string, open?: string) => (open ? openAt(open, host, path) : `postgresql://postgres@${host}:5432/${path}`);
     for (const k of wants) {

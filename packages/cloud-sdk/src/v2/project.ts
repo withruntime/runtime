@@ -5,7 +5,8 @@ import { authorsOf } from "./authors.js";
 import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
 import { languageOf } from "./languages.js";
-import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
+import { ASIDE, configOf, needsOf, storesFor, URL_OF } from "./needs.js";
+import { type Tables, tablesOf } from "./tables.js";
 
 /** A folder as `up` runs it. `compose`: Docker's Compose (`text` for one that has none, only a Dockerfile). `site`: its
  * files served as they are, or the folder its `build` (its packages, dev ones too, then its own script) writes, `from` where a
@@ -14,9 +15,9 @@ import { ASIDE, configOf, needsOf, storesFor } from "./needs.js";
  * deployment its Compose file is in, which runs the whole project from there. `stores`: the Compose file `up` itself writes for the databases a
  * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`wholeOf`]), it at
  * `port`, `serves` the pages' own server's. `app`:
- * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date. A `bare` site is its functions, with the pages of `out` where it has any.
+ * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date, `tables` what does where none does ([`tablesOf`]), in no database but one `up` made it. A `bare` site is its functions, with the pages of `out` where it has any.
  * `left`: the other programs of its workspace, which do not run with it. */
-export type Project = { left?: string[] } & ({ kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; worker?: true; once?: string; settings?: [example: string, to: string][] });
+export type Project = { left?: string[] } & ({ kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; tables?: Tables; worker?: true; once?: string; settings?: [example: string, to: string][] });
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides.
@@ -748,7 +749,8 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const dev = DEV.test(start ?? "") || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   // One that applies what is written, never one that writes, resets or asks (`prisma migrate dev`).
   const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
-  const migrate = applies && `npm run ${applies[0]}`;
+  const its = applies || /\bprisma (db push|migrate deploy)|\bdrizzle-kit (push|migrate)/.test(`${written}\n${runs}`) ? undefined : tablesOf(files, read), tables = its?.at === "" && its.names.length && its.names.every((k) => URL_OF.test(k)) ? its : undefined;
+  const migrate = { ...(applies && { migrate: `npm run ${applies[0]}` }), ...(tables && { tables }) };
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   // A library's build writes modules for other programs and no page: what shows it is its documentation or an example, in a folder of it.
   const made = runsOf(p.scripts?.["build"] ?? "", p.scripts ?? {}, [], read), modules = LIBRARY.test(made) && !SITES.some(uses) && !/\b(vite|webpack|parcel|rsbuild|farm|eleventy|hugo)\b(?! build --(mode|config) \S*lib)/.test(made) && !files.some((f) => /(^|\/)index\.html?$/.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|examples?|playground|docs?|website)\//.test(f));
@@ -766,12 +768,12 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
     .find((f) => READS_JS.some(([name, starts]) => new RegExp(`["'](${name})["']`).test(read(f)) && starts.test(read(f)))) : undefined;
   if (reads || typeof works === "string") {
     const its = typeof works === "string" ? works : start && !dev && !/\b(nodemon|ts-node-dev)\b/.test(runs) ? begins ?? "npm start" : reads && `${/\.[cm]?ts$/.test(reads) ? "bun" : "node"} ${reads}`;
-    if (its) return { kind: "app", worker: true, ...(build && { build }), web: its, ...(migrate && { migrate }) };
+    if (its) return { kind: "app", worker: true, ...(build && { build }), web: its, ...migrate };
   }
   // Next.js told to write plain pages has no server, and its `next start` refuses to begin: they are a site's.
   const plain = uses("next") && exported(text("next.config.js", "next.config.mjs", "next.config.ts"));
-  if (web || (start && !(plain && /\bnext start\b/.test(runs)) && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(!web && begins && { web: begins }), ...(migrate && { migrate }) };
-  const app = (web: string): Project => ({ kind: "app", build, web, ...(migrate && { migrate }) });
+  if (web || (start && !(plain && /\bnext start\b/.test(runs)) && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(!web && begins && { web: begins }), ...migrate };
+  const app = (web: string): Project => ({ kind: "app", build, web, ...migrate });
   // A library made to be used in Next.js names it too, and holds none of its pages.
   if (uses("next") && files.some((f) => NEXTS.test(f)) && !plain) return app("node_modules/.bin/next start");
   if (uses("nuxt") || nitro) return app("node .output/server/index.mjs");

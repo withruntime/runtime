@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Listed, Got, Transport } from "./runtime.js";
-import { One, Paginated, told } from "./runtime.js";
+import { One, Paginated, told, NO_UNDO } from "./runtime.js";
 
 /** Which of what you run may use a secret. */
 export interface SecretScope {
@@ -220,7 +220,7 @@ export class Secret {
 
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await this.delete();
+    await this.delete(NO_UNDO);
   }
 }
 

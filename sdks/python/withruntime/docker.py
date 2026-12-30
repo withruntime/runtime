@@ -20,6 +20,7 @@ import sys
 from typing import Any, Dict, List, Optional
 
 from withruntime import AsyncRuntime, NetworkRules, NotFoundError, Runtime, RuntimeApiError
+from withruntime.generated._runtime import no_undo
 from withruntime.adapters import GB_PER_GIB, MEMORY_GB_PER_VCPU, kept_image
 
 UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -111,7 +112,8 @@ def _exec(runtime: Any, asked: argparse.Namespace) -> int:
 def _delete(runtime: Any, asked: argparse.Namespace) -> int:
     for container in asked.containers:
         try:
-            runtime.sandboxes.delete(_ours(runtime, container).id)
+            with no_undo():
+                runtime.sandboxes.delete(_ours(runtime, container).id)
         except NotFoundError:
             pass
         print(container)

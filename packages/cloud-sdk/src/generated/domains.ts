@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, Transport } from "./runtime.js";
+import { One, Paginated, told, NO_UNDO, Transport } from "./runtime.js";
 
 /** A custom domain to add, or to point at something else you run or another port. */
 export interface DomainCreate {
@@ -205,7 +205,7 @@ export class Domain {
 
   /** Deletes it when the `await using` block that holds it ends. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await this.delete();
+    await this.delete(NO_UNDO);
   }
 }
 
