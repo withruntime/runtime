@@ -479,7 +479,7 @@ class Notebook:
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it."""
+        """Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it."""
         return read(self, "connection_string")
 
     @property
@@ -1435,7 +1435,7 @@ class AsyncNotebook:
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it."""
+        """Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it."""
         return read(self, "connection_string")
 
     @property

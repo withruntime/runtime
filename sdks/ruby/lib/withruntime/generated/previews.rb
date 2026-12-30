@@ -155,7 +155,7 @@ module Withruntime
 
     # Its address, `{port}` standing for the port in one of every port. A private one also needs the token.
     def url
-      @info.url
+      @info.url || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end
 
     # Where it is: `ready` once every serving host routes it.

@@ -74,14 +74,22 @@ export interface Loaded {
   rows: number;
 }
 
-/** How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password. */
+/** How its clients connect from the internet. On its private network: by its name, with no password. */
 export interface Connection {
   /** Its ID. */
   id: string;
-  /** The one string its clients connect with, its password in it: for a Postgres or a document database with its door open. */
+  /** What its clients connect with, password included; none with its door closed, nor for MySQL. */
   connectionString?: string;
-  /** Its own door's address, a host and a port; none with that door closed. */
+  /** Its door's, `host:port`; none with that closed. */
   address?: string;
+  /** That host. */
+  host?: string;
+  /** That port. */
+  port?: number;
+  /** Who signs in. */
+  user?: string;
+  /** Its first database. */
+  database?: string;
   /** Its password. */
   password?: string;
 }

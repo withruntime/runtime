@@ -179,12 +179,16 @@ module Withruntime
     end
   end
 
-  # How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password.
+  # How its clients connect from the internet. On its private network: by its name, with no password.
   # - +id+: Its ID.
-  # - +connection_string+: The one string its clients connect with, its password in it: for a Postgres or a document database with its door open.
-  # - +address+: Its own door's address, a host and a port; none with that door closed.
+  # - +connection_string+: What its clients connect with, password included; none with its door closed, nor for MySQL.
+  # - +address+: Its door's, `host:port`; none with that closed.
+  # - +host+: That host.
+  # - +port+: That port.
+  # - +user+: Who signs in.
+  # - +database+: Its first database.
   # - +password+: Its password.
-  Connection = Struct.new(:id, :connection_string, :address, :password, keyword_init: true) do
+  Connection = Struct.new(:id, :connection_string, :address, :host, :port, :user, :database, :password, keyword_init: true) do
     include Told
 
     include Hiding
@@ -198,6 +202,10 @@ module Withruntime
         id: h["id"],
         connection_string: h["connectionString"],
         address: h["address"],
+        host: h["host"],
+        port: h["port"],
+        user: h["user"],
+        database: h["database"],
         password: h["password"],
       )
     end
@@ -207,6 +215,10 @@ module Withruntime
         "id" => self.id,
         "connectionString" => self.connection_string,
         "address" => self.address,
+        "host" => self.host,
+        "port" => self.port,
+        "user" => self.user,
+        "database" => self.database,
         "password" => self.password,
       }.compact
     end

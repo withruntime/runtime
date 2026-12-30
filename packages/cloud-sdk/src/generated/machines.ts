@@ -622,7 +622,7 @@ export class Machine {
     return this.info.password;
   }
 
-  /** Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it. */
+  /** Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
@@ -811,6 +811,23 @@ export interface Machine {
   setAutoscaling(...args: any[]): Promise<any>;
   autoScale(...args: any[]): Promise<any>;
   setName(...args: any[]): Promise<any>;
+  exists(...args: any[]): Promise<any>;
+  setLabels(...args: any[]): Promise<any>;
+  setTags(...args: any[]): Promise<any>;
+  addLabels(...args: any[]): Promise<any>;
+  addLabel(...args: any[]): Promise<any>;
+  addTags(...args: any[]): Promise<any>;
+  addTag(...args: any[]): Promise<any>;
+  updateLabels(...args: any[]): Promise<any>;
+  updateTags(...args: any[]): Promise<any>;
+  execAsync(...args: any[]): Promise<any>;
+  execBackground(...args: any[]): Promise<any>;
+  execInBackground(...args: any[]): Promise<any>;
+  execDetached(...args: any[]): Promise<any>;
+  runAsync(...args: any[]): Promise<any>;
+  runBackground(...args: any[]): Promise<any>;
+  runInBackground(...args: any[]): Promise<any>;
+  runDetached(...args: any[]): Promise<any>;
   events(...args: any[]): Promise<any>;
   getEvents(...args: any[]): Promise<any>;
   listEvents(...args: any[]): Promise<any>;
@@ -957,6 +974,11 @@ export class Machines {
   exec(id: string, input: ExecRequest & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Process>;
   exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): Promise<Process>;
   exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): any {
+    const both = [input.onOutput, input.onData, input.stream].find((f) => typeof f === "function") as ((text: string) => unknown) | undefined;
+    if (both) {
+      const { stream: _, onOutput: __, onData: ___, ...its } = input;
+      return this.exec(id, { onStdout: both, onStderr: both, ...its } as never, options);
+    }
     if (input.stream) {
       const { stream: _, ...its } = input;
       if (input.onStdout || input.onStderr) return this.exec(id, its as never, options);
@@ -1338,6 +1360,23 @@ export interface Machines {
   setAutoscaling(id: string, ...args: any[]): Promise<any>;
   autoScale(id: string, ...args: any[]): Promise<any>;
   setName(id: string, ...args: any[]): Promise<any>;
+  exists(id: string, ...args: any[]): Promise<any>;
+  setLabels(id: string, ...args: any[]): Promise<any>;
+  setTags(id: string, ...args: any[]): Promise<any>;
+  addLabels(id: string, ...args: any[]): Promise<any>;
+  addLabel(id: string, ...args: any[]): Promise<any>;
+  addTags(id: string, ...args: any[]): Promise<any>;
+  addTag(id: string, ...args: any[]): Promise<any>;
+  updateLabels(id: string, ...args: any[]): Promise<any>;
+  updateTags(id: string, ...args: any[]): Promise<any>;
+  execAsync(id: string, ...args: any[]): Promise<any>;
+  execBackground(id: string, ...args: any[]): Promise<any>;
+  execInBackground(id: string, ...args: any[]): Promise<any>;
+  execDetached(id: string, ...args: any[]): Promise<any>;
+  runAsync(id: string, ...args: any[]): Promise<any>;
+  runBackground(id: string, ...args: any[]): Promise<any>;
+  runInBackground(id: string, ...args: any[]): Promise<any>;
+  runDetached(id: string, ...args: any[]): Promise<any>;
   importCsv(id: string, ...args: any[]): Promise<any>;
   loadCsv(id: string, ...args: any[]): Promise<any>;
   import(id: string, ...args: any[]): Promise<any>;

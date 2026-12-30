@@ -437,14 +437,14 @@ module Withruntime
       @info.password || (@c.connection(@info.id).password if @c.respond_to?(:connection))
     end
 
-    # Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it.
+    # Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it.
     def connection_string
       @info.connection_string || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end
 
     # For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
     def url
-      @info.url
+      @info.url || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end
 
     # A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.

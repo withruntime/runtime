@@ -48,11 +48,11 @@ type MachineStart struct {
 type Door struct {
 	// Port The port in it. At least 1. At most 65535.
 	Port int64 `json:"port"`
-	// Protocol What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (redis-cli `--tls --sni` and the host of its `address`), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw` with its own certificate. `mysql`, `ssh` and `raw` have a port of their own; each other is on its engine's.
+	// Protocol What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (redis-cli `--tls --sni` and the host of its `address`), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's.
 	Protocol *string `json:"protocol,omitzero"`
 	// Name A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
 	Name *string `json:"name,omitzero"`
-	// Allow The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches it or resumes it. Anyone when omitted or []. At most 64 items.
+	// Allow The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address; any other client is closed before it reaches or resumes it. Anyone when omitted or []. At most 64 items.
 	Allow []string `json:"allow,omitzero"`
 	// Address Where the internet reaches it, `host:port`: in its create's own answer, open once it runs.
 	Address *string `json:"address,omitzero"`
@@ -384,7 +384,7 @@ type SandboxInfo struct {
 	Refused map[string]string `json:"refused,omitzero"`
 	// Password The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again.
 	Password *string `json:"password,omitzero"`
-	// ConnectionString Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it.
+	// ConnectionString Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it.
 	ConnectionString *string `json:"connectionString,omitzero"`
 	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
 	Url *string `json:"url,omitzero"`

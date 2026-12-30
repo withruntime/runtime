@@ -75,14 +75,22 @@ type Loaded struct {
 	Rows int64 `json:"rows"`
 }
 
-// Connection How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password.
+// Connection How its clients connect from the internet. On its private network: by its name, with no password.
 type Connection struct {
 	// ID Its ID.
 	ID string `json:"id"`
-	// ConnectionString The one string its clients connect with, its password in it: for a Postgres or a document database with its door open.
+	// ConnectionString What its clients connect with, password included; none with its door closed, nor for MySQL.
 	ConnectionString *string `json:"connectionString,omitzero"`
-	// Address Its own door's address, a host and a port; none with that door closed.
+	// Address Its door's, `host:port`; none with that closed.
 	Address *string `json:"address,omitzero"`
+	// Host That host.
+	Host *string `json:"host,omitzero"`
+	// Port That port.
+	Port *int64 `json:"port,omitzero"`
+	// User Who signs in.
+	User *string `json:"user,omitzero"`
+	// Database Its first database.
+	Database *string `json:"database,omitzero"`
 	// Password Its password.
 	Password *string `json:"password,omitzero"`
 }

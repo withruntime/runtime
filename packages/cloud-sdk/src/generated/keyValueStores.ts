@@ -92,7 +92,6 @@ export interface KeyValueStore {
   pttl(...args: any[]): Promise<any>;
   type(...args: any[]): Promise<any>;
   keyType(...args: any[]): Promise<any>;
-  exists(...args: any[]): Promise<any>;
   has(...args: any[]): Promise<any>;
   keyExists(...args: any[]): Promise<any>;
   strlen(...args: any[]): Promise<any>;
@@ -241,7 +240,6 @@ export interface KeyValueStores {
   pttl(id: string, ...args: any[]): Promise<any>;
   type(id: string, ...args: any[]): Promise<any>;
   keyType(id: string, ...args: any[]): Promise<any>;
-  exists(id: string, ...args: any[]): Promise<any>;
   has(id: string, ...args: any[]): Promise<any>;
   keyExists(id: string, ...args: any[]): Promise<any>;
   strlen(id: string, ...args: any[]): Promise<any>;

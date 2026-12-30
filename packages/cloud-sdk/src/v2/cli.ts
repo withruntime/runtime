@@ -285,7 +285,7 @@ function guess(raw: string): unknown {
 /** What a command is given of this terminal: its standard input (`-i`), the terminal itself (`-t`), and what stops it,
  * which a build of `up`'s is not given: stopped half way, it would leave a service half replaced; whether a list is
  * printed there as a `table`, as its `ids` alone or as their `count`; the file here its bytes go `out` to; and `each` thing a delete of several names. */
-type Here = { out?: string; field?: string; plain?: boolean; waits?: boolean; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; each?: string[]; labels?: Record<string, string>; stops?: boolean; halt?: Halt };
+type Here = { out?: string; field?: string; plain?: boolean; waits?: boolean; input?: boolean; tty?: boolean; table?: boolean; ids?: boolean; count?: boolean; exists?: boolean; gone?: boolean; each?: string[]; labels?: Record<string, string>; stops?: boolean; halt?: Halt };
 const HERE: Record<string, Here> = { "-i": { input: true }, "--interactive": { input: true }, "-t": { input: true, tty: true }, "--tty": { input: true, tty: true }, "-it": { input: true, tty: true }, "-ti": { input: true, tty: true } };
 
 /** Whether `c` runs a command that can be given it: an exec, and the shortcut that is one. */
@@ -395,7 +395,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   // typed, and what follows `--`. One --cmd sent as a one-item list would be looked for as a program
   // (program_not_found).
   const command = c.flags.find((f) => f.command);
-  const commands: string[] = [];
+  const commands: string[] = [], filed: Record<string, string> = {};
   argv = split(c, argv, all).argv;
   // A list's order may begin with a dash (`--sort -created_at`).
   argv = argv.flatMap((a, i) => (/^--(sort|sort-by|order-by)$/.test(argv[i - 1] ?? "") && /^-[a-z]/i.test(a) ? [] : /^--(sort|sort-by|order-by)$/.test(a) && /^-[a-z]/i.test(argv[i + 1] ?? "") ? [`${a}=${argv[i + 1]}`] : [a]));
@@ -490,6 +490,18 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
       if (alone[2] === undefined) i++;
       continue;
     }
+    // docker's `--env-file`: what the file sets, beneath each `--env` of the line.
+    if (/^--env-file(=|$)/.test(a) && c.flags.some((f) => f.field === "env" && f.type === "map") && !c.flags.some((f) => f.flag === "env-file")) {
+      const path = a.includes("=") ? a.slice(a.indexOf("=") + 1) : argv[++i];
+      if (!path) throw new Error("--env-file needs a path.");
+      Object.assign(filed, variablesOf(path));
+      continue;
+    }
+    // Whether there is one, which no 404 fails; a delete of one that is not there, asked as done.
+    if ((a === "--exists" && c.verb === "get") || (c.deletes && /^--(if-exists|ignore-not-found|ignore-missing|missing-ok)$/.test(a))) {
+      args[GIVEN] = { ...(args[GIVEN] as Here | undefined), ...(c.deletes ? { gone: true } : { exists: true }) };
+      continue;
+    }
     // Its answer is JSON, and it asks nothing first.
     if (a === "--json" || a === "-y" || a === "--yes" || /^(--output|--format|-o)=json$/.test(a)) continue;
     if (/^(--output|--format|-o)$/.test(a) && argv[i + 1] === "json" && !c.flags.some((f) => `--${f.flag}` === a)) {
@@ -579,6 +591,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
     const program = commands.length === 1 ? json(commands[0]!) : commands;
     args[command.field] = Array.isArray(program) && program.length && program.every((p) => typeof p === "string") ? program : commands[0];
   }
+  if (Object.keys(filed).length) args["env"] = { ...filed, ...(args["env"] as object | undefined) };
   // The one field its verb takes bare, after its path's (`runtime sandboxes read ID /etc/hosts`); a command's text a shell line.
   const bare = c.flags.find((f) => f.field === c.bare);
   // A file's text given last (`write ID /tmp/a.txt hello`), in place of standard input.
@@ -609,7 +622,7 @@ export function parse(c: Command, argv: string[], all: Command[] = []): Record<s
   // `delete box /tmp/a.txt` is of one file in it: read as two names, it took the machine and all its files.
   const path = c.deletes && positional.length > 1 && all.some((x) => x.name === `${c.product}.exec`) ? positional.find((p) => p.includes("/")) : undefined;
   if (path !== undefined) throw new Error(`${c.name} deletes the whole of each it is given, and ${path} names none, so nothing was deleted. For a file in it: runtime ${kebab(c.product)} files delete ${positional.join(" ")}`);
-  if (c.deletes && positional.length > 1 && c.args.length === 1) args[GIVEN] = { each: positional.splice(1) };
+  if (c.deletes && positional.length > 1 && c.args.length === 1) args[GIVEN] = { ...(args[GIVEN] as Here | undefined), each: positional.splice(1) };
   if (positional.length > c.args.length) {
     // A shortcut's command after its flags, without `--`.
     if (c.args.length === 0 && command && args[command.field] === undefined) {
@@ -1365,6 +1378,16 @@ function redis(verb: string, given: string[]): string[] | undefined {
 /** Whether `given` begins with `n` words, none a flag. */
 const bareWords = (given: string[], n: number) => given.length >= n && given.slice(0, n).every((a) => a !== "" && !a.startsWith("-"));
 
+/** The variables a `.env` file sets, read as dotenv reads one: quotes off, a comment left out, a value of several lines whole. */
+function variablesOf(path: string): Record<string, string> {
+  if (!existsSync(path)) throw new Error(`--env-file: no file at ${path}.`);
+  const line = /^\s*(?:export\s+)?([\w.-]+)\s*=\s*?(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|(?:[^#\r\n]|(?<![\s=])#)+)?\s*(?:#.*)?$/gm;
+  return Object.fromEntries([...readFileSync(path, "utf8").replace(/\r\n?/g, "\n").matchAll(line)].map(([, name, said = ""]) => {
+    const value = said.trim(), bare = value.replace(/^(['"`])([\s\S]*)\1$/, "$2");
+    return [name!, value.startsWith("\"") ? bare.replace(/\\n/g, "\n").replace(/\\r/g, "\r") : bare];
+  }));
+}
+
 /** `argv` as our own line for it, where another cloud's says it in other words than ours or in another order; none deletes. */
 function worded(commands: Command[], argv: string[]): string[] {
   const [first = "", second = "", ...rest] = argv;
@@ -1377,6 +1400,10 @@ function worded(commands: Command[], argv: string[]): string[] {
     if (engine && [said[1], ...(said[2].match(/\w+/g) ?? [])].includes(engine)) return [kebab(engine), "create", ...rest.slice(0, at), ...rest.slice(at + (inline === undefined ? 2 : 1))];
   }
   const its = productOf(commands, first);
+  // Each secret says where its value goes, so none is taken from a list of values alone.
+  if (its === "secrets" && /^(import|load|sync)$/.test(verb)) throw new Error("runtime secrets are set one at a time, each with the hosts its value goes to: runtime secret set NAME --hosts api.example.com. To give what you run every variable of a .env file: runtime container create ... --env-file .env.");
+  // Whether there is one of its name; of a store asked with a key too, whether that is there.
+  if (verb === "exists" && rest.filter((a) => !a.startsWith("-")).length === 1 && commands.some((x) => x.name === `${its}.get` && x.args.length === 1)) return [first, "get", ...rest, "--exists"];
   if (its === "queues" && /^(consume|work|process|listen)$/.test(verb)) return ["consume", ...rest];
   if (its === "keyValueStores" && verb === "lock") return ["lock", ...rest];
   if (its === "streams" && /^(consume|listen|subscribe|tail|poll)$/.test(verb)) return ["read-topic", ...rest];
@@ -1607,7 +1634,7 @@ function worded(commands: Command[], argv: string[]): string[] {
   // A stored secret given by its name: beside those it gets, or as its variable (`KEY --secret KEY`, `KEY=secret:KEY`).
   const stored = (all: string[]) => all.flatMap((a, i) => { const name = /^--secret=(\w+)$/.exec(a)?.[1] ?? (all[i - 1] === "--secret" ? /^\w+$/.exec(a)?.[0] : undefined); return a === "--secret" && /^\w+$/.test(all[i + 1] ?? "") ? [] : name ? ["--secrets", JSON.stringify({ [name]: null })] : [a]; });
   if (verb === "env" && /^(set|add)$/.test(rest[0] ?? "") && rest.length > 2) {
-    const its = rest.slice(2).map((a) => a.replace(/^(\w+)=secret:\1$/, "--secret=$1"));
+    const its = rest.slice(2).map((a) => a.replace(/^(\w+)=secret:\1$/, "--secret=$1").replace(/^--(from-)?file(?==|$)/, "--env-file"));
     return [first, "update", rest[1]!, ...stored(its.filter((a, i) => !(/^\w+$/.test(a) && its[i + 1] === "--secret" && its[i + 2] === a))).flatMap((a) => (/^\w+=/.test(a) ? ["--env", a] : [a]))];
   }
   if (verb === "update" && commands.some((x) => x.product === product && x.verb === verb && x.flags.some((f) => f.flag === "secrets")) && rest.some((a) => /^--secret(=|$)/.test(a))) return [first, second, ...stored(rest)];
@@ -2020,13 +2047,21 @@ export async function main(argv: string[]): Promise<number> {
       const own = Object.entries(now.labels ?? {}).filter(([k]) => !k.startsWith("runtime."));
       args["labels"] = { ...Object.fromEntries(own), ...(args["labels"] as object | undefined), ...here.labels };
     }
-    if (here.each) {
+    if (here.exists) {
+      const is = await called(t, routes, c.name, args).then(() => true, (e: { status?: number }) => {
+        if (e.status !== 404) throw e;
+        return false;
+      });
+      return process.stdout.write(`${is}\n`), 0;
+    }
+    if (here.each || (here.gone && c.args.length === 1)) {
       let code = 0;
-      for (const one of [args[c.args[0]!], ...here.each]) {
+      for (const one of [args[c.args[0]!], ...(here.each ?? [])]) {
         try {
           print(await called(t, routes, c.name, { [c.args[0]!]: one }));
         } catch (e) {
           if ((e as { status?: unknown }).status === 401) throw e;
+          if (here.gone && (e as { status?: unknown }).status === 404) continue;
           process.stderr.write(`${String(one)}: `);
           code = failed(e, c);
         }

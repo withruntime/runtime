@@ -64,6 +64,13 @@ const HOSTS: [file: RegExp, said: (text: string) => Said][] = [
   }],
   [/^fly\.toml$/, (t) => ({ start: toml(t, "processes", "(?:app|web)"), dockerfile: toml(t, "build", "dockerfile"), release: toml(t, "deploy", "release_command") })],
   [/^nixpacks\.toml$/, (t) => ({ start: toml(t, "start", "cmd"), build: toml(t, "phases.build", "cmds") })],
+  // Zeabur's; one for each service where a project has several.
+  [/^zbpack(\.[\w-]+)?\.json$/, (t) => {
+    let its: Record<string, unknown>;
+    try { its = JSON.parse(t) as typeof its; } catch { return {}; }
+    const of = (k: string) => (typeof its?.[k] === "string" ? its[k] : undefined);
+    return { start: of("start_command"), build: of("build_command"), root: of("app_dir") };
+  }],
   // App Engine's: many a tool has an `app.yaml` of its own.
   [/^app\.ya?ml$/, (t) => (/^runtime:\s*["']?(python|nodejs|ruby|php)/m.test(t) ? { start: yaml(plainly(t), "entrypoint"), python: /^runtime:\s*["']?python3(\d+)/m.exec(t)?.[1]?.replace(/^/, "3.") } : {})],
 ];

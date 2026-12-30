@@ -375,16 +375,28 @@ public final class Postgres {
     }
   }
 
-  /** How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password. */
+  /** How its clients connect from the internet. On its private network: by its name, with no password. */
   public static final class Connection {
     /** Its ID. */
     public String id;
 
-    /** The one string its clients connect with, its password in it: for a Postgres or a document database with its door open. */
+    /** What its clients connect with, password included; none with its door closed, nor for MySQL. */
     public String connectionString;
 
-    /** Its own door's address, a host and a port; none with that door closed. */
+    /** Its door's, `host:port`; none with that closed. */
     public String address;
+
+    /** That host. */
+    public String host;
+
+    /** That port. */
+    public Long port;
+
+    /** Who signs in. */
+    public String user;
+
+    /** Its first database. */
+    public String database;
 
     /** Its password. */
     public String password;
@@ -404,6 +416,26 @@ public final class Postgres {
       return this;
     }
 
+    public Connection host(String v) {
+      this.host = v;
+      return this;
+    }
+
+    public Connection port(Long v) {
+      this.port = v;
+      return this;
+    }
+
+    public Connection user(String v) {
+      this.user = v;
+      return this;
+    }
+
+    public Connection database(String v) {
+      this.database = v;
+      return this;
+    }
+
     public Connection password(String v) {
       this.password = v;
       return this;
@@ -415,6 +447,10 @@ public final class Postgres {
       o.id = KitJson.asString(m.get("id"));
       o.connectionString = KitJson.asString(m.get("connectionString"));
       o.address = KitJson.asString(m.get("address"));
+      o.host = KitJson.asString(m.get("host"));
+      o.port = KitJson.asLong(m.get("port"));
+      o.user = KitJson.asString(m.get("user"));
+      o.database = KitJson.asString(m.get("database"));
       o.password = KitJson.asString(m.get("password"));
       return o;
     }
@@ -424,6 +460,10 @@ public final class Postgres {
       if (id != null) m.put("id", id);
       if (connectionString != null) m.put("connectionString", connectionString);
       if (address != null) m.put("address", address);
+      if (host != null) m.put("host", host);
+      if (port != null) m.put("port", port);
+      if (user != null) m.put("user", user);
+      if (database != null) m.put("database", database);
       if (password != null) m.put("password", password);
       return m;
     }

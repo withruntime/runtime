@@ -266,24 +266,36 @@ class Loaded:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class Connection:
-    """How a database's own clients connect to it from the internet. A machine on its private network connects by its name, with no password."""
+    """How its clients connect from the internet. On its private network: by its name, with no password."""
 
     #: Its ID.
     id: str
-    #: The one string its clients connect with, its password in it: for a Postgres or a document database with its door open.
+    #: What its clients connect with, password included; none with its door closed, nor for MySQL.
     connection_string: Optional[str] = None
-    #: Its own door's address, a host and a port; none with that door closed.
+    #: Its door's, `host:port`; none with that closed.
     address: Optional[str] = None
+    #: That host.
+    host: Optional[str] = None
+    #: That port.
+    port: Optional[int] = None
+    #: Who signs in.
+    user: Optional[str] = None
+    #: Its first database.
+    database: Optional[str] = None
     #: Its password.
     password: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = hiding("connection_string", "password")
     __eq__ = record_eq
 
-    def __init__(self, id: str, connection_string: Optional[str] = None, address: Optional[str] = None, password: Optional[str] = None) -> None:
+    def __init__(self, id: str, connection_string: Optional[str] = None, address: Optional[str] = None, host: Optional[str] = None, port: Optional[int] = None, user: Optional[str] = None, database: Optional[str] = None, password: Optional[str] = None) -> None:
         self.id = id
         self.connection_string = connection_string
         self.address = address
+        self.host = host
+        self.port = port
+        self.user = user
+        self.database = database
         self.password = password
 
     @classmethod
@@ -292,6 +304,10 @@ class Connection:
             id=d["id"] if "id" in d else unsaid(),
             connection_string=d.get("connectionString"),
             address=d.get("address"),
+            host=d.get("host"),
+            port=d.get("port"),
+            user=d.get("user"),
+            database=d.get("database"),
             password=d.get("password"),
         )
 
@@ -300,6 +316,10 @@ class Connection:
             "id": self.id,
             "connectionString": self.connection_string,
             "address": self.address,
+            "host": self.host,
+            "port": self.port,
+            "user": self.user,
+            "database": self.database,
             "password": self.password,
         })
 

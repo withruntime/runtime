@@ -125,11 +125,11 @@ class Door:
 
     #: The port in it. At least 1. At most 65535.
     port: int
-    #: What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (redis-cli `--tls --sni` and the host of its `address`), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw` with its own certificate. `mysql`, `ssh` and `raw` have a port of their own; each other is on its engine's.
+    #: What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (redis-cli `--tls --sni` and the host of its `address`), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's.
     protocol: Optional[Literal["postgres", "tls", "kafka", "mongodb", "opensearch", "clickhouse", "mysql", "ssh", "raw", "unknown"]] = None
     #: A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters.
     name: Optional[str] = None
-    #: The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address, at most 64; any other client's connection is closed before it reaches it or resumes it. Anyone when omitted or []. At most 64 items.
+    #: The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address; any other client is closed before it reaches or resumes it. Anyone when omitted or []. At most 64 items.
     allow: Optional[List[str]] = None
     #: Where the internet reaches it, `host:port`: in its create's own answer, open once it runs.
     address: Optional[str] = None
@@ -1161,7 +1161,7 @@ class SandboxInfo(Answer):
     refused: Optional[Dict[str, str]] = None
     #: The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. A database's `connection` answers it again.
     password: Optional[str] = None
-    #: Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it.
+    #: Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it.
     connection_string: Optional[str] = None
     #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works for a day, or until the calling key's end when sooner. A `public` one's is its plain address. Another port is shared with previews.create.
     url: Optional[str] = None
@@ -5189,7 +5189,7 @@ class Machine:
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it."""
+        """Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it."""
         return read(self, "connection_string")
 
     @property
@@ -5985,7 +5985,7 @@ class AsyncMachine:
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a Postgres, a document database, a search engine or an analytics database with its door open: what its clients connect with from anywhere, its password in it."""
+        """Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it."""
         return read(self, "connection_string")
 
     @property
