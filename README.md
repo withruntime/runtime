@@ -55,6 +55,7 @@ Each guide was run on the live cloud before it was written:
 | [Deploy a Flask app with a Postgres database](https://withruntime.com/how-to/deploy-flask-postgres) | [examples/flask-postgres](examples/flask-postgres) |
 | [Deploy a Go app with Postgres](https://withruntime.com/how-to/deploy-go-postgres) | — |
 | [Deploy a Laravel app with Postgres, MySQL or SQLite](https://withruntime.com/how-to/deploy-laravel) | — |
+| [Deploy a Lovable app on your own hosting](https://withruntime.com/how-to/deploy-lovable-app) | — |
 | [Host an MCP server](https://withruntime.com/how-to/deploy-mcp-server) | [examples/mcp-server](examples/mcp-server) |
 | [Deploy a NestJS app with Postgres](https://withruntime.com/how-to/deploy-nestjs) | — |
 | [Deploy a Next.js app without a Dockerfile](https://withruntime.com/how-to/deploy-nextjs) | — |

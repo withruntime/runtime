@@ -223,7 +223,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   // A Postgres on a private network speaks no TLS: code that asks for it is given the database's own address on the internet (`open`), which does.
   const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
   if ([...reads].some((k) => URL_OF.test(k) && held.has(k) && !set.includes(`=${k}`))) needs.theirs = true;
-  else if (postgres || CLIENT.test(`${packages}\n${code}`)) {
+  else if (postgres || CLIENT.test(`${packages}\n${its(/^(?:[\w@.-]+\/){2,3}package\.json$/)}\n${code}`)) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
     const its = (path: string) => (host: string, open?: string) => (open ? openAt(open, host, path) : `postgresql://postgres@${host}:5432/${path}`);
     for (const k of wants) {
@@ -277,7 +277,9 @@ export function storesFor(files: string[], read: (file: string) => string, given
   const urls = [...new Set([...names, ...[...example].filter(([, v]) => local("mongodb", v)).map(([k]) => k)])].filter((k) => (local("mongodb", example.get(k) ?? "") && /_UR[LI]$/.test(k)) || (/MONGO/.test(k) && /(UR[LI]|DSN|CONN(ECTION)?(_STR(ING)?)?)$/.test(k)) || (!sql && /^(DB|DATABASE)_(UR[LI]|CONNECTION(_STRING)?|CONN_STR)$/.test(k)));
   if (mongo && !urls.some(elsewhere)) {
     const at = urls.map((k) => local("mongodb", said(k))).find(Boolean) ?? local("mongodb", code), [, user, password, port = "27017", path] = at ?? [];
-    if (at || urls.length) add("mongo", "MongoDB", Object.fromEntries(urls.map((k) => [k, `mongodb://${user ? `${user}:${password}@` : ""}127.0.0.1:${port}${path && path !== "/" ? path : `/app${user ? "?authSource=admin" : ""}`}`]).filter(([, v]) => plain(v!))),
+    // The database's name, where a name of its own says it.
+    const called = sql ? [] : names.filter((k) => /^(DB|DATABASE)_NAME$|^MONGO\w*_(DB|DATABASE)(_NAME)?$/.test(k) && !given.includes(k) && !own.has(k));
+    if (at || urls.length) add("mongo", "MongoDB", Object.fromEntries([...urls.map((k) => [k, `mongodb://${user ? `${user}:${password}@` : ""}127.0.0.1:${port}${path && path !== "/" ? path : `/app${user ? "?authSource=admin" : ""}`}`]), ...called.map((k) => [k, example.get(k) || path?.replace(/^\/|\?.*$/g, "") || "app"])].filter(([, v]) => plain(v!))),
       `    image: mongo:8\n    restart: unless-stopped\n${user ? `    environment: {MONGO_INITDB_ROOT_USERNAME: ${JSON.stringify(user)}, MONGO_INITDB_ROOT_PASSWORD: ${JSON.stringify(password)}}\n` : ""}    ports: ["127.0.0.1:${port}:27017"]\n    volumes: ["mongo:/data/db"]\n${READY("mongosh --quiet --eval 1")}`);
   }
 

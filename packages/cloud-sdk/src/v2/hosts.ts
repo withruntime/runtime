@@ -3,8 +3,9 @@
    52,288 with a folder, and 34,032 railway.json and railway.toml with a start). */
 import { HARMS, AFAR, PIP, quiet, runsOf } from "./authors.js";
 import { managers } from "./clouds.js";
-import { imageOf, projectOf, storedOf, type Way } from "./project.js";
-import { wholeOf } from "./whole.js";
+import { storesFor } from "./needs.js";
+import { imageOf, projectOf, storedOf, tabledOf, type Way } from "./project.js";
+import { PAGE_AT, type Front, wholeOf } from "./whole.js";
 
 type Read = (file: string) => string;
 type Said = { start?: string; build?: string; root?: string; dockerfile?: string; context?: string; release?: string; python?: string };
@@ -20,10 +21,12 @@ function yaml(text: string, key: string): string | undefined {
   }
   return (/^(["'])(.*?)(?<!\\)\1\s*(?:#.*)?$/.exec(head)?.[2]?.replace(/\\"/g, '"') ?? head.replace(/(^|\s+)#.*$/, "")).trim() || undefined;
 }
+/** The lines of the table `[name]` of the TOML `text`. */
+const tableOf = (text: string, name: string): string =>
+  new RegExp(`^[ \\t]*\\[${name.replaceAll(".", "\\.")}\\][ \\t]*(?:#.*)?\\n((?:(?![ \\t]*\\[[\\w".-]+\\]|[ \\t]*\\[\\[)[^\\n]*\\n?)*)`, "m").exec(text)?.[1] ?? "";
 /** The value of `key` in the table `[name]` of the TOML `text`, a list's as commands one after another. */
 function toml(text: string, name: string, key: string): string | undefined {
-  const table = new RegExp(`^[ \\t]*\\[${name.replace(".", "\\.")}\\][ \\t]*(?:#.*)?\\n((?:(?![ \\t]*\\[[\\w".-]+\\]|[ \\t]*\\[\\[)[^\\n]*\\n?)*)`, "m").exec(text)?.[1] ?? "";
-  const [, long, , plain, list] = new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*(?:(?:"""|''')([^]*?)(?:"""|''')|(["'])(.*?)(?<!\\\\)\\2|\\[([^\\]]*)\\])`, "m").exec(table) ?? [];
+  const [, long, , plain, list] = new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*(?:(?:"""|''')([^]*?)(?:"""|''')|(["'])(.*?)(?<!\\\\)\\2|\\[([^\\]]*)\\])`, "m").exec(tableOf(text, name)) ?? [];
   return (long ?? plain?.replace(/\\"/g, '"') ?? (list && [...list.matchAll(/(["'])(.*?)(?<!\\)\1/g)].map(([, , c]) => c!).filter((c) => c !== "...").join("\n")))?.trim() || undefined;
 }
 /** The first of the `services` of the YAML `text` that visitors reach, by `web`. */
@@ -84,7 +87,44 @@ const ROWS = /migrat|\bdb[: ]|seed|loaddata|createsuperuser|alembic|prisma db/i;
  * `first`: the way of its other files. They stand beside those ways and never among them: what is online is found by those as ever. */
 export function waysThere(files: string[], read: Read, given: string[] = [], first?: Way): Way[] {
   if (files.some((f) => MACHINE.test(f)) || (first?.project.kind === "app" && first.project.worker)) return [];
-  return HOSTS.flatMap(([like, of]) => files.filter((f) => like.test(f)).flatMap((by) => { const way = wayOf(of(read(by).replace(/\r/g, "")), files, read, given, first); return way && (!first || way.at !== first.at || JSON.stringify(way.project) !== JSON.stringify(first.project)) ? [{ ...way, host: by }] : []; }));
+  const parts = partsOf(files, read);
+  return [...(parts ? [parts] : []), ...HOSTS.flatMap(([like, of]) => files.filter((f) => like.test(f)).flatMap((by) => { const way = wayOf(of(read(by).replace(/\r/g, "")), files, read, given, first); return way && (!first || way.at !== first.at || JSON.stringify(way.project) !== JSON.stringify(first.project)) ? [{ ...way, host: by }] : []; }))];
+}
+
+/** A project of several parts, each of which says in a file of its own, Replit's, which paths are its, how it is built, and once it is published how it
+ * begins or which folder of files it is: all of them at one address, as there. What such a file leaves out, the part's own scripts say. A part that says
+ * nothing of being published is its author's alone. */
+function partsOf(files: string[], read: Read): Way | undefined {
+  const front: Front = { run: [], parts: [] }, builds: string[] = [], scripts: string[] = [], folders: string[] = [], MINE = /^((?:[\w@.-]+\/)*[\w@.-]+)\/\.replit-artifact\/artifact\.toml$/;
+  type Package = { name?: string; scripts?: Record<string, string> };
+  const listOf = (at: string): Package => (files.includes(`${at}/package.json`) ? (JSON.parse(read(`${at}/package.json`)) as Package) : {}), quoted = (w: string) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replaceAll("'", `'\\''`)}'`);
+  for (const f of files.filter((f) => MINE.test(f)).sort()) for (const text of plainly(read(f)).split(/^[ \t]*\[\[services\]\][ \t]*$/m).slice(1)) {
+    if (!/^[ \t]*\[services\.production\b/m.test(text)) continue;
+    const at = MINE.exec(f)![1]!, p = listOf(at), top = `[it]\n${text}`, said = (table: string, key: string) => toml(table === "it" ? top : text, table, key);
+    // A command is a list of its words, or a line; one a workspace's manager runs of a package is that package's own.
+    const command = (table: string, key: string) => {
+      const its = said(table, key), list = its !== undefined && new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*\\[`, "m").test(tableOf(text, table)), line = list ? its.split("\n").map(quoted).join(" ") : its;
+      const [, name, script] = /^(?:pnpm|yarn|npm)\s+(?:--filter|-F|workspace|-w|--workspace)[ =](\S+)\s+(?:run\s+)?([\w:-]+)$/.exec(line ?? "") ?? [], of = name && files.flatMap((x) => /^(.+)\/package\.json$/.exec(x)?.[1] ?? []).find((d) => listOf(d).name === name);
+      return of ? { at: of, run: `npm run ${script}` } : line ? { at: "", run: line } : undefined;
+    };
+    const env = (...tables: string[]) => Object.assign({}, ...tables.map((x) => Object.fromEntries([...tableOf(text, x).matchAll(/^[ \t]*"?([A-Za-z_]\w*)"?[ \t]*=[ \t]*"([^"\n]*)"/gm)].map(([, k, v]) => [k!, v!])))) as Record<string, string>;
+    const paths = (said("it", "paths") ?? toml(`[it]\n${plainly(read(f))}`, "it", "previewPath"))?.split("\n"), dir = trimmed(said("services.production", "publicDir")), local = /^[ \t]*localPort[ \t]*=[ \t]*(\d+)/m.exec(text)?.[1] ?? "8080";
+    const build = command("services.production", "build") ?? command("services.production.build", "args") ?? (p.scripts?.["build"] ? { at, run: "npm run build" } : undefined);
+    const start = dir ? undefined : command("services.production", "run") ?? command("services.production.run", "args") ?? (p.scripts?.["start"] ? { at, run: "npm start" } : undefined);
+    const its = [build, start].flatMap((c) => (c ? [runsOf(c.run, c.at, files, read)] : [])).join("\n");
+    // A folder that is not the part's own is none of its pages.
+    if (!paths?.length || (!dir && !start) || (dir && /^\/|(^|\/)\.\.(\/|$)/.test(dir)) || HARMS.test(its) || AFAR.test(its)) return undefined;
+    const on = paths.flatMap((x) => { const bare = x.replace(/\/?\**$/, ""); return bare ? [`=${bare}`, `${bare}/`] : ["/"]; });
+    if (build) builds.push(`(${Object.entries({ PORT: local, BASE_PATH: paths[0]!, ...env("services.env", "services.production.env", "services.production.build.env") }).map(([k, v]) => `[ -n "\${${k}+x}" ] || export ${k}=${quoted(v)}; `).join("")}${build.at && `cd ${build.at} && `}${build.run})`);
+    if (dir) front.parts.push({ on, dir: dir.startsWith(`${at}/`) ? dir : `${at}/${dir}`, ...(!/^[ \t]*\[\[services\.production\.rewrites\]\]/m.test(text) && { bare: true as const }) });
+    else { const port = 8081 + front.run.length; front.run.push({ ...start!, port, env: env("services.env", "services.production.env", "services.production.run.env") }), front.parts.push({ on, to: port }); }
+    scripts.push(its), folders.push(at);
+  }
+  if (!front.parts.length || storesFor(files, read)) return undefined;
+  const pnpm = files.includes("pnpm-workspace.yaml"), build = [managers(files, read), `${pnpm ? "pnpm install --no-frozen-lockfile" : files.includes("package.json") ? "bun install" : "true"} && ${[...builds, "rm -f package.json"].join(" && ")}`].join("; "), host = "artifact.toml";
+  // Pages alone are a site, which has no machine to pay for.
+  if (!front.run.length) return front.parts.length === 1 && front.parts[0]!.on[0] === "/" ? { at: "", host, project: { kind: "site", build, from: folders[0]! } } : undefined;
+  return { at: "", host, project: { kind: "app", build, web: `node ${PAGE_AT}`, front, ...tabledOf(files, read, scripts.join("\n")) } };
 }
 
 function wayOf(said: Said, files: string[], read: Read, given: string[], first?: Way): Way | undefined {

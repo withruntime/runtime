@@ -28,7 +28,7 @@ import { joinedOf, waysThere } from "./hosts.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
 import { commandsOf, document } from "./table.js";
-import { toppedOf, wholeOf } from "./whole.js";
+import { PAGE, PAGE_AT, toppedOf, wholeOf } from "./whole.js";
 
 type Thing = Record<string, unknown>;
 
@@ -773,7 +773,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), over = parts[0]?.under, folders = over ? parts.filter((w) => w.at) : parts, every = folders[0]?.at ? [...own, ...settingsOf(dir, all, folders.map((w) => w.at))] : own, whole = folders[0]?.at && !start ? wholeOf(folders, every, read, given, undefined, over !== undefined) : undefined;
   if (whole && over) whole.under = over;
   // One that is new is tried first by its pages and its program together; last here, so all that is online, or copied from it, is looked for as ever.
-  const topped = whole || start ? undefined : toppedOf(parts[0], own, read, given);
+  const two = parts[0]?.project.joined, topped: Way | undefined = whole || start ? undefined : two ? { at: "", of: two.of, project: two.project, topped: true } : toppedOf(parts[0], own, read, given);
   // So is what a file for another host says of it: before every other but its pages and its program together.
   const hosted = start ? [] : waysThere(own, read, given, parts[0]);
   // With its pages where they are in a folder beside it: that program behind them.
@@ -812,7 +812,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
   const cut = copyOf(made?.["labels"]), from = cut?.closed ? cut.of : made ? undefined : source, copied_ = from !== undefined;
   if (from !== undefined) {
     if (!name) throw new Error("a copy needs a name of its own: --name");
-    const both = topped && ((await callRoute(t, routes["containers.get"]!, { id: from }).catch(() => undefined)) as Thing | undefined), its = await Promise.all(hosted.map((w) => callRoute(t, routes[`${product(w)}.get`]!, { id: from }).catch(() => undefined))), as = topped && both && keysOf(both).includes("topped") ? topped : hosted.find((w, i) => its[i] && madeBy(w, its[i] as Thing)) ?? ways[0]!;
+    const both = topped && ((await callRoute(t, routes[`${product(topped)}.get`]!, { id: from }).catch(() => undefined)) as Thing | undefined), its = await Promise.all(hosted.map((w) => callRoute(t, routes[`${product(w)}.get`]!, { id: from }).catch(() => undefined))), as = topped && both && keysOf(both).includes("topped") ? topped : hosted.find((w, i) => its[i] && madeBy(w, its[i] as Thing)) ?? ways[0]!;
     const at = as.at, under = at ? `${at}/` : "";
     made = await copied(t, routes, { product: product(as), source: from, name, made, labels: { folder: FOLDER, product: PRODUCT, keys: KEYS }, folder: by.label?.(at) ?? folderOf(join(dir, at)), files: own.filter((f) => f.startsWith(under)).map((f) => f.slice(under.length)), read: (f) => read(under + f), say });
   }
@@ -859,7 +859,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By): Promi
     const both = way.project.kind === "compose" ? way.project.whole : undefined;
     const others = ways.filter((w) => w !== way && !w.host && w.at && w.at !== way.at && w.at !== both?.front && w.at !== both?.back).map((w) => `  npx withruntime up ${by.as(w.at)} --name ${nameOf(`${top}-${w.at}`)}`);
     const top_ = way.under ? `The ${way.under} at the top of ${by.as("")} runs its databases alone` : `Nothing at the top of ${by.as("")} says how it runs`;
-    if (way.topped) say(`Its ${both!.front} and the program at its top run together, at one address.`);
+    if (way.topped) say(`Its ${way.of} run together, at one address.`);
     else if (both) say(`${top_}: running its ${both.front} and its ${both.back} together, at one address.`);
     else if (way.of) say(`${top_}: running its ${way.of}${way.under && way.project.kind === "compose" && way.project.beside ? " beside them" : ", which is built from there"}.`);
     if (way.at) say(`${top_}: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
@@ -1272,6 +1272,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const asBefore = before.includes("    env_file: [{path: .env, required: false}]\n") ? ownText?.replace(SETTINGS_FILES, "[{path: .env, required: false}]") : ownText;
   const withHeld = (moved ? asBefore?.replace(/^    ports: .*$/m, moved) : asBefore)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`), inIts = withHeld && builtWith(withHeld, held);
   const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": inIts! } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && RELAYED.test(project.web ?? "") ? { ".runtime-relay.py": RELAY, ...(project.django && { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") }) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
+  if (project.kind === "app" && project.front) Object.assign(aside, { [PAGE_AT]: PAGE, [PAGE_AT.replace("mjs", "json")]: JSON.stringify(project.front) });
   // What its author copies to make its settings, as the page says to; what was made so before stays.
   for (const [example, to] of project.kind === "compose" ? [] : project.settings ?? []) if (!all.includes(to)) {
     const was = kind === "site" ? "" : String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `/app/${to}`] }))["stdout"]);
@@ -1427,8 +1428,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const stamp = `python3 -I -c ${quoted(STAMP)} ${at} ${createHash("sha256").update(String(builds_)).digest("hex")} ${Object.keys(kind === "compose" ? {} : needsOf(own, read).database).join(" ")}`;
   const build = builds_ && `{ s=$(${stamp}); if ${kept.copied ? `[ "$s" = "$(cat ${at}.built 2> /dev/null)" ]` : "false"}; then echo "The same code and settings as what it was copied of: its build is there."; else rm -f ${at}.built; ${builds_} && echo "$s" > ${at}.built; fi; }`;
   // What did not go well there changed nothing, and the program is online all the same: it is its owner's to see.
-  const by = given && kind === "app" && !project.migrate ? project.tables : undefined, holdsSome = by?.once && !(await tableless()), redo = by && `npx withruntime ${product} exec ${name} --cwd /app ${by.again}`;
-  const tables = by && !holdsSome && `{ { [ -e node_modules ] || bun install; } && ${by.run} || echo ${quoted(`Its database is as it was: that did not end well. To run it yourself: ${redo}`)}; }`;
+  const by = given && kind === "app" && !project.migrate ? project.tables : undefined, there = by?.at.replace(/\/$/, ""), holdsSome = by?.once && !(await tableless()), redo = by && `npx withruntime ${product} exec ${name} --cwd /app${there && `/${there}`} ${by.again}`;
+  const tables = by && !holdsSome && `{ (${there && `cd ${there} && `}{ [ -e node_modules ] || bun install; } && ${by.run}) || echo ${quoted(`Its database is as it was: that did not end well. To run it yourself: ${redo}`)}; }`;
   const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, tables, publish].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
   if (holdsSome && code === 0) say(`Its database's tables stay as they are. Where your code changed them since: ${redo}`);

@@ -1,3 +1,5 @@
+import { ASIDE } from "./needs.js";
+
 /** The step many a project leaves to its README: a stack that never served, whose page fails as its database has no tables, has them made by its own
  * framework's command, once. A new machine says nothing of whose the database is: its settings may name its owner's live one, in a file no search of
  * them finds, and a migration waiting there may drop what is in it. So nothing is looked up: the command runs in a container of its own, with the
@@ -15,7 +17,7 @@ export type Tables = { at: string; file: string; run: string; again: string; nam
 /** Whether a database has none, for `postgres.query`. */
 export const BARE = "select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and n.nspname !~ '^pg_|^information_schema$' limit 1";
 export function tablesOf(files: string[], read: (file: string) => string): Tables | undefined {
-  const [is, at = "", file] = files.map((f) => /^((?:[\w@.-]+\/)*?)(prisma\/(?:[\w-]+\/)*[\w-]+\.prisma|drizzle\.config\.[cm]?[jt]s)$/.exec(f)).filter((m) => m && files.includes(`${m[1]}package.json`) && (m[2]!.startsWith("drizzle") || /^\s*datasource\s/m.test(read(m[0]))))
+  const [is, at = "", file] = files.map((f) => /^((?:[\w@.-]+\/)*?)(prisma\/(?:[\w-]+\/)*[\w-]+\.prisma|drizzle\.config\.[cm]?[jt]s)$/.exec(f)).filter((m) => m && !ASIDE.test(m[0]) && files.includes(`${m[1]}package.json`) && (m[2]!.startsWith("drizzle") || /^\s*datasource\s/m.test(read(m[0]))))
     .sort((a, b) => a![1]!.split("/").length - b![1]!.split("/").length)[0] ?? [];
   if (!is || !file) return undefined;
   const text = [is, ...files.filter((f) => f.startsWith(`${at}prisma.config.`))].map(read).join("\n").replace(/^\s*\/\/.*$/gm, ""), has = (path: string) => files.some((f) => f.startsWith(`${at}${path}`));
