@@ -36,7 +36,7 @@ export { MachineFiles as ContainerFiles } from "./machines.js";
 export { MachineProcesses as ContainerProcesses } from "./machines.js";
 export { MachineNetwork as ContainerNetwork } from "./machines.js";
 
-/** One of containers: A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. */
+/** One of containers: A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port the image exposes. */
 export class Container extends Machine {
 
   constructor(client: Containers, info: SandboxInfo) {
@@ -105,7 +105,7 @@ export interface Container {
   openSession(name?: string | { name?: string }): Promise<ShellSession>;
 }
 
-/** A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes. */
+/** A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port the image exposes. */
 export class Containers extends Machines {
   constructor(transport: Transport) {
     super(transport, "containers");

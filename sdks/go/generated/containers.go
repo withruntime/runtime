@@ -345,7 +345,7 @@ func (q ContainerScreenshotQuery) values() url.Values {
 	return v
 }
 
-// Containers A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes.
+// Containers A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port the image exposes.
 type Containers struct {
 	t *Transport
 }
@@ -999,7 +999,7 @@ func (g *ContainerNetwork) Set(ctx context.Context, in *NetworkRules, opts *Requ
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// Container is one of containers: A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept for the next; its create's `url` opens the port the image exposes.
+// Container is one of containers: A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port the image exposes.
 type Container struct {
 	c *Containers
 	// Info is what it was when last read.
