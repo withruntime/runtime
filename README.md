@@ -46,6 +46,7 @@ Each guide was run on the live cloud before it was written:
 | --- | --- |
 | [Deploy a BullMQ worker with Redis](https://withruntime.com/how-to/deploy-bullmq-worker) | [examples/bullmq-worker](examples/bullmq-worker) |
 | [Deploy a Celery worker with Redis](https://withruntime.com/how-to/deploy-celery-worker) | [examples/celery-worker](examples/celery-worker) |
+| [Deploy an app you built with Claude Code](https://withruntime.com/how-to/deploy-claude-code-app) | — |
 | [Host a Discord bot 24/7](https://withruntime.com/how-to/deploy-discord-bot) | [examples/discord-bot](examples/discord-bot) |
 | [Deploy a Django app with Postgres](https://withruntime.com/how-to/deploy-django-postgres) | — |
 | [Deploy a Docker Compose app with one command](https://withruntime.com/how-to/deploy-docker-compose) | [examples/docker-compose](examples/docker-compose) |

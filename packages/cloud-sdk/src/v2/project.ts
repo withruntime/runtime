@@ -701,6 +701,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const ran = ["prebuild", "build", "prestart", "start"].map((k) => p.scripts?.[k] ?? "").join(" ; "), nested = p.workspaces || files.includes("pnpm-workspace.yaml") || /\b(install|ci)\b/.test(ran) ? []
     : [...new Set([...ran.matchAll(/(?:--prefix[ =]|\bcd )(?:\.\/)?([\w-]+(?:\/[\w-]+)*)(?=[\s;&\/]|$)/g)].map(([, d]) => d!))].filter((d) => files.includes(`${d}/package.json`));
   const install = [/^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : newer ? `${newer} && bun install` : lacks.length ? `bun add ${lacks.join(" ")}` : "bun install", ...nested.map((d) => `(cd ${d} && bun install)`)].join(" && ");
+  // Nitro makes a Node server where it is told this, whatever host its settings fall back to (Lovable's: Cloudflare's). TanStack Start without it writes
+  // a handler that listens nowhere: srvx, the server under both, does.
+  const presets = text("vite.config.js", "vite.config.ts", "vite.config.mjs", "nitro.config.ts", "nitro.config.js"), nitro = uses("nitro") && !/\bpreset:\s*["'`]static/.test(presets);
+  const elsewhere = nitro && /\bpreset:\s*["'`](?!node|bun|deno)/.test(presets) ? `sed -i -E 's#\\bpreset:[[:space:]]*[^a-z][a-z_-]+[^a-z]#preset: "node-server"#' $(ls vite.config.* nitro.config.* 2> /dev/null) && ` : "", handler = !uses("nitro") && !p.scripts?.["start"] && ["@tanstack/react-start", "@tanstack/solid-start"].some(uses);
   const svelte = uses("@sveltejs/adapter-auto");
   // SvelteKit's automatic adapter makes a Node server where it is told this, as Google's builder tells it.
   // A site made for a folder of another address (GitHub Pages') has one of its own here.
@@ -739,7 +743,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
     return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}npm run build`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${WRANGLED}` };
   }
   if (worker) return { kind: "app", build: [named, !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : p.scripts?.["build"] && "npm run build"].filter(Boolean).join(" && "), web: worker };
-  const build = !p.scripts?.["build"] ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${install} && ${OLD} && ${swap}${types}${svelte ? "GCP_BUILDPACKS=1 " : root[0]}npm run build${root[1]}`;
+  const build = !p.scripts?.["build"] ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${handler ? "bun add srvx@1 && " : ""}${install} && ${OLD} && ${swap}${elsewhere}${types}${svelte ? "GCP_BUILDPACKS=1 " : nitro ? "NITRO_PRESET=node-server " : root[0]}npm run build${root[1]}`;
   // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
   const dev = DEV.test(start ?? "") || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   // One that applies what is written, never one that writes, resets or asks (`prisma migrate dev`).
@@ -770,7 +774,8 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const app = (web: string): Project => ({ kind: "app", build, web, ...(migrate && { migrate }) });
   // A library made to be used in Next.js names it too, and holds none of its pages.
   if (uses("next") && files.some((f) => NEXTS.test(f)) && !plain) return app("node_modules/.bin/next start");
-  if (uses("nuxt")) return app("node .output/server/index.mjs");
+  if (uses("nuxt") || nitro) return app("node .output/server/index.mjs");
+  if (handler) return app("node_modules/.bin/srvx serve --prod --host 0.0.0.0 -s ../client dist/server/server.js");
   if (uses("@astrojs/node")) return app("HOST=0.0.0.0 node dist/server/entry.mjs");
   if (astro) return app("if [ -f dist/server/entry.mjs ]; then HOST=0.0.0.0 exec node dist/server/entry.mjs; else exec python3 -m http.server $PORT -d dist; fi");
   if (svelte || kit || uses("@sveltejs/adapter-node")) return app("node build");
@@ -840,7 +845,7 @@ function begunBy(file: string, files: string[], read: (file: string) => string):
 const LIBRARY = /(^|[\s;&|/])(tsc|tsup|tsdown|unbuild|rollup|microbundle|esbuild|swc|babel|pkgroll|bunchee|father|tshy|ng-packagr|zshy|svelte-package|bun build|obuild|vp pack)(?=\s|$)/m;
 /** A page of Next.js's own. */
 const NEXTS = /^(src\/)?(app|pages)\/.*\.(jsx?|tsx?|mdx?)$/;
-const SITES = ["next", "nuxt", "@sveltejs/kit", ...PAGES];
+const SITES = ["next", "nuxt", "nitro", "@tanstack/react-start", "@tanstack/solid-start", "@sveltejs/kit", ...PAGES];
 
 /** Whether Next.js's settings have it write plain pages at each build, not under a switch of its author's alone (`...(isPages ? { output: "export" } : {})`). */
 const exported = (settings: string) => [...settings.matchAll(/(?:^|[{,])\s*output:\s*["']export/gm)].some(({ index }) => { const to = settings.slice(0, index + 1); return !/(?:\?|&&)\s*\{[^{}]*$/.test(to) || /NODE_ENV[^\n?&]*(?:\?|&&)\s*\{[^{}]*$/.test(to); });
