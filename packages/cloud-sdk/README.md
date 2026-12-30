@@ -57,14 +57,15 @@ https://withruntime.com/account/keys and keep it in a secret manager, never in s
 ```ts
 import { Sandbox } from "withruntime";
 
-await using sbx = await Sandbox.create();
+const sbx = await Sandbox.create();
 await sbx.files.write("/workspace/invoice.py", "print(sum([125, 250, 375]))\n");
 const result = await sbx.exec("python3 /workspace/invoice.py");
 console.log(result.exitCode, result.stdout); // 0 "750\n"
+await sbx.delete();
 ```
 
-`await using` deletes the sandbox when the block ends (Node.js 24, Bun, or TypeScript 5.2 and later). Elsewhere,
-call `await sbx.delete()` in a `finally` block.
+On Node.js 24, Bun or TypeScript 5.2 and later, `await using sbx = await Sandbox.create()` deletes the sandbox by
+itself when the block ends, even after an error.
 
 ## Configuration
 

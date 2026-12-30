@@ -304,7 +304,7 @@ export interface SnapshotSchedule {
   timezone?: string;
   /** In place of `cron`, 3600 (an hour) to 31536000 (a year); 0 turns it off. At least 0. At most 31536000. */
   everySeconds?: number;
-  /** The newest it made that are kept, 1 to 365. At least 1. At most 365. Default: 7. */
+  /** The newest it made that are kept, 1 to 365. Omitted: 7, or as before in an update. At least 1. At most 365. */
   keep?: number;
   /** When the next is made. */
   nextAt?: string;

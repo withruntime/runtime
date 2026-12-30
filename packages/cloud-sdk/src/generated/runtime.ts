@@ -749,6 +749,8 @@ function listing<T extends { items: unknown[]; next?: string | undefined }>(it: 
 function ofItself(it: unknown): void {
   const its = it as { state?: unknown } | null | undefined;
   if (!its || typeof its !== "object" || Array.isArray(its)) return;
+  const ran = its as { object?: unknown; exitCode?: number; stdout?: string; stderr?: string };
+  if (ran.object === "process") beside(its, { code: { get: () => ran.exitCode }, returncode: { get: () => ran.exitCode }, text: { get: () => ran.stdout } });
   if (typeof its.state === "string" && !("status" in its)) beside(its, { status: { get: () => its.state } });
   // Whether its delete is refused, by another's word for it.
   const guard: PropertyDescriptor = { get: () => (its as { deleteProtection?: boolean }).deleteProtection };
@@ -2911,10 +2913,12 @@ export class Transport {
   /** `client` and `silentMs` are for what rides this transport under a name of its own, the CLI's MCP bridge: no
    * product's client sets them. */
   constructor(options: ClientOptions & { client?: string; silentMs?: number } = {}) {
+    if (typeof options === "string") options = { apiKey: options };
+    const { token, key, accessToken } = options as { token?: string; key?: string; accessToken?: string };
     this.baseUrl = apiUrl(options.baseUrl);
     this.#client = options.client ?? "ts";
     this.#silentMs = options.silentMs ?? SILENT_MS;
-    const given = options.apiKey ?? env("RUNTIME_API_KEY");
+    const given = (options.apiKey ?? token ?? key ?? accessToken ?? env("RUNTIME_API_KEY"))?.trim().replace(/^(["'])(.*)\1$/, "$2").replace(/^Bearer\s+/i, "");
     const job = given ? undefined : jobKeyId();
     // A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.
     this.#apiKey = given || (job && env("ACTIONS_ID_TOKEN_REQUEST_URL") ? undefined : savedKey(this.baseUrl));

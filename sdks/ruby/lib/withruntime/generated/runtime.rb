@@ -680,7 +680,7 @@ module Withruntime
     def initialize(api_key: nil, base_url: nil, max_retries: MAX_RETRIES, project: nil)
       @project = project || ENV["RUNTIME_PROJECT"]
       @base_url = (base_url || ENV["RUNTIME_API_URL"] || "https://api.withruntime.com").chomp("/")
-      given = api_key || ENV["RUNTIME_API_KEY"].then { |k| k unless k.to_s.empty? }
+      given = (api_key || ENV["RUNTIME_API_KEY"]).to_s.strip.sub(/\A(["'])(.*)\1\z/, '\2').sub(/\ABearer\s+/i, "").then { |k| k unless k.empty? }
       # In a GitHub Actions job with RUNTIME_KEY_ID set, its key is assumed at the first call and again near its end.
       job = given ? nil : Transport.job_key_id
       # A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.

@@ -12,6 +12,8 @@ export const URL_OF = /^((PG|DB|DATABASE|POSTGRES|POSTGRESQL)_(PRISMA_)?UR[LI](_
 const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
 const CLIENT = /["'\s/](pg|postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b/;
+/** Neon's driver, which speaks to a database's address on the internet alone: over a WebSocket, or HTTP. */
+const NEON = /@neondatabase\/serverless|@prisma\/adapter-neon|drizzle-orm\/neon-/;
 /** What signs a session or a token, for which any random value is right: never a key that encrypts what is kept. */
 const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
 /** Where a project keeps what is about it, not it. */
@@ -221,9 +223,10 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || (laravel && k === "APP_KEY") || (symfony && k === "APP_SECRET")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   // A Postgres on a private network speaks no TLS: code that asks for it is given the database's own address on the internet (`open`), which does.
-  const tls = /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
+  const named = `${packages}\n${its(/^(?:[\w@.-]+\/){2,3}package\.json$/)}\n${code}`, neon = NEON.test(named);
+  const tls = neon || /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
   if ([...reads].some((k) => URL_OF.test(k) && held.has(k) && !set.includes(`=${k}`))) needs.theirs = true;
-  else if (postgres || CLIENT.test(`${packages}\n${its(/^(?:[\w@.-]+\/){2,3}package\.json$/)}\n${code}`)) {
+  else if (postgres || neon || CLIENT.test(named)) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
     const its = (path: string) => (host: string, open?: string) => (open ? openAt(open, host, path) : `postgresql://postgres@${host}:5432/${path}`);
     for (const k of wants) {

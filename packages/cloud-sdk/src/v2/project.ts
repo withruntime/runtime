@@ -162,6 +162,13 @@ const portOf = (text: string) => [/^\s*EXPOSE\s+(\d+)/im, /^\s*(?:CMD|ENTRYPOINT
 /** The same of an image made of `lines`, which stand in the Compose text and in no file of the folder's. */
 const image = (lines: string[], port = "8080") => service(`build:\n      context: .\n      dockerfile_inline: |\n${lines.map((l) => `        ${l.replaceAll("$", "$$$$")}`).join("\n")}`, port);
 
+/** The image of a Node program, or of pages alone where nothing (`start`) runs in it: `lines` lay its files and build them. Its program runs in its
+ * visitors' mode, as PHP's does ([`ONLINE`]), whatever the `.env` of its author's computer says: in the other, a server that builds as it
+ * answers serves unbuilt pages, and Express shows a stranger its errors. A mode of another name is its own. A start that installs for itself still finds
+ * what its build needs. */
+export const nodeImage = (lines: string[], start?: string, as = "") => [`FROM node:22${as}`, "RUN npm i -g bun pnpm@10", ...lines,
+  ...(start === undefined ? [] : [`ENTRYPOINT ${JSON.stringify(["sh", "-c", '[ "${NODE_ENV:-development}" != development ] || export NODE_ENV=production; export npm_config_include=dev; exec "$@"', "sh"])}`, `CMD ${start}`])];
+
 /** The port a Node project's own container shares, by the Compose text `up` wrote for it there before a web service's machine found its
  * program's port: such a project goes on in it ([`projectOf`]'s `shares`). None of any other text. */
 export const sharesOf = (compose: string) => /^services:\n {2}app:\n {4}build:\n {6}context: \.\n {6}dockerfile_inline: \|\n {8}FROM node:[^]*\n {4}env_file: \[\{path: \.env, required: false\}[^\n]*\]\n[^]*\n {4}ports: \["(\d+):\1"\]\n$/.exec(compose)?.[1];
@@ -518,8 +525,9 @@ function webOf(files: string[], read: (file: string) => string, behind: boolean)
   if (its?.kind === "compose") return its.text ? besides(its.text) : undefined;
   if (its?.kind !== "app" || (its.django && !behind)) return undefined;
   const node = files.includes("package.json"), start = (its.django ? its.web!.replace(/export RUNTIME_[^;]*; /, "python manage.py migrate --noinput && ") : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
-  const lines = node ? ["FROM node:22", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`] : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), `RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then ${theirsOf(files, read)}uv pip install --python .venv/bin/python -r requirements.txt; fi`, "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin"];
-  return { ...besides((image([...lines, `CMD ${its.migrate ? `${its.migrate} && ` : ""}${start}`]) as { text: string }).text), ...(its.worker && { worker: true as const }), ...(its.left && { left: its.left }) };
+  const run = `${its.migrate ? `${its.migrate} && ` : ""}${start}`;
+  const lines = node ? nodeImage(["WORKDIR /app", "COPY . .", `RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`], run) : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), `RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then ${theirsOf(files, read)}uv pip install --python .venv/bin/python -r requirements.txt; fi`, "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin", `CMD ${run}`];
+  return { ...besides((image(lines) as { text: string }).text), ...(its.worker && { worker: true as const }), ...(its.left && { left: its.left }) };
 }
 
 /** `project` beside the databases its files read the address of and nothing runs ([`storesFor`]): a program alone, never pages or its own Compose
@@ -774,7 +782,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   // An editor's language server (`server.ts` too) is asked by that editor, over its own pipe.
   const opens = main && !uses("vscode-languageserver") && (/(^|\/)server\.[cm]?[jt]s$/.test(main) || (!modules && Object.keys(p.dependencies ?? {}).some((d) => /^(express|fastify|koa|hono|polka|restify|elysia|@hapi\/hapi)$/.test(d))) || begunBy(main, files, read).some((f) => OPENS.test(read(f))));
   const run = opens && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
-  if (shares && (web || (start ? !dev : run))) return image(["FROM node:22", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`, `CMD ${web ?? begins ?? (start ? "npm start" : run)}`], shares);
+  if (shares && (web || (start ? !dev : run))) return image(nodeImage(["WORKDIR /app", "COPY . .", `RUN ${p.scripts?.["build"] ? build : install}`], web ?? begins ?? (start ? "npm start" : run || "")), shares);
   // A top that is a site or a program itself runs as it is, whatever packages are beside it: many keep pnpm's settings in a workspace file.
   const itself = SITES.some(uses) || files.includes("index.html") || /^(NODE_ENV=\w+ )?(node|bun|tsx|ts-node) [\w./-]+\.[cm]?[jt]s\b/.test(runs);
   const member = web === undefined && !itself && (!start || dev || files.includes("pnpm-workspace.yaml")) ? memberOf(files, read, p, install) : undefined;

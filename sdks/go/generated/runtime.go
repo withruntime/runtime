@@ -692,6 +692,13 @@ func NewTransport(o Options) *Transport {
 	if t.apiKey == "" {
 		t.apiKey = os.Getenv("RUNTIME_API_KEY")
 	}
+	t.apiKey = strings.TrimSpace(t.apiKey)
+	if n := len(t.apiKey); n > 1 && (t.apiKey[0] == '"' || t.apiKey[0] == '\'') && t.apiKey[n-1] == t.apiKey[0] {
+		t.apiKey = t.apiKey[1 : n-1]
+	}
+	if n := len("Bearer "); len(t.apiKey) > n && strings.EqualFold(t.apiKey[:n], "Bearer ") {
+		t.apiKey = strings.TrimSpace(t.apiKey[n:])
+	}
 	if t.project == "" {
 		t.project = os.Getenv("RUNTIME_PROJECT")
 	}

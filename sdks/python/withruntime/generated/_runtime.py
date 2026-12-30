@@ -2930,6 +2930,9 @@ def _known(self: Any, name: str, said: str) -> Any:
         return self.records if word == "dnsrecords" else next(iter(self.records), _NONE)
     if kind in ("JobRunOutput", "JobRunInfo") and word == "stderr":
         raise AttributeError(_TOGETHER)
+    if kind in ("Process", "ProcessItem", "ProcessInfo") and word in ("returncode", "exitstatus", "statuscode", "text", "out", "err"):
+        its = getattr(self, {"text": "stdout", "out": "stdout", "err": "stderr"}.get(word, "exit_code"))
+        return _NONE if its is None else its
     if kind == "OutputChunk" and word in ("data", "message", "line", "content"):
         return getattr(self, "text")
     if kind == "JobRunOutput" and word in ("stdout", "text", "output"):
@@ -3380,6 +3383,8 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
             return functools.partial(f, *args)
         at, id, sent = (client, args[1], args[2:]) if hasattr(client, "_at") else (client._c, client._id, args[1:])
         return lambda path=None, data=None, **more: _appended(at, id, sent[0] if sent else path, sent[1] if len(sent) > 1 else data, **more)
+    if f.__name__ == "create" and len(args) == most + 1 and isinstance(args[most], dict) and not given:
+        return functools.partial(getattr(client, "create"), *args[1:most], **args[most])
     # A schedule's job run now: a run of steps on a new one names them.
     if f.__name__ == "run" and len(args) == 2 and isinstance(args[1], str) and hasattr(type(client), "trigger"):
         return functools.partial(_job(client, "run"), args[1])
@@ -3587,6 +3592,17 @@ def _worded(f: Any) -> Any:
     return call
 
 
+def _begun(f: Any) -> Any:
+    @functools.wraps(f)
+    def begin(self: Any, *args: Any, **given: Any) -> None:
+        for name in [k for k in given if k not in _own(f)]:
+            if _plain(name) not in ("apikey", "token", "key", "accesstoken") or args or "api_key" in given:
+                raise _refused(f, (self,), name)
+            given["api_key"] = given.pop(name)
+        f(self, *args, **given)
+    return begin
+
+
 def quoted(part: Any) -> str:
     """An id or a name as its path has it."""
     if not isinstance(part, str):
@@ -3713,7 +3729,15 @@ def _missing(self: Any, name: str) -> Any:
     if isinstance(self, Answer):
         if not hasattr(self, "_make"):
             raise AttributeError(said + "; this copy of an answer holds no client: what a get of its id answers has its calls")
-        call = getattr(self._make[0](*self._make[1:], self), name)
+        try:
+            call = getattr(self._make[0](*self._make[1:], self), name)
+        except AttributeError as e:
+            calls = str(e).partition("; it has ")[2]
+            kept = [n for n in vars(self) if not n.startswith("_")]
+            meant = _meant(name, kept)
+            if not calls and not meant.startswith("did"):
+                raise
+            raise AttributeError(f"{said}; {meant if meant.startswith('did') else 'it has ' + ', '.join([*kept, *(n for n in calls.split(', ') if n not in kept)])}") from None
         self._used = True
         return call
     own = [n for n in dir(self) if not n.startswith("_")]
@@ -3744,6 +3768,8 @@ def told(cls: C_) -> C_:
         elif inspect.isfunction(f) and (f.__code__.co_kwonlyargcount or f.__code__.co_flags & inspect.CO_VARKEYWORDS):
             setattr(cls, name, _in_one(_worded(f)) if name == "transaction" else _worded(f))
     setattr(cls, "__getattr__", _missing)
+    if cls.__name__ in ("Runtime", "AsyncRuntime"):
+        setattr(cls, "__init__", _begun(vars(cls)["__init__"]))
     # A client of one answer, called, is that answer; an answer that is one list is looped over as it is.
     if cls.__name__.endswith("Client") and "get" in vars(cls) and _own(inspect.unwrap(vars(cls)["get"]))[1:2] != ("id",):
         setattr(cls, "__call__", lambda self, **given: self.get(**given))
@@ -4375,7 +4401,7 @@ class _Base:
         # A bearer key, acting in ``project`` (default RUNTIME_PROJECT).
         self.project = project or os.environ.get("RUNTIME_PROJECT")
         self.base_url = (base_url or os.environ.get("RUNTIME_API_URL") or "https://api.withruntime.com").rstrip("/")
-        given = api_key or os.environ.get("RUNTIME_API_KEY")
+        given = re.sub(r"(?i)^bearer\s+", "", re.sub(r"""^(["'])(.*)\1$""", r"\2", (api_key or os.environ.get("RUNTIME_API_KEY") or "").strip()))
         # In a GitHub Actions job with RUNTIME_KEY_ID set, its key is assumed at the first call and again near its end.
         job = None if given else _job_key_id()
         # A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.

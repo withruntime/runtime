@@ -15,9 +15,10 @@ pip install withruntime   # Python SDK, sync and async
 ```ts
 import { Sandbox } from "withruntime";
 
-await using sbx = await Sandbox.create();
+const sbx = await Sandbox.create();
 const result = await sbx.exec("python3 -c 'print(6 * 7)'");
 console.log(result.exitCode, result.stdout);
+await sbx.delete();
 ```
 
 ```python

@@ -307,7 +307,7 @@ type SnapshotSchedule struct {
 	Timezone *string `json:"timezone,omitzero"`
 	// EverySeconds In place of `cron`, 3600 (an hour) to 31536000 (a year); 0 turns it off. At least 0. At most 31536000.
 	EverySeconds *int64 `json:"everySeconds,omitzero"`
-	// Keep The newest it made that are kept, 1 to 365. At least 1. At most 365. Default: 7.
+	// Keep The newest it made that are kept, 1 to 365. Omitted: 7, or as before in an update. At least 1. At most 365.
 	Keep *int64 `json:"keep,omitzero"`
 	// NextAt When the next is made.
 	NextAt *string `json:"nextAt,omitzero"`

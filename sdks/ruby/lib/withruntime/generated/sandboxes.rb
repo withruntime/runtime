@@ -687,7 +687,7 @@ module Withruntime
   # - +cron+: `0 3 * * *`: 03:00 each night. An hour apart at least.
   # - +timezone+: The cron's (`Europe/Paris`); UTC when omitted.
   # - +every_seconds+: In place of `cron`, 3600 (an hour) to 31536000 (a year); 0 turns it off. At least 0. At most 31536000.
-  # - +keep+: The newest it made that are kept, 1 to 365. At least 1. At most 365. Default: 7.
+  # - +keep+: The newest it made that are kept, 1 to 365. Omitted: 7, or as before in an update. At least 1. At most 365.
   # - +next_at+: When the next is made.
   SnapshotSchedule = Struct.new(:cron, :timezone, :every_seconds, :keep, :next_at, keyword_init: true) do
     include Told

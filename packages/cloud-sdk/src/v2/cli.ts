@@ -214,11 +214,24 @@ function meant(c: Command, name: string, commands: Command[]): string {
   return ours ?? (near.length === 1 ? `; did you mean --${near[0]!.flag}` : verb()) ?? (c.args.includes("id") && /^(id|sandbox|machine|.*-id)$/.test(name) ? "; its id is given bare, first" : "");
 }
 
+function slip(a: string, b: string): boolean {
+  let i = 0, j = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  const [x, y] = [a.slice(i, a.length - j), b.slice(i, b.length - j)];
+  return Math.max(x.length, y.length) <= 1 || (x.length === 2 && x === [...y].reverse().join(""));
+}
+
+export function mistyped(word: string, known: string[]): string | undefined {
+  const near = word.length < 4 ? [] : [...new Set(known)].filter((k) => k !== word && slip(word, k));
+  return near.length === 1 ? near[0] : undefined;
+}
+
 /** `sandbox` for `sandboxes`: one of product `p`, as a person and every agent name it first. */
 const single = (p: string) => kebab(p).replace(/ies$/, "y").replace(/(x|ss|sh|ch)es$/, "$1").replace(/([^s])s$/, "$1");
 
 /** What another tool says a thing's verb by, where a product has none of that name. */
-const PLAIN: Record<string, string> = { show: "get", describe: "get", inspect: "get", info: "get", view: "get", wake: "resume", sleep: "pause", suspend: "pause", connect: "connection", "connection-string": "connection", "connection-info": "connection", credentials: "connection", url: "connection", uri: "connection", endpoint: "connection" };
+const PLAIN: Record<string, string> = { new: "create", show: "get", describe: "get", inspect: "get", info: "get", view: "get", wake: "resume", sleep: "pause", suspend: "pause", connect: "connection", "connection-string": "connection", "connection-info": "connection", credentials: "connection", url: "connection", uri: "connection", endpoint: "connection" };
 
 /** The product `word` names among `commands`: its own name, one of it (`sandbox`), or another cloud's word that is it alone. */
 function productOf(commands: Command[], word: string): string | undefined {
@@ -1877,7 +1890,10 @@ export function find(commands: Command[], argv: string[]): { c: Command; rest: s
     // A verb of its product; with no such product, a command, a product, or the sandboxes' verb.
     const theirs = said && Object.hasOwn(OWN, second ?? "") ? `; did you mean runtime ${second}` : said ? elsewhere(second ?? "", (o) => commands.find((x) => is(x) && x.verb === kebab(o))?.verb)
       : elsewhere(first ?? "", (o) => (o === "up" ? "runtime up" : commands.some((x) => x.product === o) ? kebab(o) : commands.some((x) => x.name === `sandboxes.${o}`) ? `sandboxes ${kebab(o)}` : undefined));
-    throw new Error(said ? `runtime ${kebab(product!)} ${second ? `has no verb ${second}${theirs ?? ""}` : "needs a verb"}.\n\n${said}` : `runtime: no command ${first}${theirs ?? (near ? `; did you mean ${near}` : "")}. runtime --help lists them.`);
+    const typed = theirs ? undefined : said ? mistyped(second ?? "", commands.filter(is).map((x) => x.verb))
+      : near ? undefined : mistyped(first ?? "", [...Object.keys(OWN), "--version", ...commands.flatMap((x) => (x.shortcut ? [x.name] : [kebab(x.product), single(x.product)]))]);
+    const told = theirs ?? (typed ? `; did you mean ${typed}` : undefined);
+    throw new Error(said ? `runtime ${kebab(product!)} ${second ? `has no verb ${second}${told ?? ""}` : "needs a verb"}.\n\n${said}` : `runtime: no command ${first}${told ?? (near ? `; did you mean ${near}` : "")}. runtime --help lists them.`);
   }
   return { c, rest: argv.slice(1 + words) };
 }
@@ -1902,6 +1918,7 @@ const toldQuiet = (baseUrl: string, ms: number) => (quietly ??= import("../gener
 ));
 
 export async function main(argv: string[]): Promise<number> {
+  if (argv[0] === "help" && argv.length > 1) return main([...argv.slice(1).filter((a) => a !== "--help"), "--help"]);
   const [baseUrl, first] = [apiUrl(), argv[0]];
   cardWait.for = (message) => waitsForCard(message, baseUrl);
   quiet.told = (ms) => void toldQuiet(baseUrl, ms);

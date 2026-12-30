@@ -3,7 +3,7 @@
    would come, and every call they make would fail. 24 of 450 strangers' projects are so. */
 
 import { ASIDE, exampleOf, needsOf, storesFor } from "./needs.js";
-import { APART, BACK, BUILT, FRONT, heldOf, movedTo, programOf, projectOf, readsAbove, storedOf, type Way } from "./project.js";
+import { APART, BACK, BUILT, FRONT, heldOf, movedTo, nodeImage, programOf, projectOf, readsAbove, storedOf, type Way } from "./project.js";
 
 /** What serves the parts of a project at one address, each path by the part it is of: pages' files, and the programs behind them ([`Front`]). Beside it stand
  * its plan (`.json`) and the pages it was given (in a folder of its name). Told words, it makes that plan of the pages a build just wrote: which calls go to
@@ -288,8 +288,8 @@ export function wholeOf(ways: Way[], files: string[], read: (file: string) => st
   // Pages that read a file over their folder are built there all the same: the whole project is.
   const made = (front.project as { build: string }).build, cd = `(cd ${front.at} && `, building = made.startsWith(cd) ? made.slice(cd.length, -1) : made;
   // Beside a program at the top, whose .dockerignore may leave its pages out, they are built of their own folder.
-  const alone = !back.at && !readsAbove(front.at, files, read), lines = ["FROM node:22 AS build", "RUN npm i -g bun pnpm@10", ...(alone ? [`WORKDIR /app/${front.at}`, "COPY . ."] : ["WORKDIR /app", "COPY . .", `WORKDIR /app/${front.at}`]), ...args.flatMap((k) => [`ARG ${k}`, `ENV ${k}=$${k}`]), ...says, `RUN touch /page.began && ${building}`,
-    ...(server ? [`CMD ${front.project.kind === "app" && front.project.web ? front.project.web : "npm start"}`, "FROM build AS said"] : []),
+  const alone = !back.at && !readsAbove(front.at, files, read), lines = [...nodeImage([...(alone ? [`WORKDIR /app/${front.at}`, "COPY . ."] : ["WORKDIR /app", "COPY . .", `WORKDIR /app/${front.at}`]), ...args.flatMap((k) => [`ARG ${k}`, `ENV ${k}=$${k}`]), ...says, `RUN touch /page.began && ${building}`], server ? (front.project.kind === "app" && front.project.web) || "npm start" : undefined, " AS build"),
+    ...(server ? ["FROM build AS said"] : []),
     "COPY <<'PAGE' /page.mjs", ...PAGE.split("\n"), "PAGE", server ? `RUN node /page.mjs ${port} ${at} ${serves}` : `RUN node /page.mjs ${port} ${at} ${BUILT.filter((d) => d !== "public" || !pages.includes("public/index.html")).join(" ")}`,
     "FROM node:22", `COPY --from=${server ? "said" : "build"} /page.mjs /page.json /`, `COPY --from=${server ? "said" : "build"} /page /page`, "CMD [\"node\", \"/page.mjs\"]"];
   const service = (name: string, of: string, more: string) => `  ${name}:\n    build:\n      context: ${alone ? `./${front.at}` : "."}\n${of}${args.length ? `      args: [${args.join(", ")}]\n` : ""}      dockerfile_inline: |\n${lines.map((l) => `        ${l.replaceAll("$", "$$$$")}`.trimEnd()).join("\n")}\n    restart: unless-stopped\n    network_mode: host\n${more}`;
