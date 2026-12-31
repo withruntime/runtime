@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 import { byProxy } from "../generated/kept.js";
 import { NO_UNDO, Transport, apiUrl, callRoute, routesOf, tarOf } from "../generated/runtime.js";
-import { called, parse } from "./cli.js";
+import { called, halting, parse } from "./cli.js";
 import { COPY, MACHINES, copied, copyOf, isMadeFor } from "./copies.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
@@ -612,19 +612,89 @@ subprocess.run(["bash", "-o", "pipefail", "-c", 'tar --format=posix -cf - . | ta
 keep(new.items())
 if os.path.exists(sent): os.remove(sent)`;
 
-/** Says in one word what a build is made of: the files sent to $1 as they are before it, how it is built ($2), and each setting that they name or that a
- * bundler copies whole into its pages, but those that hold a database's address, which is each copy's own. */
-export const STAMP = String.raw`import hashlib, os, re, sys
-at, how, *own = sys.argv[1:]
-all_, names = hashlib.sha256(how.encode()), set()
-for f in sorted(set(open(at + ".sent", errors="surrogateescape").read().split("\n")) - {""}):
-    try: data = open(os.path.join(at, f), "rb").read()
-    except OSError: data = b""
-    names.update(re.findall(rb"[A-Z][A-Z0-9_]{2,}", data))
-    all_.update(f.encode(errors="surrogateescape") + b"\0" + hashlib.sha256(data).digest())
+/** Moves one `up`'s own upload, $2, into the folder it builds in, $1, whose earlier builds stay: each file whole or not at all, and one no longer sent, or a
+ * lockfile named after them that an earlier build wrote, taken out. The list names what either held until it is done, so one that was stopped leaves nothing; what an `up` before this one left beside it goes. */
+const TAKE = String.raw`import glob, os, shutil, sys
+at, up, *locks = sys.argv[1:]
+def names(f):
+    try: return set(open(f, errors="surrogateescape").read().split("\n")) - {""}
+    except FileNotFoundError: return set()
+os.makedirs(at, exist_ok=True)
+new, old, lists = names(up + ".sent"), names(at + ".sent"), os.path.exists(up + ".sent")
+if lists:  # moved there: in /var/tmp not even root may write another user's file
+    if os.path.exists(at + ".built"): os.remove(at + ".built")
+    if os.path.exists(at + ".once"): open(at + ".once", "w").close()
+    with open(up + ".all", "w", errors="surrogateescape") as f: f.write("\n".join(sorted(old | new)) + "\n")
+    os.replace(up + ".all", at + ".sent")
+for d, ds, fs in os.walk(up):
+    to = os.path.normpath(os.path.join(at, os.path.relpath(d, up)))
+    if os.path.islink(to) or os.path.isfile(to): os.remove(to)
+    if not os.path.isdir(to): os.mkdir(to); shutil.copymode(d, to)
+    for f in fs + [x for x in ds if os.path.islink(os.path.join(d, x))]:
+        p = os.path.join(to, f)
+        if os.path.isdir(p) and not os.path.islink(p): shutil.rmtree(p)
+        os.replace(os.path.join(d, f), p)
+if lists:
+    for p in (os.path.join(at, f) for f in (old - new) | set(locks)):
+        if os.path.isfile(p) or os.path.islink(p): os.remove(p)
+    os.replace(up + ".sent", at + ".sent")
+shutil.rmtree(up, ignore_errors=True)
+for p in glob.glob(glob.escape(at) + "-*"):
+    if os.path.isdir(p): shutil.rmtree(p, ignore_errors=True)
+    elif not p.startswith(up): os.remove(p)`;
+
+/** What of another `up` runs on a machine, as its processes name it: a build, by the `up` that began it and what it is of, which a newer one of the same follows and
+ * another ends; or what may change its data or what is online (a setup, a migration, a start), which is only waited for, as is all of a CLI that named neither. */
+const [MARK, STOPPED] = ["/var/tmp/up.by", "stopped"];
+const RUNS = /: up (build|finish) [0-9a-f]{16}(?: ([0-9a-f]{64}))?;|\{ (?:if )?\[ -[ef] \/var\/tmp\/up\.(?:sent|once) \]/;
+
+/** Begins an `up`, $2, on its machine, and says what is there for it. A build is of the files sent, how it is built ($3, one word of both), and each setting that
+ * those files name ($4) or that a bundler copies whole into its pages, but those that hold a database's address, which is each copy's own (after `--`). `up.built`
+ * says what the folder $1 holds the build of, whoever began it, whether that was put online, and whether its end was told. A CLI before this one sent files and left that word: it is older than they are. */
+export const ASKS = String.raw`import glob, hashlib, json, os, re, sys
+at, token, how, first, *rest = sys.argv[1:]
+names, own = rest[:rest.index("--")], rest[rest.index("--") + 1:]
+def said(f):
+    try: return open(f, errors="replace").read()
+    except OSError: return ""
+by = said(at + ".by").strip()
+if not first and by != token and re.fullmatch("[0-9a-f]{16}", by): sys.exit(print(json.dumps({"by": by})))
+with open(at + ".by", "w") as f: f.write(token)
+of = hashlib.sha256(how.encode())
 for k, v in sorted(os.environ.items()):
-    if k not in own and (k.encode() in names or re.match("(VITE|NEXT_PUBLIC|PUBLIC|REACT_APP|NUXT|GATSBY|EXPO_PUBLIC|VUE_APP|NG_APP)_", k)): all_.update(f"{k}={v}\0".encode(errors="surrogateescape"))
-print(all_.hexdigest())`;
+    if k not in own and (k in names or re.match("(VITE|NEXT_PUBLIC|PUBLIC|REACT_APP|NUXT|GATSBY|EXPO_PUBLIC|VUE_APP|NG_APP)_", k)): of.update(f"{k}={v}\0".encode(errors="surrogateescape"))
+of = of.hexdigest()
+runs = any(re.search(r"${RUNS.source}", c) and token not in c for c in map(said, glob.glob("/proc/[0-9]*/cmdline")))
+was, *words = said(at + ".built").split() or [""]
+built = was == of and os.path.getmtime(at + ".built") >= os.path.getmtime(at + ".sent")
+print(json.dumps({"of": of, "runs": runs, "built": built, "put": "put" in words, "told": "told" in words, "once": said(at + ".once").strip() == of}))`;
+type Asks = { by?: string; of: string; runs: boolean; built: boolean; put: boolean; told: boolean; once: boolean };
+
+/** One word for all that is sent (each file as it is sent, and `how` it is built), and those of `among`, the settings its machine has, that it names. */
+function digestOf(files: [name: string, from: string | Buffer][], how: string, among: Iterable<string>): [string, string[]] {
+  const all = createHash("sha256").update(how), left = new Set([...among].filter((k) => /^[A-Z][A-Z0-9_]{2,}$/.test(k))), named: string[] = [];
+  for (const [name, from] of files.sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const is = typeof from === "string" ? lstatSync(from) : undefined;
+    all.update(`\0${name}\0${is ? is.mode & 0o100 : ""}\0`);
+    if (is?.isSymbolicLink()) {
+      all.update(readlinkSync(from as string));
+      continue;
+    }
+    if (typeof from === "string" && is!.size > 64 << 20) {
+      const its = openSync(from, "r"), piece = Buffer.allocUnsafe(8 << 20);
+      try {
+        for (let n: number; (n = readSync(its, piece)) > 0; ) all.update(piece.subarray(0, n));
+      } finally {
+        closeSync(its);
+      }
+      continue;
+    }
+    const data = typeof from === "string" ? readFileSync(from) : from;
+    all.update(createHash("sha256").update(data).digest());
+    for (const k of left) if (data.includes(k) && new RegExp(`(?<![A-Z0-9_])${k}(?![A-Z0-9_])`).test(data.toString("latin1"))) named.push(k), left.delete(k);
+  }
+  return [all.digest("hex"), named];
+}
 
 /** Takes out of the app's folder $2 the pages a Next.js server before this one kept beside its build (`server/route-cache`, a page made as it was first
  * asked for), which name no build: the next version answered with them, for up to a year. What the new build, in $1, holds itself stays, and so do the data
@@ -855,8 +925,9 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
   }
   const ahead = [topped, joined, whole, hosted[0]].filter((w): w is Way => w !== undefined);
   const tried = made ? [its ?? ways.find((w) => madeBy(w, made)) ?? ways[0]!] : [...ahead, ...ways.filter((w) => !w.kept && !w.host && !ahead.includes(w))];
-  if (!made) for (const w of tried) w.project = { ...(w.stored ?? w.project), ...(w.project.left && { left: w.project.left }) };
-  else if (((made["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") === "containers" && /\.up$/.test((made["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] ?? "") && its && !own.some((f) => posix.dirname(f) === (its.at || ".") && COMPOSE.test(posix.basename(f)))) {
+  const begun = made !== undefined && (((made["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") !== "containers" || ((made["start"] as { cmd?: unknown } | undefined)?.cmd ?? undefined) !== undefined);
+  if (!begun) for (const w of tried) w.project = { ...(w.stored ?? w.project), ...(w.project.left && { left: w.project.left }) };
+  else if (((made!["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") === "containers" && /\.up$/.test((made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] ?? "") && its && !own.some((f) => posix.dirname(f) === (its.at || ".") && COMPOSE.test(posix.basename(f)))) {
     const at = (f: string) => callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${homeOf(made, name)}/${f}`] }).then((r) => String((r as Thing)["stdout"]));
     const program = await at("compose.override.yaml"), top = its.at && `${its.at}/`, [files, reads] = its.view ?? [own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f: string) => read(top + f)];
     if (its === whole) its.project = wholeOf(folders, every, read, given, [await at("compose.yaml"), program], over !== undefined)?.project ?? its.project;
@@ -947,7 +1018,7 @@ async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
 /** How what is `made` was mended, and by which way of its folder it runs, as its label keeps it. */
 const keysOf = (made: Thing | undefined) => String((made?.["labels"] as Thing | undefined)?.[MENDS] ?? "").split(" ").filter(Boolean);
 /** What a way made and holds from one run of it to the next: its machine, and all that this `up` made for it. */
-type Kept = { had?: ((file: string) => boolean) | undefined; made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean; inside?: string[]; changed?: string[] };
+type Kept = { mark?: string; never?: boolean; names?: string[]; had?: ((file: string) => boolean) | undefined; made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean; inside?: string[]; changed?: string[] };
 
 /** The Compose `text` made of what a project says, for its owner to read: each password of the project's own settings, `held`, said by its name, which
  * Compose itself fills in from the .env beside it. One inside an address has no name of its own. */
@@ -1003,11 +1074,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** Whether nothing was put there yet: what a try before this one drew (its database's password) is kept, as its database is. */
   const untouched = mine.length > 0 && !kept.ran, anew = untouched || made === undefined;
   /** Whether it was never online. One that was is given nothing new: what it lacks now is its owner's to say. */
-  const unmet = () => mine.length > 0 || UNMET in ((made?.["labels"] as Thing | undefined) ?? {});
+  const unmet = () => mine.length > 0 || kept.never === true || UNMET in ((made?.["labels"] as Thing | undefined) ?? {});
   /** Its labels as they are, changed so. */
   const mark = async (change: (its: Thing) => Thing) => { made = kept.made = { ...made, labels: change({ ...(made?.["labels"] as Thing | undefined) }) }; await call("update", { id: made["id"], labels: made["labels"] }); };
   /** It answers: what said it never had goes. */
-  const online = async () => { if ([UNSERVED, UNMET].some((k) => k in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark(({ [UNSERVED]: _, [UNMET]: __, ...l }) => l); return 0; };
+  const online = async () => { const does = ends(); if ([UNSERVED, UNMET].some((k) => k in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark(({ [UNSERVED]: _, [UNMET]: __, ...l }) => l); return await does, 0; };
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
   /** What the project says where its own page at `port` of its machine is an error of its server (`logs` prints its program's last lines), told to its owner. */
   let untabled = false;
@@ -1025,7 +1096,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   /** Whether the database `up` made has no table yet, as it says itself. */
   const tableless = async () => ((await callRoute(t, routes["postgres.query"]!, { id: database, sql: BARE }).catch(() => ({}))) as { rows?: unknown[] }).rows?.length === 0;
+  /** Whether a newer `up` of it began since this one, which says so and changes nothing more: no other way of its folder is tried (a code below 0). */
+  const newer = (by: string) => /^[0-9a-f]{16}$/.test(by) && by !== kept.mark && (say(`A newer up of ${name} replaced this one.`), true);
+  const replaced = async () => kept.mark !== undefined && made !== undefined && newer(String(((await call("exec", { id: made["id"], cwd: "/", cmd: ["bash", "-c", `cat ${MARK}`] }).catch(() => ({}))) as Thing)["stdout"] ?? "").trim());
   const failed = async (code: number) => {
+    if (await replaced()) return -1;
     if (unmet() && mends()) return MENDED;
     if (undo) for (const [of, id] of mine.reverse()) await callRoute(t, routes[`${of}.delete`]!, { id }, NO_UNDO);
     else {
@@ -1036,8 +1111,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       } else if (unmet() && !(UNMET in its)) await mark((l) => ({ ...l, [UNMET]: "yes" }));
       if ((!["webServices", "sites"].includes(product) || marked === undefined) && kind !== "compose" && label === undefined) say(`${name} stays a ${NOUN[product]}: if that file makes it a container, give that one its own name with --name.`);
     }
+    if (!undo) await ends();
     return code;
   };
+  /** How it ended was told: the next `up` of the same builds anew. */
+  const ends = async () => void (await call("exec", { id: made!["id"], ...(kind === "compose" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", `[ ! -e /var/tmp/up.built ] || echo told >> /var/tmp/up.built; ${kind === "site" ? "[ ! -e /var/tmp/up.once ] || : > /var/tmp/up.once" : "true"}`] }).catch(() => undefined));
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
   const shown = kind === "site" && !project.build && !project.bare, keysOf = kind === "site" ? all.filter((f) => PRIVATE[0].test(f)).sort() : [], unshown = shown ? keysOf.filter((f) => !/(^|\/)\./.test(f)) : [];
   const ignored = kind === "compose" ? namedOf(dir, all) : [];
@@ -1200,6 +1278,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   else if (workers && (kind === "app" || ownText)) say(`Not run: ${workers}, from its Procfile. Only its web process runs. To run them too, define each as a service in a compose.yaml, with the database they share.`);
   if (project.left) say(`Not run: ${project.left.join(", ")}, of the same workspace. To run them together, define each as a service in a compose.yaml.`);
   const { asks, env, given, inside: held } = kind === "app" || ownText || (kind === "site" && project.build) ? await wants() : NONE;
+  if (env) await call("update", { id, env });
   kept.inside = held;
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
    * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */
@@ -1254,11 +1333,32 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     needs.others = needs.others.filter((k) => !ownText?.includes(`      ${k}: `));
     const asks = needs.others.length ? `It also reads settings that nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime up ${as} --name ${name} --env ${needs.others[0]}=...` : undefined;
     const its = new Set([...said.filter((l) => l.startsWith("-")).map((l) => l.slice(1)), ...(under.includes(".env") ? ownOf(readIts(".env")) : [])]);
-    const inside = [...new Set([...said.filter((k) => /^[A-Za-z_]\w*$/.test(k) && !MACHINES.test(k) && !its.has(k)), ...Object.keys(asked["env"] ?? {}), ...Object.keys(env)])];
+    const inside = [...new Set([...said.filter((k) => /^[A-Za-z_]\w*$/.test(k) && !MACHINES.test(k) && !its.has(k)), ...Object.keys(asked["env"] ?? {}), ...Object.keys(env)])].sort();
     return { asks, inside, env: Object.keys(env).length ? env : undefined, given: !needs.theirs && (names.length > 0 || said.some((l) => l.startsWith("="))) };
   }
   const user = kind === "compose" ? { user: "root" } : {};
   const [at, srv] = ["/var/tmp/up", homeOf(made, name)];
+  type Runs = { process: Thing; builds: boolean; of?: string | undefined };
+  /** What of another `up` runs there. */
+  const others = async () => (((await call("listProcesses", { id }).catch(() => ({}) as Thing))["items"] ?? []) as Thing[]).flatMap((process): Runs[] => { const does = process["state"] === "running" && RUNS.exec(String(process["command"])); return does && !String(process["command"]).includes(token) ? [{ process, builds: does[1] === "build", of: does[2] }] : []; });
+  /** Ends each build of `on`, what of an older `up` runs there, and waits for the rest of it. */
+  const ended = async (on: Runs[]) => {
+    const began = Date.now();
+    for (let told: string[] = []; on.length; await new Promise((again) => setTimeout(again, 300)), on = await others()) {
+      for (const { process: { id: process }, builds } of on) {
+        const signal = !builds ? "" : Date.now() - began < 10_000 ? "SIGTERM" : "SIGKILL", does = `${process} ${signal}`;
+        if (told.includes(does)) continue;
+        told.push(does);
+        if (signal) await call("signalProcess", { id, process, signal });
+        else say(`An earlier up of ${name} is putting its version online: this one goes on once it is done. To end it: npx withruntime ${product.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} signal-process ${name} ${process} --signal SIGKILL`);
+      }
+    }
+  };
+  const newest = !kept.mark, token = (kept.mark ??= randomBytes(8).toString("hex")), up = `${at}-${token}`;
+  const names_ = newest ? call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", `compgen -e; ${kind === "app" ? "[ -e /app/.runtime-up ] || echo =never" : "true"}`] }) : undefined;
+  names_?.catch(() => undefined);
+  /** What an `up` before this one gave the file `its` there: as it runs, else as the build that waits for its end holds it. */
+  const gave = async (its: string, from: string) => String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null || cat -- "$1" 2> /dev/null; true', its, from] }))["stdout"]);
   const pre = project.kind === "compose" && project.in ? `${project.in}/` : "", its = `${srv}/${pre}`.replace(/\/$/, "");
   const before = ownText && !mine.length ? String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/compose${project.kind === "compose" && project.beside ? ".override" : ""}.yaml`] }))["stdout"]) : "";
   const toldAt = /^      PORT: "(\d+)"$/m, moved = toldAt.exec(before)?.[1] === toldAt.exec(ownText ?? "")?.[1] ? /^    (?:ports: \["(\d+):\1"\]|network_mode: host # \d+)$/m.exec(before)?.[0] : undefined;
@@ -1268,12 +1368,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (project.kind !== "site" && project.django) aside[SETTINGS] = DJANGO(project.django, made["url"] ? new URL(originAt(String(made["url"]), inIts)).hostname : "localhost");
   if (project.kind === "app" && project.front) Object.assign(aside, { [PAGE_AT]: PAGE, [PAGE_AT.replace("mjs", "json")]: JSON.stringify(project.front) });
   for (const [example, to] of project.kind === "compose" ? [] : project.settings ?? []) if (!all.includes(to)) {
-    const was = kind === "site" ? "" : String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `/app/${to}`] }))["stdout"]);
+    const was = await gave(kind === "site" ? "" : `/app/${to}`, `${at}/${to}`);
     const its = new Map([...Object.entries(env ?? {}), ...pairs(was)]);
     aside[to] = read(example).replace(/\r/g, "").replace(/^(?:export[ \t]+)?([A-Z][A-Z0-9_]*)[ \t]*=.*$/gm, (line, k: string) => (its.has(k) ? `${k}=${its.get(k)}` : line));
     say(`${to} is not in your folder: created there from ${example}. To set your own, write ${to} and run this again.`);
   }
-  const seals = stack === undefined || own.includes(`${pre}.env`) ? [] : sealsOf(stack), begunWith = !seals.length || anew ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${its}/.env`] }))["stdout"]);
+  const seals = stack === undefined || own.includes(`${pre}.env`) ? [] : sealsOf(stack), begunWith = !seals.length || anew ? "" : await gave(`${its}/.env`, `${at}/${pre}.env`);
   const lacked = stack === undefined ? [] : [...new Set([...insistsOf(stack), ...seals.filter((k) => anew || new RegExp(`^${k}=.`, "m").test(begunWith))])].filter((k) => !(k in ((asked["env"] as Thing | undefined) ?? {})));
   const fits = plainOf(stack ?? "", lacked, [basename(realpathSync(dir)), ...(own.includes("package.json") ? [String((JSON.parse(read("package.json")) as Thing)["name"] ?? "").replace(/^@[^/]+\//, "")] : []), ...[...(stack ?? "").matchAll(/^(?:name|\s+container_name):\s*["']?([\w.-]+)/gm)].map(([, x]) => x!)]);
   const unbuilt = stack !== undefined && all.includes(`${pre}Dockerfile`) && !own.some((f) => /compose\.override\.ya?ml$/.test(f)) ? unbuiltOf(stack) : undefined;
@@ -1297,26 +1397,26 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const hands = (file: string) => new RegExp(`^\\s*env_file:[^\\n]*(\\n\\s*-[^\\n]*)*?(?<![\\w.-])${file.slice(pre.length).replace(/[^\w/-]/g, "\\$&")}(?![\\w.-])`, "m").test(stack ?? ""), handsIt = hands(`${pre}.env`);
   for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`].includes(exampleOf(f)!) || stack.replace(/\$\{\w+:?-([^{}]*)\}/g, "$1").includes(exampleOf(f)!)))) {
     const [to, top] = [exampleOf(example)!, exampleOf(example) === `${pre}.env`];
-    const was = untouched ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]) + (hands(to) ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : "");
+    const was = untouched ? "" : await gave(`${srv}/${to}`, `${at}/${to}`) + (hands(to) ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : "");
     const values = top ? { ...foldersOf(read(example), stack ?? ""), ...(await plain(was)) } : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), stack, values), up = madeUp(given, told, values);
     aside[to] = text;
     say(`${to} is not in your folder: created there from ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
   if (kind === "compose" && /dockerfile_inline/.test(project.text ?? project.beside?.text ?? "") && all.includes(".dockerignore")) aside[".dockerignore"] = `${read(".dockerignore").split("\n").filter((l) => /^\s*[^!#\s]*\.env\b/.test(l)).map((l) => `${l.trim()}\n`).join("")}**/node_modules\n**/.git\n**/.venv\n**/__pycache__\n`;
   for (const example of stack === undefined ? [] : own.filter((f) => { const to = configOf(f); return to && !all.includes(to) && !own.some((o) => o < f && configOf(o) === to) && new RegExp(`(^|[\\s"':/-])${to.slice(to.startsWith(pre) ? pre.length : 0).replace(/[^\w/]/g, "\\$&")}(?=[\\s"':}]|$)`, "m").test(stack); })) {
-    const to = configOf(example)!, was = untouched ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]);
+    const to = configOf(example)!, was = untouched ? "" : await gave(`${srv}/${to}`, `${at}/${to}`);
     aside[to] = was || read(example);
     say(`${to} is not in your folder: created there from ${example}. To set your own, write ${to} and run this again.`);
   }
   if (stack !== undefined && !all.includes(`${pre}.env`) && !aside[`${pre}.env`] && lacked.length) {
-    const was = untouched ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${its}/.env`] }))["stdout"]);
+    const was = untouched ? "" : await gave(`${its}/.env`, `${at}/${pre}.env`);
     const values = await plain(was), { text, given, told } = envOf("", lacked, was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), "", values), names = lacked.filter((k) => given.includes(k) || told?.includes(k));
     if (text.trim()) aside[`${pre}.env`] = `${text.trim()}\n`;
     if (names.length) say(`The Compose file requires ${names.join(", ")}: set to ${told ? madeUp(given, told, values) : "a random value each"}, stored in ${its}/.env there. To set your own values, create ${pre}.env and run this again.`);
   }
   if (stack !== undefined && own.includes(`${pre}.env`) && !untouched) {
     const wrote = read(`${pre}.env`), left = lacked.filter((k) => !ownOf(wrote).includes(k));
-    const was = !left.length ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${its}/.env`] }))["stdout"]);
+    const was = !left.length ? "" : await gave(`${its}/.env`, `${at}/${pre}.env`);
     const kept = was.split("\n").filter((l) => left.some((k) => l.startsWith(`${k}=`)));
     if (kept.length) {
       aside[`${pre}.env`] = `${wrote.trimEnd()}\n${kept.join("\n")}\n`;
@@ -1324,45 +1424,69 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     }
   }
   if (handsIt && !all.includes(`${pre}.env`)) {
-    const file = `${pre}.env`, text = aside[file] ?? "", was = untouched ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${file}`] }))["stdout"]);
+    const file = `${pre}.env`, text = aside[file] ?? "", was = untouched ? "" : await gave(`${srv}/${file}`, `${at}/${file}`);
     const more = Object.entries({ ...Object.fromEntries(pairs(was)), ...lacks }).filter(([k]) => !new RegExp(`^${k}=`, "m").test(text));
     if (more.length) aside[file] = `${text}${more.map(([k, v]) => `${k}=${v}\n`).join("")}`;
   }
   if (project.kind === "compose" && project.beside && !project.stores) say("Its Compose file runs only what its program needs: the program runs with them, on the same machine's network.");
   const beside = { Procfile: kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${project.django ? project.web.replace("; ", given ? "; python manage.py migrate --noinput && " : own.some((f) => f.endsWith(".py") && /sqlite/i.test(read(f))) ? "; python -m runtime_settings; " : "; ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
-  const once = project.kind !== "compose" && (mine.length || kind === "site") ? project.once : undefined, later = once ? sent.filter((f) => KEYS_OF_OWNER.test(f) && !exampleOf(f) && !/example|sample|template/i.test(f)) : [];
+  const names = (kept.names ??= String((await names_)?.["stdout"] ?? "").trim().split("\n"));
+  if (newest) kept.never = names.includes("=never") && !mine.length;
+  const once = project.kind !== "compose" && (mine.length || kept.never || kind === "site") ? project.once : undefined, later = once ? sent.filter((f) => KEYS_OF_OWNER.test(f) && !exampleOf(f) && !/example|sample|template/i.test(f)) : [];
   /** The files `its` of the folder put there, those that held a hidden key without it. */
   const put = async (its: string[]) => {
     const whole = its.filter((f) => !sentAs.has(f));
-    if (whole.length || !its.length) await call("uploadFolder", { id: name, path: at, ...user, data: tarOf(dir, whole) });
-    for (const f of its) if (sentAs.has(f)) await call("write", { id: name, path: `${at}/${f}`, mode: (statSync(join(dir, f)).mode & 0o777).toString(8), data: sentAs.get(f)! });
+    if (whole.length || !its.length) await call("uploadFolder", { id: name, path: up, ...user, data: tarOf(dir, whole) });
+    for (const f of its) if (sentAs.has(f)) await call("write", { id: name, path: `${up}/${f}`, mode: (statSync(join(dir, f)).mode & 0o777).toString(8), data: sentAs.get(f)! });
   };
-  await call("write", { id: name, path: `${at}.sent.new`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(aside), ...(kind === "app" ? ["Procfile"] : [])])].join("\n")}\n`) });
-  await put(sent.filter((f) => !later.includes(f)));
   const ours = ["compose.yaml", "compose.override.yaml"].filter((f) => f in aside && !all.includes(f));
   if (ours.length) aside[".dockerignore"] = `${aside[".dockerignore"] ?? (all.includes(".dockerignore") ? read(".dockerignore") : "")}\n${ours.join("\n")}\n`;
-  for (const [f, text] of Object.entries(aside)) await call("write", { id: name, path: `${at}/${f}`, data: Buffer.from(near(f, text)) });
   if (mirrored.size) say(`Its files fetch packages from ${[...mirrored].sort().join(", ")}, mirrors far from here: downloading them from their original sources instead. Your folder is unchanged.`);
   if (put_.has("torch")) say("Installing PyTorch's CPU build: the default one adds 5 GB for a GPU, which this machine does not have. Your folder is unchanged.");
   if (put_.has("audit")) say("Skipping npm's audit in its image's build, which can wait up to a minute for it: run npm audit to see it.");
   kept.changed = [...(mirrored.size ? ["mirrors"] : []), ...(put_.has("torch") ? ["torch"] : [])];
-  const commits = stamped.flatMap((r, n) => { const its = commitOf(join(dir, r)); return its ? [{ ...its, to: quoted(posix.join(srv, r)), from: `${at}.git${n || ""}` }] : []; }), [commit] = commits;
-  for (const c of commits) await call("write", { id: name, path: c.from, data: c.pack });
-  say(`${name}: ${sent.length} files sent`);
-
+  const commits = stamped.flatMap((r, n) => { const its = commitOf(join(dir, r)); return its ? [{ ...its, to: quoted(posix.join(srv, r)), from: `${up}.git${n || ""}` }] : []; }), [commit] = commits;
   const room = 'export NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=$(awk \'/^MemTotal/ {print int($2 * 0.8 / 1024)}\' /proc/meminfo)"; ';
-  const run = async (script: string) => ((await called(t, routes, `${product}.exec`, { id, ...user, cwd: at, env: env && { ...(asked["env"] as Thing | undefined), ...env }, cmd: ["bash", "-c", script, PUT, MOUNTS] })) as Thing)["exitCode"];
-  if (once) {
+  const locks = kind === "compose" ? [] : [...new Set(sent.filter((f) => /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$/.test(f)).flatMap((f) => ["bun.lock", "bun.lockb"].map((l) => f.replace(/[^/]*$/, l))))].filter((f) => !sent.includes(f));
+  /** The code `script` ended with there, as this `up`'s own `does` (what a newer one does with it: [`RUNS`]); a build ends with this command, and nothing else does. */
+  const run = async (does: "build" | "finish", script: string, on = at) => {
+    const cmd = ["bash", "-c", `: up ${does} ${token}${does === "build" ? ` ${held_.of}` : ""}; [ "$(cat ${MARK})" = ${token} ] || { rm -rf ${up} ${up}.*; exit 75; }; ${on === at ? `{ [ ! -d ${up} ] || python3 -I -c "$2" ${at} ${up} ${locks.map(quoted).join(" ")}; } && ` : ""}cd ${on} && ${script}${does === "finish" ? ` && { [ "$(cat ${MARK})" = ${token} ] || exit 75; }` : ""}`, PUT, MOUNTS, TAKE];
+    const args = { id, ...user, cwd: "/", env: env && { ...(asked["env"] as Thing | undefined), ...env }, cmd };
+    if (does === "finish") return ((await called(t, routes, `${product}.exec`, args)) as Thing)["exitCode"];
+    const long = setTimeout(() => say("If this command is cut off, its build goes on. Run the same command again to follow it."), 10_000);
+    try {
+      return await halting(false, async (halt) => {
+        if (joins) halt.joins = joins.process;
+        const code = ((await called(t, routes, `${product}.exec`, args, { halt })) as Thing)["exitCode"];
+        if (halt.by === undefined) return code;
+        say(`Stopped. What ${name} runs is unchanged.`);
+        return STOPPED;
+      }, true);
+    } finally {
+      clearTimeout(long);
+    }
+  };
+  /** Sends the folder to a place of this `up`'s own, and runs what is to run in it once before it is built. */
+  const send = async () => {
+    const setUp = once !== undefined && held_.once;
+    if (!setUp) {
+      await call("write", { id: name, path: `${up}.sent`, data: Buffer.from(`${[...new Set([...sent, ...Object.keys(aside), ...(kind === "app" ? ["Procfile"] : [])])].join("\n")}\n`) });
+      await put(sent.filter((f) => !later.includes(f)));
+      for (const [f, text] of Object.entries(aside)) await call("write", { id: name, path: `${up}/${f}`, data: Buffer.from(near(f, text)) });
+    }
+    for (const c of commits) await call("write", { id: name, path: c.from, data: c.pack });
+    say(`${name}: ${sent.length} files sent`);
+    if (once && !setUp) await setsUp();
+    if (later.length) await put(later);
+    const copies = kind === "app" && !mine.length ? [...(project.once ?? "").matchAll(/\{ cp (?:-\w+ )?[\w./-]+ ([\w./-]+); \}/g)].map(([, to]) => to!) : [];
+    if (copies.length) await run("finish", `for f in ${copies.map(quoted).join(" ")}; do [ -e "$f" ] || [ ! -f "/app/$f" ] || cp -p "/app/$f" "$f"; done`);
+  };
+  const setsUp = async () => {
     say("Running its one-time setup there now, before the first start, without your settings.");
     const its = Object.keys(env ?? {}).map((k) => `${k}="$${k}" `).join("");
-    await run(`{ [ -e ${at}.once ] && [ ${kind} = app ]; } || { env -i HOME="$HOME" PATH="/tmp/once/bin:$PATH" LANG=C.UTF-8 CI=1 VIRTUAL_ENV=/tmp/once UV_PROJECT_ENVIRONMENT=/tmp/once ${its}timeout 180 bash -c ${quoted(`{ [ ! -e requirements.txt ] && [ ! -e pyproject.toml ]; } || uv venv -q --allow-existing /tmp/once; pip() { uv pip "$@"; }; ${once}; [ -n "$bad" ] || touch ${at}.once`)}; } >&2`);
-    if (later.length) await put(later);
-  }
-  const copies = kind === "app" && !mine.length ? [...(project.once ?? "").matchAll(/\{ cp (?:-\w+ )?[\w./-]+ ([\w./-]+); \}/g)].map(([, to]) => to!) : [];
-  if (copies.length) await run(`for f in ${copies.map(quoted).join(" ")}; do [ -e "$f" ] || [ ! -f "/app/$f" ] || cp -p "/app/$f" "$f"; done`);
+    await run("finish", `{ { [ -e ${at}.once ] && [ ${kind} = app ]; } || { env -i HOME="$HOME" PATH="/tmp/once/bin:$PATH" LANG=C.UTF-8 CI=1 VIRTUAL_ENV=/tmp/once UV_PROJECT_ENVIRONMENT=/tmp/once ${its}timeout 180 bash -c ${quoted(`{ [ ! -e requirements.txt ] && [ ! -e pyproject.toml ]; } || uv venv -q --allow-existing /tmp/once; pip() { uv pip "$@"; }; ${once}; [ -n "$bad" ] || echo ${held_.of} > ${at}.once`)}; }; } >&2`);
+  };
   const putIn = (...args: string[]) => `python3 -I -c "$0" ${args[0]} ${args[1]} "${args[2] ?? ""}" "npx withruntime ${product} exec ${name}${kind === "compose" ? " --user root" : ""}" ${args.slice(3).join(" ")}`;
-  const locks = kind === "compose" ? [] : [...new Set(sent.filter((f) => /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$/.test(f)).flatMap((f) => ["bun.lock", "bun.lockb"].map((l) => f.replace(/[^/]*$/, l))))].filter((f) => !sent.includes(f));
-  const gone = `if [ -f ${at}.sent ]; then LC_ALL=C comm -23 <(LC_ALL=C sort ${at}.sent) <(LC_ALL=C sort ${at}.sent.new) | tr '\\n' '\\0' | (cd ${at} && xargs -0r rm -f --); fi; mv ${at}.sent.new ${at}.sent${locks.length ? ` && (cd ${at} && rm -f -- ${locks.map(quoted).join(" ")})` : ""}`;
   const keeps = project.kind === "compose" && Boolean(project.text ?? project.beside), begins = keeps ? KEEPS(srv) : BEGINS;
   let began = (made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2];
   if (keeps) {
@@ -1377,7 +1501,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   for (const { at } of byHand) say(`One of its Dockerfiles copies what ${at || "its top"} builds, which is not in your folder: building it there first.`);
   const owned = `{ [ -e ${srv} ] || install -d ${mine.length ? "-o 1000 -g 1000 " : ""}${srv}; } && chown -hR "$(stat -c %u:%g ${srv})" ${at} && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'`;
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
-  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && { docker compose pull --quiet --ignore-buildable --policy missing || true; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build`;
+  const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
   const from = kind === "compose" || !project.build ? "." : kind === "site" && project.out ? project.out : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
@@ -1386,9 +1511,29 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const publish = kind === "app"
     ? `${putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")}${fresh ? ` && ${fresh}` : ""}`
     : `{ ${kind === "site" && project.bare ? `d=${project.out ?? "$(mktemp -d)"}; ` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${begun ? BESIDE(at, begun, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin), kind === "site" && project.bare) : ALONE}; ${kind === "site" && (project.build || functions || project.bare) ? `${SHOWS(keysOf.map(quoted), functions ? ["node_modules", ...BESIDES(functions)] : [], project.bare === true)}; ` : ""}${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); ${RETIRED}; }`;
-  const builds_ = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
-  const stamp = `python3 -I -c ${quoted(STAMP)} ${at} ${createHash("sha256").update(String(builds_)).digest("hex")} ${Object.keys(kind === "compose" ? {} : needsOf(own, read).database).join(" ")}`;
-  const build = builds_ && `{ s=$(${stamp}); if ${kept.copied ? `[ "$s" = "$(cat ${at}.built 2> /dev/null)" ]` : "false"}; then echo "The same code and settings as what it was copied of: its build is there."; else rm -f ${at}.built; ${builds_} && echo "$s" > ${at}.built; fi; }`;
+  const builds_ = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${up}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(commit.from)}; } || true; ` : ""}${project.build})`;
+  const build = builds_ && `{ [ ! -e ${at}.cut ] || find . \\( -name node_modules -o -name .venv \\) -prune -exec rm -rf {} +; touch ${at}.cut; ${builds_}; c=$?; [ $c -gt 128 ] || rm -f ${at}.cut; (exit $c); }`;
+  const first_ = kind === "compose" ? compose : build;
+  /** The files and how they are built, as another `up` of the same has them: with no word that is one `up`'s own, nor the port a try before found and put right there. */
+  const how = `${String(first_).replaceAll(up, at).replace("-o 1000 -g 1000 ", "")}\0${project.kind === "compose" ? "" : project.once ?? ""}`;
+  const unmoved = (text: string) => (moved ? text.replace(moved, /^    ports: .*$/m.exec(asBefore ?? "")?.[0] ?? moved) : text), itsOwn = /(^|\/)\.git\/(index|logs\/|FETCH_HEAD|ORIG_HEAD)/;
+  const [digest, settings_] = digestOf([...sent.filter((f) => !itsOwn.test(f)).map((f): [string, string | Buffer] => [f, sentAs.get(f) ?? join(dir, f)]), ...Object.entries(aside).map(([f, text]): [string, Buffer] => [f, Buffer.from(near(f, unmoved(text)))])], how, [...names, ...Object.keys((asked["env"] as Thing | undefined) ?? {}), ...Object.keys(env ?? {})]);
+  const asks_ = async (first: boolean) => {
+    const its = await call("exec", { id, ...user, cwd: "/", env: env && { ...(asked["env"] as Thing | undefined), ...env }, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', ASKS, at, token, digest, first ? "first" : "", ...settings_, "--", ...(kind === "compose" ? [] : Object.keys(needsOf(own, read).database))] });
+    if (its["exitCode"] !== 0) throw new Error(`${name} could not begin a deploy (exit ${String(its["exitCode"])}): ${String(its["stderr"] ?? "").trim().split("\n").at(-1)}`);
+    return JSON.parse(String(its["stdout"])) as Asks;
+  };
+  let held_ = await asks_(newest), joins: Runs | undefined;
+  if (held_.runs) {
+    const on = await others();
+    joins = first_ ? on.find((o) => o.builds && o.of === held_.of) : undefined;
+    if (!joins) await ended(on), (held_ = await asks_(false));
+  }
+  if (held_.by !== undefined) return newer(held_.by), -1;
+  const stands = Boolean(first_) && held_.built && (!held_.told || kept.copied === true);
+  if (joins) say(`An earlier up of ${name} is still building the same: following its build.`);
+  else if (stands) say(kept.copied ? "The same code and settings as what it was copied of: its build is there." : `An earlier up of ${name} was cut off once it had built the same: putting that online.`);
+  else await send();
   const by = given && kind === "app" && !project.migrate ? project.tables : undefined, there = by?.at.replace(/\/$/, ""), holdsSome = by?.once && !(await tableless()), redo = by && `npx withruntime ${product} exec ${name} --cwd /app${there && `/${there}`} ${by.again}`;
   const tables = by && !holdsSome && `{ (${there && `cd ${there} && `}{ [ -e node_modules ] || bun install; } && ${by.run}) || echo ${quoted(`Its database is unchanged: that command failed. To run it yourself: ${redo}`)}; }`;
   const its_ = kind === "app" ? project.filed : undefined, itsAt = its_ && `/app${its_.at && `/${its_.at.replace(/\/$/, "")}`}`;
@@ -1400,7 +1545,18 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (ran["exitCode"] === 0) say(`Its database had no tables: created once, with ${named_(schema.run)}`);
     else say(`Its database had no tables, and ${named_(schema.run)} did not create them:\n${whereIn(schema.run, reads, String(ran["stderr"] ?? "")).replaceAll("../", "").trim().split("\n").slice(-6).join("\n")}\n${(await tableless()) ? "It still has none" : "It has some of them now"}. Once that is fixed: ${(await tableless()) ? "run this again" : bySql(schema.run[0]!)}`);
   }
-  const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, tables, publish, filed].filter(Boolean).join(" && ")}; } >&2`);
+  const toBuild = `{ ${first_} && echo ${held_.of} > ${at}.built; } >&2`;
+  let came = first_ && !stands ? await run("build", toBuild) : 0;
+  if (joins && came !== STOPPED && !(Number(came ?? -1) >= 0 && Number(came) <= 128)) {
+    say("That build was stopped: building it again.");
+    joins = undefined;
+    await send();
+    came = await run("build", toBuild);
+  }
+  if (came === STOPPED) return -130;
+  const put_on = first_ ? ` && echo put >> ${at}.built` : "";
+  const code = came !== 0 || (newest && stands && held_.put && !kept.copied) ? came : kind === "compose" ? await run("finish", `{ ${composed}${put_on}; } >&2`, its) : await run("finish", `{ ${[given && kind === "app" && project.migrate, tables, publish, filed].filter(Boolean).join(" && ")}${put_on}; } >&2`);
+  if (code !== 0 && (await replaced())) return -1;
   if (asks) say(asks);
   if (holdsSome && code === 0) say(`Its database's tables are unchanged. If your code has changed them since: ${redo}`);
   const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !ownOf(aside[`${pre}.env`] ?? (own.includes(`${pre}.env`) ? read(`${pre}.env`) : "")).includes(k));
@@ -1433,7 +1589,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
 
   if (kind === "compose") {
-    await call("update", { id, env, start: { cmd: ["bash", "-c", begins], cwd: its, user: "root" } });
+    await call("update", { id, start: { cmd: ["bash", "-c", begins], cwd: its, user: "root" } });
     const ps = await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", "docker compose ps --format json; docker compose config --format json | tr -d '\\n'"] });
     const published = portsOf(String(ps["stdout"]));
     const there = project.text ? /^    network_mode: host # (\d+)$/m.exec(inIts ?? "")?.[1] : undefined;
@@ -1538,9 +1694,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (!dead.length && !worker) await itsSchedules(pages.length === 1 ? pages[0]!.port : undefined);
     if (both && dead.length && !look.left["page"] && !look.left["front"]) return unmet() && mends() ? MENDED : (say(mendOf(project, as, label !== undefined, valued)), -1);
     if (untabled && !(UNMET in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark((l) => ({ ...l, [UNMET]: "yes" }));
-    return dead.length ? failed(1) : untabled ? 0 : online();
+    return dead.length ? failed(1) : untabled ? (await ends(), 0) : online();
   }
-  const now = kind === "app" ? await call("update", { id, env, files: beside }) : await call("get", { id });
+  const now = kind === "app" ? await call("update", { id, files: beside }) : await call("get", { id });
   if (worker) {
     await call("exec", { id, cwd: "/", cmd: ["sleep", RUNS_FOR_S] });
     const start = (await call("get", { id }))["start"] as Thing | undefined, last = String(start?.["lastLines"] ?? "");

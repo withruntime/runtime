@@ -663,13 +663,14 @@ export async function follow(
 }
 
 /** What stopped this command while something of its own runs there, whether its reader is gone, how that is told, and
- * whether it could not be: it is followed no more. */
-type Halt = { by?: string; unread?: boolean; lost?: boolean; tell?: (signal: string) => void };
+ * whether it could not be: it is followed no more. What runs may be a process another command began, which is joined. */
+type Halt = { by?: string; unread?: boolean; lost?: boolean; joins?: Thing; tell?: (signal: string) => void };
 
 /** `work`, given what stops this command in place of this process ending at once: what runs there would run on without
  * it. The first signal is passed on as it is, and a second, a second or more after it, is SIGKILL. SIGHUP is a `tty`'s
- * window closing; without one it ends nothing, as `nohup` asks. A reader of its output that is gone is a stop too. */
-async function halting<T>(tty: boolean, work: (halt: Halt) => Promise<T>): Promise<T> {
+ * window closing; without one it ends nothing, as `nohup` asks. A reader of its output that is gone is a stop too. With
+ * `asked`, Ctrl-C alone stops it: all else ends this command, and what runs there goes on. */
+export async function halting<T>(tty: boolean, work: (halt: Halt) => Promise<T>, asked = false): Promise<T> {
   const halt: Halt = {};
   let since = 0;
   const stop = (signal: string) => {
@@ -684,10 +685,10 @@ async function halting<T>(tty: boolean, work: (halt: Halt) => Promise<T>): Promi
     halt.by ??= "SIGHUP";
     halt.tell?.("SIGHUP");
   };
-  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
-  const theirs = process.stdout.listeners("error") as ((e: Error) => void)[];
+  const signals = asked ? (["SIGINT"] as const) : (["SIGINT", "SIGTERM", "SIGHUP"] as const);
+  const theirs = asked ? [] : (process.stdout.listeners("error") as ((e: Error) => void)[]);
   for (const s of signals) process.on(s, stop);
-  process.stdout.removeAllListeners("error").on("error", unread);
+  if (!asked) process.stdout.removeAllListeners("error").on("error", unread);
   try {
     return await work(halt);
   } finally {
@@ -898,7 +899,7 @@ function streamOf(t: Transport, routes: Record<string, Route>, name: string, arg
   if (!s || !start || !read || Object.keys(s.startWith).some((f) => args[f] !== undefined)) return undefined;
   const at = Object.fromEntries(start.params.map((p) => [p, args[p]]));
   return new Stream<Chunk, Thing>(
-    async () => (await callRoute(t, start, { outputEncoding: "base64", ...args, ...s.startWith })) as Thing,
+    async () => halt?.joins ?? ((await callRoute(t, start, { outputEncoding: "base64", ...args, ...s.startWith })) as Thing),
     async (thing, cursor) => {
       if (halt?.lost) throw new Error("Not followed any more.");
       const q = { ...at, [s.of.part]: thing[s.of.field], [s.cursor]: cursor, [s.wait]: s.waitMost, [s.hold]: s.holdMost };
@@ -913,7 +914,7 @@ function streamOf(t: Transport, routes: Record<string, Route>, name: string, arg
 async function written(run: Stream<Chunk, Thing>, halt?: Halt): Promise<Thing> {
   for await (const c of run) (c.stream === "stderr" ? process.stderr : process.stdout).write(c.base64 ? Buffer.from(c.base64, "base64") : (c.text ?? ""));
   const thing = await run.wait();
-  if (run.truncated && !halt?.unread) process.stderr.write(run.droppedBytes > 0 ? `${run.droppedBytes} bytes of output are missing above, because the command wrote faster than the output could be read. Write large output to a file.\n` : "The last output may be missing above.\n");
+  if (run.truncated && !halt?.unread && !halt?.joins) process.stderr.write(run.droppedBytes > 0 ? `${run.droppedBytes} bytes of output are missing above, because the command wrote faster than the output could be read. Write large output to a file.\n` : "The last output may be missing above.\n");
   if (typeof thing["reason"] === "string") process.stderr.write(`${thing["reason"]}\n`);
   printed.add(thing);
   return thing;

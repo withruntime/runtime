@@ -67,6 +67,7 @@ def gather(c, new, f):
             for p, e, t in files(c["Id"], root):
                 k = want.get(p)
                 if e.isdir() and p == root and p in leaves: return  # its owner or mode alone changed
+                if e.issym() and p == root and want.get(os.path.dirname(p)) != "A": continue  # beside its image's own: its start makes it again
                 if k is None or p in held or not (e.isreg() or e.issym() or e.islnk() or e.isdir() and k == "A"): continue
                 if not e.isdir() and (CODE.search(p) and (k == "C" or p in has) or k == "C" and e.mtime < born and p not in before): continue
                 if e.islnk() and not alone: links.append(p); continue
