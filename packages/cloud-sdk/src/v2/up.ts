@@ -1018,7 +1018,7 @@ async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
 /** How what is `made` was mended, and by which way of its folder it runs, as its label keeps it. */
 const keysOf = (made: Thing | undefined) => String((made?.["labels"] as Thing | undefined)?.[MENDS] ?? "").split(" ").filter(Boolean);
 /** What a way made and holds from one run of it to the next: its machine, and all that this `up` made for it. */
-type Kept = { mark?: string; never?: boolean; names?: string[]; had?: ((file: string) => boolean) | undefined; made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean; inside?: string[]; changed?: string[] };
+type Kept = { mark?: string; never?: boolean; names?: string[]; had?: ((file: string) => boolean) | undefined; made: Thing | undefined; mine: [string, unknown][]; ran?: true; copied?: boolean; inside?: string[]; changed?: string[]; long?: true };
 
 /** The Compose `text` made of what a project says, for its owner to read: each password of the project's own settings, `held`, said by its name, which
  * Compose itself fills in from the .env beside it. One inside an address has no name of its own. */
@@ -1119,7 +1119,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
   const shown = kind === "site" && !project.build && !project.bare, keysOf = kind === "site" ? all.filter((f) => PRIVATE[0].test(f)).sort() : [], unshown = shown ? keysOf.filter((f) => !/(^|\/)\./.test(f)) : [];
   const ignored = kind === "compose" ? namedOf(dir, all) : [];
-  const stamped = kind === "compose" ? repositories.filter((r) => own.some((f) => posix.dirname(f) === (r || ".") && BUILDERS.test(posix.basename(f)) && ASKS_GIT.test(read(f)))) : project.build ? [""] : [];
+  const asksGo = /^ +FROM golang:1-alpine\n +RUN apk add --no-cache git /m.test((project.kind === "compose" && project.text) || "");
+  const stamped = kind === "compose" ? repositories.filter((r) => own.some((f) => posix.dirname(f) === (r || ".") && BUILDERS.test(posix.basename(f)) && ASKS_GIT.test(read(f))) || (r === "" && asksGo)) : project.build ? [""] : [];
   const gits = kind === "compose" ? stamped.filter((r) => gitless.includes(r) && lstatSync(join(dir, r, ".git")).isDirectory()).map((r) => posix.join(r, ".git")) : [];
   const sent = all.concat(ignored, gits.flatMap((g) => filesOf(join(dir, g)).sent.map((f) => posix.join(g, f)))).filter((f) => kind === "compose" || !(MACHINES_OWN.test(f) || (shown && (unshown.includes(f) || /(^|\/)\.(?!well-known\/)/.test(f)))));
   if (project.kind !== "site" && project.django && sent.includes(SETTINGS)) throw new Error(`${SETTINGS} is the file up adds to a Django project; give yours another name.`);
@@ -1402,7 +1403,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[to] = text;
     say(`${to} is not in your folder: created there from ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
-  if (kind === "compose" && /dockerfile_inline/.test(project.text ?? project.beside?.text ?? "") && all.includes(".dockerignore")) aside[".dockerignore"] = `${read(".dockerignore").split("\n").filter((l) => /^\s*[^!#\s]*\.env\b/.test(l)).map((l) => `${l.trim()}\n`).join("")}**/node_modules\n**/.git\n**/.venv\n**/__pycache__\n`;
+  if (kind === "compose" && /dockerfile_inline/.test(project.text ?? project.beside?.text ?? "") && all.includes(".dockerignore")) aside[".dockerignore"] = `${read(".dockerignore").split("\n").filter((l) => /^\s*[^!#\s]*\.env\b/.test(l)).map((l) => `${l.trim()}\n`).join("")}**/node_modules\n${asksGo ? "" : "**/.git\n"}**/.venv\n**/__pycache__\n`;
   for (const example of stack === undefined ? [] : own.filter((f) => { const to = configOf(f); return to && !all.includes(to) && !own.some((o) => o < f && configOf(o) === to) && new RegExp(`(^|[\\s"':/-])${to.slice(to.startsWith(pre) ? pre.length : 0).replace(/[^\w/]/g, "\\$&")}(?=[\\s"':}]|$)`, "m").test(stack); })) {
     const to = configOf(example)!, was = untouched ? "" : await gave(`${srv}/${to}`, `${at}/${to}`);
     aside[to] = was || read(example);
@@ -1453,7 +1454,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const cmd = ["bash", "-c", `: up ${does} ${token}${does === "build" ? ` ${held_.of}` : ""}; [ "$(cat ${MARK})" = ${token} ] || { rm -rf ${up} ${up}.*; exit 75; }; ${on === at ? `{ [ ! -d ${up} ] || python3 -I -c "$2" ${at} ${up} ${locks.map(quoted).join(" ")}; } && ` : ""}cd ${on} && ${script}${does === "finish" ? ` && { [ "$(cat ${MARK})" = ${token} ] || exit 75; }` : ""}`, PUT, MOUNTS, TAKE];
     const args = { id, ...user, cwd: "/", env: env && { ...(asked["env"] as Thing | undefined), ...env }, cmd };
     if (does === "finish") return ((await called(t, routes, `${product}.exec`, args)) as Thing)["exitCode"];
-    const long = setTimeout(() => say("If this command is cut off, its build goes on. Run the same command again to follow it."), 10_000);
+    const long = setTimeout(() => (kept.long ? undefined : ((kept.long = true), say("If this command is cut off, its build goes on. Run the same command again to follow it."))), 10_000);
     try {
       return await halting(false, async (halt) => {
         if (joins) halt.joins = joins.process;

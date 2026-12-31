@@ -31,6 +31,14 @@ const NOT_MADE = /(^|_)(DATABASE|DB|POSTGRES|PG|MYSQL|MARIADB|MONGO(DB)?|REDIS|S
 
 /** What T3's check of a project's settings names, in either shape it prints: a list for each name, or a path in a list of all. */
 const checkedOf = (said: string): string[] => (/Invalid environment variables/.test(said) ? [...said.matchAll(new RegExp(`^\\s*["']?(${NAME})["']?: \\[|\\bpath["']?: \\[\\s*["'](${NAME})["']\\s*\\]`, "gm"))].map(([, one, other]) => one ?? other!) : []);
+/** What a program says that ends because its tables are behind, and the switch of its own that updates them as it starts. */
+const BEHIND = /\b(?:schema|migrations?|tables?)\b[^\n]{0,40}\b(?:not up[- ]to[- ]date|out[- ]of[- ]date|outdated|not (?:yet )?(?:been )?(?:applied|run|migrated))\b|\b(?:pending|unapplied|missing) migrations?\b/i;
+const UPDATES = /(?<!\w)(?:[A-Z]+_)*(?:(?:RUN|AUTO|APPLY)_(?:DB_|DATABASE_)?MIGRAT(?:E|IONS?)|MIGRAT(?:E|IONS?)_ON_(?:START(?:UP)?|BOOT))(?!\w)/g;
+const updatesOf = (said: string, { files, read, given }: Knows): string | undefined => {
+  if (!BEHIND.test(said) || given("DATABASE_URL")) return undefined;
+  const names = new Set(files.filter((f) => /\.(go|rs|[cm]?[jt]s|py|rb|java|kt|cs|php|ex|exs|sh)$/.test(f) && !/(^|\/)(node_modules|vendor|tests?)\//.test(f)).flatMap((f) => read(f).match(UPDATES) ?? []));
+  return names.size === 1 && !given([...names][0]!) ? [...names][0] : undefined;
+};
 /** The settings `said` names as lacking, that the project's own files read. */
 export function lacksOf(said: string, { files, read, given, holds }: Pick<Knows, "files" | "read" | "given" | "holds">): string[] {
   const names = new Set<string>(checkedOf(said));
@@ -211,10 +219,12 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k) || !from(k).includes(k))])];
   const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(files.includes("artisan") ? `${plain}\nlaravel` : plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : from(k).map((n) => [n, v]); })), names = Object.keys(env);
   const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)'/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain), listed = module && listedFor(module, knows), asked = askedFor(plain);
+  const updates = own ? undefined : updatesOf(plain, knows);
   const unbuilt = unbuiltFor(plain).filter((k) => (k in env || knows.holds?.(k) || new RegExp(`^ {6}${k}: ."?`, "m").test(textOf(project) ?? "")) && !had.has(`built:${k}`) && mended(project, `built:${k}`, files) !== undefined);
   const all: (Mend | "" | false | undefined)[] = [
     port && { key: `port:${port}`, said: `It listens on port ${port}, on localhost only: requests to its URL are forwarded there.` },
     names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: generated, so that it starts. Whatever needs your real value works once you set it: --env ${names[0]}=...` },
+    updates && { env: { [updates]: "true" }, said: `Its database has no tables yet, and it creates them only when told to: started with ${updates}=true.` },
     ...unbuilt.map((k, i) => ({ key: `built:${k}`, said: i ? "" : `Its build reads ${unbuilt.join(", ")}, which only its program had: now given to its build too.` })),
     /ERR_PNPM_IGNORED_BUILDS/.test(plain) && { key: "pnpm", said: "Its Dockerfile uses the latest pnpm, which now fails where older versions only warned that a package's script was not run: set to warn." },
     /\berror TS\d+/.test(plain) && { key: "types", said: "Its type check fails, which its pages do not need: building anyway." },

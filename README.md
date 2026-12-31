@@ -47,6 +47,7 @@ Every guide has been tested on the live cloud:
 | [Deploy an Angular app, with or without SSR](https://withruntime.com/how-to/deploy-angular) | — |
 | [Move an Anything app before it goes offline](https://withruntime.com/how-to/deploy-anything-app) | — |
 | [Deploy an ASP.NET Core app with Postgres](https://withruntime.com/how-to/deploy-aspnet-core) | — |
+| [Deploy an Astro site or server](https://withruntime.com/how-to/deploy-astro) | — |
 | [Deploy a Bolt app on your own hosting](https://withruntime.com/how-to/deploy-bolt-app) | — |
 | [Deploy a BullMQ worker with Redis](https://withruntime.com/how-to/deploy-bullmq-worker) | [examples/bullmq-worker](examples/bullmq-worker) |
 | [Deploy a Celery worker with Redis](https://withruntime.com/how-to/deploy-celery-worker) | [examples/celery-worker](examples/celery-worker) |
@@ -74,6 +75,7 @@ Every guide has been tested on the live cloud:
 | [Deploy a Phoenix app with Postgres and LiveView](https://withruntime.com/how-to/deploy-phoenix) | — |
 | [Deploy a Rails app with Postgres](https://withruntime.com/how-to/deploy-rails) | — |
 | [Deploy a React app with a Node.js API and Postgres](https://withruntime.com/how-to/deploy-react-node-postgres) | — |
+| [Deploy a React Router app](https://withruntime.com/how-to/deploy-react-router) | — |
 | [Deploy a React app](https://withruntime.com/how-to/deploy-react) | — |
 | [Deploy a Replit app on your own hosting](https://withruntime.com/how-to/deploy-replit-app) | — |
 | [Move a Rocket.new app before it goes offline](https://withruntime.com/how-to/deploy-rocket-app) | — |
