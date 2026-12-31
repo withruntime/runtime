@@ -346,7 +346,7 @@ type SandboxInfo struct {
 	CreatedAt *string `json:"createdAt,omitzero"`
 	// DeletedAt When it was deleted. Only returned by the delete call.
 	DeletedAt *string `json:"deletedAt,omitzero"`
-	// Undo Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
+	// Undo Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final.
 	Undo *string `json:"undo,omitzero"`
 	// UndoUntil When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
 	UndoUntil *string `json:"undoUntil,omitzero"`
@@ -1286,7 +1286,7 @@ type Stored struct {
 	SetupError *string `json:"setupError,omitzero"`
 	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
-	// Undo Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
+	// Undo Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final.
 	Undo *string `json:"undo,omitzero"`
 	// UndoUntil When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
 	UndoUntil *string `json:"undoUntil,omitzero"`

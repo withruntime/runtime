@@ -342,7 +342,7 @@ export interface SandboxInfo extends SandboxSettings {
   createdAt?: string;
   /** When it was deleted. Only returned by the delete call. */
   deletedAt?: string;
-  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final. */
   undo?: string;
   /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
   undoUntil?: string;
@@ -1274,7 +1274,7 @@ export interface Stored {
   setupError?: string;
   /** When it was deleted. */
   deletedAt?: string;
-  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final. */
   undo?: string;
   /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
   undoUntil?: string;

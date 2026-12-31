@@ -4,10 +4,12 @@
 import type { RequestOptions, Transport } from "./runtime.js";
 import { told } from "./runtime.js";
 
-/** A deletion to undo. */
+/** A deletion to undo. Give exactly one of `id` and `token`. */
 export interface UndoCreate {
-  /** The `undo` value from the delete call's response. */
-  token: string;
+  /** ID of the deleted resource. Works with any API key or console session that was in use before the deletion and has the `undo:create` permission. */
+  id?: string;
+  /** The `undo` value from the delete call's response. Works with any key that has the `undo:create` permission. */
+  token?: string;
 }
 
 /** A restored resource. */
@@ -36,7 +38,7 @@ export interface UndoEnded {
   state: "deleted" | (string & {});
 }
 
-/** Undoes a deletion within 24 hours, using the token from the delete call's response. Runtime can't decrypt the deleted data without it. */
+/** Undoes a deletion within 24 hours, using the resource's ID and an API key that was in use before it, or the token from the delete call's response. Runtime can't decrypt the deleted data without one of them. */
 export class Undo {
   static {
     told(this);
@@ -46,8 +48,8 @@ export class Undo {
     this.transport = transport;
   }
 
-  /** Restores a deleted resource, with its ID and all data that had been backed up off the server, using `undo` from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again. */
-  create(input: UndoCreate, options?: RequestOptions): Promise<Undone> {
+  /** Restores a deleted resource, with its ID and all data that had been backed up off the server, by its `id`, with a key that was in use before the deletion, or by the `undo` token from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again. */
+  create(input: UndoCreate = {}, options?: RequestOptions): Promise<Undone> {
     return this.transport.request<Undone>("POST", `/v2/undo`, { body: input, options });
   }
 

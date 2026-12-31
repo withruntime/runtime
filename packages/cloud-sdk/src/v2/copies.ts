@@ -10,6 +10,7 @@ export type Copy = { of: string; network: string; database?: string; closed?: tr
 export const copyOf = (labels: unknown): Copy | undefined => {
   try { return JSON.parse(String((labels as Thing | undefined)?.[COPY])) as Copy; } catch { return undefined; }
 };
+export const isMadeFor = (copy: Copy, labels: unknown): boolean => { const own = copyOf(labels); return own?.network === copy.network && own.of === copy.of; };
 const NOWHERE = { allowOutbound: [] };
 
 /** Ends each program a copy woke with, its containers too: what its start begins again is a page of nothing. */
@@ -43,7 +44,7 @@ export async function copied(t: Transport, routes: ReturnType<typeof routesOf>, 
   if (!made) say(`${name}: a copy of ${source} as it is now, with its packages${kept ? ", its database" : ""} and its files, on its own network. It sleeps while nobody uses it. What it costs: https://withruntime.com/pricing`);
   const there = String((await ask(`${product}.exec`, { id, ...user, cwd: "/", cmd: ["bash", "-c", `sed -nE 's/^(export )?(\\w+)=.*/-\\2/p' /etc/environment /etc/default/locale 2> /dev/null; env -0 | while IFS= read -r -d "" v; do echo "\${v%%=*}"; done`] }))["stdout"]).split("\n");
   const machines = new Set(there.filter((l) => l.startsWith("-")).map((l) => l.slice(1))), names = there.filter((l) => /^[A-Za-z_]\w*$/.test(l) && !machines.has(l) && !MACHINES.test(l));
-  const needs = needsOf(files, read), seals = new Set(needs.secrets), made_ = new Set([...Object.keys(needs.addresses), ...Object.keys(needs.database)]);
+  const needs = needsOf(files, read), seals = new Set(needs.secrets), made_ = new Set([...Object.keys(needs.addresses), ...Object.keys(needs.database), ...Object.keys(needs.store ?? {})]);
   const out = names.filter((k) => !seals.has(k)), byHand = out.filter((k) => !made_.has(k));
   const late = () => new Error(`${name} is a copy whose programs have not stopped, so it has no network access yet: run this again.`);
   if (product === "webServices") {
@@ -65,8 +66,10 @@ export async function ended(t: Transport, routes: ReturnType<typeof routesOf>, a
   const copy = copyOf((answer as Thing | undefined)?.["labels"]);
   if (!copy) return answer;
   const ask = (route: string, id: string) => (callRoute(t, routes[route]!, { id }) as Promise<Thing>).catch(() => undefined);
-  const its = copy.database === undefined ? undefined : await ask("postgres.get", copy.database), own = copyOf(its?.["labels"]);
-  if (its && own?.network === copy.network && own.of === copy.of && (await ask("postgres.delete", copy.database!))) process.stderr.write(`${String(its["name"] ?? copy.database)}, the copy's database, is deleted with it.\n`);
+  for (const [of, noun, id] of [["postgres", "database", copy.database], ["keyValueStores", "key-value store", `${String((answer as Thing)["name"])}-kv`]] as const) {
+    const its = id === undefined ? undefined : await ask(`${of}.get`, id);
+    if (its && isMadeFor(copy, its["labels"]) && (await ask(`${of}.delete`, String(its["id"])))) process.stderr.write(`${String(its["name"] ?? id)}, the copy's ${noun}, is deleted with it.\n`);
+  }
   await ask("networks.delete", copy.network);
   return answer;
 }

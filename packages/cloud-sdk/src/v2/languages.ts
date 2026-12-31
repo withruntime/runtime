@@ -109,7 +109,8 @@ function dartOf(files: string[], read: Read): Built | undefined {
 
 /** Deno: its own task to start where it says one, else the file that serves. Its server listens where this image says, whatever port its code left out. */
 function denoOf(files: string[], read: Read): Built | undefined {
-  const text = read(files.includes("deno.json") ? "deno.json" : "deno.jsonc"), tasks = /"tasks"\s*:\s*\{([^]*)/.exec(text)?.[1] ?? "", has = (t: string) => new RegExp(`"${t}"\\s*:`).test(tasks);
+  if (!files.some((f) => /^deno\.jsonc?$/.test(f)) && (files.includes("package.json") || !files.some((f) => /^[^/]+\.[jt]sx?$/.test(f) && !BESIDE(f) && /\bDeno\.serve\(|\bfrom\s*["'](npm:|jsr:|https:\/\/deno\.land\/)/.test(read(f))))) return undefined;
+  const own = ["deno.json", "deno.jsonc"].find((f) => files.includes(f)), text = own ? read(own) : "", tasks = /"tasks"\s*:\s*\{([^]*)/.exec(text)?.[1] ?? "", has = (t: string) => new RegExp(`"${t}"\\s*:`).test(tasks);
   const code = files.filter((f) => /\.[jt]sx?$/.test(f) && !BESIDE(f)), serves = (f: string) => /\bDeno\.serve\(|\.listen\(|\bserve\(|export default \{[^}]*fetch/.test(read(f));
   const main = ["main.ts", "server.ts", "mod.ts", "index.ts", "app.ts", "main.tsx", "src/main.ts", "src/server.ts", "src/index.ts", "server/main.ts", "main.js", "server.js"].find((f) => code.includes(f) && serves(f));
   const task = ["start", "serve", "prod", "preview"].find(has);
@@ -156,7 +157,7 @@ const gleamOf = (files: string[], read: Read): Built | undefined => (/^\s*(mist|
 /** The files that name them, at a folder's top, each with how its folder is built. */
 const LANGUAGES: [names: RegExp, of: (files: string[], read: Read) => Built | undefined][] = [
   [/^([^/]+\.(slnx?|[cfv][sb]proj)|global\.json|Directory\.Build\.props)$/, dotnetOf], [/^mix\.exs$/, elixirOf], [/^build\.sbt$/, scalaOf], [/^(project\.clj|deps\.edn)$/, clojureOf], [/^Package\.swift$/, swiftOf], [/^pubspec\.yaml$/, dartOf],
-  [/^deno\.jsonc?$/, denoOf], [/^(stack\.yaml|cabal\.project|package\.yaml|[^/]+\.cabal)$/, haskellOf], [/^(app|server|plumber)\.R$|^DESCRIPTION$/, rOf], [/^shard\.yml$/, crystalOf], [/^build\.zig$/, zigOf], [/^gleam\.toml$/, gleamOf],
+  [/^(deno\.jsonc?|(src\/|server\/)?(main|server|mod|index|app)\.[jt]sx?)$/, denoOf], [/^(stack\.yaml|cabal\.project|package\.yaml|[^/]+\.cabal)$/, haskellOf], [/^(app|server|plumber)\.R$|^DESCRIPTION$/, rOf], [/^shard\.yml$/, crystalOf], [/^build\.zig$/, zigOf], [/^gleam\.toml$/, gleamOf],
 ];
 
 /** How the folder of `files` runs in the first of them it is written in, or in none. */
@@ -166,4 +167,31 @@ export function languageOf(files: string[], read: Read): Built | undefined {
     if (its) return its;
   }
   return undefined;
+}
+
+/** The extensions and looks of Sphinx that come in a package of their own, by the name a `conf.py` has for each. */
+const SPHINX: Record<string, string> = { myst_parser: "myst-parser", myst_nb: "myst-nb", nbsphinx: "nbsphinx", numpydoc: "numpydoc", autoapi: "sphinx-autoapi", sphinx_copybutton: "sphinx-copybutton", sphinx_design: "sphinx-design", sphinx_tabs: "sphinx-tabs", sphinxcontrib: "sphinxcontrib-mermaid", sphinx_rtd_theme: "sphinx-rtd-theme", furo: "furo", pydata_sphinx_theme: "pydata-sphinx-theme", sphinx_book_theme: "sphinx-book-theme", shibuya: "shibuya", piccolo_theme: "piccolo-theme" };
+/** A generator that is one program, from where its authors put it out. */
+const PUT_OUT = (name: string, at: string) => `{ command -v ${name} > /dev/null || curl -sSfL https://github.com/${at} | sudo tar -xz -C /usr/local/bin; } && `;
+
+/** The pages that a generator writes from the texts of a folder: what `build`s them, and `out`, where it leaves them. Each is told that its pages are at the top of an
+ * address: many are written for a folder of GitHub Pages', or their author's own domain. */
+export function writtenOf(files: string[], read: Read): { build: string; out: string } | undefined {
+  const has = (f: string) => files.includes(f), under = (r: RegExp) => files.some((f) => r.test(f)), packs = has("package.json") ? "npm install --no-audit && " : "";
+  const hugo = ["hugo", "config"].flatMap((f) => ["toml", "yaml", "yml", "json"].map((e) => `${f}.${e}`)).find(has) ?? files.find((f) => /^config\/_default\/(hugo|config)\.\w+$/.test(f)), said = hugo ? read(hugo) : "";
+  if (hugo === "config.toml" && /^base_url\s*=/m.test(said)) return { build: `${PUT_OUT("zola", /^generate_feed\s*=/m.test(said) ? "getzola/zola/releases/download/v0.18.0/zola-v0.18.0-x86_64-unknown-linux-gnu.tar.gz" : "getzola/zola/releases/download/v0.21.0/zola-v0.21.0-x86_64-unknown-linux-gnu.tar.gz")}zola build --base-url / --output-dir public --force`, out: "public" };
+  if (hugo && under(/^(content|themes|layouts|archetypes)\//) && (!hugo.startsWith("config.") || /^\s*"?(baseURL|languageCode|theme|title)"?\s*[:=]/im.test(said)))
+    return { build: `${packs}${has("go.mod") ? "{ command -v go > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq golang-go; }; } && " : ""}PATH=$PWD/node_modules/.bin:$PATH uvx hugo --gc --baseURL / --destination public`, out: "public" };
+  const book = files.find((f) => /^mkdocs\.ya?ml$/.test(f)), needs = ["docs/requirements.txt", "requirements-docs.txt", "requirements.txt"].find((f) => has(f) && /^\s*(mkdocs|sphinx|furo|myst)/im.test(read(f))), list = needs ? ` --with-requirements ${needs}` : "";
+  if (book) return { build: `uvx mkdocs get-deps -f ${book} > /tmp/pages.txt && uvx --with-requirements /tmp/pages.txt${list} mkdocs build -f ${book} --no-strict -d "$PWD/site"`, out: "site" };
+  if (has("_config.yml") && (under(/^(_posts|_layouts|_includes|_pages)\//) || under(/^index\.(md|markdown|html)$/) || (has("Gemfile") && /jekyll|github-pages/.test(read("Gemfile")))))
+    return { build: `{ command -v bundle > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ruby-full ruby-bundler build-essential zlib1g-dev; }; } && export BUNDLE_PATH=$HOME/.gems && ${has("Gemfile") ? "" : `mkdir -p /tmp/pages && echo 'source "https://rubygems.org"; gem "github-pages"' > /tmp/pages/Gemfile && export BUNDLE_GEMFILE=/tmp/pages/Gemfile PAGES_REPO_NWO=pages/pages && `}bundle install --quiet && JEKYLL_ENV=production bundle exec jekyll build --baseurl "" --destination _site`, out: "_site" };
+  const press = /mdbook[^\n]{0,60}?\bv?(0\.\d+\.\d+)/i.exec(files.filter((f) => /^\.github\/workflows\/.*\.ya?ml$/.test(f)).map(read).join("\n"))?.[1] ?? (files.some((f) => /^theme\/.*\.hbs$/.test(f) && /\{\{#?fa /.test(read(f))) ? "0.5.4" : "0.4.52");
+  if (has("book.toml") && under(/(^|\/)SUMMARY\.md$/)) return { build: `${PUT_OUT("mdbook", `rust-lang/mdBook/releases/download/v${press}/mdbook-v${press}-x86_64-unknown-linux-gnu.tar.gz`)}mdbook build --dest-dir "$PWD/book"`, out: "book" };
+  if (has("_quarto.yml") && /^\s*type:\s*(website|book)\b/m.test(read("_quarto.yml"))) return { build: "uvx --from quarto-cli quarto render --output-dir _site", out: "_site" };
+  if (under(/^(\.eleventy|eleventy\.config)\.[cm]?js$/)) return { build: `${packs}npx -y @11ty/eleventy --output=_site`, out: "_site" };
+  const conf = files.find((f) => /^((docs?|source|docs?\/source)\/)?conf\.py$/.test(f) && under(new RegExp(`^${f.slice(0, -"conf.py".length)}index\\.(rst|md|txt)$`)) && /\bextensions\b|\bhtml_theme\b|\bproject\s*=/.test(read(f)));
+  if (!conf) return undefined;
+  const with_ = [...new Set([...read(conf).matchAll(/["']([a-z]\w*)(?:\.[\w.]+)?["']/g)].flatMap(([, name]) => (Object.hasOwn(SPHINX, name!) ? [SPHINX[name!]!] : [])))];
+  return { build: `uvx${list}${with_.map((w) => ` --with ${w}`).join("")} --from sphinx sphinx-build -b html ${conf.replace(/\/?conf\.py$/, "") || "."} _build/html`, out: "_build/html" };
 }

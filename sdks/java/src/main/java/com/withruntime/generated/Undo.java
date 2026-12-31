@@ -6,7 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Undoes a deletion within 24 hours, using the token from the delete call's response. Runtime can't decrypt the deleted data without it. */
+/** Undoes a deletion within 24 hours, using the resource's ID and an API key that was in use before it, or the token from the delete call's response. Runtime can't decrypt the deleted data without one of them. */
 public final class Undo {
   final Transport t;
 
@@ -16,8 +16,16 @@ public final class Undo {
 
   /** A deletion to undo. */
   public static final class UndoCreate {
-    /** The `undo` value from the delete call's response. */
+    /** ID of the deleted resource. Works with any API key or console session that was in use before the deletion and has the `undo:create` permission. */
+    public String id;
+
+    /** The `undo` value from the delete call's response. Works with any key that has the `undo:create` permission. */
     public String token;
+
+    public UndoCreate id(String v) {
+      this.id = v;
+      return this;
+    }
 
     public UndoCreate token(String v) {
       this.token = v;
@@ -27,12 +35,14 @@ public final class Undo {
     static UndoCreate of(Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       UndoCreate o = new UndoCreate();
+      o.id = KitJson.asString(m.get("id"));
       o.token = KitJson.asString(m.get("token"));
       return o;
     }
 
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
+      if (id != null) m.put("id", id);
       if (token != null) m.put("token", token);
       return m;
     }
@@ -150,7 +160,7 @@ public final class Undo {
     }
   }
 
-  /** Restores a deleted resource, with its ID and all data that had been backed up off the server, using `undo` from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again. */
+  /** Restores a deleted resource, with its ID and all data that had been backed up off the server, by its `id`, with a key that was in use before the deletion, or by the `undo` token from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again. */
   public Undone create(UndoCreate input, Transport.RequestOptions opts) {
     return Undone.of(t.request("POST", "/v2/undo", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
@@ -161,8 +171,8 @@ public final class Undo {
   }
 
   /** As {@link #create(UndoCreate, Transport.RequestOptions)}, without the other options. */
-  public Undone create(String token) {
-    return create(new UndoCreate().token(token), null);
+  public Undone create() {
+    return create(null, null);
   }
 
   /** Makes a deletion final immediately. It can't be restored, and billing for it ends. Returns 409 while the deletion is still in progress: try again. */

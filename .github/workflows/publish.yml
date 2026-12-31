@@ -73,7 +73,7 @@ jobs:
           # ends every npx of whoever ran one just before (ETARGET, 28 Dec: 45 releases in a day). So it is listed first and is `latest` once every
           # kept list holds it. Where npm lets this job move no tag (the package's own setting; `before` is asked, for a tag that is
           # right already is not written), it is published at once.
-          if npm dist-tag add "withruntime@$was" before; then
+          if npm dist-tag add "withruntime@$was" before --loglevel verbose; then
             npm publish --tag next --provenance --access public --ignore-scripts
             sleep "${LISTED_S:-330}"
             for try in 1 2 3 4 5; do npm dist-tag add "withruntime@$version" latest && exit 0; sleep $((try * ${RETRY_S:-10})); done

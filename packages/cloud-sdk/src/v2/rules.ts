@@ -16,6 +16,10 @@ def file(name, reads):
     except (ValueError, OSError) as e: print(f"{name} is not read: {e}", flush=True)
     return None, None
 word = lambda s: re.sub(r"\\s", "%20", str(s).strip())
+def held(top, ends):
+    for d, ds, fs in os.walk(top):
+        ds[:] = [x for x in ds if x != "node_modules"]
+        yield from (os.path.join(d, f) for f in fs if re.search(ends, f))
 rules = lambda x: [r for r in x if isinstance(r, dict)] if isinstance(x, list) else []
 v, at = file("vercel.json", json.loads)
 if v is not None:
@@ -53,6 +57,11 @@ if n is not None:
         goes.append(" ".join([word(r.get("from")), *(f"{k}={word(x)}" for k, x in asked.items()), word(d), f"{r.get('status', 301)}{'!' if r.get('force') is True else ''}", *map(word, asks)]))
     for r in rules(n.get("headers")):
         heads.append((word(r.get("for")), [(k, x) for k, xs in (r.get("values") if isinstance(r.get("values"), dict) else {}).items() for x in (xs if isinstance(xs, list) else [xs])]))
+    edge = (n.get("build") if isinstance(n.get("build"), dict) else {}).get("edge_functions") or "netlify/edge-functions"
+    for f in sorted(held(f"{at}/{edge}", r"\\.[cm]?[jt]sx?$")): print(f"{os.path.relpath(f)} is not run: it is an edge function. Move what it does to a function, or to a redirect or a header.", flush=True)
+    for f in sorted(held(out, r"\\.html$")):
+        with open(f, "rb") as page: has = re.search(rb"<form\\b[^>]*\\s(?:data-)?netlify(?=[\\s=>])", page.read())
+        if has: print(f"{os.path.relpath(f, out)} has a Netlify form, and nothing receives what it sends: send it to a function of your own.", flush=True); break
 # A redirect of Cloudflare's comes before a file of the same address, and is a 302 unless it says.
 first = not os.path.isfile("netlify.toml") and any(os.path.isfile(f"{d}/wrangler.{x}") for d in its for x in ("toml", "json", "jsonc"))
 def cloudflares(line):

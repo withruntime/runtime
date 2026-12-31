@@ -1641,7 +1641,7 @@ public final class Sandboxes extends Machines {
     /** When it was deleted. Only returned by the delete call. */
     public String deletedAt;
 
-    /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
+    /** Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final. */
     public String undo;
 
     /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
@@ -7080,7 +7080,7 @@ public final class Sandboxes extends Machines {
     /** When it was deleted. */
     public String deletedAt;
 
-    /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
+    /** Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final. */
     public String undo;
 
     /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */

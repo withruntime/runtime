@@ -5,20 +5,14 @@ package generated
 
 import (
 	"context"
-	"fmt"
 )
 
 // UndoCreate A deletion to undo.
 type UndoCreate struct {
-	// Token The `undo` value from the delete call's response.
-	Token string `json:"token"`
-}
-
-// Format hides the credential when the value is printed with fmt.
-func (v UndoCreate) Format(f fmt.State, verb rune) {
-	type plain UndoCreate
-	v.Token = hidden(v.Token)
-	fmt.Fprintf(f, fmt.FormatString(f, verb), plain(v))
+	// ID ID of the deleted resource. Works with any API key or console session that was in use before the deletion and has the `undo:create` permission.
+	ID *string `json:"id,omitzero"`
+	// Token The `undo` value from the delete call's response. Works with any key that has the `undo:create` permission.
+	Token *string `json:"token,omitzero"`
 }
 
 // Undone A restored resource.
@@ -47,12 +41,12 @@ type UndoEnded struct {
 	State string `json:"state"`
 }
 
-// Undo Undoes a deletion within 24 hours, using the token from the delete call's response. Runtime can't decrypt the deleted data without it.
+// Undo Undoes a deletion within 24 hours, using the resource's ID and an API key that was in use before it, or the token from the delete call's response. Runtime can't decrypt the deleted data without one of them.
 type Undo struct {
 	t *Transport
 }
 
-// Create Restores a deleted resource, with its ID and all data that had been backed up off the server, using `undo` from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again.
+// Create Restores a deleted resource, with its ID and all data that had been backed up off the server, by its `id`, with a key that was in use before the deletion, or by the `undo` token from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again.
 func (c *Undo) Create(ctx context.Context, in UndoCreate, opts *RequestOptions) (*Undone, error) {
 	out := new(Undone)
 	if err := c.t.Do(ctx, "POST", "/v2/undo", nil, in, Call{}, opts, out); err != nil {

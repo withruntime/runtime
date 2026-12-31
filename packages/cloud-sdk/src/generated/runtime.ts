@@ -1499,7 +1499,7 @@ function topicsOf(client: Handles, id: string): Call {
 
 function collectionOf(client: Handles, id: string, name: string, database?: string): object {
   type Answer = { documents: any[]; n?: number; modified?: number; insertedIds?: unknown[]; truncated: boolean };
-  const sent = (v: any): unknown => (v instanceof Date ? { $date: v.toISOString() } : v?._bsontype === "ObjectId" ? { $oid: String(v) } : Array.isArray(v) ? v.map(sent) : typeof v === "object" && v !== null ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sent(x)])) : v);
+  const sent = (v: any): unknown => (v instanceof Date ? { $date: v.toISOString() } : v?._bsontype === "ObjectId" ? { $oid: String(v) } : Array.isArray(v) ? v.map(sent) : typeof v === "object" && v !== null ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sent(x)])) : (v ?? null));
   const run = (command: object, idempotent = false) => client.transport.request<Answer>("POST", `/v2/${client.at}/${encodeURIComponent(id)}:query`, { body: { command: sent(command), ...(database === undefined ? {} : { database }) }, idempotent });
   const some = (filter: unknown, word: string) => {
     if (typeof filter !== "object" || filter === null) throw new TypeError(`${word} takes which first: ${word}({ name: "Ada" }); {} is every document`);
@@ -1543,7 +1543,7 @@ function collectionOf(client: Handles, id: string, name: string, database?: stri
     deleteOne: (f: object) => remove("deleteOne", f, 1), deleteMany: (f: object) => remove("deleteMany", f, 0),
     countDocuments: count, count, estimatedDocumentCount: () => count(), distinct: async (key: string, query: object = {}) => (await run({ distinct: name, key, query }, true)).documents,
     aggregate: (pipeline: object[]) => cursor({ aggregate: name, pipeline, cursor: {} }),
-    findOneAndUpdate: (query: object, u: object, o?: Record<string, unknown>) => changed({ query, update: u }, o), findOneAndReplace: (query: object, u: object, o?: Record<string, unknown>) => changed({ query, update: u }, o), findOneAndDelete: (query: object, o?: Record<string, unknown>) => changed({ query, remove: true }, o),
+    findOneAndUpdate: async (f: object, u: object, o?: Record<string, unknown>) => changed({ query: some(f, "findOneAndUpdate"), update: u }, o), findOneAndReplace: async (f: object, u: object, o?: Record<string, unknown>) => changed({ query: some(f, "findOneAndReplace"), update: u }, o), findOneAndDelete: async (f: object, o?: Record<string, unknown>) => changed({ query: some(f, "findOneAndDelete"), remove: true }, o),
     drop: async () => { await run({ drop: name }); return true; },
   };
 }
@@ -2104,6 +2104,8 @@ export async function pictured(client: object, args: IArguments): Promise<Uint8A
   if (path !== undefined) await native<typeof import("node:fs/promises")>("node:fs/promises", "screenshot's path needs a file system, and this environment has none: leave it out to get the bytes").writeFile(path as string, picture);
   return picture;
 }
+
+export const NO_KEY = "delete was given an undefined key, so nothing was deleted. To delete the whole store, give its ID alone";
 
 /**
  * Supports calling a machine's method on the client with its ID first: `sandboxes.exec(id, ["npm", "test"])`,

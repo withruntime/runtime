@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Waited, Finished, Ran, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, ITS, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, running, doing, rulesOf, writeEach, appended, text, led, living, copied, snapped, apart, NO_UNDO } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, ITS, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, running, doing, rulesOf, writeEach, appended, text, led, living, copied, snapped, apart, NO_UNDO, NO_KEY } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
@@ -527,7 +527,7 @@ export class Machine {
     return this.info.deletedAt;
   }
 
-  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final. */
   get undo(): string | undefined {
     return this.info.undo;
   }
@@ -680,7 +680,7 @@ export class Machine {
 
   /** Deletes a machine, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
-    return this.#c.delete(this.id, options);
+    return this.#c.delete(this.id, arguments.length ? options : {});
   }
 
   /** Pauses a machine: stops it, keeping its memory and disk. The next call to it resumes it. */
@@ -959,6 +959,7 @@ export class Machines {
 
   /** Deletes a machine, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
+    if (this.at === "key-value-stores" && arguments.length > 1 && !options) return Promise.reject(new TypeError(NO_KEY));
     return this.transport.request<SandboxInfo>("DELETE", `/v2/${this.at}/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 

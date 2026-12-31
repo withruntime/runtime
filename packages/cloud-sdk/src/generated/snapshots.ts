@@ -147,7 +147,7 @@ export class Snapshot {
     return this.info.deletedAt;
   }
 
-  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final. */
   get undo(): string | undefined {
     return this.info.undo;
   }

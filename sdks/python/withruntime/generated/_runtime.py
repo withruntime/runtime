@@ -1619,12 +1619,12 @@ class _Collection:
         return _then(self._run({"findAndModify": self.name, **command, **how, **({"sort": _ordered(given["sort"])} if given.get("sort") else {})}), lambda said: said["documents"][0] if said["documents"] else None)
 
     def find_one_and_update(self, filter: Any, update: Any, **given: Any) -> Any:
-        return self._changed({"query": filter, "update": update}, given)
+        return self._changed({"query": self._of(filter, "find_one_and_update"), "update": update}, given)
 
     find_one_and_replace = find_one_and_update
 
     def find_one_and_delete(self, filter: Any, **given: Any) -> Any:
-        return self._changed({"query": filter, "remove": True}, given)
+        return self._changed({"query": self._of(filter, "find_one_and_delete"), "remove": True}, given)
 
     def drop(self) -> Any:
         return _then(self._run({"drop": self.name}), lambda _: None)

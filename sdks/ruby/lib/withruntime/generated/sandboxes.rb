@@ -760,7 +760,7 @@ module Withruntime
   # - +labels+: Its labels.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted. Only returned by the delete call.
-  # - +undo+: Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
+  # - +undo+: Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final.
   # - +undo_until+: When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
   # - +revision+: Revision number, changed by every update. Use it in `If-Match`.
   # - +idle_pause_seconds+: Idle seconds before it pauses; 0 means never. Default: 60.
@@ -3014,7 +3014,7 @@ module Withruntime
   # - +error+: Why the image build failed.
   # - +setup_error+: The repository setup command that failed. The image was still created.
   # - +deleted_at+: When it was deleted.
-  # - +undo+: Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
+  # - +undo+: Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final.
   # - +undo_until+: When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
   # - +delete_at+: When it will be deleted permanently (`deleteAfterSeconds`). Not set: kept until you delete it.
   # - +delete_waits_for+: Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached.
@@ -3566,7 +3566,7 @@ module Withruntime
       @info.deleted_at
     end
 
-    # Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
+    # Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final.
     def undo
       @info.undo
     end

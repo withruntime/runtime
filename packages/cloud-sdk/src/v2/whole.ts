@@ -1,4 +1,5 @@
-import { ASIDE, FALLS, exampleOf, needsOf, DOTENVS, storesFor } from "./needs.js";
+import { ASIDE, FALLS, exampleOf, needsOf, DOTENVS } from "./needs.js";
+import { storesFor } from "./stores.js";
 import { APART, BACK, BUILT, FRONT, heldOf, movedTo, nodeImage, programOf, projectOf, readsAbove, storedOf, type Way } from "./project.js";
 
 /** What serves the parts of a project at one address, each path by the part it is of: pages' files, and the programs behind them ([`Front`]). Beside it stand
@@ -157,7 +158,7 @@ function heardOf(req, it, ans) {
   const head = {}, { host, proto } = whose(req);
   for (const [k, v] of Object.entries(ans.headersDistinct)) if (!HOP.has(k) && k !== "transfer-encoding") head[k] = one(v);
   if (it.home) {
-    if (head.location) for (const p of [it.to, plan.dev ?? 3000]) head.location = String(head.location).replace(new RegExp("^http://localhost:" + p + "(?=/|$)"), proto + "://" + host);
+    if (head.location) for (const p of [it.to, plan.dev ?? 3000]) head.location = String(head.location).replace(new RegExp("^https?://localhost:" + p + "(?=/|$)"), proto + "://" + host);
     if (head["set-cookie"]) head["set-cookie"] = [head["set-cookie"]].flat().map((c) => c.replace(/(;\s*domain=)\.?localhost(?=\s*(;|$))/i, "$1" + host.replace(/:\d+$/, "")));
   }
   return head;

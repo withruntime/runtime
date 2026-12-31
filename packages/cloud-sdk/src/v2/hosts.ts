@@ -1,6 +1,6 @@
 import { HARMS, AFAR, PIP, quiet, runsOf } from "./authors.js";
 import { managers } from "./clouds.js";
-import { storesFor } from "./needs.js";
+import { storesFor } from "./stores.js";
 import { imageOf, projectOf, storedOf, tabledOf, type Way } from "./project.js";
 import { PAGE_AT, type Front, wholeOf } from "./whole.js";
 

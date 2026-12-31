@@ -84,8 +84,9 @@ const OWN_IMAGE = /(^|\/)(Dockerfile[\w.-]*|[\w.-]+\.Dockerfile)$/;
 /** The settings that the build of an image, by what it `said`, does not find. */
 const unbuiltFor = (said: string): string[] => (/failed to solve|did not complete successfully/.test(said) ? [...new Set(said.split("\n").flatMap((l) => LACKS.flatMap((how) => [...l.matchAll(how)].map(([, one, other]) => one ?? other!))))].filter((k) => !k.startsWith("RUNTIME_")).sort() : []);
 
-/** TypeScript's own check goes on past what it finds, writing what it compiles all the same: the bundler after it needs no more. */
-const SOFT = `{ for b in $(find . -maxdepth 6 -path '*/node_modules/.bin/*' \\( -name tsc -o -name vue-tsc -o -name svelte-check \\)); do grep -q '^"$0.own"' "$b" || { mv "$b" "$b.own" && printf '#!/bin/sh\\n"$0.own" "$@" || true\\n' > "$b" && chmod +x "$b"; }; done; }`;
+/** TypeScript's own check goes on past what it finds, writing what it compiles all the same: the bundler after it needs no more. NestJS's
+ * own start compiles again, so what its build wrote is what starts. */
+const SOFT = `{ for b in $(find . -maxdepth 6 -path '*/node_modules/.bin/*' \\( -name tsc -o -name vue-tsc -o -name svelte-check -o -name nest \\)); do grep -q '^"$0.own"' "$b" || { mv "$b" "$b.own" && printf '#!/bin/sh\\n[ "$1" != start ] || for m in dist/main.js dist/src/main.js; do [ ! -f $m ] || exec node $m; done\\n"$0.own" "$@" || [ "$1" != start ]\\n' > "$b" && chmod +x "$b"; }; done; }`;
 const soft = (build: string, dollar = "$") => build.replace(/((?:\b\w+=\S* )*)npm run build/g, (_, env: string) => `${SOFT.replaceAll("$", () => dollar)} && ${env}npm run build`);
 
 const SERVES = "serve|server|web|start|ui|dashboard|runserver|http|daemon|up";

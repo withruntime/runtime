@@ -3,24 +3,46 @@ type Read = (file: string) => string;
 export type Setting = { key: string; env: string; where: (line: string) => boolean };
 const OURS = /(^|\/)([\w.-]*dockerfile[\w.-]*|containerfile)$/i;
 
-/** `text`, the Dockerfile `file`, with those of `settings` that it has a step for, and their keys; undefined where it has none. */
-export function withSettings(file: string, text: string, settings: Setting[]): { text: string; keys: string[] } | undefined {
-  if (!OURS.test(file) || !settings.length) return undefined;
-  const lines = text.split("\n"), stages: { at: number; from: string; as?: string; asks: Setting[] }[] = [], root = new Map<number, Set<Setting>>();
+/** The stages of a Dockerfile's `lines`: `at` its FROM, `end` past its last line, its `steps` with no comment, and what it is `made` of, itself first. */
+function stagesOf(lines: string[]) {
+  const stages: { at: number; end: number; from: string; as?: string; steps: string[]; made: number[] }[] = [];
   let within: string | undefined;
   for (const [at, line] of lines.entries()) {
     const [, from, as] = (within !== undefined || (at && /\\\s*$/.test(lines[at - 1]!)) ? null : /^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(line)) ?? [], stage = stages.at(-1);
-    if (from) stages.push({ at, from: from.toLowerCase(), ...(as && { as: as.toLowerCase() }), asks: [] });
-    else if (stage && !/^\s*#/.test(line)) stage.asks.push(...settings.filter((s) => !stage.asks.includes(s) && s.where(line)));
+    if (from) {
+      const of = stages.map((s) => s.as).lastIndexOf(from.toLowerCase());
+      stages.push({ at, end: lines.length, from: from.toLowerCase(), ...(as && { as: as.toLowerCase() }), steps: [], made: [stages.length, ...(stages[of]?.made ?? [])] });
+      if (stage) stage.end = at;
+    } else if (stage && !/^\s*#/.test(line)) stage.steps.push(line);
     if (within === undefined) within = /^\s*(?:RUN|COPY|ADD)\b.*<<-?\s*["']?(\w+)/i.exec(line)?.[1];
     else if (line.trim() === within) within = undefined;
   }
-  const above = (n: number) => stages.slice(0, n).map((s) => s.as).lastIndexOf(stages[n]!.from);
-  for (const [n, { asks }] of stages.entries()) if (asks.length) {
-    let of = n;
-    while (above(of) >= 0) of = above(of);
-    const its = root.get(stages[of]!.at) ?? new Set<Setting>();
-    root.set(stages[of]!.at, its), asks.forEach((s) => its.add(s));
+  return stages;
+}
+
+/** The steps by which a Node program in an image knows its visitors came by https, last of all, so that what the image sets itself is kept. */
+export const HTTPS = ["COPY --chmod=644 <<'HTTPS' /https.cjs", ...String.raw`const { Server } = require("http"), { emit } = Server.prototype;
+Server.prototype.emit = function (name, req) {
+  if (/^(request|upgrade|checkContinue|connect)$/.test(name)) req.socket.encrypted = /^https\b/.test(req.headers["x-forwarded-proto"]);
+  return emit.apply(this, arguments);
+};`.split("\n"), "HTTPS", 'ENV NODE_OPTIONS="${NODE_OPTIONS:-} --require /https.cjs"'];
+/** `text`, the Dockerfile `file`, with [`HTTPS`] at the end of each stage that a Node program starts in; undefined where it has none, or names a syntax older than files in it. */
+export function withHttps(file: string, text: string): string | undefined {
+  if (!OURS.test(file) || /^#\s*syntax\s*=\s*\S*:(1\.[0-3](?!\d)|experimental)/im.test(text)) return undefined;
+  const lines = text.split("\n"), stages = stagesOf(lines);
+  const its = stages.filter((s, n) => (n === stages.length - 1 || s.steps.some((l) => /^\s*(CMD|ENTRYPOINT)\b/i.test(l))) && s.made.some((m) => [stages[m]!.from, ...stages[m]!.steps].some((l) => /\b(node|nodejs|npm|npx|pnpm|yarn)\b/i.test(l.replace(/--from=\S+|node_modules/g, "")))));
+  if (!its.length) return undefined;
+  for (const { end } of its.reverse()) lines.splice(end, 0, ...(end === lines.length && lines.at(-1) === "" ? (lines.pop(), [...HTTPS, ""]) : HTTPS));
+  return lines.join("\n");
+}
+
+/** `text`, the Dockerfile `file`, with those of `settings` that it has a step for, and their keys; undefined where it has none. */
+export function withSettings(file: string, text: string, settings: Setting[]): { text: string; keys: string[] } | undefined {
+  if (!OURS.test(file) || !settings.length) return undefined;
+  const lines = text.split("\n"), stages = stagesOf(lines), root = new Map<number, Set<Setting>>();
+  for (const { steps, made } of stages) for (const s of settings) if (steps.some(s.where)) {
+    const of = made.at(-1)!, its = root.get(stages[of]!.at) ?? new Set<Setting>();
+    root.set(stages[of]!.at, its.add(s));
   }
   const keys = settings.filter((s) => [...root.values()].some((its) => its.has(s))).map((s) => s.key);
   return keys.length ? { text: lines.flatMap((l, at) => { const its = root.get(at); return its ? [l, `ENV ${settings.filter((s) => its.has(s)).map((s) => s.env).join(" ")}${l.endsWith("\r") ? "\r" : ""}`] : [l]; }).join("\n"), keys } : undefined;

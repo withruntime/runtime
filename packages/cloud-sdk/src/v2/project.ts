@@ -1,8 +1,10 @@
 import { authorsOf } from "./authors.js";
 import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
-import { languageOf } from "./languages.js";
-import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, runsOf, storesFor, URL_OF } from "./needs.js";
+import { HTTPS } from "./images.js";
+import { languageOf, writtenOf } from "./languages.js";
+import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, runsOf, URL_OF } from "./needs.js";
+import { storesFor } from "./stores.js";
 import { type Tables, tablesOf } from "./tables.js";
 import { askedOf, PAGE_AT, type Front, saidOf } from "./whole.js";
 
@@ -16,7 +18,7 @@ import { askedOf, PAGE_AT, type Front, saidOf } from "./whole.js";
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date, `tables` what does where none does ([`tablesOf`]), in no database but one `up` made it. A `bare` site is its functions, with the pages of `out` where it has any.
  * `left`: the other programs of its workspace, which do not run with it. `front`: its several programs and pages at one address ([`PAGE`]). `joined`: its
  * workspace's pages with the program they name, `of` both. */
-export type Project = { left?: string[]; joined?: Joined } & ({ kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; tables?: Tables; filed?: Tables; front?: Front; worker?: true; once?: string; settings?: [example: string, to: string][] });
+export type Project = { left?: string[]; joined?: Joined } & ({ kind: "compose"; django?: string; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; /** The packages a server in one file with no list of them asks, and what runs it once they are installed. */ adds?: { names: string[]; web: string }; django?: string; migrate?: string; tables?: Tables; filed?: Tables; front?: Front; worker?: true; once?: string; settings?: [example: string, to: string][] });
 
 /** A workspace's pages and the program behind them, `of` both, as one web service. */
 export type Joined = { of: string; project: Project };
@@ -94,6 +96,8 @@ export function answers(code: string): boolean {
  * them. `.env` alone would go over a `.env.production` its framework reads itself, which then loses. One put online with `.env` alone goes on with it
  * (`up.ts`). */
 export const SETTINGS_FILES = `[${DOTENVS.map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
+/** The Compose text `text` with only those of its files of settings that hold one: Compose refuses the whole project over one with a line that is none. */
+const settled = (text: string, files: string[], read: (file: string) => string) => DOTENVS.filter((f) => files.includes(f) && !/^\s*(export\s+)?[\w.-]+\s*=/m.test(read(f))).reduce((t, f) => t.replace(`{path: ${f}, required: false}, `, ""), text);
 const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
 
 /** `project` with its program at `port`, as its owner says: the container `up` writes for it shares that one and is told it. Two programs in one, an
@@ -166,7 +170,7 @@ const image = (lines: string[], port = "8080") => service(`build:\n      context
  * answers serves unbuilt pages, and Express shows a stranger its errors. A mode of another name is its own. A start that installs for itself still finds
  * what its build needs. */
 export const nodeImage = (lines: string[], start?: string, as = "") => [`FROM node:22${as}`, "RUN npm i -g bun pnpm@10", ...lines,
-  ...(start === undefined ? [] : [`ENTRYPOINT ${JSON.stringify(["sh", "-c", '[ "${NODE_ENV:-development}" != development ] || export NODE_ENV=production; export npm_config_include=dev; exec "$@"', "sh"])}`, `CMD ${start}`])];
+  ...(start === undefined ? [] : [...HTTPS, `ENTRYPOINT ${JSON.stringify(["sh", "-c", '[ "${NODE_ENV:-development}" != development ] || export NODE_ENV=production; export npm_config_include=dev; exec "$@"', "sh"])}`, `CMD ${start}`])];
 
 /** The port a Node project's own container shares, by the Compose text `up` wrote for it there before a web service's machine found its
  * program's port: such a project goes on in it ([`projectOf`]'s `shares`). None of any other text. */
@@ -174,7 +178,7 @@ export const sharesOf = (compose: string) => /^services:\n {2}app:\n {4}build:\n
 
 /** PHP's own server hands out any file of its folder: a hidden one (a .env) and a database are answered 404. And its
  * code is told what its door was asked by, or its page asks for its own styles by http, which a browser refuses. */
-const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)|[.](sqlite3?|db|sql)(-wal|-shm|-journal)?$#i", $p)) { http_response_code(404); return true; } return false;' > /router.php && echo '<?php if (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") $_SERVER["HTTPS"] = "on";' > /https.php && printf 'display_errors=0\\nlog_errors=1\\n' > /usr/local/etc/php/conf.d/app.ini`;
+const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)|[.](sqlite3?|db|sql|inc|bak)(-wal|-shm|-journal)?$#i", $p)) { http_response_code(404); return true; } return false;' > /router.php && echo '<?php if (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") $_SERVER["HTTPS"] = "on";' > /https.php && printf 'display_errors=0\\nlog_errors=1\\nmysqli.default_socket=/run/mysqld/mysqld.sock\\npdo_mysql.default_socket=/run/mysqld/mysqld.sock\\n' > /usr/local/etc/php/conf.d/app.ini`;
 
 /** A Java program's start: its port as each framework reads it. */
 const JAVA = "SERVER_PORT=$PORT QUARKUS_HTTP_PORT=$PORT MICRONAUT_SERVER_PORT=$PORT java -jar /app.jar";
@@ -234,7 +238,17 @@ const MODE = 'if [ -f bin/console ] && [ -n "$APP_ENV" ]; then printf "\\nAPP_EN
 /** Symfony's tables, made once its database answers. */
 const TABLES = 'if [ -f bin/console ] && grep -q doctrine/doctrine-migrations composer.json; then n=0; until php bin/console dbal:run-sql -q "select 1" > /dev/null 2>&1 || [ $n = 30 ]; do n=$((n+1)); sleep 1; done; php bin/console doctrine:migrations:migrate -n --allow-no-migration; fi; ';
 const PHP = "composer install --no-dev --ignore-platform-reqs";
+const PHP_SERVES = "PHP_CLI_SERVER_WORKERS=8 php -d auto_prepend_file=/https.php -S 0.0.0.0:$PORT -t $(for d in public web .; do [ ! -f $d/index.php ] || break; done; echo $d) /router.php";
+/** Whether `files` are pages of PHP that no Composer file names: a page at the top, or one form beside a page of HTML. Never a theme or a plugin of WordPress, which runs inside one. */
+const pagesOfPhp = (files: string[], read: (file: string) => string): boolean => {
+  const at = ["index.php", "public/index.php"].find((f) => files.includes(f)), own = files.filter((f) => /^[^/]+\.php$/.test(f));
+  if (own.some((f) => /^[\s*/#]*Plugin Name:/im.test(read(f))) || (files.includes("style.css") && /^[\s*/]*Theme Name:/im.test(read("style.css")))) return false;
+  return at ? read(at).replace(/<\?php|\/\*[^]*?\*\/|(\/\/|#).*$/gim, "").trim() !== "" : files.includes("index.html") && own.length > 0;
+};
 const PAGES_OF_PHP = (then: string) => `if grep -q '"build"' package.json 2> /dev/null; then { command -v npm > /dev/null || apk add --no-cache nodejs npm; } && { ${then}; }; fi`;
+
+/** Node's own modules. */
+const BUILTIN = new Set("assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder timers tls tty url util v8 vm wasi worker_threads zlib".split(" "));
 
 /** The module of a Gradle build that is a program by Gradle's own `application`, as Ktor's are: it starts by the script that plugin writes, as its jar
  * holds none of what it needs. None where Spring's or another plugin makes one jar of all. */
@@ -253,8 +267,8 @@ export function gradleOf(files: string[], read: (file: string) => string): strin
 const OTHERS: [string, string[], string | undefined, string][] = [
   ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/go/pkg/mod", "/root/.cache/go-build")}` + "[ -d vendor ] || export GOFLAGS=-mod=mod; go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "CARGO"], undefined, "/bin/app"],
-  ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 bin/rails assets:precompile > /tmp/said 2>&1 || { cat /tmp/said; grep -q 'Unrecognized command' /tmp/said; }; fi"], "if [ -f bin/rails ] && { [ -n \"$DATABASE_URL\" ] || grep -qsE '^ *adapter: *sqlite3' config/database.yml; }; then bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
-  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install --no-audit || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${PHP} && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install --no-audit && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}PHP_CLI_SERVER_WORKERS=8 php -d auto_prepend_file=/https.php -S 0.0.0.0:\$PORT -t \$(for d in public web .; do [ ! -f \$d/index.php ] || break; done; echo \$d) /router.php`],
+  ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 ruby bin/rails assets:precompile > /tmp/said 2>&1 || { cat /tmp/said; grep -q 'Unrecognized command' /tmp/said; }; fi"], "if [ -f bin/rails ] && { [ -n \"$DATABASE_URL\" ] || grep -qsE '^ *adapter: *(sqlite3|mysql2|trilogy)' config/database.yml; }; then ruby bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
+  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install --no-audit || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${PHP} && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install --no-audit && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}${PHP_SERVES}`],
   ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/root/.m2")}` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
   ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}` + "if [ -f gradlew ]; then sh gradlew assemble; else gradle assemble; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
@@ -317,8 +331,13 @@ export function phpOf(files: string[], read: (file: string) => string): string[]
   const asks = [said("composer.json"), ...(said("composer.lock").packages ?? [])].flatMap((p) => Object.keys(p.require ?? {}));
   const code = files.filter((f) => f.endsWith(".php") && !ASIDE.test(f)).map(read).join("\n"), both = files.includes("artisan") || asks.some((k) => /^doctrine\/(dbal|orm|doctrine-bundle)$/.test(k));
   const named = asks.flatMap((k) => /^ext-(amqp|apcu|bcmath|calendar|exif|gd|gettext|gmp|igbinary|imagick|imap|intl|ldap|memcached|mongodb|mysqli|pcntl|pdo_mysql|pdo_pgsql|pgsql|redis|soap|sockets|xsl|zip)$/i.exec(k)?.[1]?.toLowerCase() ?? []);
-  return [...new Set([...(both || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(both || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...named])].sort();
+  return [...new Set([...(both || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(both || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_(real_)?connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...(/\bimagecreate\w*\s*\(/.test(code) ? ["gd"] : []), ...(/\bnew \\?ZipArchive\b/.test(code) ? ["zip"] : []), ...(/\bnew \\?(NumberFormatter|IntlDateFormatter|Collator)\b/.test(code) ? ["intl"] : []), ...(/\bbc(add|sub|mul|div|mod|pow|comp)\s*\(/.test(code) ? ["bcmath"] : []), ...named])].sort();
 }
+
+const extensionsOf = (files: string[], read: (file: string) => string): string[] => {
+  const its = phpOf(files, read);
+  return its.length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${its.join(" ")}`] : [];
+};
 
 /** The Ruby a folder names, as its official image's tag: exactly that one, or the newest its `~>` or `>=` takes; 3 when none can be read. */
 export function rubyOf(files: string[], read: (file: string) => string): string {
@@ -409,6 +428,10 @@ export function imageOf(dockerfile: string, context: string, read: (file: string
 /** The project in a folder of `files`, each read by `read`; undefined when nothing here says how it runs. `shares`: the port of
  * the container of its own that a Node project runs in already ([`sharesOf`]). */
 export function projectOf(files: string[], read: (file: string) => string, shares?: string, visited = false): Project | undefined {
+  const its = itsProjectOf(files, read, shares, visited);
+  return its?.kind === "compose" && its.text ? { ...its, text: settled(its.text, files, read) } : its;
+}
+function itsProjectOf(files: string[], read: (file: string) => string, shares: string | undefined, visited: boolean): Project | undefined {
   const has = (f: string) => files.includes(f);
   const stacks = files.filter((f) => /^(docker-)?compose(\.override)?\.ya?ml$/.test(f));
   const [own, over] = [stacks.filter((f) => !f.includes("override")), stacks.find((f) => f.includes("override"))];
@@ -445,21 +468,27 @@ export function projectOf(files: string[], read: (file: string) => string, share
     const module = /^build\.gradle/.test(other[0]) ? gradleOf(files, read) : undefined;
     const held = /^(go\.mod|Cargo\.toml)$/.test(other[0]) ? heldOf(files, read) : undefined, install = held && (files.includes(`${held}/pnpm-lock.yaml`) ? "pnpm install" : files.includes(`${held}/yarn.lock`) ? "npx -y yarn@1 install" : "bun install");
     const main = other[0] === "go.mod" ? goMainOf(files, read) : undefined;
-    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run build && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP_EXTENSIONS" ? (phpOf(files, read).length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${phpOf(files, read).join(" ")}`] : []) : l === "CARGO" ? [CARGO(crateOf(files, read))] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read)).replace("./... | head -1 > /tmp/main", main ? `./${main} > /tmp/main` : "$&")), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && !main && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
+    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run build && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP_EXTENSIONS" ? extensionsOf(files, read) : l === "CARGO" ? [CARGO(crateOf(files, read))] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read)).replace("./... | head -1 > /tmp/main", main ? `./${main} > /tmp/main` : "$&")), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && !main && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
     return has("bin/console") && its.kind === "compose" ? { ...its, text: its.text!.replace(/^    env_file: .*\n/m, "") } : its;
   }
   const built = has("package.json") && ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {})["start"] ? undefined : languageOf(files, read);
   if (built) return image([...built.lines, `CMD ${built.start}`]);
+  const graphs = web === undefined && has("langgraph.json"), envs = graphs && /"env"\s*:\s*"([\w./-]+)"/.exec(read("langgraph.json"))?.[1], filed = envs ? `touch ${envs} && ` : "";
   if (has("package.json")) {
+    const serves = graphs && !(JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts?.["start"] ? `${filed}npx -y @langchain/langgraph-cli dev ${GRAPHS}` : undefined, its = serves && nodeOf(files, read, serves);
+    if (its && its.kind === "app") return { ...its, web: serves };
     const node = nodeOf(files, read, web, shares, works && web === undefined ? reader ?? true : undefined);
-    return node?.kind === "app" && web && !told ? { ...node, web } : node;
+    if (node?.kind === "app" && web && !told) return { ...node, web };
+    const made = !node || (node.kind === "site" && !node.build) ? writtenOf(files, read) : undefined;
+    return made ? { kind: "site", ...made } : node;
   }
   const list = listOf(files, read), asksUv = files.some((f) => /^(pyproject|uv)\.toml$/.test(f) && /^\s*required-version\s*=/m.test(read(f)));
-  const reads = works && web === undefined ? reader ?? readerOf(python, read) : undefined;
+  const reads = works && web === undefined && !graphs ? reader ?? readerOf(python, read) : undefined;
   if (reads) return { kind: "app", worker: true, web: reads, ...(list && { build: list }) };
   const downs = files.filter((f) => /^[\w-]+\/manage\.py$/.test(f) && !ASIDE.test(f) && !apart.some((d) => f.startsWith(d)));
   const under = !web && !has("manage.py") && downs.length === 1 && files.some((f) => /^(requirements([-_.]\w+)?\.txt|requirements\/\w+\.txt|uv\.lock|Pipfile\.lock|pyproject\.toml)$/.test(f)) && !files.some((f) => /^[^/]+\/package\.json$/.test(f)) ? downs[0]!.slice(0, -"manage.py".length) : "";
-  const program: Project | undefined = web ? { kind: "app", web } : pythonOf(under ? files.flatMap((f) => (f.startsWith(under) && f.endsWith(".py") ? f.slice(under.length) : [])) : python, (f) => read(under + f), asksUv);
+  const served: Project | undefined = graphs ? { kind: "app", web: `${filed}uv run --no-project${asksUv ? " --no-config" : ""} --python python3 --with 'langgraph-cli[inmem]' langgraph dev ${GRAPHS}` } : undefined;
+  const program: Project | undefined = web ? { kind: "app", web } : served && (/"http"\s*:/.test(read("langgraph.json")) || !python.length) ? served : pythonOf(under ? files.flatMap((f) => (f.startsWith(under) && f.endsWith(".py") ? f.slice(under.length) : [])) : python, (f) => read(under + f), asksUv) ?? served;
   const its = !web && list && program?.kind === "app" ? { ...program, build: list } : program;
   const django = /DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']/.exec(has(`${under}manage.py`) ? read(`${under}manage.py`) : "")?.[1];
   if (django && its?.kind === "app") {
@@ -467,8 +496,26 @@ export function projectOf(files: string[], read: (file: string) => string, share
     return { ...its, web: `${under && `export PYTHONPATH=$PWD && cd ${under.slice(0, -1)} && `}export RUNTIME_DJANGO_SETTINGS=$DJANGO_SETTINGS_MODULE DJANGO_SETTINGS_MODULE=runtime_settings; ${gather}${its.web}`, django };
   }
   if (web) return { kind: "app", ...(!told && { web }) };
+  if (its || graphs) return its;
+  const alone = scriptOf(files, read), made = alone ? undefined : writtenOf(files, read);
+  if (alone || made) return alone ?? { kind: "site", ...made };
   if (python.length) return its;
-  return has("index.html") ? { kind: "site" } : undefined;
+  if (pagesOfPhp(files, read)) return image(["FROM php:8-cli-alpine", ...extensionsOf(files, read), "WORKDIR /app", "COPY . .", HIDDEN, `CMD ${PHP_SERVES}`]);
+  if (has("index.html")) return { kind: "site" };
+  const only = files.filter((f) => /^[^/]+\.html?$/i.test(f));
+  return only.length === 1 && stands(read(only[0]!)) ? { kind: "site", build: `mkdir -p .page && find . -mindepth 1 -maxdepth 1 ! -name '.*' -exec cp -r -t .page {} + && cp ${only[0]!.replace(/[^\w./-]/g, "\\$&")} .page/index.html`, out: ".page" } : undefined;
+}
+
+/** A server in one file of JavaScript, TypeScript or Go with no list of its packages: its author's own computer has them. Bun fetches what it asks for as it starts. */
+function scriptOf(files: string[], read: (file: string) => string): Project | undefined {
+  const main = ["server", "index", "app", "main"].flatMap((n) => ["js", "mjs", "cjs", "ts"].map((e) => `${n}.${e}`)).find((f) => files.includes(f) && begunBy(f, files, read).some((x) => /\.listen\(|\bBun\.serve\(/.test(read(x))));
+  if (!main) {
+    const go = files.some((f) => /^[^/]+\.go$/.test(f) && /^package main\b/m.test(read(f)) && /"net\/http"|gin-gonic\/gin|labstack\/echo|gofiber\/fiber|go-chi\/chi/.test(read(f))), [, lines, , start] = OTHERS.find(([file]) => file === "go.mod")!;
+    return go ? image([...lines.flatMap((l) => (l === "COPY . ." ? [l, "RUN go mod init app && go mod tidy"] : [l])), `CMD ${start}`]) : undefined;
+  }
+  const code = begunBy(main, files, read).map(read).join("\n"), adds = [...new Set([...code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)["']((?:@[\w.-]+\/)?[\w.-]+)[^"'\n]*["']/g)].map(([, m]) => m!).filter((m) => !/^(\.|node$|bun$|npm$|jsr$|https?$)/.test(m) && !BUILTIN.has(m)))];
+  const by = main.endsWith(".ts") || /\bBun\./.test(code) ? "bun" : "node";
+  return { kind: "app", ...(adds.length && { adds: { names: adds, web: `${by} ${main}` } }), web: `${adds.length ? "bun" : by} ${main}` };
 }
 
 /** What a Procfile runs beside its `web:`: each worker's name and command. Never a build's watcher or a console of its author's own. */
@@ -489,8 +536,7 @@ const theirsOf = (files: string[], read: (file: string) => string): string => {
 };
 
 /** The program of `files` beside the databases its Compose file runs, its Procfile's workers with it: an image that builds from the top, else what its files say, in an
- * image of its own. None for a Django project, whose hosts its machine's address goes to, unless it is `behind` its own pages, asked as `localhost`;
- * nor for pages alone. */
+ * image of its own. `behind`: its own pages ask it, as `localhost`. None for pages alone. */
 export function programOf(files: string[], read: (file: string) => string, behind = false): Project | undefined {
   const its = webOf(files, read, behind);
   return its && working(its, workersOf(files, read));
@@ -508,11 +554,11 @@ function webOf(files: string[], read: (file: string) => string, behind: boolean)
   if (rooted) return besides((rootedService(rooted, read) as { text: string }).text);
   const its = projectOf(files, read);
   if (its?.kind === "compose") return its.text ? besides(its.text) : undefined;
-  if (its?.kind !== "app" || (its.django && !behind)) return undefined;
-  const node = files.includes("package.json"), start = (its.django ? its.web!.replace(/export RUNTIME_[^;]*; /, "python manage.py migrate --noinput && ") : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
+  if (its?.kind !== "app") return undefined;
+  const listed = files.includes("package.json"), node = listed || /^(node|bun) /.test(its.web ?? ""), start = (its.django ? its.web!.replace(behind ? /export RUNTIME_[^;]*; / : /(?<=export RUNTIME_[^;]*; )/, "python manage.py migrate --noinput && ") : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
   const run = `${its.migrate ? `${its.migrate} && ` : ""}${start}`;
-  const lines = node ? nodeImage(["WORKDIR /app", "COPY . .", `RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`], run) : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), `RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then ${theirsOf(files, read)}uv pip install --python .venv/bin/python -r requirements.txt; fi`, "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin", `CMD ${run}`];
-  return { ...besides((image(lines) as { text: string }).text), ...(its.worker && { worker: true as const }), ...(its.left && { left: its.left }) };
+  const lines = node ? nodeImage(["WORKDIR /app", "COPY . .", ...(its.adds ? [`RUN bun add ${its.adds.names.join(" ")}`] : []), ...(listed ? [`RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`] : [])], its.adds?.web ?? run) : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), `RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then ${theirsOf(files, read)}uv pip install --python .venv/bin/python -r requirements.txt; fi`, "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin", `CMD ${run}`];
+  return { ...besides((image(lines) as { text: string }).text), ...(its.worker && { worker: true as const }), ...(its.django && !behind && { django: its.django }), ...(its.left && { left: its.left }) };
 }
 
 /** `project` beside the databases its files read the address of and nothing runs ([`storesFor`]): a program alone, never pages or its own Compose
@@ -523,12 +569,13 @@ export function storedOf(project: Project, files: string[], read: (file: string)
   const needs = storesFor(files, read, given);
   const works = workersOf(files, read).length > 0 && !files.some((f) => /^(artisan|config\.ru)$/.test(f)) && (given.some((k) => /_(UR[IL]|DSN|HOST)$/.test(k)) || Object.keys(needsOf(files, read).database).length > 0);
   const its = needs || there || works ? programOf(files, read, behind) : undefined;
-  if (its?.kind !== "compose" || !its.beside) return {};
+  if (its?.kind !== "compose" || !its.beside || (its.django && !needs && !there)) return {};
   const was = Object.fromEntries([...(there?.[0] ?? "").matchAll(/^  (\w+):\n((?:    .*\n)+)/gm)].filter(([, name]) => name !== "page" && name !== "front").map(([, name, text]) => [name!, text!]));
   const services = { ...needs?.services, ...was }, held = new Map([...Object.entries(needs?.env ?? {}).map(([k, v]) => [k, JSON.stringify(`\${${k}:-${v}}`)] as const), ...[...(there?.[1] ?? "").matchAll(/^      (\w+): ("\$\{\1:-.*\}")$/gm)].map(([, k, v]) => [k!, v!] as const)]);
-  const after = Object.keys(services), lines = [`${after.length ? `    depends_on: {${after.map((s) => `${s}: {condition: service_healthy}`).join(", ")}}\n` : ""}    environment:\n`, ...[...held].map(([k, v]) => `      ${k}: ${v}\n`)].join("");
-  return { stored: { kind: "compose", ...(its.worker && { worker: true as const }), ...(its.works && { works: true as const }), beside: { text: its.beside.text.replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs?.names ?? {},
-    stores: `services:${after.length ? "" : " {}"}\n${after.map((s) => `  ${s}:\n${services[s]}`).join("")}${after.length ? `volumes: {${after.map((s) => `${s}: {}`).join(", ")}}\n` : ""}` } };
+  const after = Object.keys(services), kept = Object.values(services).flatMap((text) => [...text.matchAll(/"([\w-]+):\/[^"]*"/g)].map(([both, name]) => ({ both, name: name! }))), sockets = kept.filter(({ name }) => name.endsWith("-socket")).map(({ both }) => both);
+  const lines = [`${after.length ? `    depends_on: {${after.map((s) => `${s}: {condition: service_healthy}`).join(", ")}}\n` : ""}${sockets.length ? `    volumes: [${sockets.join(", ")}]\n` : ""}    environment:\n`, ...[...held].map(([k, v]) => `      ${k}: ${v}\n`)].join("");
+  return { stored: { kind: "compose", ...(its.worker && { worker: true as const }), ...(its.works && { works: true as const }), ...(its.django && { django: its.django }), beside: { text: settled(its.beside.text, files, read).replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs?.names ?? {},
+    stores: `services:${after.length ? "" : " {}"}\n${after.map((s) => `  ${s}:\n${services[s]}`).join("")}${after.length ? `volumes: {${kept.map(({ name }) => `${name}: {}`).join(", ")}}\n` : ""}` } };
 }
 
 const STACKS = /^(docker-)?compose(\.override)?\.ya?ml$/;
@@ -550,7 +597,7 @@ export function inside(files: string[], read: (file: string) => string, of = (f:
 }
 
 /** A page that stands as it is: none that names its own unbuilt source, a builder's placeholder or a template's fields. */
-const stands = (html: string) => !/%PUBLIC_URL%|\ssrc=["']\/?(?:src\/)?[\w./-]+\.(?:tsx?|jsx|vue|svelte)["']|\{\{|\{%/.test(html);
+const stands = (html: string) => !/%PUBLIC_URL%|\ssrc=["']\/?(?:src\/)?[\w./-]+\.(?:tsx?|jsx|vue|svelte)["']|\{\{|\{%|^---\r?\n/.test(html);
 export const FRONT = /(^|\/)(web|www|site|website|frontend|front|client|ui|app|dashboard|docs)[\w-]*$/i, APART = /(^|\/)[\w-]*(desktop|mobile|native|electron|extension|cli|worker|bot)[\w-]*$/i;
 
 /** The folder of what answers another's pages. */
@@ -661,7 +708,10 @@ function foundOf(files: string[], read: (file: string) => string, given: string[
   const pages = files.filter((f) => /^([^/]+\/){1,3}index\.html$/.test(f) && !/(^|\/)(node_modules|tests?|e2e|__tests__|templates?|examples?|fixtures?)\//.test(f) && stands(read(f))).map((f) => f.slice(0, -"/index.html".length))
     .filter((d) => !runs.some((r) => d === r.at || d.startsWith(`${r.at}/`))).sort((a, b) => a.split("/").length - b.split("/").length || place(a) - place(b) || a.localeCompare(b));
   const ways = [...whole, ...images, ...runs, ...pages.slice(0, 1).map((at): Way => ({ at, project: { kind: "site" } }))];
-  return ways.length ? ways : inside(files, read, (f) => /^(examples?|demos?|samples?|playground)\//.test(f)).slice(0, 1).map(run);
+  if (ways.length) return ways;
+  const texts = [...new Set(files.flatMap((f) => /^((?:[^/]+\/){1,2})(index\.php|hugo\.(?:toml|ya?ml|json)|config\.toml|mkdocs\.ya?ml|_config\.yml|book\.toml|_quarto\.yml|conf\.py)$/.exec(f)?.[1]?.slice(0, -1) ?? []))].filter((d) => !/(^|\/)(vendor|node_modules|tests?|examples?|themes?|templates?)(\/|$)/i.test(d)).sort((a, b) => a.split("/").length - b.split("/").length || rankOf(a) - rankOf(b) || a.localeCompare(b));
+  const written = texts.find((d) => projectOf(files.filter((f) => f.startsWith(`${d}/`)).map((f) => f.slice(d.length + 1)), (f) => read(`${d}/${f}`)));
+  return written ? [run(written)] : inside(files, read, (f) => /^(examples?|demos?|samples?|playground)\//.test(f)).slice(0, 1).map(run);
 }
 
 /** The settings a Cloudflare Worker is deployed by, at the top of its folder. */
@@ -905,10 +955,12 @@ const STARTED: [is: RegExp, web: (file: string) => string][] = [
   [/\.servable\(/, (f) => `panel serve ${f} --address 0.0.0.0 --port $PORT --allow-websocket-origin="*"`],
   [/\bcurdoc\(\)/, (f) => `bokeh serve ${f} --address 0.0.0.0 --port $PORT --allow-websocket-origin="*"`],
 ];
+/** How LangGraph's own server is told where to serve the graphs of a `langgraph.json`. */
+const GRAPHS = "--host 0.0.0.0 --port $PORT --no-browser --no-reload";
 /** An app that a file makes and starts no server for, by the server its framework names. */
 const APPS: [server: string, made: RegExp][] = [
   ["uvicorn", /^(\w+)(?:\s*:\s*\w+)?\s*=\s*(?:\w+\.)*(?:Litestar|asgi\.App)\(/m],
-  ["uvicorn", /^(?=[\s\S]*^\s*from blacksheep\b)[\s\S]*?^(\w+)\s*=\s*Application\(/m],
+  ["uvicorn", /^\s*from blacksheep\b[\s\S]*?^(\w+)\s*=\s*Application\(/m],
   ["gunicorn", /^(\w+)\s*=\s*(?:falcon\.App|(?:bottle\.)?Bottle)\(/m],
   ["gunicorn", /^\s*import mesop as (\w+)/m],
 ];

@@ -6,14 +6,14 @@ import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:
 import { byProxy } from "../generated/kept.js";
 import { NO_UNDO, Transport, apiUrl, callRoute, routesOf, tarOf } from "../generated/runtime.js";
 import { called, parse } from "./cli.js";
-import { MACHINES, copied, copyOf } from "./copies.js";
+import { COPY, MACHINES, copied, copyOf, isMadeFor } from "./copies.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
 import { BARE, FROM_SQL, MAKE_TABLES, TABLELESS, asSql, tablesOf, whereIn } from "./tables.js";
 import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
-import { AUDIT, PNPM, saysAudit, type Setting, withSettings } from "./images.js";
+import { AUDIT, PNPM, saysAudit, type Setting, withHttps, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
@@ -794,7 +794,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     by = { ...by, fields: others };
     for (const w of ways) if (w.project.kind === "app") w.project.worker = true;
   }
-  if (!ways.length) throw new Unsaid(`no file in ${by.as("")} shows how to run it. Add one of these at the top level or in a subfolder: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for a process that serves no requests), a package.json, a Python app, another language's build file (go.mod, Cargo.toml, a web .csproj, mix.exs) or an index.html. Or pass the start command of a web app that listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
+  if (!ways.length) throw new Unsaid(`no file in ${by.as("")} shows how to run it. Add one of these at the top level or in a subfolder: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for a process that serves no requests), a package.json, a Python app, another language's build file (go.mod, Cargo.toml, a web .csproj, mix.exs), an index.php or an index.html. Or pass the start command of a web app that listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   const top = basename(realpathSync(dir));
   const name = nameIn(argv) ?? (by.fields["name"] as string | undefined) ?? nameOf(top);
   const [t, routes] = [new Transport({ baseUrl }), routesOf(document())];
@@ -1039,7 +1039,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const stamped = kind === "compose" ? repositories.filter((r) => own.some((f) => posix.dirname(f) === (r || ".") && BUILDERS.test(posix.basename(f)) && ASKS_GIT.test(read(f)))) : project.build ? [""] : [];
   const gits = kind === "compose" ? stamped.filter((r) => gitless.includes(r) && lstatSync(join(dir, r, ".git")).isDirectory()).map((r) => posix.join(r, ".git")) : [];
   const sent = all.concat(ignored, gits.flatMap((g) => filesOf(join(dir, g)).sent.map((f) => posix.join(g, f)))).filter((f) => kind === "compose" || !(MACHINES_OWN.test(f) || (shown && (unshown.includes(f) || /(^|\/)\.(?!well-known\/)/.test(f)))));
-  if (kind === "app" && project.django && sent.includes(SETTINGS)) throw new Error(`${SETTINGS} is the file up adds to a Django project; give yours another name.`);
+  if (project.kind !== "site" && project.django && sent.includes(SETTINGS)) throw new Error(`${SETTINGS} is the file up adds to a Django project; give yours another name.`);
   if (unshown.length) say(`Not sent, because any visitor could read ${unshown.length > 1 ? "them" : "it"}: ${unshown.join(", ")}`);
   if (left.some((f) => !ignored.includes(f))) say(`Not uploaded, because git ignores them: ${left.filter((f) => !ignored.includes(f)).join(", ")}`);
   const dotenvs = dotenv.filter((f) => sent.includes(f));
@@ -1137,7 +1137,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const its = keys.includes("mirrors") ? undefined : nearer(f, text, (x) => sent.includes(x)); for (const m of its?.mirrors ?? []) mirrored.add(m);
     const set = withSettings(f, its?.text ?? text, inImages);
     for (const k of set?.keys ?? []) put_.add(k);
-    return set?.text ?? its?.text ?? text;
+    const is = set?.text ?? its?.text ?? text;
+    return (kind === "compose" && withHttps(f, is)) || is;
   };
   for (const f of sent) if (holdsSources(f) && lstatSync(join(dir, f)).isFile()) {
     const is = (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"), to = near(f, is);
@@ -1200,31 +1201,44 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   async function wants(): Promise<typeof NONE> {
     const at = both ? both.back : kind === "compose" ? above : undefined, under = at ? own.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : both ? own.filter((f) => !f.startsWith(`${both.front}/`)) : own, readIts = at ? (f: string) => read(`${at}/${f}`) : read;
     const all = needsOf(under, readIts, [], kind === "site");
-    if (kind !== "compose" && ![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
+    if (kind !== "compose" && ![all.database, all.secrets, all.addresses, all.others, all.store ?? {}].some((n) => Object.keys(n).length)) return NONE;
     const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do [[ ${v#*=} =~ ^(https://)?80-[0-9a-f]{32}[.] ]] && continue; case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
     const needs = needsOf(under, readIts, [...said, ...Object.keys(theirs), ...Object.keys(lacks)], kind === "site"), env: Record<string, string> = {};
     if (project.kind === "compose" && project.beside && !project.stores) {
       const made = new Set(under.includes(".env") ? [] : under.filter((f) => exampleOf(f) === ".env").flatMap((f) => [...readIts(f).matchAll(/^(\w+)=/gm)].map(([, k]) => k!)));
+      delete needs.store;
       [needs.database, needs.secrets] = [{}, needs.secrets.filter((k) => !made.has(k) && (mine.length || /^(APP_KEY|APP_SECRET|SECRET_KEY_BASE)$/.test(k)))];
     }
-    const names = Object.keys(needs.database);
-    if (names.length) {
-      const db = (verb: string, args: Thing) => callRoute(t, routes[`postgres.${verb}`]!, args) as Promise<Thing>;
-      const there = await db("get", { id: database }).catch((e: { status?: number }) => {
+    const copy = copyOf(made?.["labels"]);
+    /** The product `its` of this folder's, made for `names` unless an `up` before made it, and the address it opens to the internet, asked where `open`. */
+    const owned = async (of: "postgres" | "keyValueStores", its: string, noun: string, names: string[], how: string, fields: Thing, open: boolean) => {
+      const ask = (verb: string, args: Thing) => callRoute(t, routes[`${of}.${verb}`]!, args) as Promise<Thing>;
+      const there = await ask("get", { id: its }).catch((e: { status?: number }) => {
         if (e.status !== 404) throw e;
         return undefined;
       });
       const marks = there?.["labels"] as Thing | undefined;
-      if (there && !(label !== undefined ? marks?.[FOLDER] === folder : (same && marks?.[FOLDER] !== undefined) || (await isOf(t, routes, top, marks)))) throw new Error(`${database} is a database up did not create for this folder; set ${names[0]} yourself (npx withruntime ${product} update ${name} --env ${names[0]}=...), or give this folder another name with --name.${orSame}`);
+      if (there && copy && of === "keyValueStores" && !isMadeFor(copy, marks)) throw new Error(`${its} already exists and was not made for ${name}, a copy of ${copy.of}: give the copy another name with --name.`);
+      if (there && !(label !== undefined ? marks?.[FOLDER] === folder : (same && marks?.[FOLDER] !== undefined) || (await isOf(t, routes, top, marks)))) throw new Error(`${its} is a ${noun} up did not create for this folder; set ${names[0]} yourself (npx withruntime ${product} update ${name} --env ${names[0]}=...), or give this folder another name with --name.${orSame}`);
       if (!there) {
-        say(`${database}: a new Postgres database for ${names.join(", ")}${needs.tls ? ", with a public endpoint over TLS and a password, because this project's code requires TLS (what it sends there is billed as outbound traffic)," : label === undefined ? ", reachable only on your private network," : ", reachable only on a private network shared by the two,"} that sleeps while nobody uses it. What it costs: https://withruntime.com/pricing`);
+        say(`${its}: a new ${noun} for ${names.join(", ")}${how} that sleeps while nobody uses it. What it costs: https://withruntime.com/pricing`);
         const own = label === undefined ? undefined : ((await callRoute(t, routes["networks.create"]!, { name: `${id}-${randomBytes(3).toString("hex")}`, members: [id] })) as Thing)["id"];
         if (own !== undefined) mine.push(["networks", own]);
-        mine.push(["postgres", (await db("create", { ...alone, name: database, labels: { [FOLDER]: folder }, ...(!needs.tls && { doors: [] }), ...(own === undefined ? {} : { networks: [own] }) }))["id"]]);
+        mine.push([of, (await ask("create", { ...alone, name: its, labels: { [FOLDER]: folder }, ...fields, ...(own === undefined ? {} : { networks: [own] }) }))["id"]]);
       }
-      const open = needs.tls ? ((await db("connection", { id: database }))["connectionString"] as string | undefined) : undefined;
+      return open ? ((await ask("connection", { id: its }))["connectionString"] as string | undefined) : undefined;
+    };
+    const names = Object.keys(needs.database), stores = Object.entries(needs.store ?? {});
+    if (names.length) {
+      const how = needs.tls ? ", with a public endpoint over TLS and a password, because this project's code requires TLS (what it sends there is billed as outbound traffic)," : label === undefined ? ", reachable only on your private network," : ", reachable only on a private network shared by the two,";
+      const open = await owned("postgres", database, "Postgres database", names, how, needs.tls ? {} : { doors: [] }, Boolean(needs.tls));
       if (needs.tls && !open) say(`This project's code asks for TLS, which ${database} supports only at a public address, and it has none. To open one, protected by its password: npx withruntime postgres update ${database} --doors '[{"port":5432,"protocol":"postgres"}]', and run this again.`);
       else for (const [k, value] of Object.entries(needs.database)) env[k] = value(database, open);
+    }
+    if (stores.length) {
+      const open = await owned("keyValueStores", `${name}-kv`, "key-value store", stores.map(([k]) => k), ", with a public address and a password, because this project's Redis client speaks only HTTPS (what it sends there is billed as outbound traffic),", copy ? { labels: { [FOLDER]: folder, [COPY]: JSON.stringify({ of: copy.of, network: copy.network }) } } : {}, true);
+      if (!open) say(`This project's Redis client needs a public address, and ${name}-kv has none. To open one, protected by its password: npx withruntime key-value-stores update ${name}-kv --doors '[{"port":6379,"protocol":"tls"}]', and run this again.`);
+      else for (const [k, holds] of stores) env[k] = holds === "url" ? `https://${new URL(open).hostname}` : decodeURIComponent(new URL(open).password);
     }
     for (const k of needs.secrets) env[k] = k === "APP_KEY" ? `base64:${randomBytes(32).toString("base64")}` : randomBytes(32).toString("hex");
     const port = project.kind === "compose" && Object.keys(needs.addresses).length ? /^      PORT: "(\d+)"$/m.exec(ownText ?? "")?.[1] : undefined;
@@ -1245,7 +1259,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const toldAt = /^      PORT: "(\d+)"$/m, moved = toldAt.exec(before)?.[1] === toldAt.exec(ownText ?? "")?.[1] ? /^    (?:ports: \["(\d+):\1"\]|network_mode: host # \d+)$/m.exec(before)?.[0] : undefined;
   const asBefore = before.includes("    env_file: [{path: .env, required: false}]\n") ? ownText?.replace(SETTINGS_FILES, "[{path: .env, required: false}]") : ownText;
   const withHeld = (moved ? asBefore?.replace(/^    ports: .*$/m, moved) : asBefore)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`), inIts = withHeld && builtWith(withHeld, held);
-  const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": inIts! } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && RELAYED.test(project.web ?? "") ? { ".runtime-relay.py": RELAY, ...(project.django && { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") }) } : kind === "app" && project.django ? { [SETTINGS]: DJANGO(project.django, made["url"] ? new URL(String(made["url"])).hostname : "localhost") } : {};
+  const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": inIts! } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && RELAYED.test(project.web ?? "") ? { ".runtime-relay.py": RELAY } : {};
+  if (project.kind !== "site" && project.django) aside[SETTINGS] = DJANGO(project.django, made["url"] ? new URL(originAt(String(made["url"]), inIts)).hostname : "localhost");
   if (project.kind === "app" && project.front) Object.assign(aside, { [PAGE_AT]: PAGE, [PAGE_AT.replace("mjs", "json")]: JSON.stringify(project.front) });
   for (const [example, to] of project.kind === "compose" ? [] : project.settings ?? []) if (!all.includes(to)) {
     const was = kind === "site" ? "" : String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `/app/${to}`] }))["stdout"]);

@@ -6,8 +6,9 @@ require_relative "runtime"
 
 module Withruntime
   # A deletion to undo.
-  # - +token+: The `undo` value from the delete call's response.
-  UndoCreate = Struct.new(:token, keyword_init: true) do
+  # - +id+: ID of the deleted resource. Works with any API key or console session that was in use before the deletion and has the `undo:create` permission.
+  # - +token+: The `undo` value from the delete call's response. Works with any key that has the `undo:create` permission.
+  UndoCreate = Struct.new(:id, :token, keyword_init: true) do
     include Told
 
     include Hiding
@@ -18,12 +19,14 @@ module Withruntime
       return nil if h.nil?
 
       new(
+        id: h["id"],
         token: h["token"],
       )
     end
 
     def to_wire
       {
+        "id" => self.id,
         "token" => self.token,
       }.compact
     end
@@ -101,7 +104,7 @@ module Withruntime
     end
   end
 
-  # Undoes a deletion within 24 hours, using the token from the delete call's response. Runtime can't decrypt the deleted data without it.
+  # Undoes a deletion within 24 hours, using the resource's ID and an API key that was in use before it, or the token from the delete call's response. Runtime can't decrypt the deleted data without one of them.
   class Undo
     include Told
 
@@ -111,10 +114,9 @@ module Withruntime
       @transport = transport
     end
 
-    # Restores a deleted resource, with its ID and all data that had been backed up off the server, using `undo` from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again.
-    def create(token: nil, idempotency_key: nil, **given)
-      Withruntime.needs(given, token: token)
-      Undone.from(@transport.request("POST", "/v2/undo", body: Withruntime.fields({ "token" => token }, given), idempotency_key: idempotency_key))
+    # Restores a deleted resource, with its ID and all data that had been backed up off the server, by its `id`, with a key that was in use before the deletion, or by the `undo` token from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again.
+    def create(id: nil, token: nil, idempotency_key: nil, **given)
+      Undone.from(@transport.request("POST", "/v2/undo", body: Withruntime.fields({ "id" => id, "token" => token }, given), idempotency_key: idempotency_key))
     end
 
     # Makes a deletion final immediately. It can't be restored, and billing for it ends. Returns 409 while the deletion is still in progress: try again.

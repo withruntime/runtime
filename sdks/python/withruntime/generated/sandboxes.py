@@ -1123,7 +1123,7 @@ class SandboxInfo(Answer):
     created_at: Optional[str] = None
     #: When it was deleted. Only returned by the delete call.
     deleted_at: Optional[str] = None
-    #: Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
+    #: Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final.
     undo: Optional[str] = None
     #: When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
     undo_until: Optional[str] = None
@@ -4423,7 +4423,7 @@ class Stored(Answer):
     setup_error: Optional[str] = None
     #: When it was deleted.
     deleted_at: Optional[str] = None
-    #: Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
+    #: Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final.
     undo: Optional[str] = None
     #: When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
     undo_until: Optional[str] = None
@@ -5109,7 +5109,7 @@ class Machine:
 
     @property
     def undo(self) -> Optional[str]:
-        """Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final."""
+        """Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final."""
         return read(self, "undo")
 
     @property
@@ -5917,7 +5917,7 @@ class AsyncMachine:
 
     @property
     def undo(self) -> Optional[str]:
-        """Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final."""
+        """Token to undo this delete once, with `POST /v2/undo`. A key that was in use before the delete can undo it by `id` instead. Only returned by the delete call; not set if the delete is final."""
         return read(self, "undo")
 
     @property
