@@ -26,7 +26,15 @@ const visited = (host, url) => ({ get initURL() { return host && this.invokePath
 Server.prototype.emit = function (name, req) {
   if (/^(request|upgrade|checkContinue|connect)$/.test(name)) (req.socket.encrypted = /^https\b/.test(req.headers["x-forwarded-proto"])), (req[NEXT] = visited(req.headers["x-forwarded-host"]));
   return emit.apply(this, arguments);
-};`.split("\n"), "HTTPS", 'ENV NODE_OPTIONS="${NODE_OPTIONS:-} --require /https.cjs"'];
+};
+const TOLD = '"allowedDomains":[]', built = /\/server\/.*\.mjs$/;
+if (/\/server\/entry\.mjs$/.test(process.argv[1]) || require("fs").existsSync("dist/server/entry.mjs"))
+  require("module").registerHooks?.({
+    load(url, its, next) {
+      const file = next(url, its), text = built.test(url) && file.source && String(file.source);
+      return text && text.includes(TOLD) ? { ...file, source: text.replace(TOLD, '"allowedDomains":[{"protocol":"https"}]') } : file;
+    },
+  });`.split("\n"), "HTTPS", 'ENV NODE_OPTIONS="${NODE_OPTIONS:-} --require /https.cjs"'];
 /** `text`, the Dockerfile `file`, with [`HTTPS`] at the end of each stage that a Node program starts in; undefined where it has none, or names a syntax older than files in it. */
 export function withHttps(file: string, text: string): string | undefined {
   if (!OURS.test(file) || /^#\s*syntax\s*=\s*\S*:(1\.[0-3](?!\d)|experimental)/im.test(text)) return undefined;
