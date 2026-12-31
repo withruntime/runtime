@@ -3,6 +3,8 @@ import { decoupledOf, exampleOf } from "./needs.js";
 import { NAMED, KNOWN } from "./project.js";
 import { NEEDS_CARD } from "./torch.js";
 
+export const UNSET = "The Compose file needs a value for ";
+
 /** One mend: what is changed of how it runs, by its `key`, or the settings made up for it, and what its owner is told. */
 export type Mend = { key?: string; env?: Record<string, string>; said: string };
 /** What is known of the project: its files' text, the settings it was given, its address, a new random value, and the day of its last commit. */
@@ -201,7 +203,7 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
     handed = [...stack.matchAll(/^\s*env_file:([^\n]*(?:\n\s*-[^\n]*)*)/gm)].flatMap(([, its]) => its!.match(/(?<![\w.\/-])[\w.\/-]*\.env[\w.-]*/g) ?? []).map((f) => f.replace(/^\.\//, "")),
     takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack) || /^\s*env_file:[^\n]*(\n\s*-[^\n]*)*?\.env\b(?!\.)/m.test(stack) || handed.some((f) => !files.includes(f) && files.some((e) => exampleOf(e) === f));
   const from = (k: string) => { const all = [...stack.matchAll(new RegExp(`^\\s*(?:-\\s*)?["']?${k}["']?\\s*[:=]\\s*["']?\\$\\{(\\w+)(?::?-)?\\}["']?\\s*$`, "gm"))].map(([, name]) => name!); return all.length ? [...new Set(all)].filter((n) => !knows.given(n)) : [k]; };
-  const unset = own ? (/^The Compose file needs a value for ([\w, ]+):/m.exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];
+  const unset = own ? (new RegExp(`^${UNSET}([\\w, ]+):`, "m").exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];
   const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k) || !from(k).includes(k))])];
   const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(files.includes("artisan") ? `${plain}\nlaravel` : plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : from(k).map((n) => [n, v]); })), names = Object.keys(env);
   const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)'/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain), listed = module && listedFor(module, knows), asked = askedFor(plain);

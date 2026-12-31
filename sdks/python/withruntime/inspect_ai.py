@@ -26,7 +26,7 @@ import yaml
 from inspect_ai import util
 from inspect_ai.util import ExecResult, SandboxEnvironment, sandboxenv
 
-from withruntime import AsyncRuntime, ForbiddenError, InvalidRequestError, NetworkRules, NotFoundError
+from withruntime import AsyncRuntime, ForbiddenError, InvalidRequestError, NetworkRules, NotFoundError, RuntimeApiError
 from withruntime.adapters import (
     GB_PER_GIB,
     MEMORY_GB_PER_VCPU,
@@ -68,6 +68,10 @@ VARIABLE = re.compile(r"\$(?:(?P<dollar>\$)|\{(?P<braced>\w+)(?:(?P<empty>:?)-(?
 READ = """[ -e "$1" ] || exit 71; [ -d "$1" ] && exit 72; [ -r "$1" ] || exit 73
 n=$(wc -c < "$1"); [ "$n" -gt "$2" ] && exit 74; [ "$n" -gt "$3" ] && exit 75; base64 < "$1" """
 WRITE = """[ -d "$1" ] && exit 72; mkdir -p "$(dirname "$1")" 2>/dev/null; { cat > "$1"; } 2>/dev/null || exit 73"""
+
+
+def _reason(error: RuntimeApiError) -> Optional[str]:
+    return (error.details or {}).get("reason")
 
 
 def _list(value: Any) -> List[Any]:
@@ -454,15 +458,15 @@ class RuntimeSandboxEnvironment(SandboxEnvironment):
         try:
             ran = await self._run(cmd, input, cwd, env, user, timeout)
         except ForbiddenError as error:
-            if "did not start" in str(error):
+            if _reason(error) == "permission_denied":
                 raise PermissionError(str(error)) from None
             raise
         except InvalidRequestError as error:
-            if user and "no user" in str(error):
+            if user and error.param == "user":
                 raise _NoSuchUser(str(error)) from None
             raise
         except NotFoundError as error:
-            if "did not start" in str(error) or "no such folder" in str(error):
+            if _reason(error) in ("program_not_found", "cwd_not_found"):
                 return ExecResult(False, 127, "", str(error))
             raise _Unavailable(str(error)) from None
         out, err, code = ran.stdout or "", ran.stderr or "", ran.exit_code or 0

@@ -16,7 +16,7 @@ import { holdsSources, nearer } from "./mirrors.js";
 import { AUDIT, PNPM, saysAudit, type Setting, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
-import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
+import { type Mend, UNSET, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { joinedOf, waysThere } from "./hosts.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
@@ -914,6 +914,7 @@ const [MENDED, HEARD] = [-2, 100_000];
 /** Whether what is written is `up`'s own word, which is no project's: "set JWT_SECRET, which the project needs and doesn't set" lacks nothing. Of it a project said what
  * follows "Its last lines:", and Docker which settings its Compose file has no value for. */
 let ours = false;
+const LAST = "Its last lines:\n";
 /** Where a program that has no page at its top is most often read: its pages first, then what an interface says of itself. */
 const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-docs /scalar/v1 /redoc /admin/login/ /admin /login /dashboard /ui /app /api /api/health /health /healthz /v1/models /openapi.json";
 /** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; once it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
@@ -926,7 +927,7 @@ const SAMPLE = "Hello from a Runtime App";
 /** Says `sample` where that answers, and `local` where the program at port $0 of the machine it runs on refuses, at any path, the name a visitor asks for, and not `localhost`, the one it was written under ([`LOOK`]). */
 const STRICT = String.raw`n="${"$"}{ITS_NAME:-$0-$(printf '0%.0s' {1..32})${"$"}{__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS:-.runtimehost.com}}"; ask() { curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $1" -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$p$2"; }; p=$0
 a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && [ "$(ask "localhost:$p" /)" != "$a" ] && echo local;; esac; curl -s -m 5 "http://127.0.0.1:$p/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`;
-const wordsOf = (chunk: string) => (!ours || chunk.startsWith("The Compose file needs a value for ") ? chunk : /Its last lines:\n([^]*)$/.exec(chunk)?.[1] ?? "");
+const wordsOf = (chunk: string) => (!ours || chunk.startsWith(UNSET) ? chunk : chunk.split(LAST)[1] ?? "");
 /** `run`, given what the project wrote to this terminal since it began: its build's lines and its program's last. */
 async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
   const write = process.stderr.write;
@@ -1369,6 +1370,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const build = builds_ && `{ s=$(${stamp}); if ${kept.copied ? `[ "$s" = "$(cat ${at}.built 2> /dev/null)" ]` : "false"}; then echo "The same code and settings as what it was copied of: its build is there."; else rm -f ${at}.built; ${builds_} && echo "$s" > ${at}.built; fi; }`;
   const by = given && kind === "app" && !project.migrate ? project.tables : undefined, there = by?.at.replace(/\/$/, ""), holdsSome = by?.once && !(await tableless()), redo = by && `npx withruntime ${product} exec ${name} --cwd /app${there && `/${there}`} ${by.again}`;
   const tables = by && !holdsSome && `{ (${there && `cd ${there} && `}{ [ -e node_modules ] || bun install; } && ${by.run}) || echo ${quoted(`Its database is unchanged: that command failed. To run it yourself: ${redo}`)}; }`;
+  const its_ = kind === "app" ? project.filed : undefined, itsAt = its_ && `/app${its_.at && `/${its_.at.replace(/\/$/, "")}`}`;
+  const filed = its_ && `(cd ${itsAt} && [ -x node_modules/.bin/prisma ] || exit 0; ${its_.once ? `[ -z "$(find . -name node_modules -prune -o -type f -size +0 \\( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \\) -print -quit)" ] || { echo ${quoted(`Its SQLite database's tables are unchanged. If your code has changed them since: npx withruntime ${product} exec ${name} --cwd ${itsAt} ${its_.again}`)}; exit 0; }; ` : ""}${its_.run} < /dev/null || echo ${quoted(`Its SQLite database's tables were not created: that command failed. To run it yourself: npx withruntime ${product} exec ${name} --cwd ${itsAt} ${its_.again}`)})`;
   const reads = (f: string) => (f.startsWith("../") ? over!.read(f.slice(3)) : read(f)), named_ = (of: string[]) => of.map((f) => f.replace("../", "")).join(", ");
   const schema = given && kind === "app" && !project.migrate && !project.tables && !tablesOf(own, read) ? [schemaOf(own, read, "postgres"), ...(over?.files.some((f) => f.endsWith(".sql")) ? [schemaOf([...own, ...over.files.map((f) => `../${f}`)], reads, "postgres")] : [])].find((s) => s.run.length || s.left.length) : undefined, bySql = (f: string) => `npx withruntime postgres exec -i ${database} -- psql -U postgres postgres < ${quoted(f.replace("../", ""))}`;
   if (schema?.run.length && (await tableless())) {
@@ -1376,7 +1379,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (ran["exitCode"] === 0) say(`Its database had no tables: created once, with ${named_(schema.run)}`);
     else say(`Its database had no tables, and ${named_(schema.run)} did not create them:\n${whereIn(schema.run, reads, String(ran["stderr"] ?? "")).replaceAll("../", "").trim().split("\n").slice(-6).join("\n")}\n${(await tableless()) ? "It still has none" : "It has some of them now"}. Once that is fixed: ${(await tableless()) ? "run this again" : bySql(schema.run[0]!)}`);
   }
-  const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, tables, publish].filter(Boolean).join(" && ")}; } >&2`);
+  const code = await run(kind === "compose" ? `{ ${gone} && ${compose}; } >&2` : `{ ${[gone, build, given && kind === "app" && project.migrate, tables, publish, filed].filter(Boolean).join(" && ")}; } >&2`);
   if (asks) say(asks);
   if (holdsSome && code === 0) say(`Its database's tables are unchanged. If your code has changed them since: ${redo}`);
   const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !ownOf(aside[`${pre}.env`] ?? (own.includes(`${pre}.env`) ? read(`${pre}.env`) : "")).includes(k));
@@ -1389,14 +1392,14 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     return MENDED;
   }
   const first = all.includes(".env") || aside[".env"] ? undefined : own.find((f) => exampleOf(f) === ".env");
-  if (unset.length) say(`The Compose file needs a value for ${unset.join(", ")}: ${first ? `cp ${first} .env and set each there` : "set each in .env"}, or run up with ${unset.map((k) => `--env ${k}=...`).join(" ")}`);
+  if (unset.length) say(`${UNSET}${unset.join(", ")}: ${first ? `cp ${first} .env and set each there` : "set each in .env"}, or run up with ${unset.map((k) => `--env ${k}=...`).join(" ")}`);
   if (unread.length) say(`The Compose file reads ${unread.join(", ")}, which is missing from your folder: ${unread.map((f) => [own.find((x) => exampleOf(x) === f), f]).map(([x, f]) => (x ? `cp ${x} ${f}` : `write ${f}`)).join(" && ")}, set your own values, and run this again`);
   /** Asked by its own name, never by one like it: a program that takes that name alone refuses every other, as it should. */
   const itsHost = () => (made?.["url"] ? new URL(String(made["url"])).hostname : ""), asIts = (host = "", at = "") => (host ? { env: { ITS_NAME: at + host } } : {});
   type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string; local?: number[]; works?: boolean };
   const looked = async (...of: string[]) => JSON.parse(String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...of], ...asIts(/^\d+-([0-9a-f]{32}\..+)$/.exec(itsHost())?.[1], "%d-") }))["stdout"])) as Look;
   if (code !== 0) {
-    if (kind === "compose") for (const [service, [, why, logs]] of Object.entries((await looked().catch(() => undefined))?.left ?? {})) say(`${service}: ${why}. Its last lines:\n${logs}`);
+    if (kind === "compose") for (const [service, [, why, logs]] of Object.entries((await looked().catch(() => undefined))?.left ?? {})) say(`${service}: ${why}. ${LAST}${logs}`);
     if (kept.changed.length && mends(undefined, unmet() ? "any" : "only")) return MENDED;
     return failed(Number(code ?? 1));
   }
@@ -1493,7 +1496,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (kept.length) say(`Not public, because the Compose file publishes them only on the machine itself: ${kept.map((p) => `${p.service} ${p.port}`).join(", ")}`);
     if (look.quiet.length) say(`Nothing is responding on port ${look.quiet.join(", ")} yet, which its services also publish.`);
     const dead = Object.entries(look.left).filter(([, [state]]) => state !== "off");
-    for (const [service, [, why, logs]] of dead) say(`${service} isn't responding${slow[service] ? ` after ${waited} s` : ""}: ${why}.${slow[service] ? ` If it's just slow to start, it will appear at${slow[service]}.` : ""} Its last lines:\n${logs}`);
+    for (const [service, [, why, logs]] of dead) say(`${service} isn't responding${slow[service] ? ` after ${waited} s` : ""}: ${why}.${slow[service] ? ` If it's just slow to start, it will appear at${slow[service]}.` : ""} ${LAST}${logs}`);
     if (dead.length) say(`${look.ps}Fix it and run this again. Its full logs: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${its} logs`);
     if (untold && !dead.length) say(UNTOLD(name));
     for (const port of dead.length ? [] : closed) {
@@ -1511,7 +1514,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     await call("exec", { id, cwd: "/", cmd: ["sleep", RUNS_FOR_S] });
     const start = (await call("get", { id }))["start"] as Thing | undefined, last = String(start?.["lastLines"] ?? "");
     if (Number(start?.["ends"] ?? 0) > 0) return (
-      say(`${name}'s program ended${start!["exitCode"] === undefined ? "" : ` (exit ${String(start!["exitCode"])})`} and is restarted each time it does. ${last ? `Its last lines:\n${last}` : "It printed nothing."}\nFix it and run this again, or delete it, because it is billed until then: npx withruntime workers delete ${name}`), failed(1)
+      say(`${name}'s program ended${start!["exitCode"] === undefined ? "" : ` (exit ${String(start!["exitCode"])})`} and is restarted each time it does. ${last ? `${LAST}${last}` : "It printed nothing."}\nFix it and run this again, or delete it, because it is billed until then: npx withruntime workers delete ${name}`), failed(1)
     );
     const p = start?.["processId"], read = p && `npx withruntime workers process-output ${name} ${String(p)}`;
     const says = !p ? "" : ((((await callRoute(t, routes["workers.processOutput"]!, { id, process: p }).catch(() => undefined)) as { chunks?: { text?: string }[] } | undefined)?.chunks ?? []).map((c) => c.text ?? "").join("").trimEnd().split("\n").slice(-10).join("\n"));
@@ -1525,7 +1528,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const why = ended ? `${name}'s program ended${start?.["exitCode"] === undefined ? "" : ` (exit ${String(start["exitCode"])})`} before it responded on port 8080` : `${name} isn't responding on port 8080 (${String(ready)}). It has to listen on 0.0.0.0 at the port in $PORT`;
     if (!ended && kind === "app" && unmet() && mends(String(start?.["lastLines"] ?? ""))) return MENDED;
     if (!ended && kind === "app") say(`If it is a bot or reads a queue, it serves no requests and is a worker: put its start command in a Procfile (worker: <command>), then: npx withruntime ${product} delete ${name}, and run up again`);
-    say(`${why}. ${start?.["lastLines"] ? `Its last lines:\n${String(start["lastLines"])}` : ended ? "It printed nothing." : `What it printed: npx withruntime ${product} list-processes ${name} names each process, newest first, and npx withruntime ${product} process-output ${name} <its id> reads one`}`);
+    say(`${why}. ${start?.["lastLines"] ? `${LAST}${String(start["lastLines"])}` : ended ? "It printed nothing." : `What it printed: npx withruntime ${product} list-processes ${name} names each process, newest first, and npx withruntime ${product} process-output ${name} <its id> reads one`}`);
     return failed(1);
   }
   if (fresh && !unmet()) await call("exec", { id, cwd: "/", cmd: ["bash", "-c", fresh] }).catch(() => ({}));
@@ -1535,7 +1538,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (seen === "sample" && !own.some((f) => /\.(py|[cm]?[jt]s|rb|go|html)$/.test(f) && read(f).includes(SAMPLE))) {
     const start = (await call("get", { id }))["start"] as Thing | undefined, last = String(start?.["lastLines"] ?? "");
     if (unmet() && mends(last)) return MENDED;
-    say(`${name}'s program does not serve${start?.["exitCode"] === undefined ? "" : `: it ended (exit ${String(start["exitCode"])})`}. Its URL shows Runtime's own sample page. ${last ? `Its last lines:\n${last}` : "It printed nothing."}`);
+    say(`${name}'s program does not serve${start?.["exitCode"] === undefined ? "" : `: it ended (exit ${String(start["exitCode"])})`}. Its URL shows Runtime's own sample page. ${last ? `${LAST}${last}` : "It printed nothing."}`);
     return failed(1);
   }
   await online();

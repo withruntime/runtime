@@ -2,7 +2,7 @@ import { authorsOf } from "./authors.js";
 import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
 import { languageOf } from "./languages.js";
-import { ASIDE, configOf, needsOf, DOTENVS, runsOf, storesFor, URL_OF } from "./needs.js";
+import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, runsOf, storesFor, URL_OF } from "./needs.js";
 import { type Tables, tablesOf } from "./tables.js";
 import { askedOf, PAGE_AT, type Front, saidOf } from "./whole.js";
 
@@ -16,7 +16,7 @@ import { askedOf, PAGE_AT, type Front, saidOf } from "./whole.js";
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date, `tables` what does where none does ([`tablesOf`]), in no database but one `up` made it. A `bare` site is its functions, with the pages of `out` where it has any.
  * `left`: the other programs of its workspace, which do not run with it. `front`: its several programs and pages at one address ([`PAGE`]). `joined`: its
  * workspace's pages with the program they name, `of` both. */
-export type Project = { left?: string[]; joined?: Joined } & ({ kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; tables?: Tables; front?: Front; worker?: true; once?: string; settings?: [example: string, to: string][] });
+export type Project = { left?: string[]; joined?: Joined } & ({ kind: "compose"; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; django?: string; migrate?: string; tables?: Tables; filed?: Tables; front?: Front; worker?: true; once?: string; settings?: [example: string, to: string][] });
 
 /** A workspace's pages and the program behind them, `of` both, as one web service. */
 export type Joined = { of: string; project: Project };
@@ -29,7 +29,7 @@ export const ELSEWHERE = `x=; while IFS= read -r u; do u=\${u#*/}; [ ! -f "$d/$u
 if [ -n "$x" ]; then t=$(mktemp -d); mkdir -p "$t/$x"; cp -a "$d/." "$t/$x/"; cp -al "$t/$x/." "$t/"; rm "$t/index.html"; echo "<!doctype html><script>location.replace('/$x/' + location.search + location.hash)</script><meta http-equiv=\\"refresh\\" content=\\"1; url=/$x/\\">" > "$t/index.html"; d=$t; fi`;
 
 /** Where builds write a site, looked for in this order once one has run. */
-export const BUILT = ["dist", "build", "out", "build/client", ".output/public", "public", "_site", "dist/*/browser", "dist/*"];
+export const BUILT = ["dist", "build", "out", "build/client", ".output/public", "public", "_site", "dist/*/browser", "dist/*", ".vitepress/dist", "*/.vitepress/dist", "*/.vuepress/dist"];
 
 /** A `start` that is a framework's server for its author's own computer, or a build's watcher: no start of a service. */
 const DEV = /^(npx |bunx )?(vite(?! preview)|(react-scripts|craco|react-app-rewired) start|vue-cli-service serve|ng serve|(astro|next|nuxt|nuxi|gatsby|docusaurus|remix|react-router) (dev|develop|start$)|(vercel|vc|netlify|ntl) dev|webpack|parcel)\b/;
@@ -174,7 +174,7 @@ export const sharesOf = (compose: string) => /^services:\n {2}app:\n {4}build:\n
 
 /** PHP's own server hands out any file of its folder: a hidden one (a .env) and a database are answered 404. And its
  * code is told what its door was asked by, or its page asks for its own styles by http, which a browser refuses. */
-const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)|[.](sqlite3?|db|sql)(-wal|-shm|-journal)?$#i", $p)) { http_response_code(404); return true; } return false;' > /router.php && echo '<?php if (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") $_SERVER["HTTPS"] = "on";' > /https.php`;
+const HIDDEN = `RUN echo '<?php $p = rawurldecode(explode("?", $_SERVER["REQUEST_URI"])[0]); if (preg_match("#/[.](?!well-known/)|[.](sqlite3?|db|sql)(-wal|-shm|-journal)?$#i", $p)) { http_response_code(404); return true; } return false;' > /router.php && echo '<?php if (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https") $_SERVER["HTTPS"] = "on";' > /https.php && printf 'display_errors=0\\nlog_errors=1\\n' > /usr/local/etc/php/conf.d/app.ini`;
 
 /** A Java program's start: its port as each framework reads it. */
 const JAVA = "SERVER_PORT=$PORT QUARKUS_HTTP_PORT=$PORT MICRONAUT_SERVER_PORT=$PORT java -jar /app.jar";
@@ -686,10 +686,14 @@ export function tabledOf(files: string[], read: (file: string) => string, runs: 
   const its = /\bprisma (db push|migrate deploy)|\bpayload migrate\b|\bdrizzle-kit (push|migrate)/.test(runs) ? undefined : tablesOf(files, read);
   return its?.names.length && its.names.every((k) => URL_OF.test(k)) ? { tables: its } : {};
 }
+function filedOf(files: string[], read: (file: string) => string, runs: string): { filed?: Tables } {
+  const its = /\bprisma (db push|migrate deploy)/.test(runs) ? undefined : tablesOf(files, read);
+  return its?.file.endsWith(".prisma") && /^\s*provider\s*=\s*"sqlite"/m.test(read(its.at + its.file)) ? { filed: its } : {};
+}
 
 function nodeOf(files: string[], read: (file: string) => string, web?: string, shares?: string, works?: string | true): Project | undefined {
   const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; homepage?: string; packageManager?: string; workspaces?: unknown };
-  const works_ = p.scripts?.["start"] ?? p.scripts?.["dev"] ?? "", tool = web === undefined && !p.scripts?.["build"] && DEV.test(works_) ? BUILDS.exec(works_)?.[1] : undefined, builds = p.scripts?.["build"] ?? (tool && `${tool} build`);
+  const works_ = p.scripts?.["start"] ?? p.scripts?.["dev"] ?? "", tool = web === undefined && !p.scripts?.["build"] && DEV.test(works_) ? BUILDS.exec(works_)?.[1] : undefined, docs = !p.scripts?.["build"] && !works_ && /^(vitepress|vuepress(-vite|-webpack)?) build\b/.test(p.scripts?.["docs:build"] ?? ""), builds = p.scripts?.["build"] ?? (tool ? `${tool} build` : docs ? p.scripts?.["docs:build"] : undefined);
   const first = (...names: string[]) => names.find((f) => files.includes(f));
   const text = (...names: string[]) => files.filter((f) => names.includes(f)).map(read).join("\n");
   const uses = (name: string) => name in { ...p.dependencies, ...p.devDependencies };
@@ -708,10 +712,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const swap = bound ? "" : kit
     ? `bun add -d @sveltejs/adapter-node@${{ 1: "1", 2: "5" }[major("@sveltejs/kit")] ?? "latest"} && sed -i -E 's#@sveltejs/adapter-(vercel|netlify|cloudflare(-workers)?)#@sveltejs/adapter-node#' $(ls svelte.config.* vite.config.* 2> /dev/null) && `
     : astro ? `bun add @astrojs/node@${{ 3: "6", 4: "8", 5: "9" }[major("astro")] ?? "latest"} && echo 'import node from "@astrojs/node"; export default () => node({ mode: "standalone" });' > runtime-adapter.mjs && sed -i -E 's#@astrojs/${astro}(/[a-z]+)?(["'"'"'])#./runtime-adapter.mjs\\2#' $(ls astro.config.*) && ` : "";
-  const typed = uses("tsx") && /^((?:\w+=\S+ )*)node ((?:--\S+ )*[\w./-]+\.[cm]?ts(?:\s.*)?)$/.exec(p.scripts?.["start"] ?? ""), begins = typed ? `${typed[1]}node_modules/.bin/tsx ${typed[2]}` : undefined;
+  const typed = uses("tsx") && /^((?:\w+=\S+ )*)node ((?:--\S+ )*[\w./-]+\.[cm]?ts(?:\s.*)?)$/.exec(p.scripts?.["start"] ?? ""), begins = typed ? `${typed[1]}node_modules/.bin/tsx ${typed[2]}` : adonisOf(files) && /\bnode ace build\b/.test(builds ?? "") && /^node /.test(p.scripts?.["start"] ?? "") ? `${ADONIS}${uses("@adonisjs/lucid") && files.some((f) => /^database\/migrations\/.*\.[jt]s$/.test(f)) ? "node ace migration:run --force; " : ""}exec ${p.scripts!["start"]}` : undefined;
   const start = begins ?? p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "", opennext = uses("@opennextjs/cloudflare");
   const worker = web === undefined ? workerOf(files, read, runs, opennext) : undefined;
-  const lent = Object.keys(p.devDependencies ?? {}).filter((d) => /^(@[\w.-]+\/)?[\w.-]+$/.test(d) && !(d in (p.dependencies ?? {})) && (worker || new RegExp(`(^|[\\s/;&|(])${(({ "@nestjs/cli": "nest", "npm-run-all": "(npm-run-all|run-[sp])", "dotenv-cli": "dotenv", "env-cmd": "env-cmd" }) as Record<string, string>)[d] ?? d.replace(/[^\w/@-]/g, "\\$&")}(?=$|[\\s/;&|)])`).test(runs)));
+  const lent = Object.keys(p.devDependencies ?? {}).filter((d) => /^(@[\w.-]+\/)?[\w.-]+$/.test(d) && !(d in (p.dependencies ?? {})) && (worker || (!builds && LIBRARY.test(runs)) || new RegExp(`(^|[\\s/;&|(])${(({ "@nestjs/cli": "nest", "npm-run-all": "(npm-run-all|run-[sp])", "dotenv-cli": "dotenv", "env-cmd": "env-cmd" }) as Record<string, string>)[d] ?? d.replace(/[^\w/@-]/g, "\\$&")}(?=$|[\\s/;&|)])`).test(runs)));
   const named = lent.length && !shares ? `node -e 'const f = require("fs"), p = JSON.parse(f.readFileSync("package.json")); for (const d of process.argv.slice(1)) { (p.dependencies ??= {})[d] = p.devDependencies[d]; delete p.devDependencies[d]; } f.writeFileSync("package.json", JSON.stringify(p, null, 2));' ${lent.join(" ")}` : "";
   const synced = uses("astro") && /\btsc\b(?=.*\bastro build\b)/.test(builds ?? "") ? "npx astro sync && " : "";
   const written = ["preinstall", "install", "postinstall", "prepare", "prebuild", "build"].map((k) => runsOf(p.scripts?.[k] ?? "", p.scripts ?? {}, [], read)).join("\n");
@@ -722,10 +726,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
     return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}${tool ? `npx -y ${builds}` : "npm run build"}`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${WRANGLED}` };
   }
   if (worker) return { kind: "app", build: [named, !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : builds && (tool ? `npx -y ${builds}` : "npm run build")].filter(Boolean).join(" && "), web: worker };
-  const build = !builds ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${handler ? "bun add srvx@1 && " : ""}${install} && ${OLD} && ${swap}${elsewhere}${types}${svelte ? "GCP_BUILDPACKS=1 " : nitro ? "NITRO_PRESET=node-server " : root[0]}${tool ? `npx -y ${builds}${root[1]!.replace(" --", "")}` : `npm run build${root[1]}`}`;
+  const build = !builds ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${handler ? "bun add srvx@1 && " : ""}${install} && ${OLD} && ${swap}${elsewhere}${types}${svelte ? "GCP_BUILDPACKS=1 " : nitro ? "NITRO_PRESET=node-server " : root[0]}${tool ? `npx -y ${builds}${root[1]!.replace(" --", "")}` : `npm run ${docs ? "docs:build" : "build"}${root[1]}`}`;
   const dev = DEV.test(start ?? "") || /\b(expo|react-native) start\b/.test(runs) || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|payload migrate|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
-  const migrate = { ...(applies && { migrate: `npm run ${applies[0]}` }), ...(!applies && tabledOf(files, read, `${written}\n${runs}`)) };
+  const migrate = { ...(applies && { migrate: `npm run ${applies[0]}` }), ...(!applies && tabledOf(files, read, `${written}\n${runs}`)), ...filedOf(files, read, `${written}\n${runs}`) };
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   const made = runsOf(builds ?? "", p.scripts ?? {}, [], read), modules = LIBRARY.test(made) && !SITES.some(uses) && !/\b(vite|webpack|parcel|rsbuild|farm|eleventy|hugo)\b(?! build --(mode|config) \S*lib)/.test(made) && !files.some((f) => /(^|\/)index\.html?$/.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|examples?|playground|docs?|website)\//.test(f));
   const opens = main && !uses("vscode-languageserver") && (/(^|\/)server\.[cm]?[jt]s$/.test(main) || (!modules && Object.keys(p.dependencies ?? {}).some((d) => /^(express|fastify|koa|hono|polka|restify|elysia|@hapi\/hapi)$/.test(d))) || begunBy(main, files, read).some((f) => OPENS.test(read(f))));
@@ -801,6 +805,8 @@ export function importsOf(files: string[], read: (file: string) => string): stri
   return [...new Set(modules)].filter((m) => !own.has(m) && (KNOWN.has(m) || Object.hasOwn(NAMED, m))).map((m) => NAMED[m] ?? m.replaceAll("_", "-")).sort();
 }
 
+/** AdonisJS runs from the folder it builds anew each time: its settings and the files it writes, its SQLite database among them, stay outside it. */
+const ADONIS = "mkdir -p tmp; [ -e build/tmp ] || ln -s ../tmp build/tmp; for f in .env .env.example; do [ ! -f $f ] || [ -e build/.env ] || ln -s ../$f build/.env; done; export NODE_ENV=production HOST=0.0.0.0; cd build; ";
 /** A package whose build writes pages, beside those of its own that serve. */
 const PAGES = ["astro", "react-scripts", "gatsby", "@docusaurus/core", "vitepress", "vuepress", "@angular/core", "@11ty/eleventy", "@vue/cli-service"];
 /** One whose folder is a site or a web program by itself. */

@@ -8,6 +8,7 @@ export type Needs = { database: Record<string, (host: string, open?: string) => 
 /** How code reads one, in each language `up` runs. */
 const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*"|(?:get|fetch)_env!?\(\s*"|GetEnvironmentVariable\(\s*"|Environment\.get\(\s*"|Platform\.environment\[\s*["']|System\/getenv\s+"|(?:lookupEnv|getEnv)\s+"|Sys\.getenv\(\s*["'])([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
 export const URL_OF = /^((PG|DB|DATABASE|POSTGRES|POSTGRESQL)_(PRISMA_)?UR[LI](_NON_POOLING|_UNPOOLED)?|DIRECT_(DATABASE_)?URL|SQLALCHEMY_DATABASE_URI)$/;
+const KIND_OF = /^(?:DB|DATABASE)_(?:CLIENT|CONNECTION|DIALECT|DRIVER|TYPE|PROVIDER)$/;
 const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
 const CLIENT = /["'\s/](pg|postgres|db-postgres|db-vercel-postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b/;
@@ -191,9 +192,14 @@ export function decoupledOf(files: string[], read: (file: string) => string, set
   return insists.size ? { names: [...names], insists: [...insists] } : { names: [], insists: [] };
 }
 
+export const adonisOf = (files: string[]) => files.includes("adonisrc.ts") || files.includes(".adonisrc.json");
+/** A file's code, without the lines its author commented out: what those name is not read, and has nothing made for it. */
+const saidOf = (file: string, read: (file: string) => string) =>
+  /\.(py|rb|exs?|cr|[Rr]|properties|ya?ml|example)$/.test(file) ? read(file).replace(/^[ \t]*#.*$/gm, "") : read(file).replace(/^[ \t]*\/\*[^]*?\*\//gm, "").replace(/^[ \t]*\/\/.*$/gm, "");
+
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = [], pages = false): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
-  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|astro|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => (/\.exs?$/.test(f) ? read(f).replace(/^\s*#.*$/gm, "") : read(f))).join("\n");
+  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|astro|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => saidOf(f, read)).join("\n");
   const worker = files.some((f) => /^wrangler\.(jsonc?|toml)$/.test(f));
   const example = new Map(pairs(files.filter((f) => !f.includes("/") && (exampleOf(f) || (worker && /^\.dev\.vars\.(example|sample)$/.test(f)))).map(read).join("\n")));
   const packages = its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml|mix\.exs)$/);
@@ -210,8 +216,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   for (const k of insisted) reads.add(k);
   const makes = [...its(/^render\.yaml$/).matchAll(/-\s*key:\s*["']?(\w+)["']?\s*\n\s*generateValue:\s*true/g)].map(([, k]) => k!);
   for (const k of makes) reads.add(k);
-  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, symfony = files.includes("bin/console") && files.includes("composer.json"), postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
-  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel], ["APP_SECRET", symfony], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
+  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, adonis = adonisOf(files), symfony = files.includes("bin/console") && files.includes("composer.json"), postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
+  for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel || adonis], ["APP_URL", adonis], ["APP_SECRET", symfony], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
   const held = new Set([...set, ...ownOf(files.filter((f) => DOTENVS.includes(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
   const decoupled = decoupledOf(files, read, (k) => held.has(k));
   for (const k of decoupled.names) reads.add(k);
@@ -220,12 +226,14 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const wants = [...new Set([...reads, ...besides.map((d) => `${d.toUpperCase()}_DATABASE_URL`), ...example.keys()])].filter((k) => !held.has(k));
   const readme = its(/^readme(\.\w+)?$/i), bare = new Set([...code.matchAll(BARELY)].map(([, k]) => k!).filter((k) => SHOWN.test(k) && !/VERCEL/.test(k))), asked = (k: string) => reads.has(k) && (example.has(k) || insisted.has(k) || bare.has(k) || (k.includes("_") && new RegExp(`(?<!\\w)${k}(?!\\w)`).test(readme))) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k);
   if (pages) return { database: {}, secrets: [], addresses: {}, others: wants.filter(asked) };
-  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || (laravel && k === "APP_KEY") || (symfony && k === "APP_SECRET")), addresses: {}, others: [] };
+  const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || ((laravel || adonis) && k === "APP_KEY") || (symfony && k === "APP_SECRET")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
   const named = `${packages}\n${its(/^(?:[\w@.-]+\/){2,3}package\.json$/)}\n${code}`, neon = NEON.test(named);
   const tls = neon || /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
+  const own = new Map(pairs(files.filter((f) => DOTENVS.includes(f)).map(read).join("\n")));
+  const lite = [...reads].some((k) => KIND_OF.test(k) && !set.includes(k) && !set.includes(`=${k}`) && /sqlite/i.test(own.get(k) || example.get(k) || new RegExp(`\\b${k}["'\\])]*\\s*(?:,|\\|\\||\\?\\?)\\s*["'\`]([\\w.-]+)`).exec(code)?.[1] || ""));
   if ([...reads].some((k) => URL_OF.test(k) && held.has(k) && !set.includes(`=${k}`))) needs.theirs = true;
-  else if (postgres || neon || CLIENT.test(named)) {
+  else if (postgres || (!lite && (neon || CLIENT.test(named)))) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
     const its = (path: string) => (host: string, open?: string) => (open ? openAt(open, host, path) : `postgresql://postgres@${host}:5432/${path}`);
     for (const k of wants) {
@@ -239,11 +247,11 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   }
   for (const k of wants) {
     const local = LOCAL.exec(example.get(k) ?? "");
-    if (k === "PHX_HOST") needs.addresses[k] = "";
+    if (k === "PHX_HOST" || (adonis && k === "APP_URL")) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && insisted.has(k) && !example.get(k)) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
   }
-  needs.others = wants.filter((k) => asked(k) && !(k in needs.addresses) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k));
+  needs.others = wants.filter((k) => asked(k) && !(k in needs.addresses) && !(adonis && example.get(k)) && !LOCAL.test(example.get(k) ?? "") && !(k in needs.database) && !needs.secrets.includes(k));
   return needs;
 }
 
@@ -294,7 +302,7 @@ const READY = (test: string) => `    healthcheck: {test: ${JSON.stringify(["CMD-
  * 127.0.0.1:27017. */
 export function storesFor(files: string[], read: (file: string) => string, given: string[] = []): { services: Record<string, string>; env: Record<string, string>; names: Record<string, string[]> } | undefined {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
-  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|go|rs|prisma|java|kt)$|(^|\/)application[\w-]*(\.example)?\.(properties|ya?ml)(\.example)?$/.test(f)).map(read).join("\n");
+  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|go|rs|prisma|java|kt)$|(^|\/)application[\w-]*(\.example)?\.(properties|ya?ml)(\.example)?$/.test(f)).map((f) => saidOf(f, read)).join("\n");
   const packages = `\n${its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?)$/)}\n`;
   const laravel = /^m/.test(laravelOf(files, read) ?? "");
   if (!laravel && (files.some((f) => /^(artisan|manage\.py|config\.ru)$/.test(f)) || /laravel/.test(packages))) return undefined;

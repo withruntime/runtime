@@ -1413,7 +1413,7 @@ export async function locked(transport: Transport, id: string, name: string, giv
     given.signal?.throwIfAborted();
     await new Promise((after) => setTimeout(after, left));
   }
-  const held = (did: boolean) => { if (!did) throw new Error(`the lock ${name} was no longer held: its ${ms / 1000} s ttl ran out, so something else may have done the same work in the meantime. Use a longer ttl, or call extend() while the work runs`); };
+  const held = (did: boolean) => { if (!did) throw Object.assign(new Error(`the lock ${name} was no longer held: its ${ms / 1000} s ttl ran out, so something else may have done the same work in the meantime. Use a longer ttl, or call extend() while the work runs`), { code: "lock_lost" }); };
   return { name, ms, release: async () => held(await run(GIVE)), extend: async (ttl) => { if (ttl !== undefined) ms = msOf(ttl); held(await run(KEEP)); } };
 }
 

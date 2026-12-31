@@ -488,7 +488,7 @@ module Withruntime
   # - +networks+: Private networks to join, by name or ID; `[]` joins none. Defaults to the project's network, where machines reach each other by name and traffic is free; sandboxes, CI runners, builds, browsers and desktops join only the networks you list. A machine started from a sandbox's snapshot or a third-party public image can only accept connections there until you list its networks (`onlyAnswers`). At most 8 items.
   # - +volumes+: Volumes to attach and mount, at most one. A volume is detached when the machine is deleted, and can then be attached to another. At most 1 item.
   # - +run+: A command to run once at start. When it exits, the machine is `paused` with its disk kept, `exitCode` holds the result, and the next call starts the machine again.
-  # - +port+: The HTTP port that `url` opens, for products that return a `url`. The first request waits until something listens on it, and `PORT` is set to it unless `env` sets `PORT`. Defaults to `start.readyPort`, else the image's port that serves HTTP, else the product's port. At least 1. At most 65535.
+  # - +port+: The HTTP port that `url` opens, for products that return a `url`. The first request waits until something listens on it. Defaults to `start.readyPort`, else the image's port that serves HTTP, else the product's port. `PORT` is set to it, unless `env` sets `PORT`; a container gets `PORT` only when you set `port`. At least 1. At most 65535.
   # - +public+: Make `url` public, with no token needed, from the start. For apps, sites, functions, auth servers and containers; browsers and desktops can't be public. Defaults to false: only a link with a token works. Change it later with previews.create, using `port` and `visibility`.
   # - +name+: A name, unique in the project.
   # - +labels+: Labels to filter by.
@@ -687,7 +687,7 @@ module Withruntime
   # - +cron+: Cron expression: `0 3 * * *` is 03:00 every night. At least an hour apart.
   # - +timezone+: Time zone for `cron` (`Europe/Paris`). Defaults to UTC.
   # - +every_seconds+: Interval in seconds, instead of `cron`: 3600 (an hour) to 31536000 (a year). 0 turns the schedule off. At least 0. At most 31536000.
-  # - +keep+: How many of the latest scheduled snapshots to keep, 1 to 365. Defaults to 7; an update keeps the current value. At least 1. At most 365.
+  # - +keep+: How many of the latest scheduled snapshots to keep, 1 to 365. Defaults to 7; an update keeps the current value. After you lower it, snapshots you already have are kept one more day: raise it back within that day and none is deleted. At least 1. At most 365.
   # - +next_at+: When the next snapshot is taken.
   SnapshotSchedule = Struct.new(:cron, :timezone, :every_seconds, :keep, :next_at, keyword_init: true) do
     include Told
@@ -1265,7 +1265,7 @@ module Withruntime
   # - +make_password+: Generate a password at create. It is available in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, and returned by the create call but not by get; forks keep it. Always on for databases.
   # - +networks+: Private networks to join, by name or ID; `[]` joins none. Defaults to the project's network, where machines reach each other by name and traffic is free; sandboxes, CI runners, builds, browsers and desktops join only the networks you list. A machine started from a sandbox's snapshot or a third-party public image can only accept connections there until you list its networks (`onlyAnswers`). At most 8 items.
   # - +volumes+: Volumes to attach and mount, at most one. A volume is detached when the machine is deleted, and can then be attached to another. At most 1 item.
-  # - +port+: The HTTP port that `url` opens, for products that return a `url`. The first request waits until something listens on it, and `PORT` is set to it unless `env` sets `PORT`. Defaults to `start.readyPort`, else the image's port that serves HTTP, else the product's port. At least 1. At most 65535.
+  # - +port+: The HTTP port that `url` opens, for products that return a `url`. The first request waits until something listens on it. Defaults to `start.readyPort`, else the image's port that serves HTTP, else the product's port. `PORT` is set to it, unless `env` sets `PORT`; a container gets `PORT` only when you set `port`. At least 1. At most 65535.
   # - +public+: Make `url` public, with no token needed, from the start. For apps, sites, functions, auth servers and containers; browsers and desktops can't be public. Defaults to false: only a link with a token works. Change it later with previews.create, using `port` and `visibility`.
   # - +name+: A name, unique in the project.
   # - +labels+: Labels to filter by.
@@ -3119,7 +3119,7 @@ module Withruntime
   # - +start+: New start command, as `start` at create. Applies from the next fresh boot (a restart, a move, or a resume from disk); until then the current one keeps running. `start.from` is then `create`.
   # - +secrets+: The secrets it can use, as `secrets` at create. A map adds secrets (`NAME: value`, or null for a stored one). A list replaces all of them; a name on its own keeps the value it already has here, and `[]` removes all. Adding a stored secret that doesn't exist, or whose scope excludes this machine, is rejected (with a key limited to what it creates, the list is accepted and that secret is left out). Applies to a running machine within 5 seconds. At most 64 items.
   # - +doors+: The full list of doors, at most 8, replacing the current ones. A door with the same port (and name, if it has one) keeps its address and gets the new protocol and allowlist. Doors not listed are closed; `[]` closes all. At most 8 items.
-  # - +restore_history_days+: Days of disk history to keep from now on, up to your plan's `restoreHistoryDays` limit (above it: 403 `limit_exceeded`). Lowering it deletes older history immediately; raising it doesn't bring back deleted history. 0 keeps none. At least 0.
+  # - +restore_history_days+: Days of disk history to keep from now on, up to your plan's `restoreHistoryDays` limit (above it: 403 `limit_exceeded`). Lowering it deletes older history a day later: raise it back within that day and nothing is deleted. After that, raising it doesn't bring deleted history back. 0 keeps none. At least 0.
   # - +schedule+: Changes to its schedule. `cron` or `at` replaces the current times (`timezone` is kept unless you set it); `retry`, `paused` and `volumes` change only if set. `paused: true` stops scheduled runs. The next run is the next scheduled time from now.
   # - +run+: New command for a cron job, used from the next run; a run in progress isn't affected. Returns 400 for anything but a cron job.
   # - +image+: Deploy a new image to a web service, worker or container: a name (latest version), `name:version` or ID. It starts next to the current version, which keeps serving until the new one is ready. The previous disk is kept for 7 days as `previousImage` and billed as disk until you delete that image; update to it to roll back. For a cron job, the image used from the next run. Not allowed for other products.

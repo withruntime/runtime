@@ -1063,7 +1063,7 @@ async function lockedRun(baseUrl: string, given: string[]): Promise<number> {
     if (asks) return;
     asks = true;
     const at = Date.now();
-    lock.extend().then(() => void (kept = at), (e: Error) => { if (/no longer held/.test(e.message) || Date.now() - kept >= lock.ms) { lost = e; run.kill("SIGTERM"); } }).finally(() => (asks = false));
+    lock.extend().then(() => void (kept = at), (e: Error & { code?: string }) => { if (e.code === "lock_lost" || Date.now() - kept >= lock.ms) { lost = e; run.kill("SIGTERM"); } }).finally(() => (asks = false));
   }, each);
   const code = await ended;
   clearInterval(keeps);
