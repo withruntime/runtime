@@ -172,7 +172,7 @@ export interface Packages {
 export interface SandboxSettings {
   /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
   vcpu?: number;
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 to 4 GB per vCPU, 4 when omitted. At least 0. */
+  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 GB to 4 GiB per vCPU, 4 GiB when omitted. At least 0. */
   memoryGB?: number;
   /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1. */
   diskGB?: number;
