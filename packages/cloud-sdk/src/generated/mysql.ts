@@ -155,7 +155,9 @@ export class Mysql extends Machines {
   }
 
   /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission. */
-  query(id: string, input: Query, options?: RequestOptions): Promise<QueryResult> {
+  query(id: string, sql: string, input?: Omit<Query, "sql"> | any[], options?: RequestOptions): Promise<QueryResult>;
+  query(id: string, input: Query, options?: RequestOptions): Promise<QueryResult>;
+  query(id: string, input: any, options?: any): Promise<QueryResult> {
     if (typeof input === "string") {
       const [, , more, over] = arguments as unknown as [string, string, object?, RequestOptions?];
       return this.query(id, { ...(Array.isArray(more) ? { params: more } : more), sql: input }, over);

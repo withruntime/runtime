@@ -1,0 +1,13 @@
+x-runtime: { "vcpu": 4, "memoryGB": 8, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    environment:
+      OLLAMA_KEEP_ALIVE: 24h
+    volumes:
+      - models:/root/.ollama
+    restart: unless-stopped
+volumes:
+  models:

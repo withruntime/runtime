@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union, overload
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
@@ -35,6 +35,11 @@ AuthMachineNetwork = MachineNetwork
 class AuthMachine(Machine):
     """One of auth: Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. All it keeps is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so any number of its copies over one database serve as one. The secret that signs its sessions and seals its keys is never in that database, so a reader of it holds none it can use: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. Its tokens are signed ES256, their public keys at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running."""
 
+
+    @property
+    def url(self) -> str:  # type: ignore[override]
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
+        return read(self, "url")
     def delete(self, *, idempotency_key: Optional[str] = None) -> AuthMachineItem:
         """Deletes an auth server, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return self._c.delete(self.id, idempotency_key=idempotency_key)
@@ -111,6 +116,11 @@ AsyncAuthMachineNetwork = AsyncMachineNetwork
 class AsyncAuthMachine(AsyncMachine):
     """One of auth: Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. All it keeps is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so any number of its copies over one database serve as one. The secret that signs its sessions and seals its keys is never in that database, so a reader of it holds none it can use: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. Its tokens are signed ES256, their public keys at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running."""
 
+
+    @property
+    def url(self) -> str:  # type: ignore[override]
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
+        return read(self, "url")
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncAuthMachineItem:
         """Deletes an auth server, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes."""
         return await self._c.delete(self.id, idempotency_key=idempotency_key)

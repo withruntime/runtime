@@ -442,7 +442,7 @@ module Withruntime
       @info.connection_string || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end
 
-    # For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
+    # For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
     def url
       @info.url || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end

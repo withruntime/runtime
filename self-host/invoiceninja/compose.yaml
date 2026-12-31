@@ -1,0 +1,50 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  app:
+    image: invoiceninja/invoiceninja-octane:latest
+    ports:
+      - "8000:8000"
+    environment:
+      APP_URL: ${PUBLIC_URL:?}
+      APP_KEY: ${APP_KEY:?a key of 32 characters}
+      APP_ENV: production
+      REQUIRE_HTTPS: ${REQUIRE_HTTPS:-true}
+      TRUSTED_PROXIES: "*"
+      DB_HOST: db
+      DB_DATABASE: ninja
+      DB_USERNAME: ninja
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      REDIS_HOST: cache
+      CACHE_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      IN_USER_EMAIL: admin@example.com
+      IN_PASSWORD: ${ADMIN_PASSWORD:?}
+    volumes:
+      - storage:/app/storage
+      - public:/app/public
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: ninja
+      MARIADB_USER: ninja
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 60
+    restart: unless-stopped
+volumes:
+  storage:
+  public:
+  db:

@@ -83,12 +83,14 @@ type PgClient = {
   on(event: "error" | "end", f: (e?: Error) => void): void;
   end(): Promise<void>;
 };
-const pg: { Client: new (config: Record<string, unknown>) => PgClient; types: { builtins: Record<string, number>; getTypeParser(oid: number): (s: string) => unknown } } = await import("pg" as string).then(
+type Pg = { Client: new (config: Record<string, unknown>) => PgClient; types: { builtins: Record<string, number>; getTypeParser(oid: number): (s: string) => unknown } };
+let pg: Pg;
+const driver = async (): Promise<Pg> => (pg ??= await import("pg" as string).then(
   (m) => (m.default ?? m) as never,
   (e) => {
     throw new Error(`Runtime's workflows client needs pg: npm install pg (${(e as Error).message})`);
   },
-);
+));
 /** Values as the engine's callers read them: json and jsonb, booleans and every number decoded (bigint and numeric
  * too: a count, an epoch), the rest as text. */
 const TYPES = {
@@ -122,7 +124,8 @@ class Conn {
   }
 
   static async open(url: string): Promise<Conn> {
-    const c = new pg.Client({ ...config(url), connectionTimeoutMillis: CONNECT_MS, query_timeout: CALL_MS, keepAlive: true, keepAliveInitialDelayMillis: 2_000 });
+    const { Client } = await driver();
+    const c = new Client({ ...config(url), connectionTimeoutMillis: CONNECT_MS, query_timeout: CALL_MS, keepAlive: true, keepAliveInitialDelayMillis: 2_000 });
     try {
       await c.connect();
     } catch (e) {

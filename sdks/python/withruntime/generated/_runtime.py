@@ -2718,13 +2718,29 @@ class _Several:
         return call
 
 
+def _sent_at(send: Any, at: Any, method: str, path: str, *args: Any, **given: Any) -> Any:
+    """``send``'s call of ``at``'s path for ``path``: written whole when a thing that calls by it goes into another process."""
+    return send(method, at(path), *args, **given)
+
+
+def _renamed(was: str, now: str, path: str) -> str:
+    return path.replace(was, now, 1)
+
+
+def _at_resources(path: str) -> str:
+    if path == "/v2/sandboxes":
+        return "/v2/resources"
+    its = re.match(r"/v2/sandboxes/([a-z0-9]+)_", path)
+    product = _BY_ID.get(its.group(1)) if its else None
+    return path.replace("/v2/sandboxes/", f"/v2/{product.replace('_', '-')}/", 1) if product else path
+
+
 def _by_name(client: Any) -> Any:
     """``client``, whose calls of one database are ``/v2/databases/{name}``'s, which is of whichever kind has that name."""
     named, transport = copy.copy(client), copy.copy(client._transport)
     for sends in ("request", "stream"):
         if hasattr(transport, sends):
-            by = getattr(client._transport, sends)
-            setattr(transport, sends, lambda method, path, *args, _by=by, **given: _by(method, path.replace(f"/v2/{client._at}/", "/v2/databases/", 1), *args, **given))
+            setattr(transport, sends, functools.partial(_sent_at, getattr(client._transport, sends), functools.partial(_renamed, f"/v2/{client._at}/", "/v2/databases/")))
     named._transport = transport
     return named
 
@@ -2877,14 +2893,8 @@ class _Resources:
     def list(self, **query: Any) -> Any:
         from . import sandboxes
 
-        def at(path: str) -> str:
-            if path == "/v2/sandboxes":
-                return "/v2/resources"
-            its = re.match(r"/v2/sandboxes/([a-z0-9]+)_", path)
-            product = _BY_ID.get(its.group(1)) if its else None
-            return path.replace("/v2/sandboxes/", f"/v2/{product.replace('_', '-')}/", 1) if product else path
         there = copy.copy(self._of)
-        there.request, there.each = lambda method, path, *args, **given: self._of.request(method, at(path), *args, **given), True
+        there.request, there.each = functools.partial(_sent_at, self._of.request, _at_resources), True
         client: Any = (sandboxes.AsyncSandboxes if isinstance(self._of, AsyncTransport) else sandboxes.Sandboxes)(there)
         return client.list(**query)
 
@@ -2893,7 +2903,7 @@ def _on_volume(transport: Any, id: str) -> Any:
     """A volume's files, by the calls of a machine's: each is made on whatever it is mounted in."""
     from . import sandboxes
     there = copy.copy(transport)
-    there.request = lambda method, path, *args, **given: transport.request(method, path.replace("/v2/sandboxes/", "/v2/volumes/", 1), *args, **given)
+    there.request = functools.partial(_sent_at, transport.request, functools.partial(_renamed, "/v2/sandboxes/", "/v2/volumes/"))
     client: Any = (sandboxes.AsyncSandboxes if isinstance(transport, AsyncTransport) else sandboxes.Sandboxes)(there)
     return client._one(client, types.SimpleNamespace(id=id)).files
 
@@ -3696,16 +3706,13 @@ _ATTRIBUTE = opcode.opmap.get("LOAD_ATTR", -1) if sys.version_info >= (3, 12) el
 
 class Answer:
     """What a call answers of a thing that has calls: its fields, and the thing's calls, so each ``s`` of
-    ``sandboxes.list()`` has ``s.delete()``. What makes the thing is no field, and holds nothing of the record: neither
-    ``vars`` nor a copy has it, and the record is freed when its last name is."""
+    ``sandboxes.list()`` has ``s.delete()``. What makes the thing is no field, and holds nothing of the record: ``vars``
+    has it not, a copy does, and the record is freed when its last name is."""
 
     __slots__ = ("_make", "_used")
     #: What makes its thing, called with the rest and then the record; whether a call was made through it.
     _make: Tuple[Any, ...]
     _used: bool
-
-    def __getstate__(self) -> Dict[str, Any]:
-        return dict(vars(self))
 
     def __str__(self) -> str:
         # What a program wrote, printed, is its text.
@@ -4446,9 +4453,22 @@ def _token_of(status: int, content: bytes) -> str:
     return token
 
 
+def _unpickled(kind: Any, base_url: str, max_retries: int, project: Optional[str], client: Optional[str], lacks: Optional[str]) -> Any:
+    """A transport as its pickle says (`_Base.__reduce__`)."""
+    t = kind(base_url=base_url, max_retries=max_retries, project=project)
+    if client:
+        t.client = client
+    if lacks:
+        t._keyless, t.api_key, t.key_id = lacks, None, None
+    return t
+
+
 class _Base:
     # The name each call is sent under (the client header): this SDK's, or that of what rides it.
     client = "python"
+    _given: Any = None
+    _keyless: Optional[str] = None
+    """Why it sends nothing: a copy from another process, whose key or httpx client was given in that one's code."""
 
     def __init__(self, api_key: Optional[str], base_url: Optional[str], max_retries: int,
                  project: Optional[str]) -> None:
@@ -4464,9 +4484,32 @@ class _Base:
         self.key_id = None if self.api_key else job
         self.max_retries = max_retries
 
+    def __copy__(self) -> Any:
+        copied = object.__new__(type(self))
+        copied.__dict__.update(self.__dict__)
+        return copied
+
+    def __deepcopy__(self, memo: Any) -> Any:
+        return self
+
+    def __reduce__(self) -> Any:
+        """What another process makes its own of: these settings, and whether a client given none finds there what this one
+        was given. Never the key."""
+        lacks = self._keyless
+        if not lacks:
+            here = _Base(None, self.base_url, 0, None)
+            if self._given is not None:
+                lacks = "its httpx client was given in code"
+            elif self.key_id != here.key_id or not self.key_id and self.api_key != here.api_key:
+                lacks = "its key was given in code"
+        return _unpickled, (type(self), self.base_url, self.max_retries, self.project, vars(self).get("client"), lacks), {k: v for k, v in vars(self).items() if k in ("request", "stream", "each")} or None
+
     def _held(self) -> bool:
         """Whether the key it sends needs no assuming now: there is none to assume, or the one assumed is not near
         its end."""
+        if self._keyless:
+            raise ValueError(f"This is a copy from another process, and {self._keyless} there, which is never written into a copy. "
+                             "Set RUNTIME_API_KEY in both, or make a client here and get the thing by its id: runtime.sandboxes.get(id).")
         if self.key_id is None:
             return True
         held = _ASSUMED.get((self.base_url, self.key_id))
@@ -4783,8 +4826,8 @@ class _Lent:
     go past 20 open, or gave it to every call waiting, and read its whole queue at each answer: ten thousand creates at
     once took 43 s (25 Dec 2026)."""
 
-    def __init__(self, kind: Any, backend: Any) -> None:
-        self.kind, self.backend, self.ssl = kind, backend, httpx.create_ssl_context()
+    def __init__(self, kind: Any, backend: Any, ssl: Any = None) -> None:
+        self.kind, self.backend, self.ssl = kind, backend, ssl or httpx.create_ssl_context()
         self.held: Set[Any] = set()
         self.idle: List[Tuple[Any, float]] = []
         self.waiting: Deque[Tuple[httpcore.Origin, Any]] = collections.deque()
@@ -4925,12 +4968,8 @@ class _Kept(httpx.BaseTransport):
 
 
 class _AsyncKept(httpx.AsyncBaseTransport):
-    def __init__(self) -> None:
-        self.lent = _Lent(httpcore.AsyncHTTPConnection, _AsyncAddresses)
-        _PARENTS.add(self)
-
-    def forked(self) -> None:
-        self.lent.forked()
+    def __init__(self, ssl: Any) -> None:
+        self.lent = _Lent(httpcore.AsyncHTTPConnection, _AsyncAddresses, ssl)
 
     async def _turn(self, origin: httpcore.Origin, timeout: Optional[float]) -> Any:
         import asyncio
@@ -4987,6 +5026,7 @@ class Transport(_Base):
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.Client] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
+        self._given = http
         self.http = http or self._opened()
         if not http and _proxied():
             _PARENTS.add(self)
@@ -5073,22 +5113,57 @@ class Transport(_Base):
         return False
 
 
+def _loop() -> Any:
+    """The event loop a call is awaited on: asyncio's, or trio's run."""
+    for module, now in (("asyncio", "get_running_loop"), ("trio.lowlevel", "current_trio_token")):
+        if module in sys.modules:
+            try:
+                return getattr(sys.modules[module], now)()
+            except RuntimeError:
+                pass
+    return None
+
+
+async def _till_its_loop_ends(client: httpx.AsyncClient, pid: int) -> AsyncIterator[None]:
+    """Closes `client` on its event loop as that ends, which ends every async generator begun on it first, and in the
+    process that opened its connections alone."""
+    try:
+        yield
+    finally:
+        if os.getpid() == pid:
+            await client.aclose()
+
+
 class AsyncTransport(_Base):
-    """Transport for asyncio: the same calls, awaited."""
+    """Transport for asyncio: the same calls, awaited, from any event loop. A connection belongs to the loop and the process
+    that opened it, so each has a client of its own: `asyncio.run` twice, a loop a thread, a loop a request (Flask) or a
+    test (pytest-asyncio)."""
 
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.AsyncClient] = None) -> None:
         super().__init__(api_key, base_url, max_retries, project)
-        self.http = http or self._opened()
-        if not http and _proxied():
-            _PARENTS.add(self)
+        self._given = http
+        self._ssl = None if http else httpx.create_ssl_context()
+        self._clients: Dict[Tuple[int, Any], Tuple[httpx.AsyncClient, Any]] = {}
 
-    def _opened(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _AsyncKept())
-
-    def forked(self) -> None:
-        """As Transport's."""
-        self.http = self._opened()
+    @property
+    def http(self) -> httpx.AsyncClient:
+        """The running loop's client."""
+        if self._given is not None:
+            return cast(httpx.AsyncClient, self._given)
+        at = os.getpid(), _loop()
+        held = self._clients.get(at)
+        if held is None:
+            for (pid, loop), (client, _) in list(self._clients.items()):
+                if pid != at[0] or client.is_closed or getattr(loop, "is_closed", bool)():
+                    self._clients.pop((pid, loop), None)
+            client = httpx.AsyncClient(verify=self._ssl or True, limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _AsyncKept(self._ssl))
+            ends = _till_its_loop_ends(client, at[0]) if at[1] else None
+            if ends:
+                with contextlib.suppress(StopIteration):
+                    ends.__anext__().send(None)
+            held = self._clients[at] = client, ends
+        return held[0]
 
     async def close(self) -> None:
         await self.http.aclose()

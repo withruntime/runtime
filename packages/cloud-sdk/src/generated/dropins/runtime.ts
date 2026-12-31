@@ -133,7 +133,7 @@ export class Process {
         feed[stream]?.(c.text);
       }
       whole();
-      return { ...seen, exitCode: (this.exitCode = (await run.wait()).exitCode ?? -1) };
+      return { ...seen, exitCode: (this.exitCode = (await run.wait()).exitCode) };
     })();
     // Read in the background (a rival's background command): its failure reaches whoever awaits it, never the process.
     this.#end.catch(() => undefined);

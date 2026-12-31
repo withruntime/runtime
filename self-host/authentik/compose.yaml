@@ -1,0 +1,49 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  server:
+    image: ghcr.io/goauthentik/server:2026.8
+    command: server
+    ports:
+      - "9000:9000"
+    environment: &env
+      AUTHENTIK_SECRET_KEY: ${SECRET_KEY:?}
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${ADMIN_PASSWORD:?}
+      AUTHENTIK_BOOTSTRAP_EMAIL: admin@example.com
+      AUTHENTIK_POSTGRESQL__HOST: db
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${DB_PASSWORD:?}
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+    volumes:
+      - data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  worker:
+    image: ghcr.io/goauthentik/server:2026.8
+    command: worker
+    environment: *env
+    volumes:
+      - data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: authentik
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authentik"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  data:
+  db:

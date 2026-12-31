@@ -1,0 +1,23 @@
+x-runtime: { "vcpu": 2, "memoryGB": 6, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  budibase:
+    image: budibase/budibase:latest
+    ports:
+      - "80:80"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?}
+      API_ENCRYPTION_KEY: ${API_ENCRYPTION_KEY:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      COUCHDB_USER: budibase
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?}
+      PLATFORM_URL: ${PUBLIC_URL:?}
+      BB_ADMIN_USER_EMAIL: admin@example.com
+      BB_ADMIN_USER_PASSWORD: ${ADMIN_PASSWORD:?}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+volumes:
+  data:

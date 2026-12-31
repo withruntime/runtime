@@ -1,0 +1,17 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    ports:
+      - "8123:8123"
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        [ -f /config/configuration.yaml ] || printf 'default_config:\nhttp:\n  use_x_forwarded_for: true\n  trusted_proxies:\n    - 172.16.0.0/12\n    - 192.168.0.0/16\nautomation: !include automations.yaml\nscript: !include scripts.yaml\nscene: !include scenes.yaml\n' > /config/configuration.yaml
+        touch /config/automations.yaml /config/scripts.yaml /config/scenes.yaml
+        exec /init
+    volumes:
+      - config:/config
+    restart: unless-stopped
+volumes:
+  config:

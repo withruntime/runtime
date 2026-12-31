@@ -1,56 +1,152 @@
 {
   "name": "withruntime",
-  "version": "1.83.0",
+  "version": "1.83.1",
   "description": "Runtime Cloud (withruntime.com): a cheaper, faster, and better cloud: app and Postgres hosting, AI agent sandboxes, code interpreters, browsers, desktops and GitHub Actions runners. Runs E2B, Daytona, Modal, Vercel Sandbox, Browserbase, Kernel code. MCP.",
   "license": "Apache-2.0",
   "type": "module",
   "mcpName": "com.withruntime/runtime",
   "exports": {
     ".": {
+      "module-sync": {
+        "types": "./dist/v2/index.d.ts",
+        "default": "./dist/v2/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/v2/index.d.ts",
+        "default": "./dist/cjs/v2/index.js"
+      },
       "types": "./dist/v2/index.d.ts",
       "default": "./dist/v2/index.js"
     },
     "./blaxel": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/blaxel.d.ts",
+        "default": "./dist/generated/dropins/blaxel.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/blaxel.d.ts",
+        "default": "./dist/cjs/generated/dropins/blaxel.js"
+      },
       "types": "./dist/generated/dropins/blaxel.d.ts",
       "default": "./dist/generated/dropins/blaxel.js"
     },
     "./cloudflare": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/cloudflare.d.ts",
+        "default": "./dist/generated/dropins/cloudflare.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/cloudflare.d.ts",
+        "default": "./dist/cjs/generated/dropins/cloudflare.js"
+      },
       "types": "./dist/generated/dropins/cloudflare.d.ts",
       "default": "./dist/generated/dropins/cloudflare.js"
     },
     "./daytona": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/daytona.d.ts",
+        "default": "./dist/generated/dropins/daytona.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/daytona.d.ts",
+        "default": "./dist/cjs/generated/dropins/daytona.js"
+      },
       "types": "./dist/generated/dropins/daytona.d.ts",
       "default": "./dist/generated/dropins/daytona.js"
     },
     "./e2b": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/e2b.d.ts",
+        "default": "./dist/generated/dropins/e2b.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/e2b.d.ts",
+        "default": "./dist/cjs/generated/dropins/e2b.js"
+      },
       "types": "./dist/generated/dropins/e2b.d.ts",
       "default": "./dist/generated/dropins/e2b.js"
     },
     "./e2b/code-interpreter": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/e2b_code_interpreter.d.ts",
+        "default": "./dist/generated/dropins/e2b_code_interpreter.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/e2b_code_interpreter.d.ts",
+        "default": "./dist/cjs/generated/dropins/e2b_code_interpreter.js"
+      },
       "types": "./dist/generated/dropins/e2b_code_interpreter.d.ts",
       "default": "./dist/generated/dropins/e2b_code_interpreter.js"
     },
     "./e2b/desktop": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/e2b_desktop.d.ts",
+        "default": "./dist/generated/dropins/e2b_desktop.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/e2b_desktop.d.ts",
+        "default": "./dist/cjs/generated/dropins/e2b_desktop.js"
+      },
       "types": "./dist/generated/dropins/e2b_desktop.d.ts",
       "default": "./dist/generated/dropins/e2b_desktop.js"
     },
     "./fly": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/fly.d.ts",
+        "default": "./dist/generated/dropins/fly.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/fly.d.ts",
+        "default": "./dist/cjs/generated/dropins/fly.js"
+      },
       "types": "./dist/generated/dropins/fly.d.ts",
       "default": "./dist/generated/dropins/fly.js"
     },
     "./modal": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/modal.d.ts",
+        "default": "./dist/generated/dropins/modal.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/modal.d.ts",
+        "default": "./dist/cjs/generated/dropins/modal.js"
+      },
       "types": "./dist/generated/dropins/modal.d.ts",
       "default": "./dist/generated/dropins/modal.js"
     },
     "./morph": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/morph.d.ts",
+        "default": "./dist/generated/dropins/morph.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/morph.d.ts",
+        "default": "./dist/cjs/generated/dropins/morph.js"
+      },
       "types": "./dist/generated/dropins/morph.d.ts",
       "default": "./dist/generated/dropins/morph.js"
     },
     "./vercel": {
+      "module-sync": {
+        "types": "./dist/generated/dropins/vercel.d.ts",
+        "default": "./dist/generated/dropins/vercel.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/dropins/vercel.d.ts",
+        "default": "./dist/cjs/generated/dropins/vercel.js"
+      },
       "types": "./dist/generated/dropins/vercel.d.ts",
       "default": "./dist/generated/dropins/vercel.js"
     },
     "./workflows": {
+      "module-sync": {
+        "types": "./dist/generated/client/workflows.d.ts",
+        "default": "./dist/generated/client/workflows.js"
+      },
+      "require": {
+        "types": "./dist/cjs/generated/client/workflows.d.ts",
+        "default": "./dist/cjs/generated/client/workflows.js"
+      },
       "types": "./dist/generated/client/workflows.d.ts",
       "default": "./dist/generated/client/workflows.js"
     }
@@ -118,7 +214,7 @@
     "vercel-sandbox"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && chmod +x dist/v2/bin.js && cp commands.json dist/v2/commands.json"
+    "build": "tsc -p tsconfig.json && node scripts/cjs.mjs && chmod +x dist/v2/bin.js && cp commands.json dist/v2/commands.json"
   },
   "peerDependencies": {
     "pg": ">=8.16"
@@ -148,7 +244,8 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "main": "./dist/v2/index.js",
+  "main": "./dist/cjs/v2/index.js",
+  "module": "./dist/v2/index.js",
   "types": "./dist/v2/index.d.ts",
   "typesVersions": {
     "*": {

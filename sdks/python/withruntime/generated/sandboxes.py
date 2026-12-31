@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union
+from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union, overload
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
@@ -1163,7 +1163,7 @@ class SandboxInfo(Answer):
     password: Optional[str] = None
     #: Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it.
     connection_string: Optional[str] = None
-    #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
+    #: For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
     url: Optional[str] = None
     #: A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
     cdp_url: Optional[str] = None
@@ -4969,7 +4969,7 @@ class MachineProcesses:
         """Its list."""
         return self.list(*args, **given)
 
-    def follow(self, process: str, *, cursor: int = 0, tail: Optional[int] = None, level: Optional[str] = None, search: Optional[str] = None, since: Optional[str] = None) -> Stream["OutputChunk", ProcessItem]:
+    def follow(self, process: str, *, cursor: int = 0, tail: Optional[int] = None, level: Optional[str] = None, search: Optional[str] = None, since: Optional[str] = None) -> Stream["OutputChunk", ProcessFinished]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         return self._c.follow_process(self._id, process, cursor=cursor, tail=tail, level=level, search=search, since=since)
 
@@ -5209,7 +5209,7 @@ class Machine:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
         return read(self, "url")
 
     @property
@@ -5277,6 +5277,12 @@ class Machine:
         keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
+    @overload
+    def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[Literal[True]] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessRan: ...
+
+    @overload
+    def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem: ...
+
     def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
         """Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`."""
         return self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key, **given)
@@ -5313,7 +5319,7 @@ class Machine:
         """Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`."""
         return self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key, **given)
 
-    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> Stream["OutputChunk", ProcessItem]:
+    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> Stream["OutputChunk", ProcessFinished]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
         return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, **given)
 
@@ -5359,6 +5365,12 @@ class Machines(Generic[M_]):
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> M_:
         """Returns a machine."""
         return self._one(self, SandboxInfo.from_dict(self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
+
+    @overload
+    def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[Literal[True]] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessRan: ...
+
+    @overload
+    def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem: ...
 
     def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessItem:
         """Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`."""
@@ -5490,11 +5502,11 @@ class Machines(Generic[M_]):
         return EventStream(lambda key: self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}, given), idempotency_key=key, idempotent=False, events=True, runs_seconds=timeout_seconds), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}, CodeEvent.from_dict,
                 lambda d: CodeRun.from_dict(d), idempotency_key)
 
-    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> Stream["OutputChunk", ProcessItem]:
+    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> Stream["OutputChunk", ProcessFinished]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
         return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False, **given), 0)
 
-    def follow_process(self, id: str, process: str, *, cursor: int = 0, tail: Optional[int] = None, level: Optional[str] = None, search: Optional[str] = None, since: Optional[str] = None) -> Stream["OutputChunk", ProcessItem]:
+    def follow_process(self, id: str, process: str, *, cursor: int = 0, tail: Optional[int] = None, level: Optional[str] = None, search: Optional[str] = None, since: Optional[str] = None) -> Stream["OutputChunk", ProcessFinished]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         def start() -> ProcessItem:
             a = self.process_output(id, process, cursor=cursor, max_bytes=4096)
@@ -5504,7 +5516,7 @@ class Machines(Generic[M_]):
 
         return self._followed(id, start, cursor, tail, level=level, search=search, since=since)
 
-    def _followed(self, id: str, start: Any, cursor: int, tail: Optional[int] = None, **only: Any) -> Stream["OutputChunk", ProcessItem]:
+    def _followed(self, id: str, start: Any, cursor: int, tail: Optional[int] = None, **only: Any) -> Stream["OutputChunk", ProcessFinished]:
         # Said once: what is read next goes on from there.
         last: Dict[str, Any] = {} if tail is None else {"tail": tail}
 
@@ -5590,11 +5602,11 @@ class ProcessCalls(OfProcess):
         """Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe."""
         return self._now(self._c.resize_process(self._id, self.info.id, cols=cols, rows=rows, idempotency_key=idempotency_key, **given))
 
-    def follow(self, *, cursor: int = 0) -> Stream["OutputChunk", ProcessItem]:
+    def follow(self, *, cursor: int = 0) -> Stream["OutputChunk", ProcessFinished]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         return self._c.follow_process(self._id, self.info.id, cursor=cursor)
 
-    def wait(self) -> "ProcessItem":
+    def wait(self) -> "ProcessFinished":
         """Waits until it ends, and returns it, with its exit code; its output says what it wrote."""
         self._now(self.follow().wait())
         return self.info
@@ -5765,7 +5777,7 @@ class AsyncMachineProcesses:
         """Its list."""
         return self.list(*args, **given)
 
-    def follow(self, process: str, *, cursor: int = 0, tail: Optional[int] = None, level: Optional[str] = None, search: Optional[str] = None, since: Optional[str] = None) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def follow(self, process: str, *, cursor: int = 0, tail: Optional[int] = None, level: Optional[str] = None, search: Optional[str] = None, since: Optional[str] = None) -> AsyncStream["OutputChunk", AsyncProcessFinished]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         return self._c.follow_process(self._id, process, cursor=cursor, tail=tail, level=level, search=search, since=since)
 
@@ -6005,7 +6017,7 @@ class AsyncMachine:
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
+        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
         return read(self, "url")
 
     @property
@@ -6073,6 +6085,12 @@ class AsyncMachine:
         keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
+    @overload
+    async def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[Literal[True]] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessRan: ...
+
+    @overload
+    async def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem: ...
+
     async def exec(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
         """Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`."""
         return await self._c.exec(self.id, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, wait=wait, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, cmd=cmd, idempotency_key=idempotency_key, **given)
@@ -6109,7 +6127,7 @@ class AsyncMachine:
         """Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`."""
         return await self.exec(cmd, wait=False, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, idempotency_key=idempotency_key, **given)
 
-    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def exec_stream(self, cmd: Union[str, List[str]], *, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> AsyncStream["OutputChunk", AsyncProcessFinished]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
         return self._c.exec_stream(self.id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, **given)
 
@@ -6155,6 +6173,12 @@ class AsyncMachines(Generic[AsyncM_]):
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncM_:
         """Returns a machine."""
         return self._one(self, SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
+
+    @overload
+    async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[Literal[True]] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessRan: ...
+
+    @overload
+    async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem: ...
 
     async def exec(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, wait: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncProcessItem:
         """Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`."""
@@ -6286,11 +6310,11 @@ class AsyncMachines(Generic[AsyncM_]):
         return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/{self._at}/{quoted(id)}:runCode", body=compact({"code": code, "language": language, "context": context, "timeoutSeconds": timeout_seconds}, given), idempotency_key=key, idempotent=False, events=True, runs_seconds=timeout_seconds), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}, CodeEvent.from_dict,
                 lambda d: CodeRun.from_dict(d), idempotency_key)
 
-    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def exec_stream(self, id: str, *, cmd: Union[str, List[str]], cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None, stdin: Optional[Union[str, bytes]] = None, stdin_text: Optional[str] = None, timeout_seconds: Optional[float] = None, stream: Optional[bool] = None, stdin_open: Optional[bool] = None, output_encoding: Optional[Literal["utf8", "base64", "unknown"]] = None, pty: Optional["Terminal"] = None, user: Optional[str] = None, **given: NoReturn) -> AsyncStream["OutputChunk", AsyncProcessFinished]:
         """Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that."""
         return self._followed(id, lambda: self.exec(id, cmd=cmd, cwd=cwd, env=env, stdin=stdin, stdin_text=stdin_text, timeout_seconds=timeout_seconds, stream=stream, stdin_open=stdin_open, output_encoding=output_encoding, pty=pty, user=user, wait=False, **given), 0)
 
-    def follow_process(self, id: str, process: str, *, cursor: int = 0, tail: Optional[int] = None, level: Optional[str] = None, search: Optional[str] = None, since: Optional[str] = None) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def follow_process(self, id: str, process: str, *, cursor: int = 0, tail: Optional[int] = None, level: Optional[str] = None, search: Optional[str] = None, since: Optional[str] = None) -> AsyncStream["OutputChunk", AsyncProcessFinished]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         async def start() -> AsyncProcessItem:
             a = await self.process_output(id, process, cursor=cursor, max_bytes=4096)
@@ -6300,7 +6324,7 @@ class AsyncMachines(Generic[AsyncM_]):
 
         return self._followed(id, start, cursor, tail, level=level, search=search, since=since)
 
-    def _followed(self, id: str, start: Any, cursor: int, tail: Optional[int] = None, **only: Any) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def _followed(self, id: str, start: Any, cursor: int, tail: Optional[int] = None, **only: Any) -> AsyncStream["OutputChunk", AsyncProcessFinished]:
         # Said once: what is read next goes on from there.
         last: Dict[str, Any] = {} if tail is None else {"tail": tail}
 
@@ -6386,11 +6410,11 @@ class AsyncProcessCalls(OfProcess):
         """Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe."""
         return self._now(await self._c.resize_process(self._id, self.info.id, cols=cols, rows=rows, idempotency_key=idempotency_key, **given))
 
-    def follow(self, *, cursor: int = 0) -> AsyncStream["OutputChunk", AsyncProcessItem]:
+    def follow(self, *, cursor: int = 0) -> AsyncStream["OutputChunk", AsyncProcessFinished]:
         """Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again."""
         return self._c.follow_process(self._id, self.info.id, cursor=cursor)
 
-    async def wait(self) -> "AsyncProcessItem":
+    async def wait(self) -> "AsyncProcessFinished":
         """Waits until it ends, and returns it, with its exit code; its output says what it wrote."""
         self._now(await self.follow().wait())
         return self.info
@@ -6440,6 +6464,11 @@ if TYPE_CHECKING:
     class ForkedItem(Forked):
         sandboxes: List["SandboxItem"]  # type: ignore
     class ProcessItem(Process, ProcessCalls): ...  # type: ignore
+    class ProcessFinished(ProcessItem):
+        exit_code: int  # type: ignore
+    class ProcessRan(ProcessFinished):
+        stdout: str  # type: ignore
+        stderr: str  # type: ignore
     class ProcessOutputItem(ProcessOutput):
         process: Optional["ProcessItem"]  # type: ignore
     class ProcessWrittenItem(ProcessWritten):
@@ -6453,6 +6482,11 @@ if TYPE_CHECKING:
     class AsyncForkedItem(Forked):
         sandboxes: List["AsyncSandboxItem"]  # type: ignore
     class AsyncProcessItem(Process, AsyncProcessCalls): ...  # type: ignore
+    class AsyncProcessFinished(AsyncProcessItem):
+        exit_code: int  # type: ignore
+    class AsyncProcessRan(AsyncProcessFinished):
+        stdout: str  # type: ignore
+        stderr: str  # type: ignore
     class AsyncProcessOutputItem(ProcessOutput):
         process: Optional["AsyncProcessItem"]  # type: ignore
     class AsyncProcessWrittenItem(ProcessWritten):
@@ -6466,6 +6500,7 @@ else:
     SandboxItem = SandboxInfo
     ForkedItem = Forked
     ProcessItem = Process
+    ProcessFinished = ProcessRan = Process
     ProcessOutputItem = ProcessOutput
     ProcessWrittenItem = ProcessWritten
     ProcessListItem = ProcessList
@@ -6473,6 +6508,7 @@ else:
     AsyncSandboxItem = SandboxInfo
     AsyncForkedItem = Forked
     AsyncProcessItem = Process
+    AsyncProcessFinished = AsyncProcessRan = Process
     AsyncProcessOutputItem = ProcessOutput
     AsyncProcessWrittenItem = ProcessWritten
     AsyncProcessListItem = ProcessList

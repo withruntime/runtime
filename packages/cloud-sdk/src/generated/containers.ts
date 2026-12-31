@@ -43,6 +43,11 @@ export class Container extends Machine {
     super(client, info);
   }
 
+  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port. */
+  override get url(): string {
+    return super.url as string;
+  }
+
   /** Makes one and returns it, as `new Runtime().containers.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Container> {
     return new Containers(new Transport(options)).create(input, options);

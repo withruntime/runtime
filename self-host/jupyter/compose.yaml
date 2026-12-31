@@ -1,0 +1,12 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 24, "networks": [], "secrets": [] }
+services:
+  jupyter:
+    image: quay.io/jupyter/scipy-notebook:latest
+    command: start-notebook.py --ServerApp.token=${TOKEN:?} --ServerApp.allow_remote_access=True
+    ports:
+      - "8888:8888"
+    volumes:
+      - work:/home/jovyan/work
+    restart: unless-stopped
+volumes:
+  work:

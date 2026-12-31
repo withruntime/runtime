@@ -103,9 +103,11 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [AnythingLLM](self-host/anythingllm) | chat with your own documents | `npx withruntime up anythingllm` |
 | [Appsmith](self-host/appsmith) | internal tools and admin panels in place of Retool | `npx withruntime up appsmith` |
 | [Audiobookshelf](self-host/audiobookshelf) | your audiobooks and podcasts on every device, each at the minute you left it | `npx withruntime up audiobookshelf` |
+| [authentik](self-host/authentik) | one sign-in for all your apps, by OpenID Connect, SAML or LDAP, in place of Okta or Auth0, online in under 2 minutes. | `npx withruntime up authentik` |
 | [Baserow](self-host/baserow) | an open source Airtable with no row limit, on a machine of your own. | `npx withruntime up baserow` |
 | [BookStack](self-host/bookstack) | a manual your team can find things in | `npx withruntime up bookstack` |
 | [Browserless](self-host/browserless) | a Chromium behind one address for screenshots, PDFs, Puppeteer and Playwright | `npx withruntime up browserless` |
+| [Budibase](self-host/budibase) | build internal tools, forms and automations on your own server, in place of Retool or Airtable's interfaces, online in under 3 minutes. | `npx withruntime up budibase` |
 | [Cal.com](self-host/calcom) | booking pages for you and your team on your own server, in place of Calendly, from the last open release. Online | `npx withruntime up calcom` |
 | [changedetection.io](self-host/changedetection) | be told when a page, a price or a stock level changes | `npx withruntime up changedetection` |
 | [Chatwoot](self-host/chatwoot) | a shared inbox and live chat, like Intercom | `npx withruntime up chatwoot` |
@@ -125,9 +127,12 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [GlitchTip](self-host/glitchtip) | error tracking that Sentry's SDKs talk to | `npx withruntime up glitchtip` |
 | [Grafana](self-host/grafana) | dashboards and alerts for everything you run | `npx withruntime up grafana` |
 | [Hermes Agent](self-host/hermes) | Nous Research's agent that learns how you work, awake day and night and online in a minute. It has a machine and an HTTPS address of its own, with its web app behind a password. | `npx withruntime up hermes` |
+| [Home Assistant](self-host/home-assistant) | automations, history and a dashboard you reach from anywhere | `npx withruntime up home-assistant` |
 | [Immich](self-host/immich) | your own photo library in place of Google Photos or iCloud, search by what is in the picture included | `npx withruntime up immich` |
+| [Invoice Ninja](self-host/invoiceninja) | invoices, quotes, payments and time sheets on your own server, in place of FreshBooks | `npx withruntime up invoiceninja` |
 | [Jellyfin](self-host/jellyfin) | your own films, series and music on every screen | `npx withruntime up jellyfin` |
 | [Jenkins](self-host/jenkins) | your own build server | `npx withruntime up jenkins` |
+| [Jupyter](self-host/jupyter) | JupyterLab with NumPy, pandas, SciPy and scikit-learn, behind its own token | `npx withruntime up jupyter` |
 | [Karakeep](self-host/karakeep) | every link, note and picture you save, searchable and kept, in place of Pocket. Online | `npx withruntime up karakeep` |
 | [Kestra](self-host/kestra) | data pipelines and jobs written in YAML | `npx withruntime up kestra` |
 | [Keycloak](self-host/keycloak) | single sign-on for everything you run | `npx withruntime up keycloak` |
@@ -151,6 +156,7 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [NocoDB](self-host/nocodb) | your own Airtable over real Postgres | `npx withruntime up nocodb` |
 | [ntfy](self-host/ntfy) | push notifications to your phone from any script, on your own server and closed to strangers | `npx withruntime up ntfy` |
 | [Odoo](self-host/odoo) | the open source ERP with its own Postgres | `npx withruntime up odoo` |
+| [Ollama](self-host/ollama) | open models such as Llama and Qwen behind an API of your own that speaks OpenAI's format | `npx withruntime up ollama` |
 | [Open WebUI](self-host/open-webui) | a private AI chat for your team | `npx withruntime up open-webui` |
 | [OpenClaw](self-host/openclaw) | your own AI assistant, awake day and night | `npx withruntime up openclaw` |
 | [Paperless-ngx](self-host/paperless) | scans you can search | `npx withruntime up paperless` |

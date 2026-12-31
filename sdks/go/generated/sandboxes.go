@@ -386,7 +386,7 @@ type SandboxInfo struct {
 	Password *string `json:"password,omitzero"`
 	// ConnectionString Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it.
 	ConnectionString *string `json:"connectionString,omitzero"`
-	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
+	// Url For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port.
 	Url *string `json:"url,omitzero"`
 	// CdpUrl A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`.
 	CdpUrl *string `json:"cdpUrl,omitzero"`

@@ -15,6 +15,8 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -94,7 +96,7 @@ public final class Transport {
    * kernel gives it up. The calls still on the old one end there. */
   private volatile HttpClient http = HttpClient.newHttpClient();
 
-  /** Reads RUNTIME_API_KEY, RUNTIME_PROJECT and RUNTIME_API_URL. */
+  /** Reads RUNTIME_API_KEY (else the key {@code npx withruntime login} saved), RUNTIME_PROJECT and RUNTIME_API_URL. */
   public Transport() {
     this(null, null, MAX_RETRIES);
   }
@@ -107,12 +109,29 @@ public final class Transport {
   public Transport(String apiKey, String baseUrl, int maxRetries, String project) {
     String given = apiKey != null ? apiKey : System.getenv("RUNTIME_API_KEY");
     given = given == null ? "" : given.strip().replaceFirst("^(export\\s+)?RUNTIME_API_KEY\\s*=\\s*", "").replaceAll("^([\"'])(.*)\\1$", "$2").replaceFirst("(?i)^Bearer\\s+", "");
-    this.apiKey = given.isEmpty() ? null : given;
-    this.keyId = this.apiKey == null ? jobKeyId() : null;
     this.project = project != null ? project : System.getenv("RUNTIME_PROJECT");
     String url = baseUrl != null ? baseUrl : System.getenv("RUNTIME_API_URL");
     this.baseUrl = (url != null ? url : "https://api.withruntime.com").replaceAll("/$", "");
+    String job = given.isEmpty() ? jobKeyId() : null;
+    String asks = System.getenv("ACTIONS_ID_TOKEN_REQUEST_URL");
+    this.apiKey = !given.isEmpty() ? given : job == null || asks == null || asks.isEmpty() ? savedKey(this.baseUrl) : null;
+    this.keyId = this.apiKey == null ? job : null;
     this.maxRetries = maxRetries;
+  }
+
+  /** The key {@code npx withruntime login} saved for the API at {@code baseUrl} ({@code $XDG_CONFIG_HOME/runtime/key-<origin>},
+   * {@code ~/.config} when unset), only for an API it may go to: over https, or over http to this computer. */
+  static String savedKey(String baseUrl) {
+    try {
+      URI u = URI.create(baseUrl);
+      if (!"https".equals(u.getScheme()) && !("http".equals(u.getScheme()) && List.of("localhost", "127.0.0.1", "[::1]").contains(u.getHost()))) return null;
+      String set = System.getenv("XDG_CONFIG_HOME");
+      Path root = set != null && !set.isEmpty() ? Path.of(set) : Path.of(System.getProperty("user.home"), ".config");
+      String key = Files.readString(root.resolve("runtime").resolve("key-" + URLEncoder.encode(u.getScheme() + "://" + u.getAuthority(), StandardCharsets.UTF_8))).strip();
+      return key.isEmpty() ? null : key;
+    } catch (IOException | IllegalArgumentException | SecurityException e) {
+      return null;
+    }
   }
 
   /** In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no

@@ -690,6 +690,18 @@ module Withruntime
       @max_retries = max_retries
     end
 
+    def marshal_dump
+      here = Transport.new(base_url: @base_url)
+      of = ->(t) { [t.instance_variable_get(:@key_id), t.instance_variable_get(:@key_id) ? nil : t.instance_variable_get(:@api_key)] }
+      [@base_url, @max_retries, @project, @keyless || of.(self) != of.(here)]
+    end
+
+    def marshal_load(settings)
+      base_url, max_retries, project, keyless = settings
+      initialize(base_url: base_url, max_retries: max_retries, project: project)
+      @api_key, @key_id, @keyless = nil, nil, true if keyless
+    end
+
     # In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
     # secret is stored anywhere. Nil outside such a job. GitHub gives a job the address to ask at only with
     # +permissions: id-token: write+: one without it is told so by +job_key+.
@@ -897,6 +909,7 @@ module Withruntime
       target.query = URI.encode_www_form(q) unless q.empty?
       accept = raw ? "application/octet-stream" : events ? "application/x-ndjson" : "application/json"
       headers = { "accept" => accept, "runtime-version" => API_VERSION, "x-runtime-client" => "ruby", "x-runtime-undo" => "1" }
+      raise ArgumentError, "This is a copy Marshal made, and its key was given in code where it was made, which is never written into a copy. Set RUNTIME_API_KEY in both, or make a client here and get the thing by its id: runtime.sandboxes.get(id)." if @keyless
       @api_key = job_key if @key_id
       headers["authorization"] = "Bearer #{@api_key}" if @api_key
       # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in

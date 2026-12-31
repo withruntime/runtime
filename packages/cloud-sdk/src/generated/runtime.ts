@@ -1753,6 +1753,15 @@ export interface Hears {
   check?: boolean | undefined;
 }
 
+/** What a command is asked to be waited for with: nothing, or its own words for it. */
+export type Waited = { wait?: true; stream?: false };
+
+/** A process that ended. */
+export type Finished<P> = P & { exitCode: number };
+
+/** A command waited for to its end: its exit code, and all it wrote. */
+export type Ran<P> = Finished<P> & { stdout: string; stderr: string };
+
 /** What a command came to, asked with `check`: an error where it ended in another code than 0, as `child_process` says one. */
 export async function passed<T>(ran: Promise<T>): Promise<T> {
   const its = (await ran) as T & { state?: string; exitCode?: number; stdout?: string; stderr?: string };
