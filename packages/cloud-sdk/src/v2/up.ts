@@ -1276,8 +1276,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const is = (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"), to = near(f, is);
     if (to !== is) sentAs.set(f, Buffer.from(to, "latin1"));
   }
-  const starts = new Set(startedBy(own.filter((f) => sent.includes(f)), own.filter((f) => COMPOSE.test(posix.basename(f)) && sent.includes(f)), read).filter((f) => lstatSync(join(dir, f)).isFile() && !(statSync(join(dir, f)).mode & 0o111)));
-  for (const f of starts) sentAs.set(f, sentAs.get(f) ?? readFileSync(join(dir, f)));
+  const byPath = startedBy(own.filter((f) => sent.includes(f)), own.filter((f) => COMPOSE.test(posix.basename(f)) && sent.includes(f)), read).filter((f) => lstatSync(join(dir, f)).isFile()), starts = new Set(byPath.filter((f) => !(statSync(join(dir, f)).mode & 0o111)));
+  for (const f of byPath) {
+    const is = sentAs.get(f) ?? readFileSync(join(dir, f)), windows = /^#![^\n]*\r\n/.test(is.toString("latin1", 0, 256));
+    if (windows || starts.has(f)) sentAs.set(f, windows ? Buffer.from(is.toString("latin1").replaceAll("\r\n", "\n"), "latin1") : is);
+  }
   /** Each hidden key with its placeholder, read of the machine's own environment, which holds a change within 5 seconds. */
   async function placeholders(): Promise<{ name: string; value: string; placeholder: string }[]> {
     const its_ = [...hidden, ...stays.map((k) => ({ name: k, value: "" }))], names = [...its_.map((h) => h.name), ...back];
