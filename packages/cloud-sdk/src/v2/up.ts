@@ -460,7 +460,7 @@ const PUBLISHED = "# Put here by up: a port this stack's own file publishes nowh
  * others (21 of 143 projects ended on its 429, each image there in the second). The order is `registryorder`'s, for a machine whose image is
  * older than it; settings of the owner's own stay, and nothing that runs is begun again.
  */
-export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl try-reload-or-restart docker; fi; true`;
+export const HUB = String.raw`f=/etc/docker/daemon.json; if [ -f $f ] && ! grep -q registry-mirrors $f; then sed -i 's|"userland-proxy": false$|&,\n  "registry-mirrors": ["https://registry-1.docker.io", "https://mirror.gcr.io"]|' $f && systemctl -q is-active docker && [ -z "$(docker ps -q)" ] && systemctl restart docker; fi; true`;
 
 /** An image built on the machine it runs on is not packed for another: Docker's newer store gzips each layer, and unpacks it again (a mean 17 of 72 s of
  * 265 strangers' stacks, 271 s of one). Its classic store is chosen where Docker holds nothing yet and its owner has chosen none; Docker goes on in the one its
