@@ -38,7 +38,7 @@ export type Tables = { at: string; file: string; run: string; again: string; nam
 /** Whether a database has none, for `postgres.query`. */
 export const BARE = "select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and n.nspname !~ '^pg_|^information_schema$' limit 1";
 export function tablesOf(files: string[], read: (file: string) => string): Tables | undefined {
-  const [is, at = "", file] = files.map((f) => /^((?:[\w@.-]+\/)*?)(prisma\/(?:[\w-]+\/)*[\w-]+\.prisma|drizzle\.config\.[cm]?[jt]s|(?:src\/)?payload\.config\.[cm]?[jt]s)$/.exec(f)).filter((m) => m && !ASIDE.test(m[0]) && files.includes(`${m[1]}package.json`) && (m[2]!.startsWith("drizzle") || (/payload\.config/.test(m[2]!) ? /"@payloadcms\/db-(vercel-)?postgres"/.test(read(`${m[1]}package.json`)) : /^\s*datasource\s/m.test(read(m[0])))))
+  const [is, at = "", file] = files.map((f) => /^((?:[\w@.-]+\/)*?)(prisma\/(?:[\w-]+\/)*[\w-]+\.prisma|(?:drizzle|prisma)\.config\.[cm]?[jt]s|(?:src\/)?payload\.config\.[cm]?[jt]s)$/.exec(f)).filter((m) => m && !ASIDE.test(m[0]) && files.includes(`${m[1]}package.json`) && (m[2]!.startsWith("drizzle") || (m[2]!.startsWith("prisma.") ? /@prisma\/orm-postgres/.test(read(m[0])) && !/"@prisma\/prisma7"/.test(read(`${m[1]}package.json`)) : /payload\.config/.test(m[2]!) ? /"@payloadcms\/db-(vercel-)?postgres"/.test(read(`${m[1]}package.json`)) : /^\s*datasource\s/m.test(read(m[0])))))
     .sort((a, b) => a![1]!.split("/").length - b![1]!.split("/").length)[0] ?? [];
   if (!is || !file) return undefined;
   const text = [is, ...files.filter((f) => f.startsWith(`${at}prisma.config.`))].map(read).join("\n").replace(/^\s*\/\/.*$/gm, ""), has = (path: string) => files.some((f) => f.startsWith(`${at}${path}`));
@@ -48,9 +48,10 @@ export function tablesOf(files: string[], read: (file: string) => string): Table
     const written = files.some((f) => f.startsWith(at) && /^(src\/)?migrations\/[^/]+\.[cm]?[jt]s$/.test(f.slice(at.length))), run = written ? "npx --no-install payload migrate" : 'sh -c "npx --no-install payload migrate:create && npx --no-install payload migrate"';
     return { at, file, run, again: `-- ${run}`, names, once: !written };
   }
-  const does = !file.startsWith("drizzle") ? `prisma ${has("prisma/migrations/") ? "migrate deploy" : "db push"}` : `drizzle-kit ${/drizzle-kit (push(:\w+)?)/.exec(scripts)?.[1] ?? (has(`${out}/meta/_journal.json`) ? "migrate" : "push")}`;
+  const newer = file.startsWith("prisma."), prisma = /"@prisma\/prisma7"/.test(its) ? "prisma7" : "prisma";
+  const does = newer ? `prisma db ${has("migrations/app/") ? "migrate" : "init"}` : !file.startsWith("drizzle") ? `${prisma} ${has("prisma/migrations/") ? "migrate deploy" : "db push"}` : `drizzle-kit ${/drizzle-kit (push(:\w+)?)/.exec(scripts)?.[1] ?? (has(`${out}/meta/_journal.json`) ? "migrate" : "push")}`;
   const run = `npx --no-install ${does}`, older = /^drizzle-kit push/.test(does) && /"drizzle-kit"\s*:\s*"[~^>=v\s]*0\.(2\d|30)\b/.test(its);
-  return { at, file, run, again: older ? `--cmd "bun add -d drizzle-kit@0.31 && ${run}"` : `-- ${run}`, names, once: /push/.test(does) };
+  return { at, file, run, again: older ? `--cmd "bun add -d drizzle-kit@0.31 && ${run}"` : `-- ${run}`, names, once: /push|init/.test(does) };
 }
 
 /** The framework's own command, where its file is highest: the first line of what this prints is that command. */

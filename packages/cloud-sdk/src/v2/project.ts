@@ -765,11 +765,11 @@ function workerOf(files: string[], read: (file: string) => string, runs: string,
 
 /** The command that makes a project's tables ([`tablesOf`]), where what it `runs` already makes none and every address its settings read is one `up` may give. */
 export function tabledOf(files: string[], read: (file: string) => string, runs: string): { tables?: Tables } {
-  const its = /\bprisma (db push|migrate deploy)|\bpayload migrate\b|\bdrizzle-kit (push|migrate)/.test(runs) ? undefined : tablesOf(files, read);
+  const its = /\bprisma7? (db (push|init|update|migrate)|migrate deploy)|\bpayload migrate\b|\bdrizzle-kit (push|migrate)/.test(runs) ? undefined : tablesOf(files, read);
   return its?.names.length && its.names.every((k) => URL_OF.test(k)) ? { tables: its } : {};
 }
 function filedOf(files: string[], read: (file: string) => string, runs: string): { filed?: Tables } {
-  const its = /\bprisma (db push|migrate deploy)/.test(runs) ? undefined : tablesOf(files, read);
+  const its = /\bprisma7? (db push|migrate deploy)/.test(runs) ? undefined : tablesOf(files, read);
   return its?.file.endsWith(".prisma") && /^\s*provider\s*=\s*"sqlite"/m.test(read(its.at + its.file)) ? { filed: its } : {};
 }
 
@@ -828,7 +828,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   if (worker) return { kind: "app", build: [named, settled && !uses("cf") && "bun add cf@1", !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : builds && (tool ? `npx -y ${builds}` : "npm run build"), settled && !/\b(cf|vite|vp) build\b/.test(builds ?? "") && "npx cf build", settled && SETTLES].filter(Boolean).join(" && "), web: worker };
   const build = !builds ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${handler ? "bun add srvx@1 && " : ""}${install} && ${OLD} && ${swap}${elsewhere}${types}${svelte ? "GCP_BUILDPACKS=1 " : nitro ? "NITRO_PRESET=node-server " : root[0]}${tool ? `npx -y ${builds}${root[1]!.replace(" --", "")}` : `npm run ${docs ? "docs:build" : "build"}${root[1]}`}`;
   const dev = DEV.test(start ?? "") || /\b(expo|react-native) start\b/.test(runs) || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
-  const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|payload migrate|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
+  const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma7? migrate deploy|prisma db migrate|payload migrate|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
   const migrate = { ...(applies && { migrate: `npm run ${applies[0]}` }), ...(!applies && tabledOf(files, read, `${written}\n${runs}`)), ...filedOf(files, read, `${written}\n${runs}`) };
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   const made = runsOf(builds ?? "", p.scripts ?? {}, [], read), modules = LIBRARY.test(made) && !SITES.some(uses) && !/\b(vite|webpack|parcel|rsbuild|farm|eleventy|hugo)\b(?! build --(mode|config) \S*lib)/.test(made) && !files.some((f) => /(^|\/)index\.html?$/.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|examples?|playground|docs?|website)\//.test(f));
