@@ -60,7 +60,7 @@ function elixirOf(files: string[], read: Read): Built | undefined {
   const apps = files.filter((f) => /^apps\/[^/]+\/mix\.exs$/.test(f)), mix = ["mix.exs", ...apps].map(read).join("\n"), code = files.filter((f) => /^(apps\/[^/]+\/)?lib\/.*\.ex$/.test(f)).map(read).join("\n");
   const phoenix = /\buse Phoenix\.Endpoint\b/.test(code), plug = /\b(Bandit|Plug\.Cowboy)\b/.test(code) && /\bmod:\s*\{/.test(mix);
   if (!phoenix && !plug) return undefined;
-  const version = newest(mix, /elixir:\s*"[^"]*?1\.(\d+)/g, 18), node = files.filter((f) => /^(apps\/[^/]+\/)?assets\/package\.json$/.test(f)).map((f) => f.replace(/\/package\.json$/, ""));
+  const exports = files.some((f) => /^config\/\w+\.exs$/.test(f) && /~r(["\/|'({[<]).*["\/|')}\]>]\w*E\b/.test(read(f))), version = newest(mix, /elixir:\s*"[^"]*?1\.(\d+)/g, exports ? 19 : 18), node = files.filter((f) => /^(apps\/[^/]+\/)?assets\/package\.json$/.test(f)).map((f) => f.replace(/\/package\.json$/, ""));
   const assets = ["mix.exs", ...apps].filter((f) => /"assets\.deploy"|assets\.deploy:/.test(read(f))).map((f) => `(cd ${f.replace(/\/?mix\.exs$/, "") || "."} && ${/assets\.setup/.test(read(f)) ? "mix assets.setup && " : ""}mix assets.deploy)`);
   return { lines: [`FROM elixir:1.${version}-otp-${version > 18 ? 28 : 27}`, ...(node.length ? [NODE] : []), "ENV MIX_ENV=prod PHX_SERVER=true LANG=C.UTF-8", "WORKDIR /app", "COPY . .",
     `RUN ${KEEPS("/root/.hex/packages")}[ ! -f config/runtime.exs ] || mv config/runtime.exs /tmp/; ${["mix local.hex --force", "mix local.rebar --force", "mix deps.get --only prod", DEEPER, ...node.map((d) => `npm install --no-audit --prefix ${d}`), "mix compile", ...assets, "{ [ ! -f /tmp/runtime.exs ] || mv /tmp/runtime.exs config/; }"].join(" && ")}`],

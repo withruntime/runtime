@@ -1,0 +1,54 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  documenso:
+    image: documenso/documenso:latest
+    ports:
+      - "3000:3000"
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        [ -f /cert/cert.p12 ] || { openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Documenso" -keyout /tmp/k.pem -out /tmp/c.pem && openssl pkcs12 -export -legacy -inkey /tmp/k.pem -in /tmp/c.pem -passout "pass:$$NEXT_PRIVATE_SIGNING_PASSPHRASE" -out /cert/cert.p12; rm -f /tmp/k.pem; }
+        exec sh start.sh
+    user: root
+    environment:
+      PORT: "3000"
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
+      NEXT_PRIVATE_ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY: ${ENCRYPTION_KEY_2:?}
+      NEXT_PUBLIC_WEBAPP_URL: ${PUBLIC_URL:?}
+      NEXT_PRIVATE_INTERNAL_WEBAPP_URL: http://localhost:3000
+      NEXT_PRIVATE_DATABASE_URL: postgresql://documenso:${DB_PASSWORD:?}@db:5432/documenso
+      NEXT_PRIVATE_DIRECT_DATABASE_URL: postgresql://documenso:${DB_PASSWORD:?}@db:5432/documenso
+      NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH: /cert/cert.p12
+      NEXT_PRIVATE_SIGNING_PASSPHRASE: ${SIGNING_PASSPHRASE:?}
+      NEXT_PUBLIC_UPLOAD_TRANSPORT: database
+      DOCUMENSO_DISABLE_TELEMETRY: "true"
+      NEXT_PRIVATE_SMTP_TRANSPORT: smtp-auth
+      NEXT_PRIVATE_SMTP_HOST: ${SMTP_HOST:-127.0.0.1}
+      NEXT_PRIVATE_SMTP_PORT: ${SMTP_PORT:-587}
+      NEXT_PRIVATE_SMTP_USERNAME: ${SMTP_USERNAME:-}
+      NEXT_PRIVATE_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      NEXT_PRIVATE_SMTP_FROM_NAME: Documenso
+      NEXT_PRIVATE_SMTP_FROM_ADDRESS: ${SMTP_FROM:-documenso@example.com}
+    volumes:
+      - cert:/cert
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: documenso
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: documenso
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U documenso"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  cert:
+  db:

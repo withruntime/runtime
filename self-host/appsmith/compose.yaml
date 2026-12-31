@@ -1,0 +1,11 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  appsmith:
+    image: appsmith/appsmith-ce:latest
+    ports:
+      - "80:80"
+    volumes:
+      - data:/appsmith-stacks
+    restart: unless-stopped
+volumes:
+  data:

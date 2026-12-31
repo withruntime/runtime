@@ -1,0 +1,15 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  mealie:
+    image: ghcr.io/mealie-recipes/mealie:latest
+    ports:
+      - "9000:9000"
+    environment:
+      BASE_URL: ${PUBLIC_URL:?}
+      ALLOW_SIGNUP: "false"
+      WEB_CONCURRENCY: "1"
+    volumes:
+      - data:/app/data
+    restart: unless-stopped
+volumes:
+  data:

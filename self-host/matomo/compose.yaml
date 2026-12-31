@@ -1,0 +1,35 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  matomo:
+    image: matomo:latest
+    ports:
+      - "80:80"
+    environment:
+      MATOMO_DATABASE_HOST: db
+      MATOMO_DATABASE_USERNAME: matomo
+      MATOMO_DATABASE_PASSWORD: ${DB_PASSWORD:?}
+      MATOMO_DATABASE_DBNAME: matomo
+    volumes:
+      - data:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: mariadb:11
+    command: --max-allowed-packet=64MB
+    environment:
+      MARIADB_DATABASE: matomo
+      MARIADB_USER: matomo
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  data:
+  db:

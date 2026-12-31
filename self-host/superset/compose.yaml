@@ -1,0 +1,48 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  superset:
+    image: apache/superset:latest
+    user: root
+    ports:
+      - "8088:8088"
+    environment:
+      SUPERSET_SECRET_KEY: ${SECRET_KEY:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+    configs:
+      - source: settings
+        target: /app/pythonpath/superset_config.py
+    command:
+      - bash
+      - -c
+      - |
+        uv pip install --python "$$(command -v python)" psycopg2-binary
+        superset db upgrade
+        superset fab create-admin --username admin --firstname Admin --lastname User --email admin@localhost --password "$$ADMIN_PASSWORD"
+        superset init
+        exec /app/docker/entrypoints/run-server.sh
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: superset
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: superset
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U superset"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+configs:
+  settings:
+    content: |
+      import os
+      SQLALCHEMY_DATABASE_URI = "postgresql+psycopg2://superset:" + os.environ["DB_PASSWORD"] + "@db/superset"
+      ENABLE_PROXY_FIX = True
+volumes:
+  db:

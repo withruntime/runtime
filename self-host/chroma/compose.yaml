@@ -1,0 +1,11 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  chroma:
+    image: chromadb/chroma:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+volumes:
+  data:

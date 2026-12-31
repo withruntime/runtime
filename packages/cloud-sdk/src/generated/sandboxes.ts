@@ -214,7 +214,7 @@ export interface SandboxCreate extends SandboxSettings {
   volumes?: VolumeMount[];
   /** A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. */
   run?: SandboxRun | string;
-  /** The port it serves, on a product whose answer has a `url`. That opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, the port its start is ready on (`start.readyPort`, or the lowest its image `EXPOSE`s), else its product's. At least 1. At most 65535. */
+  /** The port it serves, on a product whose answer has a `url`. That opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, `start.readyPort`, else the port of its image that answers HTTP, else its product's. At least 1. At most 65535. */
   port?: number;
   /** Whether anyone who has its `url` opens it, with no token, from its first moment. For an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`. */
   public?: boolean;

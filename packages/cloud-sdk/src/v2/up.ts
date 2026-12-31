@@ -22,7 +22,7 @@ import { AUDIT, PNPM, saysAudit, type Setting, withSettings } from "./images.js"
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
-import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
+import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { joinedOf, waysThere } from "./hosts.js";
 import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
@@ -321,16 +321,18 @@ def used(): return sum(int(x) for i, x in enumerate(open("/proc/stat").readline(
 want, end, cpu = {}, time.monotonic() + 5, used()
 for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
 def run(*c, err=subprocess.DEVNULL): return subprocess.run(c, stdout=subprocess.PIPE, stderr=err, text=True, errors="replace").stdout
-served, fronts = set(), {}
+served, fronts, early, asked = set(), {}, set(), {}
 def takes(port):
     if port in served: return True
     try: socket.create_connection(("127.0.0.1", port), 2).close()
     except OSError: return False
     # A proxy that stands before a program answers for it until it is there, and for ever where it never is.
-    fronts.pop(port, None)
+    fronts.pop(port, None); early.discard(port)
     is_ = answer(port, f"localhost:{port}", 2)
     # Or it hangs, for longer than any look: nobody is at the address of a container that ended.
     if is_ in (502, 504) or is_ == 0 and any(map(bad, sum(map(held, services()), []))): fronts[port] = is_ or "nothing"
+    # So does a first page that is an error, while the program's own check of its health says it is not there.
+    elif is_ and (is_ == 404 or is_ >= 500) and begins(port): fronts[port] = is_; early.add(port)
     else: served.add(port)
     return port in served
 def answer(port, host, wait, path="/", **more):
@@ -352,6 +354,21 @@ def held(s):
     its = run("docker", "compose", "ps", "-aq", s).split()
     return json.loads(run("docker", "inspect", *its)) if its else []
 services = lambda: run("docker", "compose", "config", "--services").split()
+def begins(port):
+    # Asked once a look, and what that takes of its CPUs is not the program's.
+    global cpu
+    if port not in asked:
+        was = used()
+        asked[port] = any(map(sick, held(next(s for s, ps in want.items() if port in ps))))
+        cpu += used() - was
+    return asked[port]
+def sick(c):
+    how, *test = (c["Config"].get("Healthcheck") or {}).get("Test") or ["NONE"]
+    if how == "NONE" or c["State"].get("Health", {}).get("Status") == "healthy": return False
+    try: return subprocess.run(["docker", "exec", c["Id"], *(test if how == "CMD" else ["/bin/sh", "-c", *test])], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode != 0
+    except subprocess.TimeoutExpired: return True
+# Docker itself ends this state: once a check's tries are used up it says unhealthy.
+starting = lambda: any(c["State"].get("Health", {}).get("Status") == "starting" for c in sum(map(held, services()), []))
 runs = lambda c: c["State"]["Status"] not in ("exited", "dead")
 bad = lambda c: c["State"].get("Health", {}).get("Status") == "unhealthy" or c["RestartCount"] or not runs(c) and c["State"]["ExitCode"]
 def why(s, cs):
@@ -363,6 +380,7 @@ def why(s, cs):
     if c["RestartCount"] > (2 if s in want else 0): return ["loops", f"its container has ended and begun again {c['RestartCount']} times ({code})", logs]
     if s not in want: return ["starts", "its container is unhealthy", logs]
     behind = [fronts[p] for p in want[s] if p in fronts]
+    if behind and (early.intersection(want[s]) or starting()): return ["starts", f"it answers {behind[0]} and its own health check says it is still starting", logs]
     if behind: return ["starts", f"it answers {behind[0]}, as a proxy does whose program behind it is not there", logs]
     # One on its machine's own network has every service's listeners in sight: its own are those of its programs.
     hosted = c["HostConfig"]["NetworkMode"] == "host"
@@ -380,12 +398,17 @@ while True:
     left = {s: held(s) for s, q in quiet.items() if len(q) == len(want[s])}
     if not any(runs(c) for cs in left.values() for c in cs) or time.monotonic() > end: break
     time.sleep(0.2)
+# One that does no work is not starting: its check is wrong, and that is its page.
+if used() - cpu <= 1:
+    for p in early: fronts.pop(p); served.add(p)
+    quiet = {s: [p for p in q if p not in early] for s, q in quiet.items()}
+    left = {s: cs for s, cs in left.items() if len(quiet[s]) == len(want[s])}
 # Behind a proxy with nothing there, what ended says why.
 if fronts or not want: left = {**{s: cs for s in services() if any(map(bad, cs := held(s)))}, **left}
 local, asks = [], [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
 for t in asks: t.start()
 for t in asks: t.join()
-print(json.dumps({"local": sorted(local), "left": {s: why(s, cs) for s, cs in left.items()}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else "", "works": used() - cpu > 1}))`;
+print(json.dumps({"local": sorted(local), "left": {s: why(s, cs) for s, cs in left.items()}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else "", "works": used() - cpu > 1 or bool(fronts) and starting()}))`;
 
 /** The ports that a stack's services on its machine's own network (`network_mode: host`) listen at, which its Compose file has no place to
  * say: each that answers a request, else each there is, once two looks agree. Those on 127.0.0.1 are its machine's alone. */
@@ -485,6 +508,9 @@ export const GONE = String.raw`for i in $(grep -rhoE --include='*ockerfile*' --i
   docker image inspect "$i" > /dev/null 2>&1 && continue
   said=$(docker pull -q "$i" 2>&1) || { grep -qiE 'not found|does not exist|manifest unknown|unauthorized' <<< "$said" && docker pull -q $of > /dev/null && docker tag $of "$i" && echo "$i is gone from its registry: $of, $is, stands in for it."; }
 done; true`;
+
+/** A container Docker waits up to a minute to begin again, though what it lacked is there now: stopped, so this start is its first (its volumes stay). */
+export const RESTED = "docker compose ps -q --status restarting 2> /dev/null | xargs -r docker stop > /dev/null 2>&1; true";
 
 /** A stack's start at each boot of its machine, which begins at once when it is first given: that one begin, in the boot whose
  * stack `up` just began, is its mark's (/run is empty after a boot), or a service that runs to its end (a seed) ran twice. */
@@ -891,7 +917,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     // What an `up` before found it lacks is so still. What its own words say now, it is given all at once, and run again where it is, until they say nothing new.
     let [code, more] = [0, [] as Mend[]];
     for (;;) {
-      const project = keys.reduce((p, k) => mended(p, k, its) ?? p, way.project), origin = new URL(String(kept.made?.["url"] ?? "http://localhost:8080")).origin;
+      const project = keys.reduce((p, k) => mended(p, k, its) ?? p, way.project), origin = originAt(String(kept.made?.["url"] ?? "http://localhost:8080"), project.kind === "compose" ? (project.beside?.text ?? project.text) : undefined);
       const mends = (said: string, moved?: "any" | "only") => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => its_.has(k), holds: (k) => kept.inside?.includes(k) ?? false, origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim(), ...(moved && { moved }), ...(kept.changed && { changed: kept.changed }) }, its_)).length > 0;
       code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above ? { above: way.at } : before && { over: { files: own.filter((f) => !f.startsWith(before)), read } }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, plain, keys, lacks, mends: (last, moved) => mends(last ?? said(), moved), undo: n < tried.length - 1 }, say));
       if (code !== MENDED) break;
@@ -928,8 +954,8 @@ const [MENDED, HEARD] = [-2, 100_000];
 let ours = false;
 /** Where a program that has no page at its top is most often read: its pages first, then what an interface says of itself. */
 const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-docs /scalar/v1 /redoc /admin/login/ /admin /login /dashboard /ui /app /api /api/health /health /healthz /v1/models /openapi.json";
-/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
-const ERRED = String.raw`p=$(curl -s -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0/") || exit 0; s=${"$"}{p##*$'\n'}
+/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; once it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
+const ERRED = String.raw`for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -s -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0/") || exit 0; s=${"$"}{p##*$'\n'}; [ "$s" = 503 ] || break; sleep 1; done
 case $s in 404) for t in ${PLACES}; do [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
 5??) echo "$s"; bash -c "$1" | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr '\n' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g' | head -c 4000;; esac`;
 /** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
@@ -1238,7 +1264,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const at = both ? both.back : kind === "compose" ? above : undefined, under = at ? own.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : both ? own.filter((f) => !f.startsWith(`${both.front}/`)) : own, readIts = at ? (f: string) => read(`${at}/${f}`) : read;
     const all = needsOf(under, readIts, [], kind === "site");
     if (kind !== "compose" && ![all.database, all.secrets, all.addresses, all.others].some((n) => Object.keys(n).length)) return NONE;
-    const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
+    const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do [[ ${v#*=} =~ ^(https://)?80-[0-9a-f]{32}[.] ]] && continue; case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
+    // An address at its machine's port 80 is one an `up` before told it wrongly (30 Dec: no Phoenix page came alive): told again.
     // What this up gives, its machine may not hold for 5 seconds yet: without it here, one given its database's address was made another.
     const needs = needsOf(under, readIts, [...said, ...Object.keys(theirs), ...Object.keys(lacks)], kind === "site"), env: Record<string, string> = {};
     // Its own Compose file runs its databases. A secret that its .env there holds, made of the example, stays as it is; so does
@@ -1273,7 +1300,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     // A container's address is its port's own link's, made first where its program asks for it.
     const port = project.kind === "compose" && Object.keys(needs.addresses).length ? /^      PORT: "(\d+)"$/m.exec(ownText ?? "")?.[1] : undefined;
     const url = made!["url"] ?? (port && (await linkAt(Number(port))));
-    if (url) for (const [k, path] of Object.entries(needs.addresses)) env[k] = heldAt(k, new URL(String(url)).origin, path);
+    if (url) for (const [k, path] of Object.entries(needs.addresses)) env[k] = heldAt(k, originAt(String(url), port && ownText), path);
     // One it will not start without, where this key may make no link to tell: its machine's own.
     else if (port) for (const [k, path] of Object.entries(needs.addresses)) env[k] = heldAt(k, `http://localhost:${port}`, path);
     if (Object.keys(env).length) say(`${name}: set ${Object.keys(env).join(", ")}, as nothing here did.${needs.secrets.length ? ` To read one: npx withruntime ${product} exec ${name} -- printenv ${needs.secrets[0]}` : ""}`);
@@ -1439,7 +1466,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   // there. A stack that is there already keeps whose it is.
   const owned = `{ [ -e ${srv} ] || install -d ${mine.length ? "-o 1000 -g 1000 " : ""}${srv}; } && chown -hR "$(stat -c %u:%g ${srv})" ${at} && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'`;
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
-  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   // Then put in place whole, each file a new one: one the version before still reads is never written into. A site is
   // what its folder, or its build, holds and nothing else.
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
@@ -1589,7 +1616,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       }
       heard = alone ? on : own ?? many;
       if (!waited) say(`${name}: ${waits.join(", ")} began and does not answer yet; waiting up to ${ANSWERS_WITHIN_S} s`);
-      if (left >= 15 || !look.works || !waits.some((s) => look.left[s]![1].includes("listens on nothing"))) continue;
+      if (left >= 15 || !look.works || !waits.some((s) => /listens on nothing|still starting/.test(look.left[s]![1]))) continue;
       left = 15;
       if (!starting) say(`${name}: still at its first start, its CPU busy; waiting for as long as that lasts`);
       starting = true;

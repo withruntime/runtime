@@ -1,0 +1,40 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 24, "networks": [], "secrets": [] }
+services:
+  calcom:
+    image: calcom/cal.com:v6.2.0
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://calcom:${DB_PASSWORD:?}@db:5432/calcom
+      DATABASE_DIRECT_URL: postgresql://calcom:${DB_PASSWORD:?}@db:5432/calcom
+      DATABASE_HOST: db:5432
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
+      CALENDSO_ENCRYPTION_KEY: ${ENCRYPTION_KEY:?a key of 32 characters}
+      NEXT_PUBLIC_WEBAPP_URL: ${PUBLIC_URL:?}
+      NEXTAUTH_URL: ${PUBLIC_URL:?}/api/auth
+      NEXTAUTH_URL_INTERNAL: http://localhost:3000/api/auth
+      CALCOM_TELEMETRY_DISABLED: "1"
+      EMAIL_FROM: ${SMTP_FROM:-cal@example.com}
+      EMAIL_SERVER_HOST: ${SMTP_HOST:-127.0.0.1}
+      EMAIL_SERVER_PORT: ${SMTP_PORT:-587}
+      EMAIL_SERVER_USER: ${SMTP_USERNAME:-}
+      EMAIL_SERVER_PASSWORD: ${SMTP_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: calcom
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: calcom
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U calcom"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  db:

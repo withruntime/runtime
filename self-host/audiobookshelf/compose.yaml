@@ -1,0 +1,17 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    ports:
+      - "80:80"
+    volumes:
+      - config:/config
+      - metadata:/metadata
+      - audiobooks:/audiobooks
+      - podcasts:/podcasts
+    restart: unless-stopped
+volumes:
+  config:
+  metadata:
+  audiobooks:
+  podcasts:

@@ -1,0 +1,22 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  pocketbase:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM golang:1.27-alpine AS build
+        RUN CGO_ENABLED=0 go install github.com/pocketbase/pocketbase/examples/base@latest
+        FROM alpine
+        RUN apk add --no-cache ca-certificates
+        COPY --from=build /go/bin/base /pocketbase
+    command: sh -c '/pocketbase superuser create "$$ADMIN_EMAIL" "$$ADMIN_PASSWORD"; exec /pocketbase serve --http 0.0.0.0:8090'
+    ports:
+      - "8090:8090"
+    environment:
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    volumes:
+      - data:/pb_data
+    restart: unless-stopped
+volumes:
+  data:

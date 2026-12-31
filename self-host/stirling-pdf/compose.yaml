@@ -1,0 +1,15 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  stirling:
+    image: docker.io/stirlingtools/stirling-pdf:latest
+    ports:
+      - "8080:8080"
+    environment:
+      SECURITY_ENABLELOGIN: "true"
+      SECURITY_INITIALLOGIN_USERNAME: admin
+      SECURITY_INITIALLOGIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    volumes:
+      - configs:/configs
+    restart: unless-stopped
+volumes:
+  configs:

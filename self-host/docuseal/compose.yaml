@@ -1,0 +1,13 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  docuseal:
+    image: docuseal/docuseal:latest
+    ports:
+      - "3000:3000"
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+volumes:
+  data:

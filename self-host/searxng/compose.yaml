@@ -1,0 +1,23 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    ports:
+      - "8080:8080"
+    environment:
+      SEARXNG_BASE_URL: ${PUBLIC_URL:?}/
+      SEARXNG_SECRET: ${SECRET_KEY:?}
+    configs:
+      - source: settings
+        target: /etc/searxng/settings.yml
+    volumes:
+      - cache:/var/cache/searxng
+    restart: unless-stopped
+configs:
+  settings:
+    content: |
+      use_default_settings: true
+      search:
+        formats: [html, json]
+volumes:
+  cache:

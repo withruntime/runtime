@@ -1,0 +1,13 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  trilium:
+    image: triliumnext/trilium:stable
+    ports:
+      - "8080:8080"
+    environment:
+      TRILIUM_DATA_DIR: /home/node/trilium-data
+    volumes:
+      - data:/home/node/trilium-data
+    restart: unless-stopped
+volumes:
+  data:

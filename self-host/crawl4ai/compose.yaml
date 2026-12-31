@@ -1,0 +1,11 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 24, "networks": [], "secrets": [] }
+services:
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    ports:
+      - "11235:11235"
+    environment:
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?}
+      CRAWL4AI_NO_CLOUD_NOTICE: "1"
+    shm_size: 1gb
+    restart: unless-stopped

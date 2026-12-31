@@ -1,0 +1,16 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  freshrss:
+    image: freshrss/freshrss:latest
+    ports:
+      - "80:80"
+    environment:
+      CRON_MIN: "4,34"
+      TRUSTED_PROXY: 172.16.0.0/12
+    volumes:
+      - data:/var/www/FreshRSS/data
+      - extensions:/var/www/FreshRSS/extensions
+    restart: unless-stopped
+volumes:
+  data:
+  extensions:

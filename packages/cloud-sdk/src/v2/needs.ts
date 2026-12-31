@@ -12,7 +12,7 @@ const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|st
 export const URL_OF = /^((PG|DB|DATABASE|POSTGRES|POSTGRESQL)_(PRISMA_)?UR[LI](_NON_POOLING|_UNPOOLED)?|DIRECT_(DATABASE_)?URL|SQLALCHEMY_DATABASE_URI)$/;
 const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
-const CLIENT = /["'\s/](pg|postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b/;
+const CLIENT = /["'\s/](pg|postgres|db-postgres|db-vercel-postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b/;
 /** Neon's driver, which speaks to a database's address on the internet alone: over a WebSocket, or HTTP. */
 const NEON = /@neondatabase\/serverless|@prisma\/adapter-neon|drizzle-orm\/neon-/;
 /** What signs a session or a token, for which any random value is right: never a key that encrypts what is kept. */
@@ -26,6 +26,12 @@ export const FALLS = String.raw`(?!(?:\s+as\s+string)?(?:\s*\|\s*undefined)?\s*\
 const BARELY = new RegExp(String.raw`\b(?:process\.env|import\.meta\.env)\.([A-Z][A-Z0-9_]*)\b${FALLS}`, "g");
 const ADDRESS = /(^|_)(AUTH|BASE|APP|SITE|SERVER|PUBLIC|ROOT|WEB)_UR[LI]$/;
 const LOCAL = /^\w+(?:\+\w+)?:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(\/.*)?$/;
+
+/** The address a machine's program answers at, of the machine's `url`: a container says its port 80's, whichever port the Compose file `up` wrote it opens. */
+export const originAt = (url: string, text?: string) => {
+  const { protocol, host } = new URL(url), port = /^      PORT: "(\d+)"$/m.exec(text ?? "")?.[1];
+  return `${protocol}//${port ? host.replace(/^\d+-(?=[0-9a-f]{32}\.)/, `${port}-`) : host}`;
+};
 
 /** What `name` holds of the app's own address: Phoenix's, its host alone; any other's, all of it and the path after. */
 export const heldAt = (name: string, origin: string, path: string) => (name === "PHX_HOST" ? new URL(origin).hostname : `${origin}${path}`);
@@ -193,7 +199,7 @@ export function decoupledOf(files: string[], read: (file: string) => string, set
 
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = [], pages = false): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
-  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => (/\.exs?$/.test(f) ? read(f).replace(/^\s*#.*$/gm, "") : read(f))).join("\n");
+  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|astro|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => (/\.exs?$/.test(f) ? read(f).replace(/^\s*#.*$/gm, "") : read(f))).join("\n");
   // A Worker's names are its bindings', its settings in files of their own.
   const worker = files.some((f) => /^wrangler\.(jsonc?|toml)$/.test(f));
   const example = new Map(pairs(files.filter((f) => !f.includes("/") && (exampleOf(f) || (worker && /^\.dev\.vars\.(example|sample)$/.test(f)))).map(read).join("\n")));
@@ -318,7 +324,7 @@ export function storesFor(files: string[], read: (file: string) => string, given
   const own = new Map(pairs(files.filter((f) => DOTENVS.includes(f)).map(read).join("\n")).filter(([, v]) => v)), example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
   const names = [...new Set([...[...code.matchAll(READ)].map(([, k]) => k!), ...decoupledOf(files, read, (k) => own.has(k) || given.includes(k)).names, ...[...code.matchAll(/\$\{((?:MYSQL|DB|DATABASE|MONGO\w*|REDIS)_[A-Z0-9_]+)(?=[:}])/g)].map(([, k]) => k!), ...(laravel ? ["DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"] : []), ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])])], said = (k: string) => own.get(k) ?? example.get(k) ?? "";
   const plain = (v: string) => /^[\w:/.@?=&%+~-]+$/.test(v), has = (r: RegExp) => r.test(packages);
-  const [mongo, redis, driver] = [/["'\s:>](mongoose|mongodb|pymongo|motor|mongoengine|beanie|spring-boot-starter-data-mongodb)["'\s\[=~<>@,]|go\.mongodb\.org\/mongo-driver/, /["'\s:>](redis|ioredis|bullmq|bull|aioredis|celery|rq|arq|dramatiq|spring-boot-starter-data-redis|jedis|redisson(?:-spring-boot-starter)?)["'\s\[=~<>@,]|\/go-redis\//, /["'\s:>](mysql2?|pymysql|mysqlclient|aiomysql|mysql-connector-(python|java|j))["'\s\[=~<>@,]|go-sql-driver\/mysql/i].map(has), mysql = driver || laravel;
+  const [mongo, redis, driver] = [/["'\s:>](mongoose|mongodb|@payloadcms\/db-mongodb|pymongo|motor|mongoengine|beanie|spring-boot-starter-data-mongodb)["'\s\[=~<>@,]|go\.mongodb\.org\/mongo-driver/, /["'\s:>](redis|ioredis|bullmq|bull|aioredis|celery|rq|arq|dramatiq|spring-boot-starter-data-redis|jedis|redisson(?:-spring-boot-starter)?)["'\s\[=~<>@,]|\/go-redis\//, /["'\s:>](mysql2?|pymysql|mysqlclient|aiomysql|mysql-connector-(python|java|j))["'\s\[=~<>@,]|go-sql-driver\/mysql/i].map(has), mysql = driver || laravel;
   const [env, by, services]: [Record<string, string>, Record<string, string[]>, Record<string, string>] = [{}, {}, {}];
   const add = (service: string, label: string, held: Record<string, string>, text: string) => (Object.assign(env, held), (by[label] = Object.keys(held)), (services[service] = text));
   /** The address of a store at `scheme` a name or the code itself says is on this machine: its user, password, port and what follows. */

@@ -1,0 +1,22 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  changedetection:
+    image: ghcr.io/dgtlmoon/changedetection.io:latest
+    ports:
+      - "5000:5000"
+    environment:
+      BASE_URL: ${PUBLIC_URL:?}
+      USE_X_SETTINGS: "1"
+      PLAYWRIGHT_DRIVER_URL: ws://browser:3000
+    volumes:
+      - data:/datastore
+    restart: unless-stopped
+  browser:
+    image: dgtlmoon/sockpuppetbrowser:latest
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      MAX_CONCURRENT_CHROME_PROCESSES: "3"
+    restart: unless-stopped
+volumes:
+  data:

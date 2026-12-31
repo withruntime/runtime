@@ -1,0 +1,14 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  baserow:
+    image: baserow/baserow:latest
+    ports:
+      - "80:80"
+    environment:
+      BASEROW_PUBLIC_URL: ${PUBLIC_URL:?}
+      SECRET_KEY: ${SECRET_KEY:?}
+    volumes:
+      - data:/baserow/data
+    restart: unless-stopped
+volumes:
+  data:

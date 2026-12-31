@@ -1,0 +1,12 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  browserless:
+    image: ghcr.io/browserless/chromium:latest
+    ports:
+      - "3000:3000"
+    environment:
+      TOKEN: ${BROWSER_TOKEN:?}
+      CONCURRENT: "5"
+      EXTERNAL: ${PUBLIC_URL:?}
+    shm_size: 1gb
+    restart: unless-stopped

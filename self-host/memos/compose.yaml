@@ -1,0 +1,13 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  memos:
+    image: neosmemo/memos:stable
+    ports:
+      - "5230:5230"
+    environment:
+      MEMOS_INSTANCE_URL: ${PUBLIC_URL:?}
+    volumes:
+      - data:/var/opt/memos
+    restart: unless-stopped
+volumes:
+  data:

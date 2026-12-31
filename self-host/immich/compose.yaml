@@ -1,0 +1,51 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  immich:
+    image: ghcr.io/immich-app/immich-server:release
+    ports:
+      - "2283:2283"
+    environment:
+      DB_HOSTNAME: db
+      DB_USERNAME: immich
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      DB_DATABASE_NAME: immich
+      REDIS_HOSTNAME: redis
+      IMMICH_MACHINE_LEARNING_URL: http://learning:3003
+    volumes:
+      - photos:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+  learning:
+    image: ghcr.io/immich-app/immich-machine-learning:release
+    volumes:
+      - models:/cache
+    restart: unless-stopped
+  db:
+    image: ghcr.io/immich-app/postgres:16-vectorchord0.4.3
+    environment:
+      POSTGRES_USER: immich
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+    shm_size: 128mb
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U immich"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+  redis:
+    image: valkey/valkey:8
+    volumes:
+      - redis:/data
+    restart: unless-stopped
+volumes:
+  photos:
+  models:
+  db:
+  redis:

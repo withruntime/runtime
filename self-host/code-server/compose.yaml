@@ -1,0 +1,13 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  code-server:
+    image: codercom/code-server:latest
+    ports:
+      - "8080:8080"
+    environment:
+      PASSWORD: ${PASSWORD:?}
+    volumes:
+      - home:/home/coder
+    restart: unless-stopped
+volumes:
+  home:

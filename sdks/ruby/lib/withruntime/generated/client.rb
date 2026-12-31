@@ -347,6 +347,12 @@ module Withruntime
   autoload :InvitationShown, File.expand_path("invitations", __dir__)
   autoload :InvitationAccepted, File.expand_path("invitations", __dir__)
   autoload :Invitations, File.expand_path("invitations", __dir__)
+  autoload :SsoSaml, File.expand_path("sso", __dir__)
+  autoload :SsoToken, File.expand_path("sso", __dir__)
+  autoload :Sso, File.expand_path("sso", __dir__)
+  autoload :SsoSet, File.expand_path("sso", __dir__)
+  autoload :SsoTokenMade, File.expand_path("sso", __dir__)
+  autoload :SsoClient, File.expand_path("sso", __dir__)
   autoload :MeterUse, File.expand_path("usage", __dir__)
   autoload :Limit, File.expand_path("usage", __dir__)
   autoload :KeyUsage, File.expand_path("usage", __dir__)
@@ -575,6 +581,10 @@ module Withruntime
 
     def invitations
       @invitations ||= Invitations.new(@transport)
+    end
+
+    def sso
+      @sso ||= SsoClient.new(@transport)
     end
 
     def usage

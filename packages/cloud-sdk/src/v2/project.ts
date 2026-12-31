@@ -709,7 +709,7 @@ function workerOf(files: string[], read: (file: string) => string, runs: string,
 
 /** The command that makes a project's tables ([`tablesOf`]), where what it `runs` already makes none and every address its settings read is one `up` may give. */
 export function tabledOf(files: string[], read: (file: string) => string, runs: string): { tables?: Tables } {
-  const its = /\bprisma (db push|migrate deploy)|\bdrizzle-kit (push|migrate)/.test(runs) ? undefined : tablesOf(files, read);
+  const its = /\bprisma (db push|migrate deploy)|\bpayload migrate\b|\bdrizzle-kit (push|migrate)/.test(runs) ? undefined : tablesOf(files, read);
   return its?.names.length && its.names.every((k) => URL_OF.test(k)) ? { tables: its } : {};
 }
 
@@ -773,7 +773,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   // Its start ends in a dev server's own browser reload, and no server of the project's: its author's computer again.
   const dev = DEV.test(start ?? "") || /\b(expo|react-native) start\b/.test(runs) || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   // One that applies what is written, never one that writes, resets or asks (`prisma migrate dev`).
-  const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
+  const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|payload migrate|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
   const migrate = { ...(applies && { migrate: `npm run ${applies[0]}` }), ...(!applies && tabledOf(files, read, `${written}\n${runs}`)) };
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   // A library's build writes modules for other programs and no page: what shows it is its documentation or an example, in a folder of it.
@@ -805,6 +805,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   if (uses("@astrojs/node")) return app("HOST=0.0.0.0 node dist/server/entry.mjs");
   if (astro) return app("if [ -f dist/server/entry.mjs ]; then HOST=0.0.0.0 exec node dist/server/entry.mjs; else exec python3 -m http.server $PORT -d dist; fi");
   if (svelte || kit || uses("@sveltejs/adapter-node")) return app("node build");
+  // Angular's writes the command that begins its server, which answers 400 at an address it was not told of. Our front passes a machine
+  // its own addresses alone; one that trusts a visitor's X-Forwarded-Host keeps its own list.
+  const rendered = uses("@angular/ssr") && builds && !/"outputMode":\s*"static"/.test(text("angular.json")) && Object.values(p.scripts ?? {}).find((s) => /^node dist\/\S+\/server\.mjs$/.test(s));
+  if (rendered) return app(`${files.some((f) => /(^|\/)server\.ts$/.test(f) && /trustProxyHeaders/.test(read(f))) ? "" : '[ -n "$NG_TRUST_PROXY_HEADERS" ] || export NG_ALLOWED_HOSTS="${NG_ALLOWED_HOSTS-*}"; '}exec ${rendered}`);
   // React Router's build is a server and what it hands out, unless told to write pages alone.
   if (uses("@react-router/dev") && builds && !/\bssr:\s*false/.test(text("react-router.config.ts", "react-router.config.js", "react-router.config.mjs"))) {
     if (uses("react-router-hono-server")) return app("node build/server/index.js");

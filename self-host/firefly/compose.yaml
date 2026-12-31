@@ -1,0 +1,45 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  firefly:
+    image: fireflyiii/core:latest
+    ports:
+      - "8080:8080"
+    environment:
+      APP_KEY: ${APP_KEY:?a key of 32 characters}
+      APP_URL: ${PUBLIC_URL:?}
+      TRUSTED_PROXIES: "**"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: firefly
+      DB_USERNAME: firefly
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      STATIC_CRON_TOKEN: ${CRON_TOKEN:?a key of 32 characters}
+    volumes:
+      - upload:/var/www/html/storage/upload
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  cron:
+    image: alpine:3
+    command: sh -c 'echo "0 3 * * * wget -qO- http://firefly:8080/api/v1/cron/$$TOKEN" | crontab - && exec crond -f'
+    environment:
+      TOKEN: ${CRON_TOKEN:?a key of 32 characters}
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: firefly
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: firefly
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U firefly"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  upload:
+  db:

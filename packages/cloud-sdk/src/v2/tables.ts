@@ -31,7 +31,7 @@ export const whereIn = (files: string[], read: (file: string) => string, said: s
   return is;
 });
 
-/** How a project's own Prisma or Drizzle makes its tables what its code says: `run`, in the folder `at` that holds `file`; `names` are the addresses its
+/** How a project's own Prisma, Drizzle or Payload makes its tables what its code says: `run`, in the folder `at` that holds `file`; `names` are the addresses its
  * settings read. What is written down is applied, at each `up`. Where nothing is, or its own script says push, the code itself is, `once`: a push takes
  * away each empty table, column and index its code does not name, so it runs in a database that has no table at all. `again` is
  * how its owner has it run later: Postgres 18 lists each NOT NULL as a constraint, which a drizzle-kit before 0.31 tries to drop, and stops at. */
@@ -39,12 +39,17 @@ export type Tables = { at: string; file: string; run: string; again: string; nam
 /** Whether a database has none, for `postgres.query`. */
 export const BARE = "select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and n.nspname !~ '^pg_|^information_schema$' limit 1";
 export function tablesOf(files: string[], read: (file: string) => string): Tables | undefined {
-  const [is, at = "", file] = files.map((f) => /^((?:[\w@.-]+\/)*?)(prisma\/(?:[\w-]+\/)*[\w-]+\.prisma|drizzle\.config\.[cm]?[jt]s)$/.exec(f)).filter((m) => m && !ASIDE.test(m[0]) && files.includes(`${m[1]}package.json`) && (m[2]!.startsWith("drizzle") || /^\s*datasource\s/m.test(read(m[0]))))
+  const [is, at = "", file] = files.map((f) => /^((?:[\w@.-]+\/)*?)(prisma\/(?:[\w-]+\/)*[\w-]+\.prisma|drizzle\.config\.[cm]?[jt]s|(?:src\/)?payload\.config\.[cm]?[jt]s)$/.exec(f)).filter((m) => m && !ASIDE.test(m[0]) && files.includes(`${m[1]}package.json`) && (m[2]!.startsWith("drizzle") || (/payload\.config/.test(m[2]!) ? /"@payloadcms\/db-(vercel-)?postgres"/.test(read(`${m[1]}package.json`)) : /^\s*datasource\s/m.test(read(m[0])))))
     .sort((a, b) => a![1]!.split("/").length - b![1]!.split("/").length)[0] ?? [];
   if (!is || !file) return undefined;
   const text = [is, ...files.filter((f) => f.startsWith(`${at}prisma.config.`))].map(read).join("\n").replace(/^\s*\/\/.*$/gm, ""), has = (path: string) => files.some((f) => f.startsWith(`${at}${path}`));
   const names = [...new Set([...text.matchAll(/\benv(?:\.|\??\.?\[\s*["']|\(\s*["'])([A-Z][A-Z0-9_]*)/g)].map(([, k]) => k!))].filter((k) => /UR[LI]|DSN|HOST|CONN/.test(k));
   const its = read(`${at}package.json`), scripts = its.replaceAll("\\n", "\n"), out = /\bout:\s*["'`](?:\.\/)?([\w./-]+?)\/?["'`]/.exec(text)?.[1] ?? "drizzle";
+  // Payload writes its migrations beside its settings, and in production makes no table by itself.
+  if (/payload\.config/.test(file)) {
+    const written = files.some((f) => f.startsWith(at) && /^(src\/)?migrations\/[^/]+\.[cm]?[jt]s$/.test(f.slice(at.length))), run = written ? "npx --no-install payload migrate" : 'sh -c "npx --no-install payload migrate:create && npx --no-install payload migrate"';
+    return { at, file, run, again: `-- ${run}`, names, once: !written };
+  }
   const does = !file.startsWith("drizzle") ? `prisma ${has("prisma/migrations/") ? "migrate deploy" : "db push"}` : `drizzle-kit ${/drizzle-kit (push(:\w+)?)/.exec(scripts)?.[1] ?? (has(`${out}/meta/_journal.json`) ? "migrate" : "push")}`;
   const run = `npx --no-install ${does}`, older = /^drizzle-kit push/.test(does) && /"drizzle-kit"\s*:\s*"[~^>=v\s]*0\.(2\d|30)\b/.test(its);
   return { at, file, run, again: older ? `--cmd "bun add -d drizzle-kit@0.31 && ${run}"` : `-- ${run}`, names, once: /push/.test(does) };

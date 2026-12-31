@@ -47,6 +47,7 @@ type Runtime struct {
 	Me                 *MeClient
 	Members            *Members
 	Invitations        *Invitations
+	Sso                *SsoClient
 	Usage              *UsageClient
 	Previews           *Previews
 	Domains            *Domains
@@ -106,6 +107,7 @@ func New(o Options) *Runtime {
 		Me:                 &MeClient{t: t},
 		Members:            &Members{t: t},
 		Invitations:        &Invitations{t: t},
+		Sso:                &SsoClient{t: t},
 		Usage:              &UsageClient{t: t},
 		Previews:           &Previews{t: t},
 		Domains:            &Domains{t: t},

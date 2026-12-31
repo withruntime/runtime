@@ -1,0 +1,31 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  karakeep:
+    image: ghcr.io/karakeep-app/karakeep:release
+    ports:
+      - "3000:3000"
+    environment:
+      DATA_DIR: /data
+      NEXTAUTH_URL: ${PUBLIC_URL:?}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
+      MEILI_ADDR: http://search:7700
+      MEILI_MASTER_KEY: ${SEARCH_KEY:?}
+      BROWSER_WEB_URL: http://chrome:9222
+    volumes:
+      - data:/data
+    restart: unless-stopped
+  chrome:
+    image: zenika/alpine-chrome:124
+    command: --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 --hide-scrollbars
+    restart: unless-stopped
+  search:
+    image: getmeili/meilisearch:v1.13.3
+    environment:
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_MASTER_KEY: ${SEARCH_KEY:?}
+    volumes:
+      - search:/meili_data
+    restart: unless-stopped
+volumes:
+  data:
+  search:

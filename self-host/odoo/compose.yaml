@@ -1,0 +1,44 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  odoo:
+    image: odoo:19
+    ports:
+      - "8069:8069"
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: ${DB_PASSWORD:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    command:
+      - bash
+      - -c
+      - |
+        if [ ! -f /var/lib/odoo/made ]; then
+          /entrypoint.sh odoo -d odoo -i base --without-demo=all --stop-after-init
+          echo "import os; env.ref('base.user_admin').password = os.environ['ADMIN_PASSWORD']; env.cr.commit()" | /entrypoint.sh odoo shell -d odoo --no-http && touch /var/lib/odoo/made
+        fi
+        exec /entrypoint.sh odoo -d odoo --no-database-list --proxy-mode
+    volumes:
+      - files:/var/lib/odoo
+      - addons:/mnt/extra-addons
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: postgres
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  files:
+  addons:
+  db:

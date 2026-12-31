@@ -1,0 +1,61 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 24, "networks": [], "secrets": [] }
+services:
+  frontend:
+    image: penpotapp/frontend:latest
+    ports:
+      - "8080:8080"
+    environment:
+      PENPOT_FLAGS: enable-registration enable-login-with-password disable-email-verification enable-prepl-server disable-telemetry
+      PENPOT_PUBLIC_URI: ${PUBLIC_URL:?}
+      PENPOT_SECRET_KEY: ${SECRET_KEY:?}
+    volumes:
+      - assets:/opt/data/assets
+    depends_on:
+      - penpot-backend
+      - penpot-exporter
+    restart: unless-stopped
+  penpot-backend:
+    image: penpotapp/backend:latest
+    environment:
+      PENPOT_FLAGS: enable-registration enable-login-with-password disable-email-verification enable-prepl-server disable-telemetry
+      PENPOT_PUBLIC_URI: ${PUBLIC_URL:?}
+      PENPOT_SECRET_KEY: ${SECRET_KEY:?}
+      PENPOT_DATABASE_URI: postgresql://db/penpot
+      PENPOT_DATABASE_USERNAME: penpot
+      PENPOT_DATABASE_PASSWORD: ${DB_PASSWORD:?}
+      PENPOT_REDIS_URI: redis://cache/0
+      PENPOT_OBJECTS_STORAGE_BACKEND: fs
+      PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
+      PENPOT_TELEMETRY_ENABLED: "false"
+    volumes:
+      - assets:/opt/data/assets
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  penpot-exporter:
+    image: penpotapp/exporter:latest
+    environment:
+      PENPOT_SECRET_KEY: ${SECRET_KEY:?}
+      PENPOT_PUBLIC_URI: http://frontend:8080
+      PENPOT_REDIS_URI: redis://cache/0
+    restart: unless-stopped
+  cache:
+    image: valkey/valkey:8.1
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: penpot
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: penpot
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U penpot"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  assets:
+  db:

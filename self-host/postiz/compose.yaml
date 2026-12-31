@@ -1,0 +1,73 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  postiz:
+    image: ghcr.io/gitroomhq/postiz-app:latest
+    ports:
+      - "5000:5000"
+    environment:
+      MAIN_URL: ${PUBLIC_URL:?}
+      FRONTEND_URL: ${PUBLIC_URL:?}
+      NEXT_PUBLIC_BACKEND_URL: ${PUBLIC_URL:?}/api
+      BACKEND_INTERNAL_URL: http://localhost:3000
+      JWT_SECRET: ${JWT_SECRET:?}
+      DATABASE_URL: postgresql://postiz:${DB_PASSWORD:?}@db:5432/postiz
+      REDIS_URL: redis://cache:6379
+      TEMPORAL_ADDRESS: temporal:7233
+      IS_GENERAL: "true"
+      DISABLE_REGISTRATION: "false"
+      RUN_CRON: "true"
+      STORAGE_PROVIDER: local
+      UPLOAD_DIRECTORY: /uploads
+      NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
+    volumes:
+      - uploads:/uploads
+      - config:/config
+    depends_on:
+      db:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+    restart: unless-stopped
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_SEEDS: db
+      POSTGRES_USER: postiz
+      POSTGRES_PWD: ${DB_PASSWORD:?}
+      TEMPORAL_NAMESPACE: default
+      SKIP_ADD_CUSTOM_SEARCH_ATTRIBUTES: "true"
+      BIND_ON_IP: 0.0.0.0
+      TEMPORAL_BROADCAST_ADDRESS: 127.0.0.1
+    healthcheck:
+      test: ["CMD-SHELL", "temporal operator search-attribute list --address 127.0.0.1:7233 > /dev/null 2>&1"]
+      interval: 3s
+      retries: 60
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  cache:
+    image: redis:7-alpine
+    volumes:
+      - cache:/data
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postiz
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: postiz
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postiz"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  uploads:
+  config:
+  cache:
+  db:

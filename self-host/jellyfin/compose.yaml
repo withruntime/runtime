@@ -1,0 +1,17 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    ports:
+      - "8096:8096"
+    environment:
+      JELLYFIN_PublishedServerUrl: ${PUBLIC_URL:?}
+    volumes:
+      - config:/config
+      - cache:/cache
+      - media:/media
+    restart: unless-stopped
+volumes:
+  config:
+  cache:
+  media:

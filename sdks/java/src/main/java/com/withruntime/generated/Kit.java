@@ -46,6 +46,7 @@ public final class Kit {
   public final MeClient me;
   public final Members members;
   public final Invitations invitations;
+  public final SsoClient sso;
   public final UsageClient usage;
   public final Previews previews;
   public final Domains domains;
@@ -106,6 +107,7 @@ public final class Kit {
     this.me = new MeClient(transport);
     this.members = new Members(transport);
     this.invitations = new Invitations(transport);
+    this.sso = new SsoClient(transport);
     this.usage = new UsageClient(transport);
     this.previews = new Previews(transport);
     this.domains = new Domains(transport);

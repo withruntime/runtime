@@ -44,7 +44,7 @@ It signs you in, points that one run at Runtime Cloud and changes no file. To ke
 go get withruntime.com/go/v2
 ```
 
-Go 1.24.0 or later. The module has no dependencies outside the standard library.
+Go 1.25.0 or later. The module has no dependencies outside the standard library.
 
 ## Authentication
 
@@ -111,7 +111,7 @@ rt := runtime.New(runtime.Options{
 | `CiRunner` | `rt.CiRunners.Create(ctx, …, nil)` | A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. |
 | `Browser` | `rt.Browsers.Create(ctx, …, nil)` | A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
 | `Desktop` | `rt.Desktops.Create(ctx, …, nil)` | A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
-| `Container` | `rt.Containers.Create(ctx, …, nil)` | A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port the image exposes. |
+| `Container` | `rt.Containers.Create(ctx, …, nil)` | A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port of the image that answers HTTP. |
 | `Build` | `rt.Builds.Create(ctx, …, nil)` | An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
 | `Job` | `rt.Jobs.Create(ctx, …, nil)` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
 | `PostgresMachine` | `rt.Postgres.Create(ctx, …, nil)` | A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. |
