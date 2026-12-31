@@ -222,7 +222,7 @@ type SandboxCreate struct {
 	Volumes []VolumeMount `json:"volumes,omitzero"`
 	// Run A command to run once at start. When it exits, the machine is `paused` with its disk kept, `exitCode` holds the result, and the next call starts the machine again.
 	Run *SandboxRun `json:"run,omitzero"`
-	// Port The HTTP port that `url` opens, for products that return a `url`. The first request waits until something listens on it, and `PORT` is set to it unless `env` sets `PORT`. Defaults to `start.readyPort`, else the image's port that serves HTTP, else the product's port. At least 1. At most 65535.
+	// Port The HTTP port that `url` opens, for products that return a `url`. The first request waits until something listens on it. Defaults to `start.readyPort`, else the image's port that serves HTTP, else the product's port. `PORT` is set to it, unless `env` sets `PORT`; a container gets `PORT` only when you set `port`. At least 1. At most 65535.
 	Port *int64 `json:"port,omitzero"`
 	// Public Make `url` public, with no token needed, from the start. For apps, sites, functions, auth servers and containers; browsers and desktops can't be public. Defaults to false: only a link with a token works. Change it later with previews.create, using `port` and `visibility`.
 	Public *bool `json:"public,omitzero"`
@@ -307,7 +307,7 @@ type SnapshotSchedule struct {
 	Timezone *string `json:"timezone,omitzero"`
 	// EverySeconds Interval in seconds, instead of `cron`: 3600 (an hour) to 31536000 (a year). 0 turns the schedule off. At least 0. At most 31536000.
 	EverySeconds *int64 `json:"everySeconds,omitzero"`
-	// Keep How many of the latest scheduled snapshots to keep, 1 to 365. Defaults to 7; an update keeps the current value. At least 1. At most 365.
+	// Keep How many of the latest scheduled snapshots to keep, 1 to 365. Defaults to 7; an update keeps the current value. After you lower it, snapshots you already have are kept one more day: raise it back within that day and none is deleted. At least 1. At most 365.
 	Keep *int64 `json:"keep,omitzero"`
 	// NextAt When the next snapshot is taken.
 	NextAt *string `json:"nextAt,omitzero"`
@@ -1358,7 +1358,7 @@ type MachineUpdate struct {
 	Secrets []string `json:"secrets,omitzero"`
 	// Doors The full list of doors, at most 8, replacing the current ones. A door with the same port (and name, if it has one) keeps its address and gets the new protocol and allowlist. Doors not listed are closed; `[]` closes all. At most 8 items.
 	Doors []Door `json:"doors,omitzero"`
-	// RestoreHistoryDays Days of disk history to keep from now on, up to your plan's `restoreHistoryDays` limit (above it: 403 `limit_exceeded`). Lowering it deletes older history immediately; raising it doesn't bring back deleted history. 0 keeps none. At least 0.
+	// RestoreHistoryDays Days of disk history to keep from now on, up to your plan's `restoreHistoryDays` limit (above it: 403 `limit_exceeded`). Lowering it deletes older history a day later: raise it back within that day and nothing is deleted. After that, raising it doesn't bring deleted history back. 0 keeps none. At least 0.
 	RestoreHistoryDays *int64 `json:"restoreHistoryDays,omitzero"`
 	// Schedule Changes to its schedule. `cron` or `at` replaces the current times (`timezone` is kept unless you set it); `retry`, `paused` and `volumes` change only if set. `paused: true` stops scheduled runs. The next run is the next scheduled time from now.
 	Schedule *Schedule `json:"schedule,omitzero"`
