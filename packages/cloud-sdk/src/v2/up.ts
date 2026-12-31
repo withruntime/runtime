@@ -15,7 +15,7 @@ import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keys
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
 import { plainCaddy } from "./caddy.js";
-import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, startedBy, unkept, withHttps, withSettings } from "./images.js";
+import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, shownText, startedBy, withHttps, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
@@ -1080,7 +1080,7 @@ function unsaid(text: string, held: (readonly [name: string, value: string])[]):
 export function mendOf(project: Project, as: string, fetched: boolean, held: (readonly [name: string, value: string])[] = []): string {
   const worker = project.kind !== "site" && project.worker;
   const text = project.kind !== "compose" ? undefined : project.stores ? `${project.stores.replace(/^volumes:.*\n/m, "")}${project.beside!.text.replace(/^services:\n/, "")}` : project.beside?.text ?? project.text;
-  const ran = text ? `this Compose file, generated from your files:\n${unsaid(unkept(text).replace(/^ +COPY --chmod=644 <<'HTTPS' [^]*?\n +HTTPS\n +ENV NODE_OPTIONS=.*\n/gm, ""), held).trimEnd().replace(/^/gm, "  ")}`
+  const ran = text ? `this Compose file, generated from your files:\n${unsaid(shownText(text), held).trimEnd().replace(/^/gm, "  ")}`
     : project.kind === "compose" ? "its own Compose file, unchanged"
     : [["build", project.build], ["start", project.kind === "app" ? project.web ?? "what its Procfile, package.json or app.py says" : undefined]].filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join("\n  ").replace(/^/, "\n  ") || "the pages it holds";
   return `What up ran: ${ran}\nIf that is not how to run it, say how in one file at the top of ${fetched ? "a copy of it" : as === "." ? "this folder" : as}, and run up ${fetched ? "there" : "again"}. up uses that file before anything else it reads:\n`
@@ -1454,11 +1454,13 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   const madeUp = (given: string[], told: string[] | undefined, values: Record<string, string>) => [given.length && `a random value for ${given.join(", ")}`, told && told.map((k) => `${k}=${values[k]}`).join(", ")].filter(Boolean).join(", and ");
   const hands = (file: string) => new RegExp(`^\\s*env_file:[^\\n]*(\\n\\s*-[^\\n]*)*?(?<![\\w.-])${file.slice(pre.length).replace(/[^\w/-]/g, "\\$&")}(?![\\w.-])`, "m").test(stack ?? ""), handsIt = hands(`${pre}.env`);
+  /** `text`, a file of settings its containers read, with each value made for it that no line of it names: one its program asked for, now or at an `up` before. */
+  const filled = (text: string, was: string) => `${text}${Object.entries({ ...Object.fromEntries(pairs(was)), ...lacks }).filter(([k]) => !new RegExp(`^${k}=`, "m").test(text)).map(([k, v]) => `${k}=${v}\n`).join("")}`;
   for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`, both?.serves && `${both.front}/.env`].includes(exampleOf(f)!) || (project.kind === "compose" && project.beside && !project.stores && asksOf(read(f), stack)) || stack.replace(/\$\{\w+:?-([^{}]*)\}/g, "$1").includes(exampleOf(f)!)))) {
     const [to, top] = [exampleOf(example)!, exampleOf(example) === `${pre}.env`];
     const was = untouched ? "" : await gave(`${srv}/${to}`, `${at}/${to}`) + (hands(to) ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : "");
     const values = top ? { ...foldersOf(read(example), stack ?? ""), ...(await plain(was)) } : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), stack, values), up = madeUp(given, told, values);
-    aside[to] = text;
+    aside[to] = hands(to) ? filled(text, was) : text;
     say(`${to} is not in your folder: created there from ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
   if (kind === "compose" && /dockerfile_inline/.test(project.text ?? project.beside?.text ?? "") && all.includes(".dockerignore")) aside[".dockerignore"] = `${read(".dockerignore").split("\n").filter((l) => /^\s*[^!#\s]*\.env\b/.test(l)).map((l) => `${l.trim()}\n`).join("")}**/node_modules\n${asksGo ? "" : "**/.git\n"}**/.venv\n**/__pycache__\n`;
@@ -1483,9 +1485,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     }
   }
   if (handsIt && !all.includes(`${pre}.env`)) {
-    const file = `${pre}.env`, text = aside[file] ?? "", was = untouched ? "" : await gave(`${srv}/${file}`, `${at}/${file}`);
-    const more = Object.entries({ ...Object.fromEntries(pairs(was)), ...lacks }).filter(([k]) => !new RegExp(`^${k}=`, "m").test(text));
-    if (more.length) aside[file] = `${text}${more.map(([k, v]) => `${k}=${v}\n`).join("")}`;
+    const file = `${pre}.env`, text = filled(aside[file] ?? "", untouched ? "" : await gave(`${srv}/${file}`, `${at}/${file}`));
+    if (text) aside[file] = text;
   }
   if (project.kind === "compose" && project.beside && !project.stores) say("Its Compose file runs only what its program needs: the program runs with them, on the same machine's network.");
   const beside = { Procfile: kind === "app" && project.front ? `web: node ${PAGE_AT}\n` : kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${project.django ? project.web.replace("; ", given ? "; python manage.py migrate --noinput && " : own.some((f) => f.endsWith(".py") && /sqlite/i.test(read(f))) ? "; python -m runtime_settings; " : "; ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };

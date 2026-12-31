@@ -80,6 +80,12 @@ export const unkept = (text: string): string =>
     .replace(/^( +RUN )(?:--mount=type=cache,target=(?!\/app\/)\S+ )+(?:export (?:(?:UV_LINK_MODE|p?npm_config_enable_global_virtual_store)=\w+ ?)+; )?/gm, "$1")
     .replace(/next-cache restore; \( (.*) \) && next-cache save$/gm, "$1");
 
+/** `text` as its owner is shown it: what builds and starts the project, and no code of `up`'s own. */
+export const shownText = (text: string): string =>
+  unkept(text)
+    .replace(/^ +COPY --chmod=644 <<'HTTPS' [^]*?\n +HTTPS\n +ENV NODE_OPTIONS=.*\n/gm, "")
+    .replace(/^( +)(?:FROM build AS said\n +)?COPY <<'PAGE' [^]*?\n +CMD \["node", "\/page\.mjs"\]\n/gm, "$1# Then up's own server shows these pages, and hands every other path on to the program.\n");
+
 /** The steps by which a Node program in an image knows its visitors came by https, last of all, so that what the image sets itself is kept. */
 export const HTTPS = ["COPY --chmod=644 <<'HTTPS' /https.cjs", ...String.raw`const { IncomingMessage, Server } = require("http"), { isIP, Socket } = require("net"), { emit } = Server.prototype, NEXT = Symbol.for("NextInternalRequestMeta"), FROM = Symbol("from");
 const peerOf = Object.getOwnPropertyDescriptor(Socket.prototype, "remoteAddress").get, MEMBER = /^(::ffff:)?100\.(11[2-9]|12[0-7])\./, ROUTER = /^(::ffff:)?(127\.0\.0\.1|10\.250\.\d+\.1)$/, HERE = /^(::ffff:)?127\.|^::1$/;
