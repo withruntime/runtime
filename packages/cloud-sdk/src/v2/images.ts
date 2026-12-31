@@ -21,10 +21,21 @@ function stagesOf(lines: string[]) {
 }
 
 /** The steps by which a Node program in an image knows its visitors came by https, last of all, so that what the image sets itself is kept. */
-export const HTTPS = ["COPY --chmod=644 <<'HTTPS' /https.cjs", ...String.raw`const { Server } = require("http"), { emit } = Server.prototype, NEXT = Symbol.for("NextInternalRequestMeta");
+export const HTTPS = ["COPY --chmod=644 <<'HTTPS' /https.cjs", ...String.raw`const { IncomingMessage, Server } = require("http"), { isIP, Socket } = require("net"), { emit } = Server.prototype, NEXT = Symbol.for("NextInternalRequestMeta"), FROM = Symbol("from");
+const peerOf = Object.getOwnPropertyDescriptor(Socket.prototype, "remoteAddress").get, MEMBER = /^(::ffff:)?100\.(11[2-9]|12[0-7])\./;
 const visited = (host, url) => ({ get initURL() { return host && this.invokePath ? url?.replace(/^(\w+:\/\/)[^/]*/, (_, scheme) => scheme + host) : url; }, set initURL(its) { url = its; } });
+const kept = (req, value) => Object.defineProperty(req, NEXT, { value, writable: true, enumerable: true, configurable: true });
+Object.defineProperty(IncomingMessage.prototype, NEXT, { configurable: true, get() { return this.socket?.[FROM] === undefined ? undefined : kept(this, visited(this.headers["x-forwarded-host"]))[NEXT]; }, set(its) { kept(this, its); } });
+const visitedBy = (socket, told) => {
+  const peer = peerOf.call(socket), first = told.split(",")[0].trim(), value = peer && !MEMBER.test(peer) && isIP(first) ? first : peer;
+  if (socket.remoteAddress !== value) Object.defineProperties(socket, { remoteAddress: { value, configurable: true }, remoteFamily: { value: value && "IPv" + isIP(value), configurable: true } });
+};
 Server.prototype.emit = function (name, req) {
-  if (/^(request|upgrade|checkContinue|connect)$/.test(name)) (req.socket.encrypted = /^https\b/.test(req.headers["x-forwarded-proto"])), (req[NEXT] = visited(req.headers["x-forwarded-host"]));
+  if (name === "request" || name === "upgrade" || name === "checkContinue" || name === "connect") {
+    const { socket, headers } = req, told = headers["x-forwarded-for"] ?? "";
+    socket.encrypted = headers["x-forwarded-proto"]?.startsWith("https") ?? false;
+    if (socket[FROM] !== told) (socket[FROM] = told), socket instanceof Socket && visitedBy(socket, told);
+  }
   return emit.apply(this, arguments);
 };
 const TOLD = '"allowedDomains":[]', built = /\/server\/.*\.mjs$/;

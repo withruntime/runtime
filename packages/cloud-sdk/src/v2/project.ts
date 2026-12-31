@@ -6,22 +6,19 @@ import { languageOf, writtenOf } from "./languages.js";
 import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, runsOf, URL_OF } from "./needs.js";
 import { storesFor } from "./stores.js";
 import { type Tables, tablesOf } from "./tables.js";
-import { askedOf, PAGE_AT, type Front, saidOf } from "./whole.js";
+import type { Front } from "./whole.js";
 
 /** A folder as `up` runs it. `compose`: Docker's Compose (`text` for one that has none, only a Dockerfile). `site`: its
  * files served as they are, or the folder its `build` (its packages, dev ones too, then its own script) writes, `from` where a
  * workspace holds the one that writes it. `beside`: a Compose file that holds only the databases of the program next to it, which
  * runs beside them on the machine's own network, as on its author's computer: `localhost` is each of theirs. `in`: the folder of
  * deployment its Compose file is in, which runs the whole project from there. `stores`: the Compose file `up` itself writes for the databases a
- * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`wholeOf`]), it at
+ * program needs and nothing runs, `needs` the names that hold their addresses, by database. `whole`: pages and the program behind them, by folder ([`shownOf`]), it at
  * `port`, `serves` the pages' own server's. `app`:
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date, `tables` what does where none does ([`tablesOf`]), in no database but one `up` made it. A `bare` site is its functions, with the pages of `out` where it has any.
- * `left`: the other programs of its workspace, which do not run with it. `front`: its several programs and pages at one address ([`PAGE`]). `joined`: its
- * workspace's pages with the program they name, `of` both. */
-export type Project = { left?: string[]; joined?: Joined } & ({ kind: "compose"; django?: string; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; /** The packages a server in one file with no list of them asks, and what runs it once they are installed. */ adds?: { names: string[]; web: string }; django?: string; migrate?: string; tables?: Tables; filed?: Tables; front?: Front; worker?: true; once?: string; settings?: [example: string, to: string][] });
-
-/** A workspace's pages and the program behind them, `of` both, as one web service. */
-export type Joined = { of: string; project: Project };
+ * `left`: the other programs of its workspace, which do not run with it. `front`: its several programs and pages at one address ([`PAGE`]). `members`: its
+ * workspace's one folder of pages and its one program, each built from the workspace's top ([`shownOf`]). */
+export type Project = { left?: string[]; members?: { pages: Way; program: Way } } & ({ kind: "compose"; django?: string; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number; /** What serves the pages beside its author's own Compose file. */ page?: { text: string; port: number } }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; /** The packages a server in one file with no list of them asks, and what runs it once they are installed. */ adds?: { names: string[]; web: string }; django?: string; migrate?: string; tables?: Tables; filed?: Tables; front?: Front; worker?: true; once?: string; settings?: [example: string, to: string][] });
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides.
@@ -548,8 +545,8 @@ const theirsOf = (files: string[], read: (file: string) => string): string => {
 
 /** The program of `files` beside the databases its Compose file runs, its Procfile's workers with it: an image that builds from the top, else what its files say, in an
  * image of its own. `behind`: its own pages ask it, as `localhost`. None for pages alone. */
-export function programOf(files: string[], read: (file: string) => string, behind = false): Project | undefined {
-  const its = webOf(files, read, behind);
+export function programOf(files: string[], read: (file: string) => string, behind = false, as?: Project): Project | undefined {
+  const its = webOf(files, read, behind, as);
   return its && working(its, workersOf(files, read));
 }
 /** The command that starts an app of `files` whose [`Project`] names none, as its machine reads them. */
@@ -560,26 +557,31 @@ export function startOf(files: string[], read: (file: string) => string, worker:
   const { start = "node server.js" } = (JSON.parse(read("package.json")) as { scripts?: { start?: string } }).scripts ?? {};
   return `npm start (${start})`;
 }
-function webOf(files: string[], read: (file: string) => string, behind: boolean): Project | undefined {
-  const rooted = files.includes("Dockerfile") ? undefined : rootedOf(files, read)[0];
+/** How `its`, the app of `files`, begins. */
+export function beginsOf(its: Extract<Project, { kind: "app" }>, files: string[], read: (file: string) => string, behind: boolean): string {
+  const node = files.includes("package.json") || /^(cd \S+ && )?(node|bun|npm|pnpm|yarn|npx) /.test(its.web ?? "");
+  return (its.django ? its.web!.replace(behind ? /export RUNTIME_[^;]*; / : /(?<=export RUNTIME_[^;]*; )/, "python manage.py migrate --noinput && ") : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
+}
+function webOf(files: string[], read: (file: string) => string, behind: boolean, as?: Project): Project | undefined {
+  const rooted = as || files.includes("Dockerfile") ? undefined : rootedOf(files, read)[0];
   if (rooted) return besides((rootedService(rooted, read) as { text: string }).text);
-  const its = projectOf(files, read);
+  const its = as ?? projectOf(files, read);
   if (its?.kind === "compose") return its.text ? besides(its.text) : undefined;
   if (its?.kind !== "app") return undefined;
-  const listed = files.includes("package.json"), node = listed || /^(node|bun) /.test(its.web ?? ""), start = (its.django ? its.web!.replace(behind ? /export RUNTIME_[^;]*; / : /(?<=export RUNTIME_[^;]*; )/, "python manage.py migrate --noinput && ") : its.web) ?? (/^web:\s*(\S.*)$/m.exec(files.includes("Procfile") ? read("Procfile") : "")?.[1] ?? (node ? "npm start" : "python app.py"));
+  const listed = files.includes("package.json"), start = beginsOf(its, files, read, behind), node = listed || /^(cd \S+ && )?(node|bun|npm|pnpm|yarn|npx) /.test(start);
   const run = `${its.migrate ? `${its.migrate} && ` : ""}${start}`;
-  const lines = node ? nodeImage(["WORKDIR /app", "COPY . .", ...(its.adds ? [`RUN bun add ${its.adds.names.join(" ")}`] : []), ...(listed ? [`RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) ? its.build : `${its.build} && bun install`}`] : [])], its.adds?.web ?? run) : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), `RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then ${theirsOf(files, read)}uv pip install --python .venv/bin/python -r requirements.txt; fi`, "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin", `CMD ${run}`];
+  const lines = node ? nodeImage(["WORKDIR /app", "COPY . .", ...(its.adds ? [`RUN bun add ${its.adds.names.join(" ")}`] : []), ...(listed || its.build ? [`RUN ${!its.build ? "bun install" : /\b(bun|npm|pnpm@\S+|yarn@1) install\b(?! --(package-lock|lockfile)-only)/.test(its.build) || !listed ? its.build : `${its.build} && bun install`}`] : [])], its.adds?.web ?? run) : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), `RUN uv venv .venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then ${theirsOf(files, read)}uv pip install --python .venv/bin/python -r requirements.txt; fi`, "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin", `CMD ${run}`];
   return { ...besides((image(lines) as { text: string }).text), ...(its.worker && { worker: true as const }), ...(its.django && !behind && { django: its.django }), ...(its.left && { left: its.left }) };
 }
 
 /** `project` beside the databases its files read the address of and nothing runs ([`storesFor`]): a program alone, never pages or its own Compose
  * file. `there`: the two files an `up` before wrote for it, which say every database and address they said, so no change of its code ever leaves
  * one's rows behind. */
-export function storedOf(project: Project, files: string[], read: (file: string) => string, given: string[] = [], there?: [stores: string, program: string], behind = false): { stored?: Project } {
+export function storedOf(project: Project, files: string[], read: (file: string) => string, given: string[] = [], there?: [stores: string, program: string], behind = false, as?: Project): { stored?: Project } {
   if (project.kind === "site" || (project.kind === "compose" && !project.text)) return {};
   const needs = storesFor(files, read, given);
   const works = workersOf(files, read).length > 0 && !files.some((f) => /^(artisan|config\.ru)$/.test(f)) && (given.some((k) => /_(UR[IL]|DSN|HOST)$/.test(k)) || Object.keys(needsOf(files, read).database).length > 0);
-  const its = needs || there || works ? programOf(files, read, behind) : undefined;
+  const its = needs || there || works ? programOf(files, read, behind, as) : undefined;
   if (its?.kind !== "compose" || !its.beside || (its.django && !needs && !there)) return {};
   const was = Object.fromEntries([...(there?.[0] ?? "").matchAll(/^  (\w+):\n((?:    .*\n)+)/gm)].filter(([, name]) => name !== "page" && name !== "front").map(([, name, text]) => [name!, text!]));
   const services = { ...needs?.services, ...was }, held = new Map([...Object.entries(needs?.env ?? {}).map(([k, v]) => [k, JSON.stringify(`\${${k}:-${v}}`)] as const), ...[...(there?.[1] ?? "").matchAll(/^      (\w+): ("\$\{\1:-.*\}")$/gm)].map(([, k, v]) => [k!, v!] as const)]);
@@ -609,7 +611,7 @@ export function inside(files: string[], read: (file: string) => string, of = (f:
 
 /** A page that stands as it is: none that names its own unbuilt source, a builder's placeholder or a template's fields. */
 const stands = (html: string) => !/%PUBLIC_URL%|\ssrc=["']\/?(?:src\/)?[\w./-]+\.(?:tsx?|jsx|vue|svelte)["']|\{\{|\{%|^---\r?\n/.test(html);
-export const FRONT = /(^|\/)(web|www|site|website|frontend|front|client|ui|app|dashboard|docs)[\w-]*$/i, APART = /(^|\/)[\w-]*(desktop|mobile|native|electron|extension|cli|worker|bot)[\w-]*$/i;
+export const FRONT = /(^|\/)(web|www|site|website|frontend|front|client|ui|app|dashboard|docs)[\w-]*$/i, APART = /(^|\/)[\w-]*(desktop|mobile|native|electron|extension|cli(?!ents?(\W|$))|worker|bot)[\w-]*$/i;
 
 /** The folder of what answers another's pages. */
 export const BACK = /(^|\/)(back-?end|back|server|api|service)$/i;
@@ -623,10 +625,12 @@ const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
  * its program runs ([`waysThere`]), `release` what that host runs before each release, `view` the folder as that file has it. */
 export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string; deploy?: string; under?: string; kept?: true; topped?: true; host?: string; release?: string; view?: [files: string[], read: (file: string) => string] };
 
-/** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place: pages whose data is beside their folder.
+/** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place, or a package of its workspace: pages whose data is beside their folder.
  * That folder sent alone, its build finds no such file. */
 export function readsAbove(at: string, files: string[], read: (file: string) => string): boolean {
   const over = files.filter((f) => !f.startsWith(`${at}/`)), there = (p: string) => over.some((f) => f === p || f.startsWith(`${p}/`) || f.startsWith(`${p}.`) || (/\.[cm]?jsx?$/.test(p) && f.startsWith(p.replace(/jsx?$/, "ts"))));
+  const own = files.includes(`${at}/package.json`) ? read(`${at}/package.json`) : "", names = over.filter((f) => /\/package\.json$/.test(f) && !ASIDE.test(f)).flatMap((f) => /^\s*\{[^{}]*?"name"\s*:\s*"([^"]+)"/.exec(read(f))?.[1] ?? []);
+  if (names.some((name) => own.includes(`"${name}":`))) return true;
   return files.some((f) => f.startsWith(`${at}/`) && !ASIDE.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f) && /\.([cm]?[jt]sx?|vue|svelte|astro|css|scss)$|(^|\/)(package|tsconfig[\w.]*)\.json$/.test(f)
     && [...read(f).matchAll(/["'`\s=(]((?:\.\.\/)+[\w@.][\w@./-]*)/g)].some(([, to]) => {
       const path = [...f.split("/").slice(0, -1)];
@@ -685,7 +689,7 @@ function likeliestOf(files: string[], read: (file: string) => string, given: str
   const bench = files.filter((f) => /^(docker-)?compose\.ya?ml$/.test(f)).filter((f) => { const text = read(f).replace(/^\s*#.*$/gm, ""); return [...text.matchAll(/^[ \t]+(?:image|build):/gm)].length === 1 && /^[ \t]+command:[ \t]*[["']*(?:(?:\/usr)?\/bin\/)?(?:(?:ba|z)?sh|sleep["', ]+infinity|tail["', ]+-f["', ]+\/dev\/null)["'\] \t]*$/m.test(text); });
   if (bench.length) return likeliestOf(files.filter((f) => !bench.includes(f)), read, given, kept);
   const its = files.filter((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile)$/.test(f));
-  if (its.length && !its.some((f) => f.includes("override"))) return [...toldOf(files, read, given, kept), ...toldOf(files.filter((f) => !its.includes(f)), read, given, kept).filter((w) => !w.at && !w.of && !w.cloud && runsAlone(w.project)).slice(0, 2).map((w) => ({ ...w, source: its[0]! }))];
+  if (its.length && !its.some((f) => f.includes("override"))) return [...toldOf(files, read, given, kept), ...toldOf(files.filter((f) => !its.includes(f)), read, given, kept).filter((w) => !w.at && !w.of && !w.cloud && runsAlone(w.project)).slice(0, 2).map((w) => ({ ...w, source: its[0]!, view: [files.filter((f) => !its.includes(f)), read] as Way["view"] }))];
   return toldOf(files, read, given, kept);
 }
 /** A program or pages that a project's own source makes, with no file made for a machine. */
@@ -711,9 +715,9 @@ function foundOf(files: string[], read: (file: string) => string, given: string[
   const top = projectOf(files, read);
   if (top) {
     const own = files.filter((f) => STACKS.test(f)), below = top.kind === "compose" && !top.text && !top.beside && storesOf(own.map(read).join("\n")) ? foundOf(files.filter((f) => !own.includes(f)), read, given) : [];
-    if (below.every((w) => w.project.kind === "site")) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
+    if (below.every((w) => w.project.kind === "site" && !w.project.members)) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
     const ways = below.flatMap((w): Way[] => { const its = w.at && !w.above ? programOf(files.filter((f) => f.startsWith(`${w.at}/`)).map((f) => f.slice(w.at.length + 1)), (f) => read(`${w.at}/${f}`)) : undefined; return its?.kind === "compose" && its.beside && !its.worker ? [{ at: "", of: w.at, project: { ...its, beside: { ...its.beside, text: movedTo(its.beside.text, w.at) } } }, w] : [w]; });
-    return [...ways.map((w) => ({ ...w, under: own[0]! })), { at: "", project: top, kept: true }];
+    return [...ways.map((w) => ({ ...w, under: own[0]!, ...(!w.at && !w.of && { view: [files.filter((f) => !own.includes(f)), read] as Way["view"] }) })), { at: "", project: top, kept: true }];
   }
   const rooted = rootedOf(files, read), images = rooted.map((f): Way => ({ at: "", project: rootedService(f, read), of: f }));
   const deploy = deployOf(files, read), whole: Way[] = deploy ? [{ at: "", project: { kind: "compose", in: deploy }, of: `${deploy}'s Compose file` }] : [];
@@ -757,7 +761,8 @@ function workerOf(files: string[], read: (file: string) => string, runs: string,
     const migrates = files.some((f) => /^migrations\/.*\.sql$/.test(f)) && /\bbindings\.d1\(/.test(its) ? `for d in $(node -p 'require("./${SETTLED}").d1_databases.map((d) => d.binding).join(" ")'); do npx wrangler d1 migrations apply $d --local --persist-to .wrangler/state -c ${SETTLED}; done; ` : "";
     return `${WRANGLES} ${migrates}exec npx wrangler dev --local -c ${SETTLED} --persist-to .wrangler/state ${AS_HTTPS} ${WRANGLED}`;
   }
-  const own = runs && !/\bwrangler (pages )?dev\b/.test(runs) && !(opennext && binds);
+  const code = () => files.filter((f) => /(?<!\.d)\.[cm]?[jt]s$/.test(f) && !ASIDE.test(f)).map(read), stdio = () => code().some((t) => /\b(StdioServerTransport|serveStdio)\b/.test(t)) && !code().some((t) => /\.listen\(|\bserve\(/.test(t));
+  const own = runs && !/\bwrangler (pages )?dev\b/.test(runs) && !(opennext && binds) && !stdio();
   if (own || !(all("main")[0] || (pages && files.some((f) => /^functions\/.*\.[jt]sx?$/.test(f))))) return undefined;
   const migrates = files.some((f) => f.startsWith(`${dir}/`) && f.endsWith(".sql")) ? all("database_name").map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
   return `${WRANGLES} ${migrates}exec npx wrangler ${pages ? `pages dev ${pages}` : `dev --local ${AS_HTTPS}`} ${WRANGLED}`;
@@ -800,7 +805,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const ran = ["prebuild", "build", "prestart", "start"].map((k) => p.scripts?.[k] ?? "").join(" ; "), nested = p.workspaces || files.includes("pnpm-workspace.yaml") || /\b(install|ci)\b/.test(ran) ? []
     : [...new Set([...ran.matchAll(/(?:--prefix[ =]|\bcd )(?:\.\/)?([\w-]+(?:\/[\w-]+)*)(?=[\s;&\/]|$)/g)].map(([, d]) => d!))].filter((d) => files.includes(`${d}/package.json`));
   const only = /\b(pnpm|yarn|npm)\b/.exec(ONLY.exec(runsOf(p.scripts?.["preinstall"] ?? "", p.scripts ?? {}, files, read))?.[0].replace(/^only/, "") ?? "")?.[0];
-  const install = [...(only ? [`export npm_config_user_agent=${only}/10 npm_execpath=${only}`] : []), /^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : newer ? `${newer} && bun install` : lacks.length ? `bun add ${lacks.join(" ")}` : "bun install", ...nested.map((d) => `(cd ${d} && bun install)`)].join(" && ");
+  const install = [...(only ? [`export npm_config_user_agent=${only}/10 npm_execpath=${only}`] : []), /^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : /\bresolution: \{[^}\n]*\bpath: \/|#path:\//.test(text("pnpm-lock.yaml")) ? `CI=1 npx -y ${/^pnpm@[\d.]+/.exec(p.packageManager ?? "")?.[0] ?? "pnpm@10"} install --no-frozen-lockfile` : newer ? `${newer} && bun install` : lacks.length ? `bun add ${lacks.join(" ")}` : "bun install", ...nested.map((d) => `(cd ${d} && bun install)`)].join(" && ");
   const presets = text("vite.config.js", "vite.config.ts", "vite.config.mjs", "nitro.config.ts", "nitro.config.js"), nitro = uses("nitro") && !/\bpreset:\s*["'`]static/.test(presets);
   const elsewhere = nitro && /\bpreset:\s*["'`](?!node|bun|deno)/.test(presets) ? `sed -i -E 's#\\bpreset:[[:space:]]*[^a-z][a-z_-]+[^a-z]#preset: "node-server"#' $(ls vite.config.* nitro.config.* 2> /dev/null) && ` : "", handler = !uses("nitro") && !p.scripts?.["start"] && ["@tanstack/react-start", "@tanstack/solid-start"].some(uses);
   const svelte = uses("@sveltejs/adapter-auto");
@@ -960,31 +965,25 @@ function memberOf(files: string[], read: (file: string) => string, top: { packag
   if (!first) return undefined;
   type Found = (typeof found)[number];
   const manager = /^pnpm@[\d.]+/.exec(top.packageManager ?? "")?.[0] ?? "pnpm@10";
-  const built = (...them: Found[]) => {
-    const needed: string[] = [], seen = new Set<string>(them.map((x) => x.at)), visit = (at: string) => {
+  const built = (it: Found) => {
+    const needed: string[] = [], seen = new Set<string>([it.at]), visit = (at: string) => {
       seen.add(at);
       for (const d of uses(all.find((x) => x.at === at)!.p)) {
         const dep = all.find((x) => x.p.name === d);
         if (dep && !seen.has(dep.at)) visit(dep.at), dep.p.scripts?.["build"] && needed.push(dep.at);
       }
     };
-    for (const x of them) visit(x.at);
+    visit(it.at);
     const own = ({ at, its }: Found) => { const by = pnpm ? its.build?.replace(/\bbun add( -d)? /g, (_, d?: string) => `CI=1 npx -y ${manager} add${d ? " -D" : ""} `) : its.build; return by?.includes(OLD) ? [`(cd ${at} && ${by.slice(by.indexOf(OLD))})`] : []; };
-    return [pnpm ? `CI=1 npx -y ${manager} install --no-frozen-lockfile` : install, ...needed.map((d) => `(cd ${d} && npm run build)`), ...them.flatMap(own)];
+    return [pnpm ? `CI=1 npx -y ${manager} install --no-frozen-lockfile` : install, ...needed.map((d) => `(cd ${d} && npm run build)`), ...own(it)];
   };
   const program = ({ at, its }: Found) => { const s = all.find((x) => x.at === at)!.p.scripts ?? {}; return { ...(its.migrate ? { migrate: `(cd ${at} && ${its.migrate})` } : tabledOf(files, read, ["prebuild", "build", "prestart", "start"].map((k) => runsOf(s[k] ?? "", s, [], read)).join("\n"))) }; };
-  const beside = (at: string) => !/(^|\/)([\w-]*docs?|storybook|examples?|playground)$/.test(at), whole = [...built(first), "rm -f package.json"].join(" && ");
+  const beside = (at: string) => !/(^|\/)([\w-]*docs?|storybook|examples?|playground)$/.test(at);
   const left = found.slice(1).map((x) => x.at).filter(beside), but = (...ats: string[]) => { const rest = [first.at, ...left].filter((at) => !ats.includes(at)); return rest.length ? { left: rest } : {}; };
-  const pages = found.filter((x) => x.its.kind === "site" && beside(x.at)), backs = found.filter((x) => x.its.kind === "app" && !x.its.worker && !SITES.some((d) => uses(all.find((y) => y.at === x.at)!.p).includes(d)));
-  let joined: Joined | undefined;
-  if (pages.length === 1 && backs.length === 1 && !storesFor(files, read)) {
-    const [page, back] = [pages[0]!, backs[0]!], under = (at: string) => files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), pageOf = (f: string) => read(`${page.at}/${f}`), its = under(page.at).filter((f) => !/(^|\/)(tests?|e2e|__tests__|node_modules)\/|\.(test|spec|stories)\.|playwright|cypress/.test(f)), told = askedOf(its, pageOf, under(back.at));
-    const says = told ? saidOf(its, pageOf, told).map(([k, v]) => `export ${k}="\${${k}-${v}}"; `).join("") : "";
-    const port = told === "8080" ? 8081 : Number(told), up = page.at.split("/").map(() => "..").join("/");
-    if (told) joined = { of: `${page.at} and ${back.at}`, project: { kind: "app", build: [says + built(page, back).join(" && "), `(cd ${page.at} && node ${up}/${PAGE_AT} ${told}:${port} 8080 ${BUILT.filter((d) => d !== "public" || !files.includes(`${page.at}/public/index.html`)).join(" ")})`, "rm -f package.json"].join(" && ").replace(" && ", ` && touch ${PAGE_AT.replace("mjs", "began")} && `),
-      web: `node ${PAGE_AT}`, front: { run: [{ at: back.at, run: back.its.web ?? "npm start", port }], parts: [] }, ...program(back), ...but(page.at, back.at) } };
-  }
-  return { ...(first.its.kind === "site" ? { kind: "site", build: whole, from: first.at } : { kind: "app", build: whole, web: `cd ${first.at} && ${first.its.web ?? "npm start"}`, ...program(first) }), ...(left.length && { left }), ...(joined && { joined }) } as Project;
+  const plain = found.filter((x) => x.its.kind === "site" && beside(x.at)), pages = plain.length ? plain : found.filter((x) => x.its.kind === "app" && /\bnext start\b/.test(all.find((y) => y.at === x.at)!.p.scripts?.["start"] ?? "")), backs = found.filter((x) => x.its.kind === "app" && !x.its.worker && !SITES.some((d) => uses(all.find((y) => y.at === x.at)!.p).includes(d)));
+  const run = (x: Found) => { const build = [...built(x), "rm -f package.json"].join(" && "); return (x.its.kind === "site" ? { kind: "site", build, from: x.at } : { kind: "app", build, web: `cd ${x.at} && ${x.its.web ?? "npm start"}`, ...program(x) }) as Project; };
+  const members = pages.length === 1 && backs.length === 1 && { pages: { at: pages[0]!.at, project: run(pages[0]!) }, program: { at: "", of: backs[0]!.at, project: { ...run(backs[0]!), ...but(pages[0]!.at, backs[0]!.at) } } };
+  return { ...run(first), ...(left.length && { left }), ...(members && { members }) } as Project;
 }
 
 /** The start of the program that opens a chat's client or reads a queue, of Python's `files`: the likeliest name nearest the top. */

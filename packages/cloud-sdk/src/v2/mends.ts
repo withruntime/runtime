@@ -46,6 +46,7 @@ export function lacksOf(said: string, { files, read, given, holds }: Pick<Knows,
     for (const how of LACKS) for (const [all, one, other] of line.matchAll(how)) for (const n of new Set([one ?? other!, ...(all.match(new RegExp(`(?<![\\w$])${NAME}(?!\\w)`, "g")) ?? [])])) names.add(n);
   }
   for (const [, k] of said.matchAll(/^(\w+)\n\s+(?:Field required \[type=missing|Input should be a valid \w+[^\n]*input_value='')/gm)) names.add(k!.toUpperCase());
+  for (const [, k] of said.matchAll(new RegExp(`^(?:\\w*Error|[Ee]rror|[Ff]atal|panic): ["'\`]?(?!ERR_)(${NAME})(?!\\w)`, "gm"))) names.add(k!);
   for (const [, k] of said.matchAll(/\bSet the ([A-Z]\w*) environment variable\b/g)) names.add(k!);
   if (/\bnot found\. Declare it as envvar\b/.test(said)) for (const k of decoupledOf(files, read, (n) => given(n) || (holds?.(n) ?? false)).insists) names.add(k);
   if (/\$?env\/static\/(public|private)/.test(said) && /missing export|is not exported/i.test(said)) for (const f of files) if (/(?<!\.(test|spec))\.([cm]?[jt]s|svelte)$/.test(f)) {
@@ -176,6 +177,27 @@ async def main():
 asyncio.run(main())
 `;
 export const RELAYED = /^python3 \.runtime-relay\.py \d+ & /;
+/** Rust, where a build of another language's calls it, kept in its home folder: with what makes WebAssembly, which is what such a build asks it for. */
+const RUST = `{ command -v cargo > /dev/null || curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal -t wasm32-unknown-unknown; }`, RUST_AT = `export PATH="$HOME/.cargo/bin:$PATH"`;
+/** How the project of `files` makes the image `name` of its own Compose file, which no registry has: by another of its Compose files, by the \`docker build\` its own words
+ * or scripts say, or of the Dockerfile at its top. */
+export function imageMadeBy(name: string, files: string[], read: (file: string) => string): { file: string; at: string } | undefined {
+  const plain = name.replace(/:latest$/, ""), its = (to: string) => to.replace(/["']/g, "").replace(/\$\{\w+:?-([^}]*)\}/g, "$1").replace(/:latest$/, "") === plain, clean = (p: string) => p.replace(/["']/g, "").replace(/^\.\//, "").replace(/\/$/, "") || ".", held = (file: string, at: string) => (files.includes(file) ? { file, at } : undefined);
+  for (const f of files.filter((f) => /^(docker-)?compose[.-][\w.-]+\.ya?ml$/.test(f))) for (const [, of] of read(f).replace(/^\s*#.*\n/gm, "").matchAll(/^  [\w.-]+:[ \t]*\n((?:    .*\n?|\n)*)/gm)) {
+    if (!its(/^    image:\s*(\S+)/m.exec(of!)?.[1] ?? "")) continue;
+    const at = clean(/^    build:[ \t]*(\S+)[ \t]*$/m.exec(of!)?.[1] ?? /^      context:[ \t]*(\S+)/m.exec(of!)?.[1] ?? "."), file = clean(/^      dockerfile:[ \t]*(\S+)/m.exec(of!)?.[1] ?? "Dockerfile"), made = held(at === "." ? file : `${at}/${file}`, at);
+    if (made) return made;
+  }
+  for (const f of files.filter((f) => /\.(md|sh)$|(^|\/)(Makefile|justfile|package\.json|Taskfile\.ya?ml)$/i.test(f) && !/(^|\/)node_modules\//.test(f))) for (const [, said] of read(f).replace(/\\\n\s*/g, " ").matchAll(/\bdocker (?:buildx )?build((?:\s+[^\s`&|;]+)+)/g)) {
+    if (!its(/(?:^|\s)(?:-t|--tag)[ =](\S+)/.exec(said!)?.[1] ?? "")) continue;
+    const file = /(?:^|\s)(?:-f|--file)[ =](\S+)/.exec(said!)?.[1], at = clean(said!.trim().split(/\s+/).at(-1)!), made = held(clean(file ?? `${at === "." ? "" : `${at}/`}Dockerfile`), at);
+    if (made && (at === "." || files.some((x) => x.startsWith(`${at}/`)))) return made;
+  }
+  return plain.includes("/") ? undefined : held("Dockerfile", ".");
+}
+/** The image that Docker, by what it `said`, found neither on its machine nor in a registry. */
+const unfoundOf = (said: string) => /(?:pull access denied for|No such image:|manifest for) ([\w./:-]+?)(?:,| not found|:?\s*$)/m.exec(said)?.[1];
+
 /** `project` changed as `key` says, a mend it was given now or at an `up` before; undefined where it is not a project that takes it (its owner has said since how it runs). */
 export function mended(project: Project, key: string, files: string[]): Project | undefined {
   const [rule, of = ""] = key.split(":"), text = textOf(project), build = project.kind === "compose" ? undefined : project.build;
@@ -185,6 +207,8 @@ export function mended(project: Project, key: string, files: string[]): Project 
   }
   if (rule === "built") { const its = text && /^[A-Z][A-Z0-9_]*$/.test(of) ? builtWith(text, [of], true) : text; return its && its !== text ? withText(project, its) : undefined; }
   if (rule === "mirrors") return project;
+  if (rule === "image") return project.kind === "compose" && !text ? project : undefined;
+  if (rule === "rust") return build && project.kind === "app" ? { ...project, build: `${RUST} && ${RUST_AT} && ${build}`, web: `${RUST_AT}; ${project.web ?? "npm start"}` } : text?.includes("        RUN npm i -g bun pnpm@10\n") ? withText(project, text.replaceAll("        RUN npm i -g bun pnpm@10\n", `$&        RUN ${RUST}\n        ENV PATH=/root/.cargo/bin:$$$$PATH\n`)) : undefined;
   if (rule === "torch") return project.kind === "compose" ? project : undefined;
   if (rule === "pnpm") return project.kind === "compose" && !text?.includes("dockerfile_inline") && files.some((f) => OWN_IMAGE.test(f)) ? project : undefined;
   if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
@@ -221,7 +245,10 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)'/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain), listed = module && listedFor(module, knows), asked = askedFor(plain);
   const updates = own ? undefined : updatesOf(plain, knows);
   const unbuilt = unbuiltFor(plain).filter((k) => (k in env || knows.holds?.(k) || new RegExp(`^ {6}${k}: ."?`, "m").test(textOf(project) ?? "")) && !had.has(`built:${k}`) && mended(project, `built:${k}`, files) !== undefined);
+  const unfound = own ? unfoundOf(plain) : undefined, tagged = unfound && (new RegExp(`(?<![\\w./]|(?<!:)-)${unfound.replace(/[^\w/-]/g, "\\$&")}(?::[\\w.-]+)?(?![\\w./-])`).exec(stack)?.[0] ?? unfound), makes = tagged && imageMadeBy(tagged, files, knows.read);
   const all: (Mend | "" | false | undefined)[] = [
+    makes && { key: `image:${tagged}`, said: `Its Compose file runs the image ${tagged}, which no registry has: building it from its ${makes.file}.` },
+    /\bcargo(?:: command)?(?:: not found| not found| ENOENT)|\brustup (?:toolchain install|target add)\b/.test(plain) && { key: "rust", said: "Its build needs Rust, which it does not install: installing it." },
     port && { key: `port:${port}`, said: `It listens on port ${port}, on localhost only: requests to its URL are forwarded there.` },
     names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: generated, so that it starts. Whatever needs your real value works once you set it: --env ${names[0]}=...` },
     updates && { env: { [updates]: "true" }, said: `Its database has no tables yet, and it creates them only when told to: started with ${updates}=true.` },

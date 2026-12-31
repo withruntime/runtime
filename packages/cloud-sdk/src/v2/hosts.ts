@@ -2,7 +2,7 @@ import { HARMS, AFAR, PIP, quiet, runsOf } from "./authors.js";
 import { managers } from "./clouds.js";
 import { storesFor } from "./stores.js";
 import { imageOf, projectOf, storedOf, tabledOf, type Way } from "./project.js";
-import { PAGE_AT, type Front, wholeOf } from "./whole.js";
+import { PAGE_AT, type Front } from "./whole.js";
 
 type Read = (file: string) => string;
 type Said = { start?: string; build?: string; root?: string; dockerfile?: string; context?: string; release?: string; python?: string };
@@ -174,7 +174,12 @@ function wayOf(said: Said, files: string[], read: Read, given: string[], first?:
   if (!made || made.kind === "site" || (made.kind === "compose" && (!made.text || !made.text.includes(run.replaceAll("$", "$$$$"))))) return undefined;
   const project = made.kind === "app" && !OWN_START.test(run) ? { ...made, web: made.web ?? run } : made;
   if (project.kind === "app") {
-    const { worker: _, ...rest } = project, steps = stepsOf(said.build, at, files, read), python = !own.includes("package.json");
+    const { worker: _, ...rest } = project, { steps, away } = stepsOf(said.build, at, files, read), python = !own.includes("package.json");
+    const from = clean(said.root), line = away && !python && from !== at ? lineOf(said.build)!.split(/\s*&&\s*/).filter((s) => !ROWS.test(s)).join(" && ") : undefined, every = under(from).filter((f) => !MACHINE.test(f)), of = (f: string) => read(from ? `${from}/${f}` : f);
+    if (line && !HARMS.test(runsOf(line, from, files, read)) && !AFAR.test(line)) {
+      const whole = { kind: "app" as const, build: line, web: lineOf(said.start)! };
+      return { at: from, project: { ...whole, build: `${managers(every, of)} && ${line}` }, ...storedOf(whole, every, of, given, undefined, false, whole), view: [every, of], ...also };
+    }
     const list = steps.map((s) => /\s(?:-r|--requirement)[ =]?(\S+)/.exec(s)?.[1]?.replace(/^\.\//, "")).find((f) => f && f !== "requirements.txt" && own.includes(f)), more = steps.filter((s) => !INSTALLS.test(s) && !PIP.test(s) && !ROWS.test(s) && !/\bcollectstatic\b|\bpip[\d.]* install\b/.test(s) && !(rest.build ?? "").includes(s.replace(/^(pnpm|yarn|bun) (run )?/, "npm run ")));
     const lists = list && !own.some((f) => /^(requirements\.txt|uv\.lock|pyproject\.toml)$/.test(f)) ? `cp ${list} requirements.txt` : undefined;
     const version = python && /^3\.(8|9|1[0-4])$/.test(said.python ?? "") && !own.some((f) => /^(\.python-version|runtime\.txt|pyproject\.toml|Pipfile)$/.test(f)) ? `echo ${said.python} > .python-version` : undefined;
@@ -184,27 +189,20 @@ function wayOf(said: Said, files: string[], read: Read, given: string[], first?:
   return { at, project, ...storedOf(project, own_, reads, given), view: [own_, reads], ...also };
 }
 
-/** The pages of `files` and the program behind them as one ([`wholeOf`]), that program begun as `host`, a way of its folder, says; `ways`, the folders that run by themselves. */
-export function joinedOf(host: Way | undefined, ways: Way[], files: string[], read: Read, given: string[] = [], there?: [stores: string, program: string], hosted = false): Way | undefined {
-  if (!host?.at || !host.view || !ways.some((w) => w.at === host.at)) return undefined;
-  const at = `${host.at}/`, [its, of] = host.view, all = [...files.filter((f) => !f.startsWith(at)), ...its.map((f) => at + f)];
-  const way = wholeOf(ways.map((w) => (w.at === host.at ? host : w)), all, (f) => (f.startsWith(at) ? of(f.slice(at.length)) : read(f)), given, there, hosted);
-  return way && { ...way, host: host.host!, ...(host.release && { release: host.release }) };
-}
-
-/** The steps of a build, those of a script of the project's among them, as they are run in the folder `at`: what is done in another is one step, whole. */
-function stepsOf(build: string | undefined, at: string, files: string[], read: Read): string[] {
+/** The steps of a build, those of a script of the project's among them, as they are run in the folder `at`: what is done in another within it is one step,
+ * whole; `away`, whether some is done in one beside it. */
+function stepsOf(build: string | undefined, at: string, files: string[], read: Read): { steps: string[]; away: boolean } {
   const parts = (text: string | undefined): string[] => (lineOf(text) ?? "").split(/\s*(?:&&|;)\s*/).filter(Boolean), before = at ? `${at}/` : "", steps: string[] = [];
-  let away = "";
+  let away = "", over = false;
   for (const p of parts(build).flatMap((p) => { const sh = /^(?:(?:ba)?sh\s+)?(?:\.\/)?([\w./-]+\.sh)$/.exec(p)?.[1], f = sh && [`${before}${sh}`, sh].find((x) => files.includes(x)); return f ? parts(read(f).replace(/\r/g, "")) : [p]; })) {
     const to = /^cd\s+["']?(?:\.\/)?([\w./@-]+?)\/?["']?$/.exec(p)?.[1];
     if (to) { away = to === at || to === "." || to === ".." || at.endsWith(`/${to}`) ? "" : to; continue; }
     if (/^(set -|echo\b|chmod\b|rm -rf node_modules|export\b)/.test(p) || HARMS.test(p) || AFAR.test(p)) continue;
     const within = away && files.some((f) => f.startsWith(`${before}${away}/`)) ? `cd ${away} && ` : "";
-    if (away && !within) continue;
+    if (away && !within) { over ||= files.some((f) => f.startsWith(`${away}/`)); continue; }
     const last = steps.at(-1);
     if (within && last?.startsWith(`(${within}`)) steps[steps.length - 1] = `${last.slice(0, -1)} && ${p})`;
     else steps.push(within ? `(${within}${p})` : p);
   }
-  return steps;
+  return { steps, away: over };
 }

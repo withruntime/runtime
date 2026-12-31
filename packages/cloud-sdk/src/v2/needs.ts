@@ -20,6 +20,8 @@ const OVER_HTTPS = /["'\s/](@upstash\/redis|@vercel\/kv)["'\s@/]/;
 const OVER_NAME = /^(?:UPSTASH_REDIS_REST|KV_REST_API)_(?:(URL)|TOKEN)$/;
 /** What signs a session or a token, for which any random value is right: never a key that encrypts what is kept. */
 const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|CRON_SECRET|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
+/** A name in the list of settings that a program checks its whole environment by (`z.object({ DATABASE_URL: z.string() }).parse(process.env)`). */
+const CHECKED = /^[ \t]+["']?([A-Z][A-Z0-9_]*)["']?:\s*(?:z|v|t|[Jj]oi|yup|Type|str|num|url|envalid)\s*[.(]/gm;
 /** Where a project keeps what is about it, not it. */
 export const ASIDE = /(^|\/)(tests?|e2e|__tests__|docs|examples?)\//;
 /** What a build for browsers puts before a name whose value its pages may show. */
@@ -220,6 +222,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
     const its = read(f), env = /import\s*\{\s*env(?:\s+as\s+(\w+))?\s*\}\s*from\s*["']\$env\/dynamic\/private["']/.exec(its);
     if (env) for (const [, k] of its.matchAll(new RegExp(`\\b${env[1] ?? "env"}\\.([A-Z][A-Z0-9_]*)\\b`, "g"))) reads.add(k!);
   }
+  for (const f of files) if (/\.[cm]?[jt]s$/.test(f) && !ASIDE.test(f) && /\bprocess\.env\b(?!\s*[.[]|\??\.)/.test(read(f))) for (const [, k] of read(f).matchAll(CHECKED)) reads.add(k!);
   if (worker) for (const [, k] of code.matchAll(/\benv\??\.([A-Z][A-Z0-9_]*)\b/g)) if (SIGNS.test(k!) || example.has(k!)) reads.add(k!);
   const insisted = new Set(insistsOf(files.filter((f) => !ASIDE.test(f) && /(^|\/)(start|entry-?point|docker-entrypoint|run|init)[\w-]*\.sh$/.test(f)).map(read).join("\n")));
   for (const [, k] of its(/^(?!(.*\/)?tests?\/)(.*\/)?application(-prod(uction)?)?\.(properties|ya?ml)$/).matchAll(/\$\{([A-Z][A-Z0-9_]*)\}/g)) insisted.add(k!);

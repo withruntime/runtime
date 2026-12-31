@@ -16,14 +16,15 @@ import { holdsSources, nearer } from "./mirrors.js";
 import { AUDIT, PNPM, saysAudit, type Setting, withHttps, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
-import { type Mend, UNSET, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
+import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
-import { joinedOf, waysThere } from "./hosts.js";
+import { waysThere } from "./hosts.js";
 import { awayOf, desktopOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
 import { SCHEDULE, scheduled, schedulesOf } from "./schedules.js";
 import { commandsOf, document } from "./table.js";
-import { PAGE, PAGE_AT, toppedOf, wholeOf } from "./whole.js";
+import { STORE } from "./stores.js";
+import { PAGE, PAGE_AT, shownOf } from "./whole.js";
 
 type Thing = Record<string, unknown>;
 
@@ -276,12 +277,12 @@ export function namedOf(dir: string, sent: string[]): string[] {
   return [...new Set(named)].filter((f) => !sent.includes(f) && within(f)).sort();
 }
 
-/** A database's own port, which no browser opens. */
-const STORE = (port: number) => [5432, 3306, 6379, 27017].includes(port);
 /** Ports no browser opens: a store's, and those of mail, shells, names and queues. */
 const PAGELESS_ = [5432, 3306, 6379, 27017, 22, 25, 53, 110, 143, 465, 587, 993, 995, 1883, 2222, 5672, 8883];
 const PAGELESS = (port: number) => PAGELESS_.includes(port);
 
+/** Whether a program's own example of its settings, `text`, asks for what the Compose file `stack` publishes, by an address of its author's computer. */
+const asksOf = (text: string, stack: string) => [...text.matchAll(/(?:localhost|127\.0\.0\.1):(\d+)/g)].some(([, port]) => STORE(Number(port)) && new RegExp(`\\b${port}:\\d+\\b`).test(stack));
 /** The port a Compose file, `text`, publishes its pages at, as it is written: the lowest that is no database's; none where it names none. */
 const pageOf = (text: string) => [...text.replace(/^\s*#.*$/gm, "").replace(/\$\{\w+:?-([^}]*)\}/g, "$1").matchAll(/(?:^\s*-\s*|[[,]\s*)["']?(?:0\.0\.0\.0:)?(\d+):(\d+)(?:\/tcp)?["']?\s*(?=$|#|,|\])/gm)].filter(([, , to]) => !STORE(Number(to))).map(([, at]) => Number(at)).sort((a, b) => a - b)[0];
 
@@ -867,14 +868,16 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
   const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => textOf(readFileSync(join(dir, f)))];
   const flag = argv.indexOf("--start"), begins = by.fields["start"], word = flag >= 0 ? argv[flag + 1] : typeof begins === "object" ? JSON.stringify(begins) : (begins as string | undefined), start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
   const given = argv.flatMap((a, i) => /^(\w+)=/.exec(argv[i - 1] === "--env" ? a : /^--env=(.*)$/.exec(a)?.[1] ?? "")?.[1] ?? []).concat(Object.keys((by.fields["env"] as Thing | undefined) ?? {}));
-  const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), over = parts[0]?.under, folders = over ? parts.filter((w) => w.at) : parts, every = folders[0]?.at ? readOf(dir, filesOf(dir, ["", ...folders.map((w) => w.at)], had).sent.filter((f) => !MACHINES_OWN.test(f))) : own, whole = folders[0]?.at && !start ? wholeOf(folders, every, read, given, undefined, over !== undefined) : undefined;
-  if (whole && over) whole.under = over;
-  const two = parts[0]?.project.joined, topped: Way | undefined = whole || start ? undefined : two ? { at: "", of: two.of, project: two.project, topped: true } : toppedOf(parts[0], own, read, given);
-  const hosted = start ? [] : waysThere(own, read, given, parts[0]);
-  const join_ = (there?: [stores: string, program: string]) => joinedOf(hosted[0], folders, every, read, given, there, over !== undefined), joined = whole && join_();
-  if (joined && over) joined.under = over;
-  if (joined) hosted.push(joined);
-  const found = whole ? [whole, ...parts] : said, ways: Way[] = (found.length || hosted.length) && (!found[0]?.at || !start) ? [...found, ...(topped ? [topped] : []), ...hosted] : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
+  const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), over = parts[0]?.under, folders = over ? parts.filter((w) => w.at) : parts, every = folders[0]?.at ? readOf(dir, filesOf(dir, ["", ...folders.map((w) => w.at)], had).sent.filter((f) => !MACHINES_OWN.test(f))) : own;
+  const hosted = start ? [] : waysThere(own, read, given, parts[0]), first = hosted[0], again = new Map<Way, (there: [stores: string, program: string]) => Way | undefined>();
+  /** The project with its pages before it, by its own files or as `host` says; one that is a web service also as the container an `up` before made of it. */
+  const shown = (host?: Way): Way[] => {
+    const as = (there?: [stores: string, program: string]) => shownOf(parts, every, read, given, there, host), way = start ? undefined : as(), box = way?.project.kind === "app" ? as(["", ""]) : undefined;
+    return [...(way ? [way] : []), ...(box ? [{ ...box, kept: true as const }] : [])].map((w) => (again.set(w, as), w));
+  };
+  const whole = shown(), joined = first ? shown(first) : [], found = parts[0]?.at ? [...whole, ...parts] : [...said, ...whole];
+  hosted.push(...joined);
+  const ways: Way[] = (found.length || hosted.length) && (!found[0]?.at || !start) ? [...found, ...hosted] : start ? [{ at: "", project: { kind: "app", web: start } }] : [];
   if (by.fields["worker"] === true) {
     const { worker: _, ...others } = by.fields;
     by = { ...by, fields: others };
@@ -912,7 +915,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
   const cut = copyOf(made?.["labels"]), from = cut?.closed ? cut.of : made ? undefined : source, copied_ = from !== undefined;
   if (from !== undefined) {
     if (!name) throw new Error("a copy needs its own name: --name");
-    const both = topped && ((await callRoute(t, routes[`${product(topped)}.get`]!, { id: from }).catch(() => undefined)) as Thing | undefined), its = await Promise.all(hosted.map((w) => callRoute(t, routes[`${product(w)}.get`]!, { id: from }).catch(() => undefined))), as = topped && both && keysOf(both).includes("topped") ? topped : hosted.find((w, i) => its[i] && madeBy(w, its[i] as Thing)) ?? ways[0]!;
+    const marked = [...hosted, ...ways].filter((w) => w.host || w.topped), its = await Promise.all(marked.map((w) => callRoute(t, routes[`${product(w)}.get`]!, { id: from }).catch(() => undefined))), as = marked.find((w, i) => its[i] && madeBy(w, its[i] as Thing)) ?? ways[0]!;
     const at = as.at, under = at ? `${at}/` : "";
     made = await copied(t, routes, { product: product(as), source: from, name, made, labels: { folder: FOLDER, product: PRODUCT, keys: KEYS }, folder: by.label?.(at) ?? folderOf(join(dir, at)), files: own.filter((f) => f.startsWith(under)).map((f) => f.slice(under.length)), read: (f) => read(under + f), say });
     had = await sentTo(made);
@@ -924,7 +927,8 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
   }
   const marks = made?.["labels"] as Thing | undefined, is = marks?.[FOLDER];
   let its: Way | undefined;
-  if (is !== undefined) for (const w of ways.filter((w) => madeBy(w, made))) if (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks)) { its = w; break; }
+  const as_ = ways.filter((w) => madeBy(w, made)), same_ = as_.filter((w) => product(w) === (marks?.[PRODUCT] ?? "containers"));
+  if (is !== undefined) for (const w of [...same_, ...as_]) if (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks)) { its = w; break; }
   if (same && !its && !by.label && typeof is === "string") keep(join(dir, ways[0]!.at), is);
   if (its && its.project.kind !== "compose" && own.includes(posix.join(its.at, "package.json")) && ((made!["labels"] as Thing)[PRODUCT] ?? "containers") === "containers") {
     const wrote = (await callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${homeOf(made, name)}/compose.yaml`] })) as Thing;
@@ -935,16 +939,15 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     const top = its.at && `${its.at}/`, visited = projectOf(own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f) => read(top + f), undefined, true);
     if (visited?.kind === "app") its.project = visited;
   }
-  const ahead = [topped, joined, whole, hosted[0]].filter((w): w is Way => w !== undefined);
+  const ahead = [joined[0], whole[0], first].filter((w): w is Way => w !== undefined);
   const tried = made ? [its ?? ways.find((w) => madeBy(w, made)) ?? ways[0]!] : [...ahead, ...ways.filter((w) => !w.kept && !w.host && !ahead.includes(w))];
   const begun = made !== undefined && (((made["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") !== "containers" || ((made["start"] as { cmd?: unknown } | undefined)?.cmd ?? undefined) !== undefined);
   if (!begun) for (const w of tried) w.project = { ...(w.stored ?? w.project), ...(w.project.left && { left: w.project.left }) };
-  else if (((made!["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") === "containers" && /\.up$/.test((made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] ?? "") && its && !own.some((f) => posix.dirname(f) === (its.at || ".") && COMPOSE.test(posix.basename(f)))) {
+  else if (((made!["labels"] as Thing | undefined)?.[PRODUCT] ?? "containers") === "containers" && /\.up$/.test((made!["start"] as { cmd?: string[] } | undefined)?.cmd?.[2] ?? "") && its && (its.source || !own.some((f) => posix.dirname(f) === (its.at || ".") && COMPOSE.test(posix.basename(f))))) {
     const at = (f: string) => callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${homeOf(made, name)}/${f}`] }).then((r) => String((r as Thing)["stdout"]));
     const program = await at("compose.override.yaml"), top = its.at && `${its.at}/`, [files, reads] = its.view ?? [own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f: string) => read(top + f)];
-    if (its === whole) its.project = wholeOf(folders, every, read, given, [await at("compose.yaml"), program], over !== undefined)?.project ?? its.project;
-    else if (its === joined) its.project = join_([await at("compose.yaml"), program])?.project ?? its.project;
-    else if (its === topped) its.project = toppedOf(parts[0], own, read, given, [await at("compose.yaml"), program])?.project ?? its.project;
+    const as = again.get(its);
+    if (as) its.project = as([await at("compose.yaml"), program])?.project ?? its.project;
     else if (/^  runtime-app:$/m.test(program)) its.project = storedOf(its.project, files, reads, given, [await at("compose.yaml"), program]).stored ?? its.project;
   }
   const orSame = by.label || originOf(join(dir, tried[0]!.at)) ? "" : ` If it is this same project, deployed from another computer or folder, say so once: npx withruntime up ${quoted(realpathSync(dir))} --name ${name} --same`;
@@ -953,7 +956,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     const both = way.project.kind === "compose" ? way.project.whole : undefined;
     const others = ways.filter((w) => w !== way && !w.host && w.at && w.at !== way.at && w.at !== both?.front && w.at !== both?.back).map((w) => `  npx withruntime up ${by.as(w.at)} --name ${nameOf(`${top}-${w.at}`)}`);
     const top_ = way.under ? `The ${way.under} at the top of ${by.as("")} runs only its databases` : `Nothing at the top of ${by.as("")} says how it runs`;
-    if (way.topped) say(`Its ${way.of} run together at one URL.`);
+    if (way.topped) say(`${way.of!.replace(/^the |^/, (w) => (w ? "The " : "Its "))} run together at one URL.`);
     else if (both) say(`${top_}: running its ${both.front} and its ${both.back} together at one URL.`);
     else if (way.of) say(`${top_}: running its ${way.of}${way.under && way.project.kind === "compose" && way.project.beside ? " beside them" : ", which is built from there"}.`);
     if (way.at) say(`${top_}: running its folder ${way.at}${way.project.kind === "site" && !way.project.build ? ", the pages it holds" : ""}.`);
@@ -1005,8 +1008,8 @@ let ours = false;
 const LAST = "Its last lines:\n";
 /** Where a program that has no page at its top is most often read: its pages first, then what an interface says of itself. */
 const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-docs /scalar/v1 /redoc /admin/login/ /admin /login /dashboard /ui /app /api /api/health /health /healthz /v1/models /openapi.json";
-/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; once it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
-const ERRED = String.raw`for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -s -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0/") || exit 0; s=${"$"}{p##*$'\n'}; [ "$s" = 503 ] || break; sleep 1; done
+/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; once something takes the call and it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
+const ERRED = String.raw`for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -s -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0/") || { [ $? = 7 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}; [ "$s" = 503 ] || break; sleep 1; done
 case $s in 404) for t in ${PLACES}; do [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
 5??) echo "$s"; bash -c "$1" | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr '\n' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g' | head -c 4000;; esac`;
 /** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
@@ -1014,7 +1017,7 @@ case $s in 404) for t in ${PLACES}; do [ "$(curl -s -m 3 -o /dev/null -w '%{http
 const SAMPLE = "Hello from a Runtime App";
 /** Says `sample` where that answers, and `local` where the program at port $0 of the machine it runs on refuses, at any path, the name a visitor asks for, and not `localhost`, the one it was written under ([`LOOK`]). */
 const STRICT = String.raw`n="${"$"}{ITS_NAME:-$0-$(printf '0%.0s' {1..32})${"$"}{__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS:-.runtimehost.com}}"; ask() { curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $1" -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$p$2"; }; p=$0
-a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && [ "$(ask "localhost:$p" /)" != "$a" ] && echo local;; esac; curl -s -m 5 "http://127.0.0.1:$p/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`;
+a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && [ "$(ask "localhost:$p" /)" != "$a" ] && echo local;; esac; curl -s -m 5 --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$p/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`;
 const wordsOf = (chunk: string) => (!ours || chunk.startsWith(UNSET) ? chunk : chunk.split(LAST)[1] ?? "");
 /** `run`, given what the project wrote to this terminal since it began: its build's lines and its program's last. */
 async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
@@ -1099,6 +1102,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     place = /^404 (.*)$/m.exec(said)?.[1];
     const [, status, words = ""] = /^(5\d\d)\n([^]*)$/.exec(said) ?? [];
     if (!status) return false;
+    if (/does not export a fetch\(\) function/.test(words)) return say("It has no page: this Worker runs only by its schedule."), false;
     if (unmet() && mends(words)) return true;
     const [, how, by, told = ""] = (stack && unmet() && TABLELESS.test(words) && /^(made|left)\n(.*)\n?([^]*)$/.exec(String((await call("exec", { id: made!["id"], user: "root", cwd: "/", cmd: MAKE_TABLES(stack.at, stack.service, stack.made, tablesOf(own, read)) }).catch(() => ({} as Thing)))["stdout"] ?? ""))) || [];
     if (how === "made") return say(`Its database had no tables yet: created once, with its own ${by}`), erred(port, logs);
@@ -1296,7 +1300,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** What the project reads and nothing sets, given it: its own Postgres, made before the build that may read it, random
    * signing secrets and its own address; kept in its machine's environment, whose names alone are read here. */
   async function wants(): Promise<typeof NONE> {
-    const at = both ? both.back : kind === "compose" ? above : undefined, under = at ? own.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : both ? own.filter((f) => !f.startsWith(`${both.front}/`)) : own, readIts = at ? (f: string) => read(`${at}/${f}`) : read;
+    const pages_ = both?.front ?? (project.kind === "app" ? project.front?.of : undefined), at = both ? both.back : kind === "compose" ? above : undefined, under = at ? own.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : own.filter((f) => !pages_ || !f.startsWith(`${pages_}/`)), readIts = at ? (f: string) => read(`${at}/${f}`) : read;
     const all = needsOf(under, readIts, [], kind === "site");
     if (kind !== "compose" && ![all.database, all.secrets, all.addresses, all.others, all.trusts ?? [], all.store ?? {}].some((n) => Object.keys(n).length)) return NONE;
     const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do [[ ${v#*=} =~ ^(https://)?80-[0-9a-f]{32}[.] ]] && continue; case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
@@ -1380,7 +1384,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const withHeld = (moved ? asBefore?.replace(/^    ports: .*$/m, moved) : asBefore)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`), inIts = withHeld && builtWith(withHeld, held);
   const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": inIts! } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && RELAYED.test(project.web ?? "") ? { ".runtime-relay.py": RELAY } : {};
   if (project.kind !== "site" && project.django) aside[SETTINGS] = DJANGO(project.django, made["url"] ? new URL(originAt(String(made["url"]), inIts)).hostname : "localhost");
-  if (project.kind === "app" && project.front) Object.assign(aside, { [PAGE_AT]: PAGE, [PAGE_AT.replace("mjs", "json")]: JSON.stringify(project.front) });
+  if (project.kind === "app" && project.front) Object.assign(aside, { [PAGE_AT]: PAGE, [PAGE_AT.replace("mjs", "json")]: JSON.stringify({ ...project.front, run: project.front.run.map((r) => ({ ...r, run: r.run ?? project.web })) }) });
   for (const [example, to] of project.kind === "compose" ? [] : project.settings ?? []) if (!all.includes(to)) {
     const was = await gave(kind === "site" ? "" : `/app/${to}`, `${at}/${to}`);
     const its = new Map([...Object.entries(env ?? {}), ...pairs(was)]);
@@ -1401,6 +1405,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[`${pre}compose.override.yaml`] = `services:\n${[...new Set([...(built ? [built] : []), ...asking])].map((s) => `  ${s}:\n${s === built ? "    build: .\n" : ""}${gpus[s] ?? ""}`).join("")}`;
     say(`${asking.join(", ")} ask${asking.length > 1 ? "" : "s"} for an NVIDIA GPU, which its machine does not have: started without one, on its CPUs.`);
   }
+  if (both?.page) aside["compose.override.yaml"] = `${aside["compose.override.yaml"] ?? "services:\n"}${both.page.text}`;
   /** The plain values of those that `was`, the settings made before, does not hold. */
   const plain = async (was: string): Promise<Record<string, string>> => {
     const left = Object.entries(fits).filter(([k]) => !new RegExp(`^${k}=`, "m").test(was)), page = left.some(([, is]) => is !== "admin") ? pageOf(stack!) : undefined;
@@ -1409,7 +1414,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   const madeUp = (given: string[], told: string[] | undefined, values: Record<string, string>) => [given.length && `a random value for ${given.join(", ")}`, told && told.map((k) => `${k}=${values[k]}`).join(", ")].filter(Boolean).join(", and ");
   const hands = (file: string) => new RegExp(`^\\s*env_file:[^\\n]*(\\n\\s*-[^\\n]*)*?(?<![\\w.-])${file.slice(pre.length).replace(/[^\w/-]/g, "\\$&")}(?![\\w.-])`, "m").test(stack ?? ""), handsIt = hands(`${pre}.env`);
-  for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`].includes(exampleOf(f)!) || stack.replace(/\$\{\w+:?-([^{}]*)\}/g, "$1").includes(exampleOf(f)!)))) {
+  for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`, both?.serves && `${both.front}/.env`].includes(exampleOf(f)!) || (project.kind === "compose" && project.beside && !project.stores && asksOf(read(f), stack)) || stack.replace(/\$\{\w+:?-([^{}]*)\}/g, "$1").includes(exampleOf(f)!)))) {
     const [to, top] = [exampleOf(example)!, exampleOf(example) === `${pre}.env`];
     const was = untouched ? "" : await gave(`${srv}/${to}`, `${at}/${to}`) + (hands(to) ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : "");
     const values = top ? { ...foldersOf(read(example), stack ?? ""), ...(await plain(was)) } : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), stack, values), up = madeUp(given, told, values);
@@ -1443,7 +1448,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (more.length) aside[file] = `${text}${more.map(([k, v]) => `${k}=${v}\n`).join("")}`;
   }
   if (project.kind === "compose" && project.beside && !project.stores) say("Its Compose file runs only what its program needs: the program runs with them, on the same machine's network.");
-  const beside = { Procfile: kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${project.django ? project.web.replace("; ", given ? "; python manage.py migrate --noinput && " : own.some((f) => f.endsWith(".py") && /sqlite/i.test(read(f))) ? "; python -m runtime_settings; " : "; ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
+  const beside = { Procfile: kind === "app" && project.front ? `web: node ${PAGE_AT}\n` : kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${project.django ? project.web.replace("; ", given ? "; python manage.py migrate --noinput && " : own.some((f) => f.endsWith(".py") && /sqlite/i.test(read(f))) ? "; python -m runtime_settings; " : "; ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
   const names = (kept.names ??= String((await names_)?.["stdout"] ?? "").trim().split("\n"));
   if (newest) kept.never = names.includes("=never") && !mine.length;
   const once = project.kind !== "compose" && (mine.length || kept.never || kind === "site") ? project.once : undefined, later = once ? sent.filter((f) => KEYS_OF_OWNER.test(f) && !exampleOf(f) && !/example|sample|template/i.test(f)) : [];
@@ -1514,8 +1519,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const byHand = kind === "compose" ? firstOf(own, read) : [];
   for (const { at } of byHand) say(`One of its Dockerfiles copies what ${at || "its top"} builds, which is not in your folder: building it there first.`);
   const owned = `{ [ -e ${srv} ] || install -d ${mine.length ? "-o 1000 -g 1000 " : ""}${srv}; } && chown -hR "$(stat -c %u:%g ${srv})" ${at} && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'`;
+  const madeHere = keys.flatMap((k) => { const name = /^image:(\S+)$/.exec(k)?.[1], its = name && imageMadeBy(name, own, read); return its ? [`docker build -t ${quoted(name)} -f ${quoted(`${srv}/${its.file}`)} ${quoted(`${srv}/${its.at}`)} && `] : []; }).join("");
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
-  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && { docker compose pull --quiet --ignore-buildable --policy missing || true; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build`;
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ docker compose pull --quiet --ignore-buildable --policy missing || true; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build`;
   const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
@@ -1625,9 +1631,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
         }
       }
     }
-    let { shared: ports, kept } = worker ? { shared: [], kept: [] } : both ? { shared: [{ service: "page", port: project.beside!.port }, { service: "runtime-app", port: both.port }, ...(both.serves ? [{ service: "front", port: both.serves }] : [])], kept: [] } : project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
-    let pages = both ? ports.slice(0, 1) : [PAGELESS, STORE].map((not) => ports.filter((p) => !not(p.to ?? p.port))).find((its) => its.length) ?? [];
-    const stores = both ? [] : ports.filter((p) => !pages.includes(p));
+    const twice = (p: Shared) => (p.to ?? p.port) === 443 && published.shared.some((o) => o !== p && o.service === p.service);
+    published.shared = published.shared.filter((p) => !twice(p));
+    let { shared: ports, kept } = worker ? { shared: [], kept: [] } : both ? { shared: [{ service: "page", port: (both.page ?? project.beside!).port }, ...(both.page ? published.shared : [{ service: "runtime-app", port: both.port }]), ...(both.serves ? [{ service: "front", port: both.serves }] : [])], kept: both.page ? published.kept : [] } : project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
+    let pages = both && !both.page ? ports.slice(0, 1) : [PAGELESS, STORE].map((not) => ports.filter((p) => !not(p.to ?? p.port))).find((its) => its.length) ?? [];
+    const stores = both && !both.page ? [] : ports.filter((p) => !pages.includes(p));
     let [look, untold]: [Look, boolean] = [{ left: {}, quiet: [], ps: "" }, false];
     let own_ = false;
     const linked = new Set<number>(), closed: number[] = [], slow: Record<string, string> = {};

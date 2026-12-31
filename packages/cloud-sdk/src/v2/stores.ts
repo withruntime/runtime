@@ -344,6 +344,9 @@ function linkOf(kind: Kind, s: Said, { host, port, user, password, db }: Record<
  * folder of its socket's file, which is where their C clients look for `localhost`. */
 const as = (its: Record<string, string>) => JSON.stringify(its).replaceAll("$", "$$$$");
 /** Ready before the program beside it starts, asked each second until it is and hardly ever after. */
+/** The ports of databases, which no browser opens. */
+export const STORE = (port: number) => [5432, 3306, 6379, 27017].includes(port);
+
 const service = (image: string, its: string, at: string, kept: string[], test: string) => `    image: ${image}\n    restart: unless-stopped\n${its}    ports: ["127.0.0.1:${at}"]\n    volumes: [${kept.join(", ")}]\n    healthcheck: {test: ${JSON.stringify(["CMD-SHELL", test]).replaceAll("$", "$$$$")}, interval: 1h, start_period: 120s, start_interval: 1s}\n`;
 /** MySQL 8 takes no password from the clients most projects have in the way they give it: Node.js's `mysql`, Java's without a word in its address, PyMySQL's alone. */
 const OLD_WAY = `    command: ${JSON.stringify(["--mysql-native-password=ON", "--authentication-policy=mysql_native_password"])}\n`;
