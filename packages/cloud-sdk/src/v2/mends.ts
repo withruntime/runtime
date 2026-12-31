@@ -29,9 +29,11 @@ const shapedFor = (said: string, name: string, value: string | undefined) => {
 /** Settings no value made here stands in for: a store's address, with the store behind it, and what its machine or `up` says itself. */
 const NOT_MADE = /(^|_)(DATABASE|DB|POSTGRES|PG|MYSQL|MARIADB|MONGO(DB)?|REDIS|SQL)(_\w+)?_?(URL|URI|DSN|HOST|PORT)$|^RUNTIME_/;
 
+/** What T3's check of a project's settings names, in either shape it prints: a list for each name, or a path in a list of all. */
+const checkedOf = (said: string): string[] => (/Invalid environment variables/.test(said) ? [...said.matchAll(new RegExp(`^\\s*["']?(${NAME})["']?: \\[|\\bpath["']?: \\[\\s*["'](${NAME})["']\\s*\\]`, "gm"))].map(([, one, other]) => one ?? other!) : []);
 /** The settings `said` names as lacking, that the project's own files read. */
 export function lacksOf(said: string, { files, read, given, holds }: Pick<Knows, "files" | "read" | "given" | "holds">): string[] {
-  const names = new Set<string>();
+  const names = new Set<string>(checkedOf(said));
   for (const line of said.split("\n")) if (!ASIDE_LINE.test(line)) {
     for (const how of LACKS) for (const [all, one, other] of line.matchAll(how)) for (const n of new Set([one ?? other!, ...(all.match(new RegExp(`(?<![\\w$])${NAME}(?!\\w)`, "g")) ?? [])])) names.add(n);
   }
@@ -63,6 +65,7 @@ export function madeUpFor(name: string, origin: string, draw: () => string): str
   if (/REGION$/.test(name)) return "us-east-1";
   if (/(^|_)MODEL$/.test(name)) return "default";
   if (/_NAME(SPACE)?$/.test(name) && !/BUCKET|DB|DATABASE|POSTGRES|MYSQL|MONGO|ACCOUNT|CONTAINER|QUEUE|TABLE|INDEX/.test(name)) return "app";
+  if (/_(ID|TEMPLATE)$/.test(name)) return "0";
   return /PREFIX$/.test(name) ? "api" : undefined;
 }
 
@@ -82,7 +85,7 @@ export function builtWith(text: string, names: string[], asked = false): string 
 }
 const OWN_IMAGE = /(^|\/)(Dockerfile[\w.-]*|[\w.-]+\.Dockerfile)$/;
 /** The settings that the build of an image, by what it `said`, does not find. */
-const unbuiltFor = (said: string): string[] => (/failed to solve|did not complete successfully/.test(said) ? [...new Set(said.split("\n").flatMap((l) => LACKS.flatMap((how) => [...l.matchAll(how)].map(([, one, other]) => one ?? other!))))].filter((k) => !k.startsWith("RUNTIME_")).sort() : []);
+const unbuiltFor = (said: string): string[] => (/failed to solve|did not complete successfully/.test(said) ? [...new Set([...checkedOf(said), ...said.split("\n").flatMap((l) => LACKS.flatMap((how) => [...l.matchAll(how)].map(([, one, other]) => one ?? other!)))])].filter((k) => !k.startsWith("RUNTIME_")).sort() : []);
 
 /** TypeScript's own check goes on past what it finds, writing what it compiles all the same: the bundler after it needs no more. NestJS's
  * own start compiles again, so what its build wrote is what starts. */
@@ -194,7 +197,7 @@ const UNFETCHED = /\b(404|403|410)\b|not found in (?:the )?(?:package )?(?:regis
 
 /** All that mends `project`, which said `said` and did not come online, that `had` holds not yet: none where no rule knows. */
 export function mendsOf(project: Project, said: string, knows: Knows, had: Set<string>): Mend[] {
-  const plain = said.replace(/\x1b\[[0-9;]*m/g, "");
+  const plain = said.replace(/\x1b\[[0-9;]*m/g, "").replace(/^#\d+ [\d.]+ /gm, "");
   const changed = (k: string) => knows.changed?.includes(k) && !had.has(k);
   if (changed("torch") && (NEEDS_CARD.test(plain) || (knows.moved === "only" && !changed("mirrors")))) return [{ key: "torch", said: "It did not start with PyTorch's CPU build: rebuilding with the one its files specify." }];
   const as: Mend[] = knows.moved && changed("mirrors") ? [{ key: "mirrors", said: "Its build failed with packages from their original sources: rebuilding with the mirrors its files specify." }] : [];
@@ -208,10 +211,11 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k) || !from(k).includes(k))])];
   const env = Object.fromEntries(lacks.flatMap((k) => { const v = shapedFor(files.includes("artisan") ? `${plain}\nlaravel` : plain, k, madeUpFor(k, knows.origin, knows.draw)); return v === undefined ? [] : from(k).map((n) => [n, v]); })), names = Object.keys(env);
   const module = [...plain.matchAll(/ModuleNotFoundError: No module named '([A-Za-z_]\w*)'/g)].at(-1)?.[1], tool = new RegExp(`\\b(${TOOLS}): (?:command )?not found`).exec(plain)?.[1], serve = serveOf(plain), python = pythonFor(plain), port = portOf(plain), listed = module && listedFor(module, knows), asked = askedFor(plain);
+  const unbuilt = unbuiltFor(plain).filter((k) => (k in env || knows.holds?.(k) || new RegExp(`^ {6}${k}: ."?`, "m").test(textOf(project) ?? "")) && !had.has(`built:${k}`) && mended(project, `built:${k}`, files) !== undefined);
   const all: (Mend | "" | false | undefined)[] = [
     port && { key: `port:${port}`, said: `It listens on port ${port}, on localhost only: requests to its URL are forwarded there.` },
     names.length > 0 && { env, said: `It does not start without ${names.join(", ")}: generated, so that it starts. Whatever needs your real value works once you set it: --env ${names[0]}=...` },
-    ...unbuiltFor(plain).filter((k) => knows.holds?.(k) || new RegExp(`^ {6}${k}: ."?`, "m").test(textOf(project) ?? "")).map((k) => ({ key: `built:${k}`, said: `Its build reads ${k}, which only its program had: now given to its build too.` })),
+    ...unbuilt.map((k, i) => ({ key: `built:${k}`, said: i ? "" : `Its build reads ${unbuilt.join(", ")}, which only its program had: now given to its build too.` })),
     /ERR_PNPM_IGNORED_BUILDS/.test(plain) && { key: "pnpm", said: "Its Dockerfile uses the latest pnpm, which now fails where older versions only warned that a package's script was not run: set to warn." },
     /\berror TS\d+/.test(plain) && { key: "types", said: "Its type check fails, which its pages do not need: building anyway." },
     /libGL\.so|libgthread|libglib-2/.test(plain) && /\bcv2\b/.test(plain) && { key: "cv2", said: "Its OpenCV build needs a display, which a server does not have: using the headless build instead." },

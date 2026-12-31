@@ -302,6 +302,14 @@ export function heldOf(files: string[], read: (file: string) => string): string 
   return fronts.find((d) => new RegExp(`${d.replace(/^.*\//, "")}/(dist|build|out)\\b`).test(code)) ?? (embeds ? fronts[0] : undefined);
 }
 
+/** The script of the pages in `at` that a program holds: the one that writes them beside the program's own code, where its author has one, else `build`. */
+function intoOf(at: string, files: string[], read: (file: string) => string): string {
+  const { scripts = {} } = JSON.parse(read(`${at}/package.json`)) as { scripts?: Record<string, string> };
+  const beside = (to: string) => to.split("/").reduce((d, s) => (s === ".." ? d.slice(0, -1) : /^\.?$/.test(s) ? d : [...d, s]), at.split("/")).slice(0, -1).map((d) => `${d}/`).join("");
+  const into = (run: string) => { const to = /--outDir[= ]["']?(\.\.\/[\w./-]+)/.exec(run)?.[1]; return to !== undefined && files.some((f) => f.startsWith(beside(to)) && /^[^/]+\.(go|rs)$/.test(f.slice(beside(to).length))); };
+  return Object.keys(scripts).find((k) => /^[\w:-]+$/.test(k) && into(scripts[k]!)) ?? "build";
+}
+
 /** What a Dockerfile copies that no file of the project is and its author builds by hand before it (`COPY target/app.jar`, `COPY web/dist`): each folder
  * that makes one, "" the top, and the build that does, run in its own language's image on the machine that builds the rest (28 Dec: 6 strangers' projects). */
 export function firstOf(files: string[], read: (file: string) => string): { at: string; run: string }[] {
@@ -468,7 +476,7 @@ function itsProjectOf(files: string[], read: (file: string) => string, shares: s
     const module = /^build\.gradle/.test(other[0]) ? gradleOf(files, read) : undefined;
     const held = /^(go\.mod|Cargo\.toml)$/.test(other[0]) ? heldOf(files, read) : undefined, install = held && (files.includes(`${held}/pnpm-lock.yaml`) ? "pnpm install" : files.includes(`${held}/yarn.lock`) ? "npx -y yarn@1 install" : "bun install");
     const main = other[0] === "go.mod" ? goMainOf(files, read) : undefined;
-    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run build && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP_EXTENSIONS" ? extensionsOf(files, read) : l === "CARGO" ? [CARGO(crateOf(files, read))] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read)).replace("./... | head -1 > /tmp/main", main ? `./${main} > /tmp/main` : "$&")), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && !main && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
+    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run ${intoOf(held, files, read)} && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP_EXTENSIONS" ? extensionsOf(files, read) : l === "CARGO" ? [CARGO(crateOf(files, read))] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read)).replace("./... | head -1 > /tmp/main", main ? `./${main} > /tmp/main` : "$&")), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && !main && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
     return has("bin/console") && its.kind === "compose" ? { ...its, text: its.text!.replace(/^    env_file: .*\n/m, "") } : its;
   }
   const built = has("package.json") && ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {})["start"] ? undefined : languageOf(files, read);
@@ -741,6 +749,9 @@ function filedOf(files: string[], read: (file: string) => string, runs: string):
   return its?.file.endsWith(".prisma") && /^\s*provider\s*=\s*"sqlite"/m.test(read(its.at + its.file)) ? { filed: its } : {};
 }
 
+/** The check, before a project's packages, that one manager alone installs them. Ours takes the versions of that one's lock file, and says its name. */
+const ONLY = /\bonly-allow (pnpm|yarn|npm)\b|\b(pnpm|yarn)\b[^\n]*\bnpm_(execpath|config_user_agent)\b|\bnpm_(execpath|config_user_agent)\b[^\n]*\b(pnpm|yarn)\b/;
+
 function nodeOf(files: string[], read: (file: string) => string, web?: string, shares?: string, works?: string | true): Project | undefined {
   const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; homepage?: string; packageManager?: string; workspaces?: unknown };
   const works_ = p.scripts?.["start"] ?? p.scripts?.["dev"] ?? "", tool = web === undefined && !p.scripts?.["build"] && DEV.test(works_) ? BUILDS.exec(works_)?.[1] : undefined, docs = !p.scripts?.["build"] && !works_ && /^(vitepress|vuepress(-vite|-webpack)?) build\b/.test(p.scripts?.["docs:build"] ?? ""), builds = p.scripts?.["build"] ?? (tool ? `${tool} build` : docs ? p.scripts?.["docs:build"] : undefined);
@@ -751,7 +762,8 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const lacks = first("bun.lock", "bun.lockb", "yarn.lock", "pnpm-lock.yaml") ? [] : lacking(text("package-lock.json"));
   const ran = ["prebuild", "build", "prestart", "start"].map((k) => p.scripts?.[k] ?? "").join(" ; "), nested = p.workspaces || files.includes("pnpm-workspace.yaml") || /\b(install|ci)\b/.test(ran) ? []
     : [...new Set([...ran.matchAll(/(?:--prefix[ =]|\bcd )(?:\.\/)?([\w-]+(?:\/[\w-]+)*)(?=[\s;&\/]|$)/g)].map(([, d]) => d!))].filter((d) => files.includes(`${d}/package.json`));
-  const install = [/^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : newer ? `${newer} && bun install` : lacks.length ? `bun add ${lacks.join(" ")}` : "bun install", ...nested.map((d) => `(cd ${d} && bun install)`)].join(" && ");
+  const only = /\b(pnpm|yarn|npm)\b/.exec(ONLY.exec(runsOf(p.scripts?.["preinstall"] ?? "", p.scripts ?? {}, files, read))?.[0].replace(/^only/, "") ?? "")?.[0];
+  const install = [...(only ? [`export npm_config_user_agent=${only}/10 npm_execpath=${only}`] : []), /^# yarn lockfile v1$/m.test(text("yarn.lock")) ? "npx -y yarn@1 install" : newer ? `${newer} && bun install` : lacks.length ? `bun add ${lacks.join(" ")}` : "bun install", ...nested.map((d) => `(cd ${d} && bun install)`)].join(" && ");
   const presets = text("vite.config.js", "vite.config.ts", "vite.config.mjs", "nitro.config.ts", "nitro.config.js"), nitro = uses("nitro") && !/\bpreset:\s*["'`]static/.test(presets);
   const elsewhere = nitro && /\bpreset:\s*["'`](?!node|bun|deno)/.test(presets) ? `sed -i -E 's#\\bpreset:[[:space:]]*[^a-z][a-z_-]+[^a-z]#preset: "node-server"#' $(ls vite.config.* nitro.config.* 2> /dev/null) && ` : "", handler = !uses("nitro") && !p.scripts?.["start"] && ["@tanstack/react-start", "@tanstack/solid-start"].some(uses);
   const svelte = uses("@sveltejs/adapter-auto");

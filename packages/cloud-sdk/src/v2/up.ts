@@ -279,20 +279,22 @@ const pageOf = (text: string) => [...text.replace(/^\s*#.*$/gm, "").replace(/\$\
  * they leave open (`docker compose ps`), on every address; those on this one alone only where it has no
  * other, since a link reaches both, and else named (`kept`). The files' word needs no container up:
  * read from `ps` alone, one that restarted itself as it was read (listmonk's first start) gave no address. */
-export function portsOf(said: string): Record<"shared" | "kept", { service: string; port: number }[]> {
-  type Port = { host_ip?: string; published?: string; protocol?: string };
-  type Line = { services?: Record<string, { ports?: Port[] }>; Service: string; Publishers?: { URL: string; PublishedPort: number; Protocol: string }[] };
-  const [open, alone] = [new Map<number, string>(), new Map<number, string>()];
-  const take = (service: string, port: number, protocol: string, at: string) => {
-    if (port && protocol === "tcp") (/^(127\.|::1$)/.test(at) ? alone : open).set(port, service);
+type Shared = { service: string; port: number; to?: number };
+const pageless = (p: Shared) => PAGELESS(p.to ?? p.port);
+export function portsOf(said: string): Record<"shared" | "kept", Shared[]> {
+  type Port = { host_ip?: string; published?: string; target?: number; protocol?: string };
+  type Line = { services?: Record<string, { ports?: Port[] }>; Service: string; Publishers?: { URL: string; PublishedPort: number; TargetPort?: number; Protocol: string }[] };
+  const [open, alone] = [new Map<number, Shared>(), new Map<number, Shared>()];
+  const take = (service: string, port: number, protocol: string, at: string, to = port) => {
+    if (port && protocol === "tcp") (/^(127\.|::1$)/.test(at) ? alone : open).set(port, { service, port, ...(to !== port && PAGELESS(to) && { to }) });
   };
   for (const line of said.split("\n").filter((l) => l.startsWith("{"))) {
     const c = JSON.parse(line) as Line;
-    for (const p of c.Publishers ?? []) take(c.Service, p.PublishedPort, p.Protocol, p.URL);
-    for (const [service, s] of Object.entries(c.services ?? {})) for (const p of s.ports ?? []) take(service, Number(p.published ?? 0), p.protocol ?? "tcp", p.host_ip ?? "");
+    for (const p of c.Publishers ?? []) take(c.Service, p.PublishedPort, p.Protocol, p.URL, p.TargetPort);
+    for (const [service, s] of Object.entries(c.services ?? {})) for (const p of s.ports ?? []) take(service, Number(p.published ?? 0), p.protocol ?? "tcp", p.host_ip ?? "", p.target);
   }
-  const of = (m: Map<number, string>) => [...m].map(([port, service]) => ({ service, port })).sort((a, b) => a.port - b.port);
-  if (open.size && [...open.keys()].every(PAGELESS) && [...alone.keys()].some((p) => !PAGELESS(p))) return { shared: of(new Map([...open, ...[...alone].filter(([p]) => !PAGELESS(p))])), kept: of(alone).filter((p) => PAGELESS(p.port) && !open.has(p.port)) };
+  const of = (m: Map<number, Shared>) => [...m.values()].sort((a, b) => a.port - b.port), shown = [...alone].filter(([, p]) => !pageless(p));
+  if (open.size && [...open.values()].every(pageless) && shown.length) return { shared: of(new Map([...open, ...shown])), kept: of(alone).filter((p) => pageless(p) && !open.has(p.port)) };
   return open.size ? { shared: of(open), kept: of(alone).filter((p) => !open.has(p.port)) } : { shared: of(alone), kept: [] };
 }
 
@@ -360,7 +362,9 @@ bad = lambda c: c["State"].get("Health", {}).get("Status") == "unhealthy" or c["
 def why(s, cs):
     if not cs: return ["off", "", ""]
     c = next((c for c in cs if c["State"]["Status"] != "running"), cs[0])
-    is_, logs = c["State"], run("docker", "compose", "logs", "--no-log-prefix", "--tail", "20", s, err=subprocess.STDOUT)
+    is_, said = c["State"], run("docker", "compose", "logs", "--no-log-prefix", "--tail", "500", s, err=subprocess.STDOUT).splitlines(True)
+    # One begun again and again that ends on the same words has said why the first time.
+    logs = "".join(said[-20:] if len(set(said[-20:])) > 2 else list(dict.fromkeys(said))[:20])
     code = f"code {is_['ExitCode']}{', out of memory' if is_['OOMKilled'] else ''}"
     if not any(map(runs, cs)): return ["ended", f"its container exited with {code}", logs]
     if c["RestartCount"] > (2 if s in want else 0): return ["loops", f"its container has restarted {c['RestartCount']} times ({code})", logs]
@@ -884,7 +888,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
       code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above ? { above: way.at } : before && { over: { files: own.filter((f) => !f.startsWith(before)), read } }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, plain, keys, lacks, mends: (last, moved) => mends(last ?? said(), moved), undo: n < tried.length - 1 }, say));
       if (code !== MENDED) break;
       for (const m of more) {
-        say(m.said);
+        if (m.said) say(m.said);
         for (const k of [...(m.key ? [m.key] : []), ...Object.keys(m.env ?? {})]) its_.add(k);
         if (m.key) keys.push(m.key);
         Object.assign(lacks, m.env);
@@ -1297,7 +1301,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[to] = text;
     say(`${to} is not in your folder: created there from ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
   }
-  if (kind === "compose" && project.text && keys.includes("source") && all.includes(".dockerignore")) aside[".dockerignore"] = "**/node_modules\n**/.git\n**/.venv\n**/__pycache__\n";
+  if (kind === "compose" && /dockerfile_inline/.test(project.text ?? project.beside?.text ?? "") && all.includes(".dockerignore")) aside[".dockerignore"] = `${read(".dockerignore").split("\n").filter((l) => /^\s*[^!#\s]*\.env\b/.test(l)).map((l) => `${l.trim()}\n`).join("")}**/node_modules\n**/.git\n**/.venv\n**/__pycache__\n`;
   for (const example of stack === undefined ? [] : own.filter((f) => { const to = configOf(f); return to && !all.includes(to) && !own.some((o) => o < f && configOf(o) === to) && new RegExp(`(^|[\\s"':/-])${to.slice(to.startsWith(pre) ? pre.length : 0).replace(/[^\w/]/g, "\\$&")}(?=[\\s"':}]|$)`, "m").test(stack); })) {
     const to = configOf(example)!, was = untouched ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/${to}`] }))["stdout"]);
     aside[to] = was || read(example);
@@ -1425,7 +1429,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const published = portsOf(String(ps["stdout"]));
     const there = project.text ? /^    network_mode: host # (\d+)$/m.exec(inIts ?? "")?.[1] : undefined;
     if (there) published.shared = [{ service: "app", port: Number(there) }];
-    if (!there && !project.beside && published.shared.every((p) => STORE(p.port)) && /"network_mode":\s*"host"/.test(String(ps["stdout"]))) {
+    if (!there && !project.beside && published.shared.every((p) => STORE(p.to ?? p.port)) && /"network_mode":\s*"host"/.test(String(ps["stdout"]))) {
       const { ports, logs } = JSON.parse(String((await call("exec", { id, ...user, cwd: its, cmd: ["python3", "-I", "-c", HOSTED] }))["stdout"])) as { ports: typeof published.shared; logs: string };
       if (ports.length) say(`On its machine's own network: ${ports.map((p) => `${p.service} listens on port ${p.port}`).join(", ")}`);
       else if (!published.shared.length) return say(`Its services are on its machine's own network, and none listened on a port within 60 s. What they say:\n${logs}`), failed(1);
@@ -1443,7 +1447,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       }
     }
     let { shared: ports, kept } = worker ? { shared: [], kept: [] } : both ? { shared: [{ service: "page", port: project.beside!.port }, { service: "runtime-app", port: both.port }, ...(both.serves ? [{ service: "front", port: both.serves }] : [])], kept: [] } : project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
-    let pages = both ? ports.slice(0, 1) : [PAGELESS, STORE].map((not) => ports.filter((p) => !not(p.port))).find((its) => its.length) ?? ports;
+    let pages = both ? ports.slice(0, 1) : [PAGELESS, STORE].map((not) => ports.filter((p) => !not(p.to ?? p.port))).find((its) => its.length) ?? [];
     const stores = both ? [] : ports.filter((p) => !pages.includes(p));
     let [look, untold]: [Look, boolean] = [{ left: {}, quiet: [], ps: "" }, false];
     let own_ = false;
@@ -1507,10 +1511,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (!ports.length) await call("exec", { id, cwd: "/", cmd: ["sleep", RUNS_FOR_S] }), (look = await looked());
     if (worker && !Object.keys(look.left).length) say(`${name} is running. It serves no requests, so it has no URL. Its logs: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${its} logs`);
     else if (!ports.length) say(`${name} is running, but its Compose file publishes no port, so it has no URL: publish one (ports: ["8080:8080"]) and run this again.`);
-    if (stores.length) say(`Not shared, as no browser opens it: ${stores.map((p) => `${p.service} ${p.port}`).join(", ")}`);
+    if (stores.length) say(`Not shared, as no browser opens it: ${stores.map((p) => `${p.service} ${p.port}`).join(", ")}${pages.length ? "" : `. To use it from this computer: npx withruntime tunnel ${name} ${stores[0]!.port}`}`);
     if (kept.length) say(`Not public, because the Compose file publishes them only on the machine itself: ${kept.map((p) => `${p.service} ${p.port}`).join(", ")}`);
     if (look.quiet.length) say(`Nothing is responding on port ${look.quiet.join(", ")} yet, which its services also publish.`);
-    const dead = Object.entries(look.left).filter(([, [state]]) => state !== "off");
+    const done = Object.entries(look.left).filter(([, [state, why]]) => state === "ended" && /exited with code 0$/.test(why)).filter(() => pages.some((p) => !look.left[p.service]));
+    for (const [service, [, , logs]] of done) say(`${service} finished without an error (code 0), so it has no URL.${logs.trim() ? ` ${LAST}${logs}` : ""}`);
+    const dead = Object.entries(look.left).filter(([service, [state]]) => state !== "off" && !done.some(([s]) => s === service));
     for (const [service, [, why, logs]] of dead) say(`${service} isn't responding${slow[service] ? ` after ${waited} s` : ""}: ${why}.${slow[service] ? ` If it's just slow to start, it will appear at${slow[service]}.` : ""} ${LAST}${logs}`);
     if (dead.length) say(`${look.ps}Fix it and run this again. Its full logs: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${its} logs`);
     if (untold && !dead.length) say(UNTOLD(name));

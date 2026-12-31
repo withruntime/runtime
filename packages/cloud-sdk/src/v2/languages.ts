@@ -174,6 +174,13 @@ const SPHINX: Record<string, string> = { myst_parser: "myst-parser", myst_nb: "m
 /** A generator that is one program, from where its authors put it out. */
 const PUT_OUT = (name: string, at: string) => `{ command -v ${name} > /dev/null || curl -sSfL https://github.com/${at} | sudo tar -xz -C /usr/local/bin; } && `;
 
+/** What a library's own pages are written with, of its `pyproject.toml`: the library, which they read the names and the version of, and what it lists for them. */
+function pagesOf(its: string): string {
+  const table = (name: string) => new RegExp(`^\\[${name}\\][ \\t]*\\n((?:(?!\\[[\\w.-]+\\][ \\t]*$).*\\n?)*)`, "m").exec(its)?.[1] ?? "", listed = /^(docs?|documentation)\s*=\s*\[((?:\s*(?:"[^"\n]*"|'[^'\n]*'|\{[^}\n]*\}|#.*)\s*,?)*)\s*\]/m;
+  const extra = listed.exec(table("project\\.optional-dependencies"))?.[1], group = listed.exec(table("dependency-groups"))?.[2] ?? "";
+  return `${/^\[build-system\]/m.test(its) && table("project") ? ` --with '.${extra ? `[${extra}]` : ""}'` : ""}${[...group.replace(/#.*/g, "").matchAll(/["']([\w.-]+[\w.,<>=!~*[\] -]*)["']/g)].map(([, name]) => ` --with '${name}'`).join("")}`;
+}
+
 /** The pages that a generator writes from the texts of a folder: what `build`s them, and `out`, where it leaves them. Each is told that its pages are at the top of an
  * address: many are written for a folder of GitHub Pages', or their author's own domain. */
 export function writtenOf(files: string[], read: Read): { build: string; out: string } | undefined {
@@ -182,8 +189,9 @@ export function writtenOf(files: string[], read: Read): { build: string; out: st
   if (hugo === "config.toml" && /^base_url\s*=/m.test(said)) return { build: `${PUT_OUT("zola", /^generate_feed\s*=/m.test(said) ? "getzola/zola/releases/download/v0.18.0/zola-v0.18.0-x86_64-unknown-linux-gnu.tar.gz" : "getzola/zola/releases/download/v0.21.0/zola-v0.21.0-x86_64-unknown-linux-gnu.tar.gz")}zola build --base-url / --output-dir public --force`, out: "public" };
   if (hugo && under(/^(content|themes|layouts|archetypes)\//) && (!hugo.startsWith("config.") || /^\s*"?(baseURL|languageCode|theme|title)"?\s*[:=]/im.test(said)))
     return { build: `${packs}${has("go.mod") ? "{ command -v go > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq golang-go; }; } && " : ""}PATH=$PWD/node_modules/.bin:$PATH uvx hugo --gc --baseURL / --destination public`, out: "public" };
-  const book = files.find((f) => /^mkdocs\.ya?ml$/.test(f)), needs = ["docs/requirements.txt", "requirements-docs.txt", "requirements.txt"].find((f) => has(f) && /^\s*(mkdocs|sphinx|furo|myst)/im.test(read(f))), list = needs ? ` --with-requirements ${needs}` : "";
-  if (book) return { build: `uvx mkdocs get-deps -f ${book} > /tmp/pages.txt && uvx --with-requirements /tmp/pages.txt${list} mkdocs build -f ${book} --no-strict -d "$PWD/site"`, out: "site" };
+  const book = files.find((f) => /^mkdocs\.ya?ml$/.test(f)), needs = ["docs/requirements.txt", "requirements-docs.txt", "requirements.txt"].find((f) => has(f) && /^\s*(mkdocs|sphinx|furo|myst)/im.test(read(f))), list = needs ? ` --with-requirements ${needs}` : "", its = has("pyproject.toml") ? pagesOf(read("pyproject.toml")) : "";
+  const either = (run: (more: string) => string) => (its ? `{ ${run(`${list}${its}`)} || ${run(list)}; }` : run(list));
+  if (book) return { build: `uvx mkdocs get-deps -f ${book} > /tmp/pages.txt && ${either((more) => `uvx --with-requirements /tmp/pages.txt${more} mkdocs build -f ${book} --no-strict -d "$PWD/site"`)}`, out: "site" };
   if (has("_config.yml") && (under(/^(_posts|_layouts|_includes|_pages)\//) || under(/^index\.(md|markdown|html)$/) || (has("Gemfile") && /jekyll|github-pages/.test(read("Gemfile")))))
     return { build: `{ command -v bundle > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ruby-full ruby-bundler build-essential zlib1g-dev; }; } && export BUNDLE_PATH=$HOME/.gems && ${has("Gemfile") ? "" : `mkdir -p /tmp/pages && echo 'source "https://rubygems.org"; gem "github-pages"' > /tmp/pages/Gemfile && export BUNDLE_GEMFILE=/tmp/pages/Gemfile PAGES_REPO_NWO=pages/pages && `}bundle install --quiet && JEKYLL_ENV=production bundle exec jekyll build --baseurl "" --destination _site`, out: "_site" };
   const press = /mdbook[^\n]{0,60}?\bv?(0\.\d+\.\d+)/i.exec(files.filter((f) => /^\.github\/workflows\/.*\.ya?ml$/.test(f)).map(read).join("\n"))?.[1] ?? (files.some((f) => /^theme\/.*\.hbs$/.test(f) && /\{\{#?fa /.test(read(f))) ? "0.5.4" : "0.4.52");
@@ -193,5 +201,5 @@ export function writtenOf(files: string[], read: Read): { build: string; out: st
   const conf = files.find((f) => /^((docs?|source|docs?\/source)\/)?conf\.py$/.test(f) && under(new RegExp(`^${f.slice(0, -"conf.py".length)}index\\.(rst|md|txt)$`)) && /\bextensions\b|\bhtml_theme\b|\bproject\s*=/.test(read(f)));
   if (!conf) return undefined;
   const with_ = [...new Set([...read(conf).matchAll(/["']([a-z]\w*)(?:\.[\w.]+)?["']/g)].flatMap(([, name]) => (Object.hasOwn(SPHINX, name!) ? [SPHINX[name!]!] : [])))];
-  return { build: `uvx${list}${with_.map((w) => ` --with ${w}`).join("")} --from sphinx sphinx-build -b html ${conf.replace(/\/?conf\.py$/, "") || "."} _build/html`, out: "_build/html" };
+  return { build: either((more) => `uvx${more}${with_.map((w) => ` --with ${w}`).join("")} --from sphinx sphinx-build -b html ${conf.replace(/\/?conf\.py$/, "") || "."} _build/html`), out: "_build/html" };
 }
