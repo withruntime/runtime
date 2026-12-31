@@ -51,9 +51,9 @@ build_one() {
           say "RubyGems withruntime: gem built" ;;
       go) (cd "$out/sdks/go" && GOFLAGS=-mod=mod go vet ./... && go build ./...)
           say "Go $(sed -n 's/^module //p' "$out/sdks/go/go.mod"): vet and build pass" ;;
-      # As the Maven job builds it (maven.sh): javac -Werror, javadoc's lint, the jars; nothing signed or uploaded.
+      # As the Maven job builds it (maven.sh): javac -Werror, javadoc's lint, the jars; nothing uploaded.
       java) v=$(sed -n 's|^  <version>\(.*\)</version>$|\1|p' "$out/sdks/java/pom.xml" | head -1)
-          (cd "$out" && DRY_RUN=1 VERSION=$v sh "$here/../scripts/public-sdk/release/maven.sh" >/dev/null)
+          (cd "$out" && sh "$here/../scripts/public-sdk/release/maven.sh" "$tmp/java" >/dev/null)
           say "Maven com.withruntime:withruntime $v: compiled, javadoc and jars built" ;;
       *) echo "release.sh: no package $p (js python ruby go java)" >&2; return 2 ;;
     esac

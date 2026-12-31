@@ -6,13 +6,14 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import com.withruntime.generated.Previews.Preview;
+import com.withruntime.generated.Previews.PreviewCreate;
 
 /** A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
-public final class Sandboxes {
-  private final Transport t;
-
+public final class Sandboxes extends Machines {
   public Sandboxes(Transport t) {
-    this.t = t;
+    super(t, "/v2/sandboxes");
   }
 
   /** A secret one machine may get. */
@@ -1576,7 +1577,7 @@ public final class Sandboxes {
   }
 
   /** It, as it is now. */
-  public static final class Sandbox {
+  public static class Sandbox {
     /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
     public Long vcpu;
 
@@ -1985,9 +1986,214 @@ public final class Sandboxes {
       return this;
     }
 
+    private final transient Machines on;
+
+    public Sandbox() {
+      this(null);
+    }
+
+    Sandbox(Machines on) {
+      this.on = on;
+    }
+
+    private Machines on() {
+      if (on == null) throw new IllegalStateException("This Sandbox came from no call: get it by its id first");
+      return on;
+    }
+
+    /** Returns a machine. */
+    public Sandbox refresh(Machines.GetQuery<?> query) {
+      take(on().get(id, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(Machines.GetQuery)}, with the rest left out. */
+    public Sandbox refresh() {
+      take(on().get(id, null, null));
+      return this;
+    }
+
+    /** Deletes a machine, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes. */
+    public Sandbox delete() {
+      return on().delete(id, null);
+    }
+
+    /** Pauses a machine: stopped with its memory and disk kept, until a call to it resumes it. */
+    public Sandbox pause() {
+      take(on().pause(id, null));
+      return this;
+    }
+
+    /** Resumes a machine that is paused where it was, its memory and processes as they were. */
+    public Sandbox resume() {
+      take(on().resume(id, null));
+      return this;
+    }
+
+    /** Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`. */
+    public Process exec(ExecRequest input) {
+      return on().exec(id, input, null);
+    }
+
+    /** As {@link #exec(ExecRequest)}, with the rest left out. */
+    public Process exec(String cmd) {
+      return on().exec(id, new ExecRequest().cmd(cmd), null);
+    }
+
+    /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+    public EventStream<FileEvent, Void> watchFiles(Machines.WatchFilesQuery<?> query) {
+      return on().watchFiles(id, query, null);
+    }
+
+    /** As {@link #watchFiles(Machines.WatchFilesQuery)}, with the rest left out. */
+    public EventStream<FileEvent, Void> watchFiles(String path) {
+      return on().watchFiles(id, new SandboxWatchFilesQuery().path(path), null);
+    }
+
+    /** Returns a machine's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+    public SandboxMetrics metrics(Machines.MetricsQuery<?> query) {
+      return on().metrics(id, query, null);
+    }
+
+    /** As {@link #metrics(Machines.MetricsQuery)}, with the rest left out. */
+    public SandboxMetrics metrics() {
+      return on().metrics(id, null, null);
+    }
+
+    /** Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+    public Forked fork(ForkRequest input) {
+      return on().fork(id, input, null);
+    }
+
+    /** As {@link #fork(ForkRequest)}, with the rest left out. */
+    public Forked fork() {
+      return on().fork(id, null, null);
+    }
+
+    /** Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
+    public Sandbox restore(RestoreRequest input) {
+      take(on().restore(id, input, null));
+      return this;
+    }
+
+    /** As {@link #restore(RestoreRequest)}, with the rest left out. */
+    public Sandbox restore(String at) {
+      take(on().restore(id, new RestoreRequest().at(at), null));
+      return this;
+    }
+
+    /** Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+    public Snapshots.Snapshot snapshot(SnapshotRequest input) {
+      return on().snapshot(id, input, null);
+    }
+
+    /** As {@link #snapshot(SnapshotRequest)}, with the rest left out. */
+    public Snapshots.Snapshot snapshot() {
+      return on().snapshot(id, null, null);
+    }
+
+    /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+    public Sandbox update(MachineUpdate input) {
+      take(on().update(id, input, null));
+      return this;
+    }
+
+    /** As {@link #update(MachineUpdate)}, with the rest left out. */
+    public Sandbox update() {
+      take(on().update(id, null, null));
+      return this;
+    }
+
+    /** Returns what a machine's screen shows now: its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol). Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+    public byte[] screenshot(Machines.ScreenshotQuery<?> query) {
+      return on().screenshot(id, query, null);
+    }
+
+    /** As {@link #screenshot(Machines.ScreenshotQuery)}, with the rest left out. */
+    public byte[] screenshot() {
+      return on().screenshot(id, null, null);
+    }
+
+    /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+    public Acted act(ActRequest input) {
+      return on().act(id, input, null);
+    }
+
+    /** As {@link #act(ActRequest)}, with the rest left out. */
+    public Acted act(List<Action> actions) {
+      return on().act(id, new ActRequest().actions(actions), null);
+    }
+
+    /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+    public EventStream<CodeEvent, CodeRun> runCodeStream(RunCode input) {
+      return on().runCodeStream(id, input, null);
+    }
+
+    /** As {@link #runCodeStream(RunCode)}, with the rest left out. */
+    public EventStream<CodeEvent, CodeRun> runCodeStream(String code) {
+      return on().runCodeStream(id, new RunCode().code(code), null);
+    }
+
+    /** Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first. */
+    public CodeRun runCode(RunCode input) {
+      return on().runCode(id, input, null);
+    }
+
+    /** As {@link #runCode(RunCode)}, with the rest left out. */
+    public CodeRun runCode(String code) {
+      return on().runCode(id, new RunCode().code(code), null);
+    }
+
+    /** Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that. */
+    public LiveStream<OutputChunk, Process> execStream(ExecRequest input) {
+      return on().execStream(id, input, null);
+    }
+
+    /** As {@link #execStream(ExecRequest)}, with the rest left out. */
+    public LiveStream<OutputChunk, Process> execStream(String cmd) {
+      return on().execStream(id, new ExecRequest().cmd(cmd), null);
+    }
+
+    /** A Sandbox's run. */
+    public SandboxRunCalls run() {
+      return new SandboxRunCalls(on(), id);
+    }
+
+    /** A Sandbox's files. */
+    public SandboxFiles files() {
+      return new SandboxFiles(on(), id);
+    }
+
+    /** A Sandbox's processes. */
+    public SandboxProcesses processes() {
+      return new SandboxProcesses(on(), id);
+    }
+
+    /** A Sandbox's network. */
+    public SandboxNetworkCalls network() {
+      return new SandboxNetworkCalls(on(), id);
+    }
+
+    /** A Sandbox's previews. */
+    public SandboxPreviews previews() {
+      return new SandboxPreviews(new Previews(on().t), id);
+    }
+
     static Sandbox of(Object raw) {
+      return into(new Sandbox(), raw);
+    }
+
+    static Sandbox of(Function<String, Machines> on, Object raw) {
+      return on == null ? of(raw) : into(on.apply(KitJson.asString(KitJson.object(raw).get("id"))).one(), raw);
+    }
+
+    void take(Sandbox now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Sandbox> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Sandbox o = new Sandbox();
+      Sandbox o = x;
       o.vcpu = KitJson.asLong(m.get("vcpu"));
       o.memoryGB = KitJson.asDouble(m.get("memoryGB"));
       o.diskGB = KitJson.asDouble(m.get("diskGB"));
@@ -2039,7 +2245,7 @@ public final class Sandboxes {
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       o.network = (m.get("network") == null ? null : NetworkRules.of(m.get("network")));
       o.v1Limit = (m.get("v1Limit") == null ? null : V1Limit.of(m.get("v1Limit")));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -2099,6 +2305,286 @@ public final class Sandboxes {
     }
   }
 
+  /** A Sandbox's run. */
+  public static final class SandboxRunCalls {
+    private final Machines on;
+    private final String id;
+
+    SandboxRunCalls(Machines on, String id) {
+      this.on = on;
+      this.id = id;
+    }
+
+    /** Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. */
+    public Run get(Machines.GetRunQuery<?> query) {
+      return on.getRun(id, query, null);
+    }
+
+    /** As {@link #get(Machines.GetRunQuery)}, with the rest left out. */
+    public Run get() {
+      return on.getRun(id, null, null);
+    }
+
+  }
+
+  /** A Sandbox's files. */
+  public static final class SandboxFiles {
+    private final Machines on;
+    private final String id;
+
+    SandboxFiles(Machines on, String id) {
+      this.on = on;
+      this.id = id;
+    }
+
+    /** Returns a file's bytes. */
+    public byte[] read(Machines.ReadQuery<?> query) {
+      return on.read(id, query, null);
+    }
+
+    /** As {@link #read(Machines.ReadQuery)}, with the rest left out. */
+    public byte[] read(String path) {
+      return on.read(id, new SandboxReadQuery().path(path), null);
+    }
+
+    /** Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
+    public FileWritten write(byte[] data, Machines.WriteQuery<?> query) {
+      return on.write(id, data, query, null);
+    }
+
+    /** As {@link #write(byte[], Machines.WriteQuery)}, with the rest left out. */
+    public FileWritten write(String path, byte[] data) {
+      return on.write(id, data, new SandboxWriteQuery().path(path), null);
+    }
+
+    /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
+    public FileRemoved remove(FileRemove input) {
+      return on.remove(id, input, null);
+    }
+
+    /** As {@link #remove(FileRemove)}, with the rest left out. */
+    public FileRemoved remove(String path) {
+      return on.remove(id, new FileRemove().path(path), null);
+    }
+
+    /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
+    public FileInfo stat(Machines.StatQuery<?> query) {
+      return on.stat(id, query, null);
+    }
+
+    /** As {@link #stat(Machines.StatQuery)}, with the rest left out. */
+    public FileInfo stat(String path) {
+      return on.stat(id, new SandboxStatQuery().path(path), null);
+    }
+
+    /** Lists a directory's entries in path order, to a depth. */
+    public FileList list(Machines.ListFilesQuery<?> query) {
+      return on.listFiles(id, query, null);
+    }
+
+    /** As {@link #list(Machines.ListFilesQuery)}, with the rest left out. */
+    public FileList list() {
+      return on.listFiles(id, null, null);
+    }
+
+    /** As {@link #list(Machines.ListFilesQuery)}, with the rest left out. */
+    public FileList list(String path) {
+      return on.listFiles(id, new SandboxListFilesQuery().path(path), null);
+    }
+
+    /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a machine. A paused one is woken first. */
+    public byte[] downloadFolder(Machines.DownloadFolderQuery<?> query) {
+      return on.downloadFolder(id, query, null);
+    }
+
+    /** As {@link #downloadFolder(Machines.DownloadFolderQuery)}, with the rest left out. */
+    public byte[] downloadFolder(String path) {
+      return on.downloadFolder(id, new SandboxDownloadFolderQuery().path(path), null);
+    }
+
+    /** Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
+    public FolderUnpacked uploadFolder(byte[] data, Machines.UploadFolderQuery<?> query) {
+      return on.uploadFolder(id, data, query, null);
+    }
+
+    /** As {@link #uploadFolder(byte[], Machines.UploadFolderQuery)}, with the rest left out. */
+    public FolderUnpacked uploadFolder(String path, byte[] data) {
+      return on.uploadFolder(id, data, new SandboxUploadFolderQuery().path(path), null);
+    }
+
+    /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
+    public FolderUpload beginFolderUpload(FolderUploadBegin input) {
+      return on.beginFolderUpload(id, input, null);
+    }
+
+    /** As {@link #beginFolderUpload(FolderUploadBegin)}, with the rest left out. */
+    public FolderUpload beginFolderUpload(String path) {
+      return on.beginFolderUpload(id, new FolderUploadBegin().path(path), null);
+    }
+
+    /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be. */
+    public FolderUploadReceived writeFolderUpload(String upload, byte[] data, Machines.WriteFolderUploadQuery<?> query) {
+      return on.writeFolderUpload(id, upload, data, query, null);
+    }
+
+    /** As {@link #writeFolderUpload(String, byte[], Machines.WriteFolderUploadQuery)}, with the rest left out. */
+    public FolderUploadReceived writeFolderUpload(String upload, byte[] data) {
+      return on.writeFolderUpload(id, upload, data, null, null);
+    }
+
+    /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+    public FolderUnpacked commitFolderUpload(String upload) {
+      return on.commitFolderUpload(id, upload, null);
+    }
+
+    /** Stops a folder upload's tar; what it unpacked so far stays. */
+    public FolderUploadAborted abortFolderUpload(String upload) {
+      return on.abortFolderUpload(id, upload, null);
+    }
+
+    /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
+    public FileMade mkdir(FileMkdir input) {
+      return on.mkdir(id, input, null);
+    }
+
+    /** As {@link #mkdir(FileMkdir)}, with the rest left out. */
+    public FileMade mkdir(String path) {
+      return on.mkdir(id, new FileMkdir().path(path), null);
+    }
+
+    /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again. */
+    public FileRenamed rename(FileRename input) {
+      return on.rename(id, input, null);
+    }
+
+    /** Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. */
+    public FileLink link(FileLinkCreate input) {
+      return on.link(id, input, null);
+    }
+
+    /** As {@link #link(FileLinkCreate)}, with the rest left out. */
+    public FileLink link(String path) {
+      return on.link(id, new FileLinkCreate().path(path), null);
+    }
+
+    /** Ends every file link made for a machine so far; links made after work. */
+    public FileLinksRevoked revokeLinks() {
+      return on.revokeLinks(id, null);
+    }
+
+  }
+
+  /** A Sandbox's processes. */
+  public static final class SandboxProcesses {
+    private final Machines on;
+    private final String id;
+
+    SandboxProcesses(Machines on, String id) {
+      this.on = on;
+      this.id = id;
+    }
+
+    /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+    public ProcessOutput output(String process, Machines.ProcessOutputQuery<?> query) {
+      return on.processOutput(id, process, query, null);
+    }
+
+    /** As {@link #output(String, Machines.ProcessOutputQuery)}, with the rest left out. */
+    public ProcessOutput output(String process) {
+      return on.processOutput(id, process, null, null);
+    }
+
+    /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
+    public ProcessWritten write(String process, ProcessInput input) {
+      return on.writeProcess(id, process, input, null);
+    }
+
+    /** As {@link #write(String, ProcessInput)}, with the rest left out. */
+    public ProcessWritten write(String process) {
+      return on.writeProcess(id, process, null, null);
+    }
+
+    /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
+    public Process signal(String process, ProcessSignal input) {
+      return on.signalProcess(id, process, input, null);
+    }
+
+    /** As {@link #signal(String, ProcessSignal)}, with the rest left out. */
+    public Process signal(String process) {
+      return on.signalProcess(id, process, null, null);
+    }
+
+    /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
+    public Process resize(String process, Terminal input) {
+      return on.resizeProcess(id, process, input, null);
+    }
+
+    /** Lists a machine's processes, newest first: those running and those that ended lately. */
+    public ProcessList list() {
+      return on.listProcesses(id, null);
+    }
+
+    /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
+    public LiveStream<OutputChunk, Process> follow(String process, long cursor) {
+      return on.followProcess(id, process, cursor, null);
+    }
+
+    /** As {@link #follow(String, long)}, from its start. */
+    public LiveStream<OutputChunk, Process> follow(String process) {
+      return follow(process, 0);
+    }
+
+  }
+
+  /** A Sandbox's network. */
+  public static final class SandboxNetworkCalls {
+    private final Machines on;
+    private final String id;
+
+    SandboxNetworkCalls(Machines on, String id) {
+      this.on = on;
+      this.id = id;
+    }
+
+    /** Returns where a machine may connect out. */
+    public SandboxNetwork get() {
+      return on.getNetwork(id, null);
+    }
+
+    /** Replaces where a machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
+    public SandboxNetwork set(NetworkRules input) {
+      return on.setNetwork(id, input, null);
+    }
+
+    /** As {@link #set(NetworkRules)}, with the rest left out. */
+    public SandboxNetwork set() {
+      return on.setNetwork(id, null, null);
+    }
+
+  }
+
+  /** A Sandbox's previews. */
+  public static final class SandboxPreviews {
+    private final Previews on;
+    private final String id;
+
+    SandboxPreviews(Previews on, String id) {
+      this.on = on;
+      this.id = id;
+    }
+
+    /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
+    public Preview create(PreviewCreate input) {
+      return on.create(id, input, null);
+    }
+
+    /** As {@link #create(PreviewCreate)}, with the rest left out. */
+    public Preview create(Long port) {
+      return on.create(id, new PreviewCreate().port(port), null);
+    }
+
+  }
+
   /** A terminal's size. */
   public static final class Terminal {
     /** Its columns. At least 1. At most 65535. */
@@ -2153,7 +2639,7 @@ public final class Sandboxes {
     /** Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0. */
     public Double timeoutSeconds;
 
-    /** Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. Deprecated: true is refused: exec answers once it ends: for its output as it comes, set wait to false and read processOutput. */
+    /** Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. Deprecated: true is refused: exec answers once it ends: for its output as it comes, use execStream. */
     public Boolean stream;
 
     /** Wait for its end and its output. False returns it at once, running: then processOutput, writeProcess and signalProcess. Default: true. */
@@ -2410,7 +2896,7 @@ public final class Sandboxes {
     /** A browser's alone: the page it opens first. At most 8192 characters. */
     public String url;
 
-    /** A browser's alone: its whole page. */
+    /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
     public Boolean fullPage;
 
     /** That part: `x,y,width,height`. At most 40 characters. */
@@ -6420,9 +6906,13 @@ public final class Sandboxes {
     }
 
     static Forked of(Object raw) {
+      return of(null, raw);
+    }
+
+    static Forked of(Function<String, Machines> on, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
       Forked o = new Forked();
-      o.sandboxes = (m.get("sandboxes") == null ? null : KitJson.array(m.get("sandboxes")).stream().map(Sandbox::of).toList());
+      o.sandboxes = (m.get("sandboxes") == null ? null : KitJson.array(m.get("sandboxes")).stream().map(i -> Sandbox.of(on, i)).toList());
       return o;
     }
 
@@ -6532,7 +7022,7 @@ public final class Sandboxes {
   }
 
   /** A snapshot, image or volume. */
-  public static final class Stored {
+  public static class Stored {
     /** Its ID. */
     public String id;
 
@@ -6734,8 +7224,16 @@ public final class Sandboxes {
     }
 
     static Stored of(Object raw) {
+      return into(new Stored(), raw);
+    }
+
+    void take(Stored now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Stored> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Stored o = new Stored();
+      Stored o = x;
       o.id = KitJson.asString(m.get("id"));
       o.object = KitJson.asString(m.get("object"));
       o.name = KitJson.asString(m.get("name"));
@@ -6761,7 +7259,7 @@ public final class Sandboxes {
       o.deleteWaitsFor = KitJson.asString(m.get("deleteWaitsFor"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
       o.snapshotSchedule = (m.get("snapshotSchedule") == null ? null : SnapshotSchedule.of(m.get("snapshotSchedule")));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -7374,735 +7872,45 @@ public final class Sandboxes {
   }
 
   /** What getRun takes in its query. */
-  public static final class SandboxGetRunQuery {
-    /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
-    public Double wait;
-
-    public SandboxGetRunQuery wait(Double v) {
-      this.wait = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (wait != null) q.put("wait", String.valueOf(wait));
-      return q;
-    }
-  }
+  public static final class SandboxGetRunQuery extends Machines.GetRunQuery<SandboxGetRunQuery> {}
 
   /** What get takes in its query. */
-  public static final class SandboxGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
-    public Double wait;
-
-    /** The state the caller last read, which `wait` waits for it to leave. */
-    public String ifState;
-
-    public SandboxGetQuery wait(Double v) {
-      this.wait = v;
-      return this;
-    }
-
-    public SandboxGetQuery ifState(String v) {
-      this.ifState = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (wait != null) q.put("wait", String.valueOf(wait));
-      if (ifState != null) q.put("ifState", String.valueOf(ifState));
-      return q;
-    }
-  }
+  public static final class SandboxGetQuery extends Machines.GetQuery<SandboxGetQuery> {}
 
   /** What list takes in its query. */
-  public static final class SandboxListQuery {
-    /** Only those in these states, comma-separated. */
-    public String state;
-
-    /** Only the one of this name. */
-    public String name;
-
-    /** Only those made since. */
-    public String createdAfter;
-
-    /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
-    public List<String> label;
-
-    /** Where the page starts: a page's `next`. */
-    public String cursor;
-
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
-    public Long limit;
-
-    public SandboxListQuery state(String v) {
-      this.state = v;
-      return this;
-    }
-
-    public SandboxListQuery name(String v) {
-      this.name = v;
-      return this;
-    }
-
-    public SandboxListQuery createdAfter(String v) {
-      this.createdAfter = v;
-      return this;
-    }
-
-    public SandboxListQuery label(List<String> v) {
-      this.label = v;
-      return this;
-    }
-
-    public SandboxListQuery cursor(String v) {
-      this.cursor = v;
-      return this;
-    }
-
-    public SandboxListQuery limit(Long v) {
-      this.limit = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (state != null) q.put("state", String.valueOf(state));
-      if (name != null) q.put("name", String.valueOf(name));
-      if (createdAfter != null) q.put("createdAfter", String.valueOf(createdAfter));
-      if (label != null) q.put("label", label);
-      if (cursor != null) q.put("cursor", String.valueOf(cursor));
-      if (limit != null) q.put("limit", String.valueOf(limit));
-      return q;
-    }
-  }
+  public static final class SandboxListQuery extends Machines.ListQuery<SandboxListQuery> {}
 
   /** What read takes in its query. */
-  public static final class SandboxReadQuery {
-    /** The file's path. */
-    public String path;
-
-    public SandboxReadQuery path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (path != null) q.put("path", String.valueOf(path));
-      return q;
-    }
-  }
+  public static final class SandboxReadQuery extends Machines.ReadQuery<SandboxReadQuery> {}
 
   /** What write takes in its query. */
-  public static final class SandboxWriteQuery {
-    /** The file's path. */
-    public String path;
-
-    /** Its mode, in octal (`644`). */
-    public String mode;
-
-    /** Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
-    public Long offset;
-
-    /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset. */
-    public String sha256;
-
-    public SandboxWriteQuery path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public SandboxWriteQuery mode(String v) {
-      this.mode = v;
-      return this;
-    }
-
-    public SandboxWriteQuery offset(Long v) {
-      this.offset = v;
-      return this;
-    }
-
-    public SandboxWriteQuery sha256(String v) {
-      this.sha256 = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (path != null) q.put("path", String.valueOf(path));
-      if (mode != null) q.put("mode", String.valueOf(mode));
-      if (offset != null) q.put("offset", String.valueOf(offset));
-      if (sha256 != null) q.put("sha256", String.valueOf(sha256));
-      return q;
-    }
-  }
+  public static final class SandboxWriteQuery extends Machines.WriteQuery<SandboxWriteQuery> {}
 
   /** What processOutput takes in its query. */
-  public static final class SandboxProcessOutputQuery {
-    /** Output after this byte. At least 0. Default: 0. */
-    public Long cursor;
-
-    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
-    public Long tail;
-
-    /** Only what was written from this time on: a time, or how long ago (`10m`). */
-    public String since;
-
-    /** Only what was written before it. */
-    public String until;
-
-    /** Only lines this bad or worse. */
-    public String level;
-
-    /** Only lines that hold this text, in capitals or not. */
-    public String search;
-
-    /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
-    public Double waitSeconds;
-
-    /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
-    public Long maxBytes;
-
-    /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, read on from its nextCursor. */
-    public Boolean follow;
-
-    public SandboxProcessOutputQuery cursor(Long v) {
-      this.cursor = v;
-      return this;
-    }
-
-    public SandboxProcessOutputQuery tail(Long v) {
-      this.tail = v;
-      return this;
-    }
-
-    public SandboxProcessOutputQuery since(String v) {
-      this.since = v;
-      return this;
-    }
-
-    public SandboxProcessOutputQuery until(String v) {
-      this.until = v;
-      return this;
-    }
-
-    public SandboxProcessOutputQuery level(String v) {
-      this.level = v;
-      return this;
-    }
-
-    public SandboxProcessOutputQuery search(String v) {
-      this.search = v;
-      return this;
-    }
-
-    public SandboxProcessOutputQuery waitSeconds(Double v) {
-      this.waitSeconds = v;
-      return this;
-    }
-
-    public SandboxProcessOutputQuery maxBytes(Long v) {
-      this.maxBytes = v;
-      return this;
-    }
-
-    public SandboxProcessOutputQuery follow(Boolean v) {
-      this.follow = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (cursor != null) q.put("cursor", String.valueOf(cursor));
-      if (tail != null) q.put("tail", String.valueOf(tail));
-      if (since != null) q.put("since", String.valueOf(since));
-      if (until != null) q.put("until", String.valueOf(until));
-      if (level != null) q.put("level", String.valueOf(level));
-      if (search != null) q.put("search", String.valueOf(search));
-      if (waitSeconds != null) q.put("waitSeconds", String.valueOf(waitSeconds));
-      if (maxBytes != null) q.put("maxBytes", String.valueOf(maxBytes));
-      if (follow != null) q.put("follow", String.valueOf(follow));
-      return q;
-    }
-  }
+  public static final class SandboxProcessOutputQuery extends Machines.ProcessOutputQuery<SandboxProcessOutputQuery> {}
 
   /** What stat takes in its query. */
-  public static final class SandboxStatQuery {
-    /** The file's path. */
-    public String path;
-
-    /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
-    public Boolean sha256;
-
-    public SandboxStatQuery path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public SandboxStatQuery sha256(Boolean v) {
-      this.sha256 = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (path != null) q.put("path", String.valueOf(path));
-      if (sha256 != null) q.put("sha256", String.valueOf(sha256));
-      return q;
-    }
-  }
+  public static final class SandboxStatQuery extends Machines.StatQuery<SandboxStatQuery> {}
 
   /** What listFiles takes in its query. */
-  public static final class SandboxListFilesQuery {
-    /** The directory; a relative one is as in a command. Default: ".". */
-    public String path;
-
-    /** How deep to list. At least 1. At most 10. Default: 1. */
-    public Long depth;
-
-    /** At most this many entries. At least 1. At most 2000. Default: 2000. */
-    public Long limit;
-
-    /** List entries whose names start with a dot. Default: true. */
-    public Boolean hidden;
-
-    /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
-    public String glob;
-
-    public SandboxListFilesQuery path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public SandboxListFilesQuery depth(Long v) {
-      this.depth = v;
-      return this;
-    }
-
-    public SandboxListFilesQuery limit(Long v) {
-      this.limit = v;
-      return this;
-    }
-
-    public SandboxListFilesQuery hidden(Boolean v) {
-      this.hidden = v;
-      return this;
-    }
-
-    public SandboxListFilesQuery glob(String v) {
-      this.glob = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (path != null) q.put("path", String.valueOf(path));
-      if (depth != null) q.put("depth", String.valueOf(depth));
-      if (limit != null) q.put("limit", String.valueOf(limit));
-      if (hidden != null) q.put("hidden", String.valueOf(hidden));
-      if (glob != null) q.put("glob", String.valueOf(glob));
-      return q;
-    }
-  }
+  public static final class SandboxListFilesQuery extends Machines.ListFilesQuery<SandboxListFilesQuery> {}
 
   /** What watchFiles takes in its query. */
-  public static final class SandboxWatchFilesQuery {
-    /** The folder; a relative one is as in a command. */
-    public String path;
-
-    /** Watch every folder under it too, those made later among them. Default: false. */
-    public Boolean recursive;
-
-    public SandboxWatchFilesQuery path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public SandboxWatchFilesQuery recursive(Boolean v) {
-      this.recursive = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (path != null) q.put("path", String.valueOf(path));
-      if (recursive != null) q.put("recursive", String.valueOf(recursive));
-      return q;
-    }
-  }
+  public static final class SandboxWatchFilesQuery extends Machines.WatchFilesQuery<SandboxWatchFilesQuery> {}
 
   /** What downloadFolder takes in its query. */
-  public static final class SandboxDownloadFolderQuery {
-    /** The folder, such as `/workspace/app`; a relative one is as in a command. */
-    public String path;
-
-    /** Compress the archive with gzip. Default: false. */
-    public Boolean gzip;
-
-    /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
-    public String user;
-
-    /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
-    public String exclude;
-
-    public SandboxDownloadFolderQuery path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public SandboxDownloadFolderQuery gzip(Boolean v) {
-      this.gzip = v;
-      return this;
-    }
-
-    public SandboxDownloadFolderQuery user(String v) {
-      this.user = v;
-      return this;
-    }
-
-    public SandboxDownloadFolderQuery exclude(String v) {
-      this.exclude = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (path != null) q.put("path", String.valueOf(path));
-      if (gzip != null) q.put("gzip", String.valueOf(gzip));
-      if (user != null) q.put("user", String.valueOf(user));
-      if (exclude != null) q.put("exclude", String.valueOf(exclude));
-      return q;
-    }
-  }
+  public static final class SandboxDownloadFolderQuery extends Machines.DownloadFolderQuery<SandboxDownloadFolderQuery> {}
 
   /** What uploadFolder takes in its query. */
-  public static final class SandboxUploadFolderQuery {
-    /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
-    public String path;
-
-    /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
-    public String user;
-
-    public SandboxUploadFolderQuery path(String v) {
-      this.path = v;
-      return this;
-    }
-
-    public SandboxUploadFolderQuery user(String v) {
-      this.user = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (path != null) q.put("path", String.valueOf(path));
-      if (user != null) q.put("user", String.valueOf(user));
-      return q;
-    }
-  }
+  public static final class SandboxUploadFolderQuery extends Machines.UploadFolderQuery<SandboxUploadFolderQuery> {}
 
   /** What writeFolderUpload takes in its query. */
-  public static final class SandboxWriteFolderUploadQuery {
-    /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
-    public Long offset;
-
-    public SandboxWriteFolderUploadQuery offset(Long v) {
-      this.offset = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (offset != null) q.put("offset", String.valueOf(offset));
-      return q;
-    }
-  }
+  public static final class SandboxWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<SandboxWriteFolderUploadQuery> {}
 
   /** What metrics takes in its query. */
-  public static final class SandboxMetricsQuery {
-    /** The window: the last `15m` or `1h`. Default: "1h". */
-    public String range;
-
-    public SandboxMetricsQuery range(String v) {
-      this.range = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (range != null) q.put("range", String.valueOf(range));
-      return q;
-    }
-  }
+  public static final class SandboxMetricsQuery extends Machines.MetricsQuery<SandboxMetricsQuery> {}
 
   /** What screenshot takes in its query. */
-  public static final class SandboxScreenshotQuery {
-    /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
-    public String format;
-
-    /** A jpeg's quality. At least 1. At most 100. Default: 80. */
-    public Long quality;
-
-    /** A browser's alone: the page it opens first. At most 8192 characters. */
-    public String url;
-
-    /** A browser's alone: its whole page. */
-    public Boolean fullPage;
-
-    /** That part: `x,y,width,height`. At most 40 characters. */
-    public String region;
-
-    public SandboxScreenshotQuery format(String v) {
-      this.format = v;
-      return this;
-    }
-
-    public SandboxScreenshotQuery quality(Long v) {
-      this.quality = v;
-      return this;
-    }
-
-    public SandboxScreenshotQuery url(String v) {
-      this.url = v;
-      return this;
-    }
-
-    public SandboxScreenshotQuery fullPage(Boolean v) {
-      this.fullPage = v;
-      return this;
-    }
-
-    public SandboxScreenshotQuery region(String v) {
-      this.region = v;
-      return this;
-    }
-
-    Map<String, Object> query() {
-      Map<String, Object> q = new LinkedHashMap<>();
-      if (format != null) q.put("format", String.valueOf(format));
-      if (quality != null) q.put("quality", String.valueOf(quality));
-      if (url != null) q.put("url", String.valueOf(url));
-      if (fullPage != null) q.put("fullPage", String.valueOf(fullPage));
-      if (region != null) q.put("region", String.valueOf(region));
-      return q;
-    }
-  }
-
-  /** Creates a sandbox, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
-  public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/sandboxes", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Makes a sandbox with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), answered as that call is; then deletes it, unless `keep`. An exit code is an answer; only a call's own error stops the run, named on its step. Every step is checked before anything is made. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
-  public Run run(RunRequest input, Transport.RequestOptions opts) {
-    return Run.of(t.request("POST", "/v2/sandboxes:run", null, input == null ? null : input.toMap(), new Transport.Call(true, true, null), opts));
-  }
-
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
-  public EventStream<RunEvent, Run> runStream(RunRequest input, Transport.RequestOptions opts) {
-    return new EventStream<>(key -> t.requestEvents("POST", "/v2/sandboxes:run", null, input == null ? null : input.toMap(), new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
-        "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
-  }
-
-  /** Returns a sandbox's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. */
-  public Run getRun(String id, SandboxGetRunQuery query, Transport.RequestOptions opts) {
-    return Run.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
-  }
-
-  /** Returns a sandbox. */
-  public Sandbox get(String id, SandboxGetQuery query, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
-  }
-
-  /** Lists the project's sandboxes, newest first. */
-  public Page<Sandbox> list(SandboxListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/sandboxes", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
-  }
-
-  /** Deletes a sandbox, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes. */
-  public Sandbox delete(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("DELETE", "/v2/sandboxes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
-  }
-
-  /** Pauses a sandbox: stopped with its memory and disk kept, until a call to it resumes it. */
-  public Sandbox pause(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
-  }
-
-  /** Resumes a sandbox that is paused where it was, its memory and processes as they were. */
-  public Sandbox resume(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
-  }
-
-  /** Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`. */
-  public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
-    if (input != null && Boolean.TRUE.equals(input.stream)) throw new IllegalArgumentException("exec answers once it ends: for its output as it comes, set wait to false and read processOutput");
-    return Process.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
-  }
-
-  /** Returns a file's bytes. */
-  public byte[] read(String id, SandboxReadQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/sandboxes/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
-  }
-
-  /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
-  public FileWritten write(String id, byte[] data, SandboxWriteQuery query, Transport.RequestOptions opts) {
-    return FileWritten.of(t.requestData("PUT", "/v2/sandboxes/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
-  }
-
-  /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
-  public ProcessOutput processOutput(String id, String process, SandboxProcessOutputQuery query, Transport.RequestOptions opts) {
-    if (query != null && Boolean.TRUE.equals(query.follow)) throw new IllegalArgumentException("processOutput answers what is written so far: to follow it, read on from its nextCursor");
-    return ProcessOutput.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
-  }
-
-  /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
-  public ProcessWritten writeProcess(String id, String process, ProcessInput input, Transport.RequestOptions opts) {
-    return ProcessWritten.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
-  }
-
-  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
-  public Process signalProcess(String id, String process, ProcessSignal input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
-  public Process resizeProcess(String id, String process, Terminal input, Transport.RequestOptions opts) {
-    return Process.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":resize", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Lists a sandbox's processes, newest first: those running and those that ended lately. */
-  public ProcessList listProcesses(String id, Transport.RequestOptions opts) {
-    return ProcessList.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id) + "/processes", null, null, new Transport.Call(true, null), opts));
-  }
-
-  /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
-  public FileRemoved remove(String id, FileRemove input, Transport.RequestOptions opts) {
-    return FileRemoved.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:remove", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
-  }
-
-  /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
-  public FileInfo stat(String id, SandboxStatQuery query, Transport.RequestOptions opts) {
-    return FileInfo.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id) + "/files/stat", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
-  }
-
-  /** Lists a directory's entries in path order, to a depth. */
-  public FileList listFiles(String id, SandboxListFilesQuery query, Transport.RequestOptions opts) {
-    return FileList.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
-  }
-
-  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
-  public EventStream<FileEvent, Void> watchFiles(String id, SandboxWatchFilesQuery query, Transport.RequestOptions opts) {
-    return new EventStream<>(key -> t.requestEvents("GET", "/v2/sandboxes/" + Transport.path(id) + "/watch", query == null ? null : query.query(), null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
-        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"error\",\"begin\":{},\"folds\":{},\"cut\":\"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it.\"}", FileEvent::of, whole -> null, opts);
-  }
-
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a sandbox. A paused one is woken first. */
-  public byte[] downloadFolder(String id, SandboxDownloadFolderQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/sandboxes/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
-  }
-
-  /** Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
-  public FolderUnpacked uploadFolder(String id, byte[] data, SandboxUploadFolderQuery query, Transport.RequestOptions opts) {
-    return FolderUnpacked.of(t.requestData("PUT", "/v2/sandboxes/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
-  }
-
-  /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
-  public FolderUpload beginFolderUpload(String id, FolderUploadBegin input, Transport.RequestOptions opts) {
-    return FolderUpload.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
-  }
-
-  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be. */
-  public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, SandboxWriteFolderUploadQuery query, Transport.RequestOptions opts) {
-    return FolderUploadReceived.of(t.requestData("PUT", "/v2/sandboxes/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
-  }
-
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
-  public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
-    return FolderUnpacked.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
-  }
-
-  /** Stops a folder upload's tar; what it unpacked so far stays. */
-  public FolderUploadAborted abortFolderUpload(String id, String upload, Transport.RequestOptions opts) {
-    return FolderUploadAborted.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":abort", null, null, new Transport.Call(true, null), opts));
-  }
-
-  /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
-  public FileMade mkdir(String id, FileMkdir input, Transport.RequestOptions opts) {
-    return FileMade.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:mkdir", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again. */
-  public FileRenamed rename(String id, FileRename input, Transport.RequestOptions opts) {
-    return FileRenamed.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
-  }
-
-  /** Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. */
-  public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
-    return FileLink.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Ends every file link made for a sandbox so far; links made after work. */
-  public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
-    return FileLinksRevoked.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
-  }
-
-  /** Returns where a sandbox may connect out. */
-  public SandboxNetwork getNetwork(String id, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
-  }
-
-  /** Returns a sandbox's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
-  public SandboxMetrics metrics(String id, SandboxMetricsQuery query, Transport.RequestOptions opts) {
-    return SandboxMetrics.of(t.request("GET", "/v2/sandboxes/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
-  }
-
-  /** Replaces where a sandbox may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
-  public SandboxNetwork setNetwork(String id, NetworkRules input, Transport.RequestOptions opts) {
-    return SandboxNetwork.of(t.request("PUT", "/v2/sandboxes/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Clones a sandbox as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
-  public Forked fork(String id, ForkRequest input, Transport.RequestOptions opts) {
-    return Forked.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Restores a sandbox's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
-  public Sandbox restore(String id, RestoreRequest input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Keeps a sandbox's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  public Stored snapshot(String id, SnapshotRequest input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
-  public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
-  }
-
-  /** Returns what a sandbox's screen shows now: its X display `:1`. Refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
-  public byte[] screenshot(String id, SandboxScreenshotQuery query, Transport.RequestOptions opts) {
-    return t.requestBytes("GET", "/v2/sandboxes/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
-  }
-
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a sandbox's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first. */
-  public Acted act(String id, ActRequest input, Transport.RequestOptions opts) {
-    return Acted.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
-  }
-
-  /** Runs a cell of Python, JavaScript, TypeScript or bash in a sandbox as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first. */
-  public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
-    return CodeRun.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
-  }
-
-  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
-  public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input, Transport.RequestOptions opts) {
-    return new EventStream<>(key -> t.requestEvents("POST", "/v2/sandboxes/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), new Transport.RequestOptions().idempotencyKey(key), input != null ? input.timeoutSeconds : null),
-        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
-  }
+  public static final class SandboxScreenshotQuery extends Machines.ScreenshotQuery<SandboxScreenshotQuery> {}
 
 }

@@ -6,12 +6,11 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 
 /** The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
 public final class Snapshots {
-  private final Transport t;
+  final Transport t;
 
   public Snapshots(Transport t) {
     this.t = t;
@@ -50,6 +49,46 @@ public final class Snapshots {
       return m;
     }
   }
+
+  /** One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
+  public static final class Snapshot extends Stored {
+    private final transient Snapshots own;
+
+    Snapshot(Snapshots own) {
+      this.own = own;
+    }
+
+    /** Returns a snapshot. */
+    public Snapshot refresh(SnapshotGetQuery query) {
+      take(own.get(id, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(SnapshotGetQuery)}, with the rest left out. */
+    public Snapshot refresh() {
+      take(own.get(id, null, null));
+      return this;
+    }
+
+    /** Deletes a snapshot, its memory and its disk. */
+    public Snapshot delete() {
+      return own.delete(id, null);
+    }
+
+    /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
+    public Snapshot update(StoredUpdate input) {
+      take(own.update(id, input, null));
+      return this;
+    }
+
+    /** As {@link #update(StoredUpdate)}, with the rest left out. */
+    public Snapshot update() {
+      take(own.update(id, null, null));
+      return this;
+    }
+
+  }
+
 
   /** What list takes in its query. */
   public static final class SnapshotListQuery {
@@ -150,22 +189,57 @@ public final class Snapshots {
 
   /** Lists the project's snapshots, newest first. */
   public Page<Stored> list(SnapshotListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/snapshots", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Stored::of);
+    return Page.of(t.request("GET", "/v2/snapshots", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Stored.into(new Snapshot(this), i));
+  }
+
+  /** As {@link #list(SnapshotListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Stored> list(SnapshotListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(SnapshotListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Stored> list() {
+    return list(null, null);
   }
 
   /** Returns a snapshot. */
-  public Stored get(String id, SnapshotGetQuery query, Transport.RequestOptions opts) {
-    return Stored.of(t.request("GET", "/v2/snapshots/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public Snapshot get(String id, SnapshotGetQuery query, Transport.RequestOptions opts) {
+    return Stored.into(new Snapshot(this), t.request("GET", "/v2/snapshots/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(String, SnapshotGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Snapshot get(String id, SnapshotGetQuery query) {
+    return get(id, query, null);
+  }
+
+  /** As {@link #get(String, SnapshotGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Snapshot get(String id) {
+    return get(id, null, null);
   }
 
   /** Deletes a snapshot, its memory and its disk. */
-  public Stored delete(String id, Transport.RequestOptions opts) {
-    return Stored.of(t.request("DELETE", "/v2/snapshots/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  public Snapshot delete(String id, Transport.RequestOptions opts) {
+    return Stored.into(new Snapshot(this), t.request("DELETE", "/v2/snapshots/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Snapshot delete(String id) {
+    return delete(id, null);
   }
 
   /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
-  public Stored update(String id, StoredUpdate input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/snapshots/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  public Snapshot update(String id, StoredUpdate input, Transport.RequestOptions opts) {
+    return Stored.into(new Snapshot(this), t.request("POST", "/v2/snapshots/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #update(String, StoredUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Snapshot update(String id, StoredUpdate input) {
+    return update(id, input, null);
+  }
+
+  /** As {@link #update(String, StoredUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Snapshot update(String id) {
+    return update(id, null, null);
   }
 
 }

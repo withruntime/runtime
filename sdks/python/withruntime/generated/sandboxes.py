@@ -1583,7 +1583,7 @@ class Screenshot:
     quality: Optional[int] = None
     #: A browser's alone: the page it opens first. At most 8192 characters.
     url: Optional[str] = None
-    #: A browser's alone: its whole page.
+    #: A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
     full_page: Optional[bool] = None
     #: That part: `x,y,width,height`. At most 40 characters.
     region: Optional[str] = None
@@ -4877,7 +4877,7 @@ class MachineFiles:
         return self._c.read_stream(self._id, path=path)
 
     def write(self, path: str, data: Data, *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
-        """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
+        """Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return self._c.write(self._id, data, mode=mode, offset=offset, sha256=sha256, path=path, idempotency_key=idempotency_key, **given)
 
     def remove(self, path: str, *, recursive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileRemoved:
@@ -5387,7 +5387,7 @@ class Machines(Generic[M_]):
         return chunks(lambda: self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, packs=True, idempotent=True, events=True))
 
     def write(self, id: str, data: Data, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
-        """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
+        """Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), packs=True, idempotency_key=idempotency_key, idempotent=True))
 
     def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutputItem:
@@ -5685,7 +5685,7 @@ class AsyncMachineFiles:
         return self._c.read_stream(self._id, path=path)
 
     async def write(self, path: str, data: Data, *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
-        """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
+        """Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return await self._c.write(self._id, data, mode=mode, offset=offset, sha256=sha256, path=path, idempotency_key=idempotency_key, **given)
 
     async def remove(self, path: str, *, recursive: Optional[bool] = None, idempotency_key: Optional[str] = None) -> FileRemoved:
@@ -6195,7 +6195,7 @@ class AsyncMachines(Generic[AsyncM_]):
         return async_chunks(lambda: self._transport.request("GET", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path}, given), raw=True, packs=True, idempotent=True, events=True))
 
     async def write(self, id: str, data: Data, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
-        """Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
+        """Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place."""
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/{self._at}/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), data=to_send(data), packs=True, idempotency_key=idempotency_key, idempotent=True))
 
     async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> AsyncProcessOutputItem:

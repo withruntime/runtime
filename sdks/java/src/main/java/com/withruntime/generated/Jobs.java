@@ -6,14 +6,14 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.withruntime.generated.Sandboxes.JobRetry;
-import com.withruntime.generated.Sandboxes.VolumeMount;
-import com.withruntime.generated.Sandboxes.SandboxRun;
 import com.withruntime.generated.Sandboxes.JobError;
+import com.withruntime.generated.Sandboxes.JobRetry;
+import com.withruntime.generated.Sandboxes.SandboxRun;
+import com.withruntime.generated.Sandboxes.VolumeMount;
 
 /** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. */
 public final class Jobs {
-  private final Transport t;
+  final Transport t;
 
   public Jobs(Transport t) {
     this.t = t;
@@ -563,9 +563,101 @@ public final class Jobs {
       return this;
     }
 
+    private final transient Jobs on;
+
+    public Job() {
+      this(null);
+    }
+
+    Job(Jobs on) {
+      this.on = on;
+    }
+
+    private Jobs on() {
+      if (on == null) throw new IllegalStateException("This Job came from no call: get it by its id first");
+      return on;
+    }
+
+    /**
+     * Returns a job.
+     *
+     * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+     */
+    @Deprecated
+    public Job refresh(JobGetQuery query) {
+      take(on().get(id, query, null));
+      return this;
+    }
+
+    /**
+     * Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+     *
+     * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+     */
+    @Deprecated
+    public Job delete() {
+      return on().delete(id, null);
+    }
+
+    /**
+     * Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+     *
+     * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+     */
+    @Deprecated
+    public Job pause() {
+      take(on().pause(id, null));
+      return this;
+    }
+
+    /**
+     * Resumes a paused job: its next run is made at its schedule's next time from now.
+     *
+     * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+     */
+    @Deprecated
+    public Job resume() {
+      take(on().resume(id, null));
+      return this;
+    }
+
+    /**
+     * Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+     *
+     * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+     */
+    @Deprecated
+    public Job update(JobSettings input) {
+      take(on().update(id, input, null));
+      return this;
+    }
+
+    /**
+     * Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+     *
+     * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+     */
+    @Deprecated
+    public Job run() {
+      take(on().run(id, null));
+      return this;
+    }
+
     static Job of(Object raw) {
+      return into(new Job(), raw);
+    }
+
+    static Job of(Jobs on, Object raw) {
+      return into(new Job(on), raw);
+    }
+
+    void take(Job now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Job> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Job o = new Job();
+      Job o = x;
       o.schedule = (m.get("schedule") == null ? null : JobSchedule.of(m.get("schedule")));
       o.run = (m.get("run") == null ? null : SandboxRun.of(m.get("run")));
       o.retry = (m.get("retry") == null ? null : JobRetry.of(m.get("retry")));
@@ -588,7 +680,7 @@ public final class Jobs {
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.revision = KitJson.asLong(m.get("revision"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -687,7 +779,7 @@ public final class Jobs {
    */
   @Deprecated
   public Job create(JobCreate input, Transport.RequestOptions opts) {
-    return Job.of(t.request("POST", "/v2/jobs", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Job.of(this, t.request("POST", "/v2/jobs", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /**
@@ -697,7 +789,7 @@ public final class Jobs {
    */
   @Deprecated
   public Job get(String id, JobGetQuery query, Transport.RequestOptions opts) {
-    return Job.of(t.request("GET", "/v2/jobs/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Job.of(this, t.request("GET", "/v2/jobs/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -707,7 +799,7 @@ public final class Jobs {
    */
   @Deprecated
   public Page<Job> list(JobListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/jobs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Job::of);
+    return Page.of(t.request("GET", "/v2/jobs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Job.of(this, i));
   }
 
   /**
@@ -717,7 +809,7 @@ public final class Jobs {
    */
   @Deprecated
   public Job delete(String id, Transport.RequestOptions opts) {
-    return Job.of(t.request("DELETE", "/v2/jobs/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+    return Job.of(this, t.request("DELETE", "/v2/jobs/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -727,7 +819,7 @@ public final class Jobs {
    */
   @Deprecated
   public Job pause(String id, Transport.RequestOptions opts) {
-    return Job.of(t.request("POST", "/v2/jobs/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
+    return Job.of(this, t.request("POST", "/v2/jobs/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -737,7 +829,7 @@ public final class Jobs {
    */
   @Deprecated
   public Job resume(String id, Transport.RequestOptions opts) {
-    return Job.of(t.request("POST", "/v2/jobs/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
+    return Job.of(this, t.request("POST", "/v2/jobs/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -747,7 +839,7 @@ public final class Jobs {
    */
   @Deprecated
   public Job update(String id, JobSettings input, Transport.RequestOptions opts) {
-    return Job.of(t.request("POST", "/v2/jobs/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Job.of(this, t.request("POST", "/v2/jobs/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
   /**
@@ -757,7 +849,7 @@ public final class Jobs {
    */
   @Deprecated
   public Job run(String id, Transport.RequestOptions opts) {
-    return Job.of(t.request("POST", "/v2/jobs/" + Transport.path(id) + ":run", null, null, new Transport.Call(true, null), opts));
+    return Job.of(this, t.request("POST", "/v2/jobs/" + Transport.path(id) + ":run", null, null, new Transport.Call(true, null), opts));
   }
 
 }

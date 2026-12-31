@@ -4,12 +4,11 @@
 package com.withruntime.generated;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key. */
 public final class Sessions {
-  private final Transport t;
+  final Transport t;
 
   public Sessions(Transport t) {
     this.t = t;
@@ -302,9 +301,24 @@ public final class Sessions {
     return SessionCreated.of(t.request("POST", "/v2/sessions", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #create(SessionCreate, Transport.RequestOptions)}, with the rest left out. */
+  public SessionCreated create(SessionCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(SessionCreate, Transport.RequestOptions)}, with the rest left out. */
+  public SessionCreated create(String machineId) {
+    return create(new SessionCreate().machineId(machineId), null);
+  }
+
   /** Ends a session now: its next call is refused. Its maker ends its own; an owner or an admin, any of the organization's. Ended already, it returns 404. */
   public Session delete(String id, Transport.RequestOptions opts) {
     return Session.of(t.request("DELETE", "/v2/sessions/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Session delete(String id) {
+    return delete(id, null);
   }
 
 }

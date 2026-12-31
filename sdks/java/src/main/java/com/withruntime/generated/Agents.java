@@ -6,26 +6,12 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.withruntime.generated.Sandboxes.HostHeaders;
 import com.withruntime.generated.Sandboxes.NetworkRules;
-import com.withruntime.generated.Sandboxes.Door;
-import com.withruntime.generated.Sandboxes.JobRetry;
-import com.withruntime.generated.Sandboxes.VolumeMount;
-import com.withruntime.generated.Sandboxes.JobError;
-import com.withruntime.generated.Sandboxes.Schedule;
-import com.withruntime.generated.Sandboxes.HealthCheck;
-import com.withruntime.generated.Sandboxes.SandboxRun;
-import com.withruntime.generated.Sandboxes.MachineStart;
-import com.withruntime.generated.Sandboxes.MachineStartState;
-import com.withruntime.generated.Sandboxes.MachineReady;
-import com.withruntime.generated.Sandboxes.SnapshotSchedule;
-import com.withruntime.generated.Sandboxes.V1Limit;
-import com.withruntime.generated.Sandboxes.SandboxSettings;
 import com.withruntime.generated.Sandboxes.Sandbox;
 
 /** A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
 public final class Agents {
-  private final Transport t;
+  final Transport t;
 
   public Agents(Transport t) {
     this.t = t;
@@ -457,9 +443,78 @@ public final class Agents {
       return this;
     }
 
+    private final transient Agents on;
+
+    public Agent() {
+      this(null);
+    }
+
+    Agent(Agents on) {
+      this.on = on;
+    }
+
+    private Agents on() {
+      if (on == null) throw new IllegalStateException("This Agent came from no call: get it by its id first");
+      return on;
+    }
+
+    /**
+     * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+     *
+     * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+     */
+    @Deprecated
+    public Agent refresh(AgentGetQuery query) {
+      take(on().get(id, query, null));
+      return this;
+    }
+
+    /**
+     * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     *
+     * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     */
+    @Deprecated
+    public Agent update() {
+      take(on().update(id, null));
+      return this;
+    }
+
+    /**
+     * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     *
+     * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     */
+    @Deprecated
+    public Agent delete() {
+      return on().delete(id, null);
+    }
+
+    /**
+     * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     *
+     * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     */
+    @Deprecated
+    public Sandbox start() {
+      return on().start(id, null);
+    }
+
     static Agent of(Object raw) {
+      return into(new Agent(), raw);
+    }
+
+    static Agent of(Agents on, Object raw) {
+      return into(new Agent(on), raw);
+    }
+
+    void take(Agent now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Agent> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Agent o = new Agent();
+      Agent o = x;
       o.harness = KitJson.asString(m.get("harness"));
       o.image = KitJson.asString(m.get("image"));
       o.model = KitJson.asString(m.get("model"));
@@ -484,7 +539,7 @@ public final class Agents {
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.updatedAt = KitJson.asString(m.get("updatedAt"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -585,7 +640,7 @@ public final class Agents {
    */
   @Deprecated
   public Agent create(Transport.RequestOptions opts) {
-    return Agent.of(t.request("POST", "/v2/agents", null, null, new Transport.Call(true, null), opts));
+    return Agent.of(this, t.request("POST", "/v2/agents", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -595,7 +650,7 @@ public final class Agents {
    */
   @Deprecated
   public Agent get(String id, AgentGetQuery query, Transport.RequestOptions opts) {
-    return Agent.of(t.request("GET", "/v2/agents/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Agent.of(this, t.request("GET", "/v2/agents/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -605,7 +660,7 @@ public final class Agents {
    */
   @Deprecated
   public Page<Agent> list(AgentListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/agents", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Agent::of);
+    return Page.of(t.request("GET", "/v2/agents", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Agent.of(this, i));
   }
 
   /**
@@ -615,7 +670,7 @@ public final class Agents {
    */
   @Deprecated
   public Agent update(String id, Transport.RequestOptions opts) {
-    return Agent.of(t.request("POST", "/v2/agents/" + Transport.path(id) + ":update", null, null, new Transport.Call(true, null), opts));
+    return Agent.of(this, t.request("POST", "/v2/agents/" + Transport.path(id) + ":update", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -625,7 +680,7 @@ public final class Agents {
    */
   @Deprecated
   public Agent delete(String id, Transport.RequestOptions opts) {
-    return Agent.of(t.request("DELETE", "/v2/agents/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+    return Agent.of(this, t.request("DELETE", "/v2/agents/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -635,7 +690,7 @@ public final class Agents {
    */
   @Deprecated
   public Sandbox start(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agents/" + Transport.path(id) + ":start", null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(Machines.by(t), t.request("POST", "/v2/agents/" + Transport.path(id) + ":start", null, null, new Transport.Call(true, null), opts));
   }
 
 }

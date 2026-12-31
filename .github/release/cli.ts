@@ -53,7 +53,6 @@ async function baselines(mirror: string, withTaken = false) {
     .map(([tag = "", body = ""]) => ({ tag, due: body.split("\n").find((l) => l.startsWith("due=")) ?? "" }));
   const out = new Map<(typeof PKGS)[number], { listed: string[]; taken: string[]; release: string | undefined }>();
   for (const pkg of PKGS) {
-    if (SDKS[pkg].targets.every((t) => REGISTRIES[t as Target].withheld)) continue;
     const t = SDKS[pkg].targets[0] as Target;
     const listed = lists ? (lists[t] ?? []) : await REGISTRIES[t].read(fetch);
     if (!Array.isArray(listed)) refuse(listed.unread);
@@ -99,11 +98,6 @@ if (command === "record") {
 } else if (command === "decide") {
   const t = target(arg);
   const version = dueVersion(t);
-  if (REGISTRIES[t].withheld) {
-    console.error(`${REGISTRIES[t].label}: ${REGISTRIES[t].withheld}: skipped.`);
-    console.log("do=skip");
-    process.exit(0);
-  }
   if (!version) {
     console.error(`${REGISTRIES[t].label}: not in this release: skipped.`);
     console.log("do=skip");
@@ -118,7 +112,7 @@ if (command === "record") {
   );
   console.log(`version=${version}\ndo=${d.do}`);
 } else if (command === "wait") {
-  const due = [...dueOf(process.env.DUE ?? "")].map(([t, v]) => [target(t), v] as const).filter(([t]) => (arg ? t === target(arg) : !REGISTRIES[t].withheld));
+  const due = [...dueOf(process.env.DUE ?? "")].map(([t, v]) => [target(t), v] as const).filter(([t]) => (!arg || t === target(arg)));
   if (arg && !due.length) refuse(`the release names no version of ${arg}`);
   const lists = process.env.SDK_REGISTRY_LISTS ? (JSON.parse(process.env.SDK_REGISTRY_LISTS) as Record<string, string[]>) : undefined;
   const lacks = await Promise.all(due.map(async ([t, version]) => {

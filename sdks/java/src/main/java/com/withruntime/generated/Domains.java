@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** Your own hostname serving a port of anything you run, with HTTPS. */
 public final class Domains {
-  private final Transport t;
+  final Transport t;
 
   public Domains(Transport t) {
     this.t = t;
@@ -325,9 +325,59 @@ public final class Domains {
       return this;
     }
 
+    private final transient Domains on;
+
+    public Domain() {
+      this(null);
+    }
+
+    Domain(Domains on) {
+      this.on = on;
+    }
+
+    private Domains on() {
+      if (on == null) throw new IllegalStateException("This Domain came from no call: get it by its hostname first");
+      return on;
+    }
+
+    /** Returns a custom domain and the DNS records it needs. */
+    public Domain refresh(DomainGetQuery query) {
+      take(on().get(hostname, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(DomainGetQuery)}, with the rest left out. */
+    public Domain refresh() {
+      take(on().get(hostname, null, null));
+      return this;
+    }
+
+    /** Checks the TXT record now; the name is served once it matches. */
+    public Domain verify() {
+      take(on().verify(hostname, null));
+      return this;
+    }
+
+    /** Stops serving the hostname. Remove its DNS records too. */
+    public Domain delete() {
+      return on().delete(hostname, null);
+    }
+
     static Domain of(Object raw) {
+      return into(new Domain(), raw);
+    }
+
+    static Domain of(Domains on, Object raw) {
+      return into(new Domain(on), raw);
+    }
+
+    void take(Domain now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Domain> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Domain o = new Domain();
+      Domain o = x;
       o.port = KitJson.asLong(m.get("port"));
       o.token = KitJson.asString(m.get("token"));
       o.verifiedAt = KitJson.asString(m.get("verifiedAt"));
@@ -345,7 +395,7 @@ public final class Domains {
       o.records = (m.get("records") == null ? null : KitJson.array(m.get("records")).stream().map(i0 -> KitJson.asStringMap(i0)).toList());
       o.certificate = (m.get("certificate") == null ? null : DomainCertificate.of(m.get("certificate")));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -434,27 +484,62 @@ public final class Domains {
 
   /** Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there. */
   public Domain create(DomainCreate input, Transport.RequestOptions opts) {
-    return Domain.of(t.request("POST", "/v2/domains", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Domain.of(this, t.request("POST", "/v2/domains", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #create(DomainCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Domain create(DomainCreate input) {
+    return create(input, null);
   }
 
   /** Lists the org's custom domains, or those of one thing you run, oldest first. A key held to a project is answered that project's. */
   public Page<Domain> list(DomainListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/domains", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Domain::of);
+    return Page.of(t.request("GET", "/v2/domains", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Domain.of(this, i));
+  }
+
+  /** As {@link #list(DomainListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Domain> list(DomainListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(DomainListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Domain> list() {
+    return list(null, null);
   }
 
   /** Returns a custom domain and the DNS records it needs. */
   public Domain get(String hostname, DomainGetQuery query, Transport.RequestOptions opts) {
-    return Domain.of(t.request("GET", "/v2/domains/" + Transport.path(hostname), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Domain.of(this, t.request("GET", "/v2/domains/" + Transport.path(hostname), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(String, DomainGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Domain get(String hostname, DomainGetQuery query) {
+    return get(hostname, query, null);
+  }
+
+  /** As {@link #get(String, DomainGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Domain get(String hostname) {
+    return get(hostname, null, null);
   }
 
   /** Checks the TXT record now; the name is served once it matches. */
   public Domain verify(String hostname, Transport.RequestOptions opts) {
-    return Domain.of(t.request("POST", "/v2/domains/" + Transport.path(hostname) + ":verify", null, null, new Transport.Call(true, null), opts));
+    return Domain.of(this, t.request("POST", "/v2/domains/" + Transport.path(hostname) + ":verify", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #verify(String, Transport.RequestOptions)}, with the rest left out. */
+  public Domain verify(String hostname) {
+    return verify(hostname, null);
   }
 
   /** Stops serving the hostname. Remove its DNS records too. */
   public Domain delete(String hostname, Transport.RequestOptions opts) {
-    return Domain.of(t.request("DELETE", "/v2/domains/" + Transport.path(hostname), null, null, new Transport.Call(true, null), opts));
+    return Domain.of(this, t.request("DELETE", "/v2/domains/" + Transport.path(hostname), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Domain delete(String hostname) {
+    return delete(hostname, null);
   }
 
 }

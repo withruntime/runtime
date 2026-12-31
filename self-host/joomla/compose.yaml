@@ -1,0 +1,39 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  joomla:
+    image: joomla:6
+    ports:
+      - "8080:80"
+    environment:
+      JOOMLA_DB_HOST: db
+      JOOMLA_DB_USER: joomla
+      JOOMLA_DB_PASSWORD: ${DB_PASSWORD:?}
+      JOOMLA_DB_NAME: joomla
+      JOOMLA_SITE_NAME: My site
+      JOOMLA_ADMIN_USER: Admin
+      JOOMLA_ADMIN_USERNAME: admin
+      JOOMLA_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      JOOMLA_ADMIN_EMAIL: admin@example.com
+    volumes:
+      - html:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: joomla
+      MARIADB_USER: joomla
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 60
+    restart: unless-stopped
+volumes:
+  html:
+  db:

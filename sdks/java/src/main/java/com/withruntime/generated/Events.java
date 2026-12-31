@@ -4,12 +4,11 @@
 package com.withruntime.generated;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days. */
 public final class Events {
-  private final Transport t;
+  final Transport t;
 
   public Events(Transport t) {
     this.t = t;
@@ -174,7 +173,17 @@ public final class Events {
 
   /** Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's. */
   public Page<Event> list(EventListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/events", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Event::of);
+    return Page.of(t.request("GET", "/v2/events", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Event.of(i));
+  }
+
+  /** As {@link #list(EventListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Event> list(EventListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(EventListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Event> list() {
+    return list(null, null);
   }
 
 }

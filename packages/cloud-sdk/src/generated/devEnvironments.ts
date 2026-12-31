@@ -178,7 +178,7 @@ export type DevEnvironmentScreenshotQuery = {
   quality?: number;
   /** A browser's alone: the page it opens first. At most 8192 characters. */
   url?: string;
-  /** A browser's alone: its whole page. */
+  /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
   fullPage?: boolean;
   /** That part: `x,y,width,height`. At most 40 characters. */
   region?: string;

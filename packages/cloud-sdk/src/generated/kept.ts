@@ -116,13 +116,16 @@ export interface Reader {
   cancel(reason?: unknown): Promise<void>;
 }
 
+/** A body whose length is known once it is sent: its bytes from the first, each time it is. */
+export type Made = () => AsyncIterable<Uint8Array>;
+
 /** One call as the transport sends it, its headers' names in lower case. `signal`: its caller's, and its own time's.
  * `quiet`: told as the call begins and as each piece of its body is taken; once the call is silent past its limit it
  * ends it, by `onEnd` where one is set, and by its `signal`, made only where a `fetch` takes one. */
 export interface Sent {
   method: string;
   headers: Record<string, string>;
-  body: string | Uint8Array | Blob | undefined;
+  body: string | Uint8Array | Blob | Made | undefined;
   /** Its body may be sent zstd: a write into a machine, which its server unpacks. */
   packs?: boolean | undefined;
   signal: AbortSignal | undefined;
@@ -133,8 +136,10 @@ export interface Sent {
 export type Kept = (url: URL, sent: Sent) => Promise<Answer>;
 
 /** `f`, a web `fetch`, as the transport calls it. */
-export const web = (f: (url: URL, init: RequestInit) => Promise<Response>): Kept => (url, { quiet, signal, packs: _, ...sent }) =>
-  f(url, { ...sent, signal: signal ? AbortSignal.any([signal, quiet.signal]) : quiet.signal } as RequestInit);
+export const web = (f: (url: URL, init: RequestInit) => Promise<Response>): Kept => (url, given) => {
+  const { quiet, signal, packs: _, ...sent } = typeof given.body === "function" ? inPieces(given) : given;
+  return f(url, { ...sent, signal: signal ? AbortSignal.any([signal, quiet.signal]) : quiet.signal } as RequestInit);
+};
 
 function once<T>(made: () => T): () => T {
   let held: { it: T } | undefined;
@@ -447,7 +452,7 @@ function keptOn(m: Modules): Kept {
         return ok("refused");
       }
       if (h.calls++ === 0) (h.session.ref(), (h.watch = watch(h)));
-      const size = Number(headers["content-length"] ?? headers[DECODED_LENGTH] ?? 0);
+      const size = typeof body === "function" ? SMALL_BODY + 1 : Number(headers["content-length"] ?? headers[DECODED_LENGTH] ?? 0);
       h.bodies += size;
       h.last = Date.now();
       let answer: Coming | undefined;
@@ -487,7 +492,8 @@ function keptOn(m: Modules): Kept {
         answer = new Coming(stream, zstd, get("content-length"));
         ok({ status, ok: status >= 200 && status < 300, statusText: "", headers: { get }, body: answer });
       });
-      if (packs && body !== undefined) sendPacked(m.zlib as Zlib, stream, body, () => quiet.heard()).catch(end);
+      if (typeof body === "function") written(stream, body(), () => quiet.heard()).catch(end);
+      else if (packs && body !== undefined) written(stream, packed(m.zlib as Zlib, body), () => quiet.heard()).catch(end);
       else if (body instanceof Blob) sendFile(stream, body, () => quiet.heard()).catch(end);
       else if (body !== undefined) send(stream, body, () => quiet.heard());
     });
@@ -506,10 +512,10 @@ function keptOn(m: Modules): Kept {
     // A file read crossing a 1 Gbit port comes zstd when asked: 0.75 of base64's bytes, 0.41-0.44 s less per 128 MiB
     // read across servers. Asked only where it decodes.
     if (m.zlib?.createZstdDecompress && !headers["accept-encoding"]) headers["accept-encoding"] = "zstd";
-    const size = body === undefined ? 0 : typeof body === "string" ? m.buffer.Buffer.byteLength(body, "utf8") : body instanceof Blob ? body.size : body.byteLength;
+    const size = body === undefined || typeof body === "function" ? 0 : typeof body === "string" ? m.buffer.Buffer.byteLength(body, "utf8") : body instanceof Blob ? body.size : body.byteLength;
     let packs = sent.packs && size >= PACK_FROM && m.zlib?.zstdCompress !== undefined;
     if (packs) (headers["content-encoding"] = "zstd"), (headers[DECODED_LENGTH] = String(size));
-    else if (body !== undefined) headers["content-length"] = String(size);
+    else if (body !== undefined && typeof body !== "function") headers["content-length"] = String(size);
     // A call the server took no part of (a closing connection's, or one it refused) is sent on a new connection.
     for (let tries = 0; ; tries++) {
       const h = await connection(url);
@@ -540,6 +546,19 @@ function keptOn(m: Modules): Kept {
  * a body at once. A redirect refused and no window: else fetch keeps all it sent, to send it elsewhere. */
 function inPieces(sent: Sent): Sent {
   const { body: whole, quiet } = sent;
+  const streamed = (body: ReadableStream<Uint8Array>, headers = sent.headers) => ({ ...sent, headers, body, duplex: "half", redirect: "error", window: null }) as unknown as Sent;
+  if (typeof whole === "function") {
+    const all = whole()[Symbol.asyncIterator]();
+    return streamed(new ReadableStream({
+      async pull(c) {
+        const { done, value } = await all.next();
+        quiet.heard();
+        if (done) c.close();
+        else c.enqueue(value);
+      },
+      cancel: async () => void (await all.return?.()),
+    }));
+  }
   if (whole === undefined || (!(whole instanceof Blob) && whole.length <= FRAME)) return sent;
   const body = typeof whole === "string" ? new TextEncoder().encode(whole) : whole;
   const size = body instanceof Blob ? body.size : body.byteLength;
@@ -553,7 +572,7 @@ function inPieces(sent: Sent): Sent {
       if (at >= size) c.close();
     },
   });
-  return { ...sent, headers: { ...sent.headers, "content-length": String(size) }, body: pieces, duplex: "half", redirect: "error", window: null } as unknown as Sent;
+  return streamed(pieces, { ...sent.headers, "content-length": String(size) });
 }
 
 /** `body` written to `stream`: one of a [`FRAME`] at most whole, as the stream's end; a longer one that much at a time,
@@ -581,10 +600,32 @@ function send(stream: H2Stream, body: string | Uint8Array, heard: () => void): v
   if (at < body.length) fill(new Uint8Array(size));
 }
 
-/** `body` written to `stream` as zstd, checksummed frames from [`PACK_FIRST`] to [`FRAME`], [`PACK_AHEAD`] packed at once on
- * zlib's threads and two written ahead, `heard` as each is taken: a line carries text in a fifth of its bytes and base64
+/** What `next` packs, in order, [`PACK_AHEAD`] at once on zlib's threads. */
+export async function* ahead(next: () => Promise<Uint8Array> | undefined): AsyncGenerator<Uint8Array, void> {
+  const packed: Promise<Uint8Array>[] = [];
+  const fill = () => {
+    for (let p; packed.length < PACK_AHEAD && (p = next()); packed.push(p)) p.catch(() => {});
+  };
+  for (fill(); packed.length > 0; ) {
+    const piece = await packed.shift()!;
+    fill();
+    yield piece;
+  }
+}
+
+/** `pieces` written to `stream`, two ahead, `heard` as each is taken. Rejects when they cannot be made. */
+async function written(stream: H2Stream, pieces: AsyncIterable<Uint8Array>, heard: () => void): Promise<void> {
+  const taken: Promise<boolean>[] = [];
+  for await (const piece of pieces) {
+    taken.push(new Promise((ok) => stream.write(piece, (e) => (e || heard(), ok(!e)))));
+    if (taken.length > 1 && !(await taken.shift())) return;
+  }
+  stream.end();
+}
+
+/** `body` as zstd, checksummed frames from [`PACK_FIRST`] to [`FRAME`]: a line carries text in a fifth of its bytes and base64
  * in three quarters, and packing is faster than a gigabit. Rejects when a file cannot be read. */
-async function sendPacked(z: Zlib, stream: H2Stream, body: string | Uint8Array | Blob, heard: () => void): Promise<void> {
+function packed(z: Zlib, body: string | Uint8Array | Blob): AsyncGenerator<Uint8Array, void> {
   const c = z.constants;
   const params = { [c.ZSTD_c_compressionLevel]: 1, [c.ZSTD_c_checksumFlag]: 1 };
   const encoder = new TextEncoder();
@@ -604,18 +645,7 @@ async function sendPacked(z: Zlib, stream: H2Stream, body: string | Uint8Array |
     const plain = await piece;
     return new Promise((ok, fail) => z.zstdCompress!(plain, { params }, (e, b) => (e ? fail(e) : ok(b))));
   };
-  const packed: Promise<Uint8Array>[] = [];
-  const taken: Promise<boolean>[] = [];
-  const fill = () => {
-    for (let p; packed.length < PACK_AHEAD && at < length; packed.push(p)) (p = pack(next())).catch(() => {});
-  };
-  for (fill(); packed.length > 0; fill()) {
-    const piece = await packed.shift()!;
-    fill();
-    taken.push(new Promise((ok) => stream.write(piece, (e) => (e || heard(), ok(!e)))));
-    if (taken.length > 1 && !(await taken.shift())) return;
-  }
-  stream.end();
+  return ahead(() => (at < length ? pack(next()) : undefined));
 }
 
 /** The `most` of `file` at `at`. */

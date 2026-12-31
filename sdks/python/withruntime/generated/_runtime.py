@@ -13,6 +13,7 @@ import datetime
 import functools
 import importlib
 import inspect
+import io
 import json
 import math
 import opcode
@@ -30,7 +31,7 @@ import uuid
 import warnings
 import weakref
 from dataclasses import dataclass, field
-from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Coroutine, Deque, Dict, Generator, Generic, Iterator, List,
+from typing import (Any, AsyncIterator, Awaitable, BinaryIO, Callable, Coroutine, Deque, Dict, Generator, Generic, Iterable, Iterator, List,
                     Optional, Sequence, Set, Tuple, TypeVar, Union, cast, overload)
 
 import httpcore
@@ -78,6 +79,8 @@ WAIT_MARGIN_MS = 10000
 PIECE = 1 << 18
 #: A write into a machine from this size is sent zstd, this much a frame, where this Python has it.
 PACK = 1 << 20
+# How many of those are packed at once.
+PACK_AHEAD = 4
 NEXT_ADDRESS_MS = 250
 
 # The reason a run's answer was cut while the run goes on: followed on under
@@ -129,8 +132,93 @@ class _File:
                 yield piece
 
 
-def to_send(data: Data) -> Union[bytes, _File]:
+class _Folder:
+    """The folder at ``here``, on this computer, as a call's body: one gzipped tar, packed as it is sent and from its start again when
+    the call is sent again. ``why`` is what ended its packing."""
+
+    def __init__(self, here: Any) -> None:
+        self.here, self.why = os.fspath(here), None  # type: Any, Optional[Exception]
+
+    def __iter__(self) -> Iterator[bytes]:
+        self.why = None
+        try:
+            yield from _gzipped(_tarred(self.here))
+        except Exception as e:
+            self.why = e
+            raise
+
+
+def _tarred(here: str) -> Iterator[bytes]:
+    import tarfile
+
+    def held(path: str, name: str) -> Iterator[Tuple[str, str]]:
+        yield path, name
+        if os.path.isdir(path) and not os.path.islink(path):
+            for f in sorted(os.listdir(path)):
+                yield from held(os.path.join(path, f), os.path.join(name, f))
+    with tarfile.open(fileobj=io.BytesIO(), mode="w") as tar:
+        for path, name in held(here, "."):
+            e = tar.gettarinfo(path, name)
+            # A socket has no place in a tar.
+            if e is None:
+                continue
+            e.uid = e.gid = 0
+            e.uname = e.gname = ""
+            yield e.tobuf(tar.format, tar.encoding or "utf-8", tar.errors or "surrogateescape")
+            if e.isreg():
+                yield from _File(path, 0, e.size)
+                yield bytes(-e.size % 512)
+    yield bytes(1024)
+
+
+def _framed(pieces: Iterable[bytes]) -> Iterator[bytes]:
+    """``pieces`` in pieces of PACK bytes."""
+    held = bytearray()
+    for piece in pieces:
+        held += piece
+        while len(held) >= PACK:
+            yield bytes(held[:PACK])
+            del held[:PACK]
+    if held:
+        yield bytes(held)
+
+
+def _ahead(pieces: Iterable[bytes], pack: Callable[[bytes], bytes]) -> Iterator[bytes]:
+    """Each of ``pieces`` by ``pack``, in order, PACK_AHEAD at once."""
+    import collections, concurrent.futures
+    packing: Any = collections.deque()
+    with concurrent.futures.ThreadPoolExecutor(PACK_AHEAD) as pool:
+        for piece in pieces:
+            packing.append(pool.submit(pack, piece))
+            if len(packing) == PACK_AHEAD:
+                yield packing.popleft().result()
+        while packing:
+            yield packing.popleft().result()
+
+
+def _gzipped(plain: Iterable[bytes]) -> Iterator[bytes]:
+    """``plain`` as one gzip member, each PACK bytes of it packed by themselves."""
+    import struct, zlib
+    total = size = 0
+
+    def told() -> Iterator[bytes]:
+        nonlocal total, size
+        for piece in _framed(plain):
+            total, size = zlib.crc32(piece, total), size + len(piece)
+            yield piece
+
+    def pack(piece: bytes) -> bytes:
+        z = zlib.compressobj(1, zlib.DEFLATED, -15)
+        return z.compress(piece) + z.flush(zlib.Z_SYNC_FLUSH)
+    yield b"\x1f\x8b\x08\0\0\0\0\0\x04\x03"
+    yield from _ahead(told(), pack)
+    yield struct.pack("<BBII", 3, 0, total, size & 0xffffffff)
+
+
+def to_send(data: Union[Data, _Folder]) -> Union[bytes, _File, _Folder]:
     """``data`` as its call sends it."""
+    if isinstance(data, _Folder):
+        return data
     if isinstance(data, (str, bytes)):
         return data.encode() if isinstance(data, str) else data
     if isinstance(data, os.PathLike):
@@ -1742,8 +1830,8 @@ def _passed(ran: Any) -> Any:
 _ARCHIVE = re.compile(r"\.(tar|tar\.gz|tgz)$", re.I)
 
 
-def _kept_here(later: bool, pieces: Callable[[], Any], at: str, done: Callable[[str, str], Any] = os.replace) -> Any:
-    """``at``, on this computer, made by ``done`` of the one file ``pieces`` were written to, once every byte of them came."""
+def _kept_here(later: bool, pieces: Callable[[], Any], at: str) -> Any:
+    """``at``, on this computer, of what ``pieces`` bring, once every byte of them came."""
     part = f"{at}.{os.getpid()}.part"
 
     def undone() -> None:
@@ -1755,7 +1843,7 @@ def _kept_here(later: bool, pieces: Callable[[], Any], at: str, done: Callable[[
             with open(part, "wb") as f:
                 async for piece in pieces():
                     f.write(piece)
-            done(part, at)
+            os.replace(part, at)
         finally:
             undone()
         return at
@@ -1764,7 +1852,7 @@ def _kept_here(later: bool, pieces: Callable[[], Any], at: str, done: Callable[[
     try:
         with open(part, "wb") as f:
             f.writelines(pieces())
-        done(part, at)
+        os.replace(part, at)
     finally:
         undone()
     return at
@@ -1777,30 +1865,69 @@ def _streamed(client: Any, path: str, query: Dict[str, Any]) -> Any:
     return async_chunks(asked) if isinstance(client._transport, AsyncTransport) else chunks(asked)
 
 
-def _folder_here(files: Any, path: str, at: str, query: Dict[str, Any], *done: Any) -> Any:
+def _folder_from(files: Any, path: str, query: Dict[str, Any]) -> Any:
     c = files._c
-    return _kept_here(isinstance(c._transport, AsyncTransport), lambda: _streamed(c, f"/v2/{c._at}/{quoted(files._id)}/files/archive", {"path": path, **query}), at, *done)
+    return _streamed(c, f"/v2/{c._at}/{quoted(files._id)}/files/archive", {"path": path, **query})
 
 
 def _archived(files: Any, path: str, here: Any, **given: Any) -> Any:
     """The folder at ``path`` as the one archive ``here``, on this computer: gzip, but by a name that ends in ``.tar``."""
     at = os.fspath(here)
-    return _folder_here(files, path, at, {"gzip": not at.lower().endswith(".tar"), **given})
+    return _kept_here(isinstance(files._c._transport, AsyncTransport), lambda: _folder_from(files, path, {"gzip": not at.lower().endswith(".tar"), **given}), at)
+
+
+@contextlib.contextmanager
+def _untars(at: str) -> Iterator[Callable[[bytes], None]]:
+    """What unpacks at ``at`` the gzipped tar it is given a piece at a time: whole, or nothing of it is left there."""
+    import shutil, subprocess
+    there, tar, code = os.path.isdir(at), None, 0  # type: bool, Any, int
+
+    def put(piece: bytes) -> None:
+        nonlocal tar
+        if tar is None:
+            os.makedirs(at, exist_ok=True)
+            tar = subprocess.Popen(["tar", "-xzf", "-", "-C", at, "--no-same-owner", "--no-same-permissions"], stdin=subprocess.PIPE)
+        tar.stdin.write(piece)
+    try:
+        try:
+            yield put
+        finally:
+            if tar is not None:
+                with contextlib.suppress(BrokenPipeError):
+                    tar.stdin.close()
+                code = tar.wait()
+        if code:
+            raise subprocess.CalledProcessError(code, tar.args)
+    except BaseException as e:
+        if tar is not None:
+            shutil.rmtree(at, ignore_errors=True)
+            if there:
+                os.mkdir(at)
+        if isinstance(e, BrokenPipeError):
+            raise subprocess.CalledProcessError(code, tar.args) from None
+        raise
 
 
 def _unpacked(files: Any, path: str, here: Any, **given: Any) -> Any:
     """The folder at ``path`` written at ``here`` on this computer: into a new folder or an empty one alone, as what runs in a
     machine may be anyone's, and a link left by one copy would carry the next one's files out of the folder."""
-    import subprocess
     at = os.path.normpath(os.fspath(here))
     if os.path.lexists(at) and not (os.path.isdir(at) and not os.listdir(at)):
         raise FileExistsError(f"{at} is there already: a folder is copied into a new one or an empty one")
+    query = {**given, "gzip": True}
 
-    def laid(part: str, at: str) -> None:
-        os.makedirs(at, exist_ok=True)
-        subprocess.run(["tar", "-xzf", part, "-C", at, "--no-same-owner", "--no-same-permissions"], check=True)
-    os.makedirs(os.path.dirname(at) or ".", exist_ok=True)
-    return _then(_folder_here(files, path, at, {**given, "gzip": True}, laid), lambda _: os.fspath(here))
+    async def later() -> str:
+        import anyio.to_thread
+        with _untars(at) as put:
+            async for piece in _folder_from(files, path, query):
+                await anyio.to_thread.run_sync(put, piece)
+        return os.fspath(here)
+    if isinstance(files._c._transport, AsyncTransport):
+        return later()
+    with _untars(at) as put:
+        for piece in _folder_from(files, path, query):
+            put(piece)
+    return os.fspath(here)
 
 
 def _dumped(client: Any, id: str, to: Any, **given: Any) -> Any:
@@ -2136,21 +2263,6 @@ def _process(of: Any, word: str) -> Any:
     return None
 
 
-def _packed(here: Any) -> Any:
-    """The folder at ``here``, on this computer, as one archive."""
-    import tarfile, tempfile  # at an upload alone, not at every import
-    data = tempfile.TemporaryFile()
-
-    def plain(e: Any) -> Any:
-        e.uid = e.gid = 0
-        e.uname = e.gname = ""
-        return e
-    with tarfile.open(fileobj=data, mode="w:gz") as tar:
-        tar.add(here, ".", filter=plain)
-    data.seek(0)
-    return data
-
-
 def _uploaded_into(one: Any, *args: Any, selector: Any = None, files: Any = None, file: Any = None, path: Any = None, text: Any = None) -> Any:
     """``upload("#file", "./data.csv")``: a page's field given files, each by its path here, by its path in the browser, or as
     ``{"name": ..., "buffer": ...}``."""
@@ -2190,14 +2302,15 @@ def _uploaded_into(one: Any, *args: Any, selector: Any = None, files: Any = None
 
 def _upload(files: Any, here: Any, there: str, **given: Any) -> Any:
     """The file or the folder at ``here``, on this computer, written at ``there``."""
-    data: Any = _packed(here) if os.path.isdir(here) else open(here, "rb")
-    send = files.upload_folder if os.path.isdir(here) else files.write
+    if os.path.isdir(here):
+        return files.upload_folder(there, _Folder(here), **given)
+    data = open(here, "rb")
 
     async def later(answer: Any) -> Any:
         with data:
             return await answer
     try:
-        answer = send(there, data, **given)
+        answer = files.write(there, data, **given)
     except BaseException:
         data.close()
         raise
@@ -2846,8 +2959,7 @@ def image_of_folder(create: Any) -> Any:
         def steps() -> Any:
             image = yield create(self, **asked)
             try:
-                with _packed(here) as data:
-                    yield self._transport.request("PUT", image.upload_to, data=to_send(data), idempotent=True)
+                yield self._transport.request("PUT", image.upload_to, data=_Folder(here), idempotent=True)
             except BaseException:
                 yield self.delete(image.id)
                 raise
@@ -4265,7 +4377,7 @@ class _Request:
     """One request's parts, shared by both transports."""
 
     def __init__(self, t: "_Base", method: str, path: str, query: Optional[Dict[str, Any]], body: Any,
-                 idempotency_key: Optional[str], data: Union[bytes, _File, None], raw: bool, runs: bool,
+                 idempotency_key: Optional[str], data: Union[bytes, _File, _Folder, None], raw: bool, runs: bool,
                  runs_seconds: Optional[float], events: bool = False, packs: bool = False) -> None:
         self.method = method
         # Asked for its events (``Accept: application/x-ndjson``): an answer of them is read as it comes (``_Live``),
@@ -4305,14 +4417,16 @@ class _Request:
         self.unpack = _unpacker() if packs and raw and not events else None
         if self.unpack:
             self.headers["accept-encoding"] = "zstd, gzip, deflate"
-        self.pack = _packer() if packs and data is not None and len(data) >= PACK else None
+        self.pack = _packer() if packs and data is not None and not isinstance(data, _Folder) and len(data) >= PACK else None
 
     @property
     def url(self) -> str:
         return _origin(self.t.base_url, self.target, self.t.api_key) + self.target
 
     def attempt_headers(self) -> Dict[str, str]:
-        if self.pack and self.data is not None:
+        if isinstance(self.data, _Folder):
+            pass
+        elif self.pack and self.data is not None:
             self.headers.update({"content-encoding": "zstd", "runtime-decoded-length": str(len(self.data))})
         elif isinstance(self.data, _File) or self.data is not None and len(self.data) > PIECE:
             self.headers["content-length"] = str(len(self.data))
@@ -4327,6 +4441,11 @@ class _Request:
         for name in ("content-encoding", "runtime-decoded-length"):
             self.headers.pop(name, None)
         return packed
+
+    def unmade(self) -> None:
+        """Raises what ended the packing of its folder, on this computer: no fault of the network's, and the same if sent again."""
+        if isinstance(self.data, _Folder) and self.data.why:
+            raise self.data.why from None
 
     def content(self, pieces: Any, packed: Any) -> Any:
         if self.pack and self.data is not None:
@@ -4542,22 +4661,22 @@ class _Base:
 class _Pieces:
     """A body as its call sends it, a piece at a time."""
 
-    def __init__(self, data: Union[bytes, _File]) -> None:
+    def __init__(self, data: Union[bytes, _File, _Folder]) -> None:
         self.data = data
 
     def __iter__(self) -> Iterator[bytes]:
-        return iter(self.data) if isinstance(self.data, _File) else (self.data[i:i + PIECE] for i in range(0, len(self.data), PIECE))
+        return iter(self.data) if not isinstance(self.data, bytes) else (self.data[i:i + PIECE] for i in range(0, len(self.data), PIECE))
 
 
 class _AsyncPieces:
-    def __init__(self, data: Union[bytes, _File]) -> None:
+    def __init__(self, data: Union[bytes, _File, _Folder]) -> None:
         self.data = data
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         import anyio.to_thread
         pieces = iter(_Pieces(self.data))
         # A disk's read is no other call's wait.
-        disk = isinstance(self.data, _File)
+        disk = not isinstance(self.data, bytes)
         while piece := (await anyio.to_thread.run_sync(next, pieces, None) if disk else next(pieces, None)):
             yield piece
 
@@ -4605,29 +4724,20 @@ def _packer() -> Optional[Callable[[bytes], bytes]]:
     except ImportError:
         pass
     try:
-        return cast(Callable[[bytes], bytes], importlib.import_module("zstandard").ZstdCompressor(level=1, write_checksum=True).compress)
+        one: Any = importlib.import_module("zstandard").ZstdCompressor
+        return lambda piece: bytes(one(level=1, write_checksum=True).compress(piece))
     except ImportError:
         return None
 
 
 class _Packed:
-    """A body as zstd, a frame of PACK bytes at a time, each packed as the one before it was sent."""
+    """A body as zstd, a frame of PACK bytes at a time."""
 
     def __init__(self, data: Union[bytes, _File], pack: Callable[[bytes], bytes]) -> None:
         self.data, self.pack = data, pack
 
     def __iter__(self) -> Iterator[bytes]:
-        if isinstance(self.data, bytes):
-            yield from (self.pack(self.data[i:i + PACK]) for i in range(0, len(self.data), PACK))
-            return
-        held = bytearray()
-        for piece in self.data:
-            held += piece
-            if len(held) >= PACK:
-                yield self.pack(bytes(held))
-                held.clear()
-        if held:
-            yield self.pack(bytes(held))
+        return _ahead(_framed(_Pieces(self.data)), self.pack)
 
 
 class _AsyncPacked:
@@ -5042,7 +5152,7 @@ class Transport(_Base):
         self.http.close()
 
     def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
-                idempotency_key: Optional[str] = None, data: Union[bytes, _File, None] = None, raw: bool = False,
+                idempotency_key: Optional[str] = None, data: Union[bytes, _File, _Folder, None] = None, raw: bool = False,
                 idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
                 events: bool = False, packs: bool = False) -> Any:
         if not self._held():
@@ -5067,6 +5177,7 @@ class Transport(_Base):
                 elif r.unpack or events and not r.live(res):
                     res.read()
             except httpx.TransportError as e:
+                r.unmade()
                 # A lost connection or a timeout may have run the call: sent
                 # again only when the verb is safe to (it reads, or dedupes),
                 # or when none of it was sent.
@@ -5169,7 +5280,7 @@ class AsyncTransport(_Base):
         await self.http.aclose()
 
     async def request(self, method: str, path: str, query: Optional[Dict[str, Any]] = None, body: Any = None,
-                      idempotency_key: Optional[str] = None, data: Union[bytes, _File, None] = None, raw: bool = False,
+                      idempotency_key: Optional[str] = None, data: Union[bytes, _File, _Folder, None] = None, raw: bool = False,
                       idempotent: bool = False, runs: bool = False, runs_seconds: Optional[float] = None,
                       events: bool = False, packs: bool = False) -> Any:
         import asyncio
@@ -5196,6 +5307,7 @@ class AsyncTransport(_Base):
                 elif r.unpack or events and not r.live(res):
                     await res.aread()
             except httpx.TransportError as e:
+                r.unmade()
                 silences += _silent(e)
                 # A server that wants it plain may close as it says so.
                 r.plain()

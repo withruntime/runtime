@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** A private network: its members reach each other by name, over TCP. */
 public final class Networks {
-  private final Transport t;
+  final Transport t;
 
   public Networks(Transport t) {
     this.t = t;
@@ -131,9 +131,65 @@ public final class Networks {
       return this;
     }
 
+    private final transient Networks on;
+
+    public Network() {
+      this(null);
+    }
+
+    Network(Networks on) {
+      this.on = on;
+    }
+
+    private Networks on() {
+      if (on == null) throw new IllegalStateException("This Network came from no call: get it by its id first");
+      return on;
+    }
+
+    /** Returns a private network and what is in it. */
+    public Network refresh(NetworkGetQuery query) {
+      take(on().get(id, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(NetworkGetQuery)}, with the rest left out. */
+    public Network refresh() {
+      take(on().get(id, null, null));
+      return this;
+    }
+
+    /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */
+    public Network update(NetworkUpdate input) {
+      take(on().update(id, input, null));
+      return this;
+    }
+
+    /** As {@link #update(NetworkUpdate)}, with the rest left out. */
+    public Network update() {
+      take(on().update(id, null, null));
+      return this;
+    }
+
+    /** Deletes a private network: its members reach each other through it no more. Each keeps its address. */
+    public Network delete() {
+      return on().delete(id, null);
+    }
+
     static Network of(Object raw) {
+      return into(new Network(), raw);
+    }
+
+    static Network of(Networks on, Object raw) {
+      return into(new Network(on), raw);
+    }
+
+    void take(Network now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Network> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Network o = new Network();
+      Network o = x;
       o.members = KitJson.asStringList(m.get("members"));
       o.id = KitJson.asString(m.get("id"));
       o.object = KitJson.asString(m.get("object"));
@@ -141,7 +197,7 @@ public final class Networks {
       o.state = KitJson.asString(m.get("state"));
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -265,27 +321,72 @@ public final class Networks {
 
   /** Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `&lt;id&gt;.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network. */
   public Network create(NetworkCreate input, Transport.RequestOptions opts) {
-    return Network.of(t.request("POST", "/v2/networks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Network.of(this, t.request("POST", "/v2/networks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #create(NetworkCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Network create(NetworkCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(NetworkCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Network create(String name) {
+    return create(new NetworkCreate().name(name), null);
   }
 
   /** Lists the org's private networks the key reaches every member of, by name. */
   public Page<Network> list(NetworkListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/networks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Network::of);
+    return Page.of(t.request("GET", "/v2/networks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Network.of(this, i));
+  }
+
+  /** As {@link #list(NetworkListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Network> list(NetworkListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(NetworkListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Network> list() {
+    return list(null, null);
   }
 
   /** Returns a private network and what is in it. */
   public Network get(String id, NetworkGetQuery query, Transport.RequestOptions opts) {
-    return Network.of(t.request("GET", "/v2/networks/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Network.of(this, t.request("GET", "/v2/networks/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(String, NetworkGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Network get(String id, NetworkGetQuery query) {
+    return get(id, query, null);
+  }
+
+  /** As {@link #get(String, NetworkGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Network get(String id) {
+    return get(id, null, null);
   }
 
   /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */
   public Network update(String id, NetworkUpdate input, Transport.RequestOptions opts) {
-    return Network.of(t.request("POST", "/v2/networks/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Network.of(this, t.request("POST", "/v2/networks/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #update(String, NetworkUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Network update(String id, NetworkUpdate input) {
+    return update(id, input, null);
+  }
+
+  /** As {@link #update(String, NetworkUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Network update(String id) {
+    return update(id, null, null);
   }
 
   /** Deletes a private network: its members reach each other through it no more. Each keeps its address. */
   public Network delete(String id, Transport.RequestOptions opts) {
-    return Network.of(t.request("DELETE", "/v2/networks/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+    return Network.of(this, t.request("DELETE", "/v2/networks/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Network delete(String id) {
+    return delete(id, null);
   }
 
 }

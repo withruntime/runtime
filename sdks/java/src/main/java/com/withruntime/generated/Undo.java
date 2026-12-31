@@ -4,12 +4,11 @@
 package com.withruntime.generated;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** Undoes one delete within 24 hours, by the token its answer held. Runtime can't open what was deleted without it. */
 public final class Undo {
-  private final Transport t;
+  final Transport t;
 
   public Undo(Transport t) {
     this.t = t;
@@ -156,9 +155,29 @@ public final class Undo {
     return Undone.of(t.request("POST", "/v2/undo", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
+  /** As {@link #create(UndoCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Undone create(UndoCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(UndoCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Undone create(String token) {
+    return create(new UndoCreate().token(token), null);
+  }
+
   /** Makes a delete final at once: nothing brings it back, and nothing more of it is billed. 409 while the delete is still ending: send it again. */
   public UndoEnded end(UndoEnd input, Transport.RequestOptions opts) {
     return UndoEnded.of(t.request("POST", "/v2/undo:end", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** As {@link #end(UndoEnd, Transport.RequestOptions)}, with the rest left out. */
+  public UndoEnded end(UndoEnd input) {
+    return end(input, null);
+  }
+
+  /** As {@link #end(UndoEnd, Transport.RequestOptions)}, with the rest left out. */
+  public UndoEnded end(String id) {
+    return end(new UndoEnd().id(id), null);
   }
 
 }

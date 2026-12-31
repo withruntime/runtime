@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** An API key: what a program, an agent or a CI pipeline calls the API with, acting as the person or agent who made it and never reaching more. Its secret is shown once, when it is made. */
 public final class Keys {
-  private final Transport t;
+  final Transport t;
 
   public Keys(Transport t) {
     this.t = t;
@@ -1167,7 +1167,17 @@ public final class Keys {
 
   /** Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise. */
   public Page<Key> list(KeyListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/keys", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Key::of);
+    return Page.of(t.request("GET", "/v2/keys", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Key.of(i));
+  }
+
+  /** As {@link #list(KeyListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Key> list(KeyListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(KeyListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Key> list() {
+    return list(null, null);
   }
 
   /** Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret. */
@@ -1175,9 +1185,24 @@ public final class Keys {
     return KeyCreated.of(t.request("POST", "/v2/keys", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #create(KeyCreate, Transport.RequestOptions)}, with the rest left out. */
+  public KeyCreated create(KeyCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(KeyCreate, Transport.RequestOptions)}, with the rest left out. */
+  public KeyCreated create(String name) {
+    return create(new KeyCreate().name(name), null);
+  }
+
   /** Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap. */
   public KeyCreated assume(String id, Transport.RequestOptions opts) {
     return KeyCreated.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":assume", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #assume(String, Transport.RequestOptions)}, with the rest left out. */
+  public KeyCreated assume(String id) {
+    return assume(id, null);
   }
 
   /** Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own. */
@@ -1185,14 +1210,34 @@ public final class Keys {
     return Key.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #update(String, KeyUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Key update(String id, KeyUpdate input) {
+    return update(id, input, null);
+  }
+
+  /** As {@link #update(String, KeyUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Key update(String id) {
+    return update(id, null, null);
+  }
+
   /** Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does. */
   public Key delete(String id, Transport.RequestOptions opts) {
     return Key.of(t.request("DELETE", "/v2/keys/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Key delete(String id) {
+    return delete(id, null);
+  }
+
   /** Revokes a key and every key made with it, or with one of those, at once: each refused from its next call, the invitations they sent cancelled, each on the audit. For a stolen key, whose holder may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
   public Key deleteWithMade(String id, Transport.RequestOptions opts) {
     return Key.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":deleteWithMade", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #deleteWithMade(String, Transport.RequestOptions)}, with the rest left out. */
+  public Key deleteWithMade(String id) {
+    return deleteWithMade(id, null);
   }
 
 }

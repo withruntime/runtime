@@ -332,7 +332,7 @@ type CronJobScreenshotQuery struct {
 	Quality *int64
 	// Url A browser's alone: the page it opens first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page.
+	// FullPage A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
 	FullPage *bool
 	// Region That part: `x,y,width,height`. At most 40 characters.
 	Region *string
@@ -564,7 +564,7 @@ func (c *CronJobs) Read(ctx context.Context, id string, q CronJobReadQuery, opts
 	return out, nil
 }
 
-// Write Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
 func (c *CronJobs) Write(ctx context.Context, id string, data []byte, q CronJobWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
 	if err := c.t.Do(ctx, "PUT", "/v2/cron-jobs/"+url.PathEscape(id)+"/files", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {

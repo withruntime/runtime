@@ -10,7 +10,7 @@ import com.withruntime.generated.MeClient.KeySpendCap;
 
 /** What the organization has used and has left at the price card's rates, and its plan's limits. */
 public final class UsageClient {
-  private final Transport t;
+  final Transport t;
 
   public UsageClient(Transport t) {
     this.t = t;
@@ -1125,14 +1125,44 @@ public final class UsageClient {
     return Usage.of(t.request("GET", "/v2/usage", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #get(UsageGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Usage get(UsageGetQuery query) {
+    return get(query, null);
+  }
+
+  /** As {@link #get(UsageGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Usage get() {
+    return get(null, null);
+  }
+
   /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`. */
   public UsageExport export(UsageExportQuery query, Transport.RequestOptions opts) {
     return UsageExport.of(t.request("GET", "/v2/usage/export", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #export(UsageExportQuery, Transport.RequestOptions)}, with the rest left out. */
+  public UsageExport export(UsageExportQuery query) {
+    return export(query, null);
+  }
+
+  /** As {@link #export(UsageExportQuery, Transport.RequestOptions)}, with the rest left out. */
+  public UsageExport export() {
+    return export(null, null);
+  }
+
   /** Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too. */
   public UsageFollowed follow(UsageFollow input, Transport.RequestOptions opts) {
     return UsageFollowed.of(t.request("POST", "/v2/usage:follow", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #follow(UsageFollow, Transport.RequestOptions)}, with the rest left out. */
+  public UsageFollowed follow(UsageFollow input) {
+    return follow(input, null);
+  }
+
+  /** As {@link #follow(UsageFollow, Transport.RequestOptions)}, with the rest left out. */
+  public UsageFollowed follow() {
+    return follow(null, null);
   }
 
 }

@@ -324,7 +324,7 @@ type WebServiceScreenshotQuery struct {
 	Quality *int64
 	// Url A browser's alone: the page it opens first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page.
+	// FullPage A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
 	FullPage *bool
 	// Region That part: `x,y,width,height`. At most 40 characters.
 	Region *string
@@ -464,7 +464,7 @@ func (c *WebServices) Read(ctx context.Context, id string, q WebServiceReadQuery
 	return out, nil
 }
 
-// Write Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
 func (c *WebServices) Write(ctx context.Context, id string, data []byte, q WebServiceWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
 	if err := c.t.Do(ctx, "PUT", "/v2/web-services/"+url.PathEscape(id)+"/files", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -810,7 +810,7 @@ func (g *WebServiceFiles) Read(ctx context.Context, path string, q *WebServiceRe
 	return g.c.Read(ctx, g.id, qb, opts)
 }
 
-// Write Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
 func (g *WebServiceFiles) Write(ctx context.Context, path string, data []byte, q *WebServiceWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	var qb WebServiceWriteQuery
 	if q != nil {

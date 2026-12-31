@@ -1,0 +1,9 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  drawio:
+    image: jgraph/drawio:latest
+    ports:
+      - "8080:8080"
+    environment:
+      DRAWIO_BASE_URL: ${PUBLIC_URL:?}
+    restart: unless-stopped

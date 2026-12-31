@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** A session's conversation with its harness. Not offered: a read is an ended conversation with none, and a send is refused. */
 public final class Messages {
-  private final Transport t;
+  final Transport t;
 
   public Messages(Transport t) {
     this.t = t;

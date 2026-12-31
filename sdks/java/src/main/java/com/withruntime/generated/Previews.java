@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** A port of anything you run at a public HTTPS address: private with a signed token, or public. */
 public final class Previews {
-  private final Transport t;
+  final Transport t;
 
   public Previews(Transport t) {
     this.t = t;
@@ -211,9 +211,71 @@ public final class Previews {
       return this;
     }
 
+    private final transient Previews on;
+
+    public Preview() {
+      this(null);
+    }
+
+    Preview(Previews on) {
+      this.on = on;
+    }
+
+    private Previews on() {
+      if (on == null) throw new IllegalStateException("This Preview came from no call: get it by its name first");
+      return on;
+    }
+
+    /** Returns a preview; `sign` returns one with a token. */
+    public Preview refresh(PreviewGetQuery query) {
+      take(on().get(name, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(PreviewGetQuery)}, with the rest left out. */
+    public Preview refresh() {
+      take(on().get(name, null, null));
+      return this;
+    }
+
+    /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
+    public Preview sign(PreviewSignQuery query) {
+      take(on().sign(name, query, null));
+      return this;
+    }
+
+    /** As {@link #sign(PreviewSignQuery)}, with the rest left out. */
+    public Preview sign() {
+      take(on().sign(name, null, null));
+      return this;
+    }
+
+    /** Refuses every token signed for a preview so far, and returns a new one. */
+    public Preview rotate() {
+      take(on().rotate(name, null));
+      return this;
+    }
+
+    /** Stops sharing a port. */
+    public Preview delete() {
+      return on().delete(name, null);
+    }
+
     static Preview of(Object raw) {
+      return into(new Preview(), raw);
+    }
+
+    static Preview of(Previews on, Object raw) {
+      return into(new Preview(on), raw);
+    }
+
+    void take(Preview now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Preview> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Preview o = new Preview();
+      Preview o = x;
       o.id = KitJson.asString(m.get("id"));
       o.name = KitJson.asString(m.get("name"));
       o.object = KitJson.asString(m.get("object"));
@@ -229,7 +291,7 @@ public final class Previews {
       o.hasPassword = (m.get("hasPassword") instanceof Boolean b ? b : null);
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -333,32 +395,82 @@ public final class Previews {
 
   /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
   public Preview create(String id, PreviewCreate input, Transport.RequestOptions opts) {
-    return Preview.of(t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/previews", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Preview.of(this, t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/previews", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #create(String, PreviewCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Preview create(String id, PreviewCreate input) {
+    return create(id, input, null);
+  }
+
+  /** As {@link #create(String, PreviewCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Preview create(String id, Long port) {
+    return create(id, new PreviewCreate().port(port), null);
   }
 
   /** Lists the previews of one thing you run, lowest port first. */
   public Page<Preview> list(PreviewListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/previews", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Preview::of);
+    return Page.of(t.request("GET", "/v2/previews", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Preview.of(this, i));
+  }
+
+  /** As {@link #list(PreviewListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Preview> list(PreviewListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(PreviewListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Preview> list(String sandboxId) {
+    return list(new PreviewListQuery().sandboxId(sandboxId), null);
   }
 
   /** Returns a preview; `sign` returns one with a token. */
   public Preview get(String name, PreviewGetQuery query, Transport.RequestOptions opts) {
-    return Preview.of(t.request("GET", "/v2/previews/" + Transport.path(name), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Preview.of(this, t.request("GET", "/v2/previews/" + Transport.path(name), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(String, PreviewGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Preview get(String name, PreviewGetQuery query) {
+    return get(name, query, null);
+  }
+
+  /** As {@link #get(String, PreviewGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Preview get(String name) {
+    return get(name, null, null);
   }
 
   /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
   public Preview sign(String name, PreviewSignQuery query, Transport.RequestOptions opts) {
-    return Preview.of(t.request("POST", "/v2/previews/" + Transport.path(name) + ":sign", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Preview.of(this, t.request("POST", "/v2/previews/" + Transport.path(name) + ":sign", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #sign(String, PreviewSignQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Preview sign(String name, PreviewSignQuery query) {
+    return sign(name, query, null);
+  }
+
+  /** As {@link #sign(String, PreviewSignQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Preview sign(String name) {
+    return sign(name, null, null);
   }
 
   /** Refuses every token signed for a preview so far, and returns a new one. */
   public Preview rotate(String name, Transport.RequestOptions opts) {
-    return Preview.of(t.request("POST", "/v2/previews/" + Transport.path(name) + ":rotate", null, null, new Transport.Call(true, null), opts));
+    return Preview.of(this, t.request("POST", "/v2/previews/" + Transport.path(name) + ":rotate", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #rotate(String, Transport.RequestOptions)}, with the rest left out. */
+  public Preview rotate(String name) {
+    return rotate(name, null);
   }
 
   /** Stops sharing a port. */
   public Preview delete(String name, Transport.RequestOptions opts) {
-    return Preview.of(t.request("DELETE", "/v2/previews/" + Transport.path(name), null, null, new Transport.Call(true, null), opts));
+    return Preview.of(this, t.request("DELETE", "/v2/previews/" + Transport.path(name), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Preview delete(String name) {
+    return delete(name, null);
   }
 
 }

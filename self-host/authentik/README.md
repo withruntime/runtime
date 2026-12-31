@@ -1,6 +1,6 @@
 # Self-host authentik with Docker Compose
 
-authentik: one sign-in for all your apps, by OpenID Connect, SAML or LDAP, in place of Okta or Auth0, online in under 2 minutes.. One Compose file, run as it is on a live server before it was put here: used, every
+authentik: one sign-in for all your apps, by OpenID Connect, SAML or LDAP, in place of Okta or Auth0. One Compose file, run as it is on a live server before it was put here: used, every
 container removed and started again, and nothing lost.
 
 ## Online with one command

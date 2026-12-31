@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/&lt;envName&gt;. */
 public final class Secrets {
-  private final Transport t;
+  final Transport t;
 
   public Secrets(Transport t) {
     this.t = t;
@@ -425,9 +425,65 @@ public final class Secrets {
       return this;
     }
 
+    private final transient Secrets on;
+
+    public Secret() {
+      this(null);
+    }
+
+    Secret(Secrets on) {
+      this.on = on;
+    }
+
+    private Secrets on() {
+      if (on == null) throw new IllegalStateException("This Secret came from no call: get it by its name first");
+      return on;
+    }
+
+    /** Returns a secret, without its value. */
+    public Secret refresh(SecretGetQuery query) {
+      take(on().get(name, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(SecretGetQuery)}, with the rest left out. */
+    public Secret refresh() {
+      take(on().get(name, null, null));
+      return this;
+    }
+
+    /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404). */
+    public Secret set(SecretSet input) {
+      take(on().set(name, input, null));
+      return this;
+    }
+
+    /** As {@link #set(SecretSet)}, with the rest left out. */
+    public Secret set() {
+      take(on().set(name, null, null));
+      return this;
+    }
+
+    /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404. */
+    public Secret delete() {
+      return on().delete(name, null);
+    }
+
     static Secret of(Object raw) {
+      return into(new Secret(), raw);
+    }
+
+    static Secret of(Secrets on, Object raw) {
+      return into(new Secret(on), raw);
+    }
+
+    void take(Secret now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Secret> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Secret o = new Secret();
+      Secret o = x;
       o.visible = (m.get("visible") instanceof Boolean b ? b : null);
       o.hosts = KitJson.asStringList(m.get("hosts"));
       o.header = KitJson.asString(m.get("header"));
@@ -443,7 +499,7 @@ public final class Secrets {
       o.valueBytes = KitJson.asLong(m.get("valueBytes"));
       o.updatedAt = KitJson.asString(m.get("updatedAt"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -625,22 +681,57 @@ public final class Secrets {
 
   /** Lists the organization's secrets by name, without their values. */
   public Page<Secret> list(SecretListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/secrets", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Secret::of);
+    return Page.of(t.request("GET", "/v2/secrets", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Secret.of(this, i));
+  }
+
+  /** As {@link #list(SecretListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Secret> list(SecretListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(SecretListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Secret> list() {
+    return list(null, null);
   }
 
   /** Returns a secret, without its value. */
   public Secret get(String name, SecretGetQuery query, Transport.RequestOptions opts) {
-    return Secret.of(t.request("GET", "/v2/secrets/" + Transport.path(name), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Secret.of(this, t.request("GET", "/v2/secrets/" + Transport.path(name), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(String, SecretGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Secret get(String name, SecretGetQuery query) {
+    return get(name, query, null);
+  }
+
+  /** As {@link #get(String, SecretGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Secret get(String name) {
+    return get(name, null, null);
   }
 
   /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404). */
   public Secret set(String name, SecretSet input, Transport.RequestOptions opts) {
-    return Secret.of(t.request("PUT", "/v2/secrets/" + Transport.path(name), null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Secret.of(this, t.request("PUT", "/v2/secrets/" + Transport.path(name), null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #set(String, SecretSet, Transport.RequestOptions)}, with the rest left out. */
+  public Secret set(String name, SecretSet input) {
+    return set(name, input, null);
+  }
+
+  /** As {@link #set(String, SecretSet, Transport.RequestOptions)}, with the rest left out. */
+  public Secret set(String name) {
+    return set(name, null, null);
   }
 
   /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404. */
   public Secret delete(String name, Transport.RequestOptions opts) {
-    return Secret.of(t.request("DELETE", "/v2/secrets/" + Transport.path(name), null, null, new Transport.Call(true, null), opts));
+    return Secret.of(this, t.request("DELETE", "/v2/secrets/" + Transport.path(name), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Secret delete(String name) {
+    return delete(name, null);
   }
 
 }

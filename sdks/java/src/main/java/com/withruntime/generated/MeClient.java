@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** Who is calling: the key, the organization it acts for, its project, and the role that admits it. */
 public final class MeClient {
-  private final Transport t;
+  final Transport t;
 
   public MeClient(Transport t) {
     this.t = t;
@@ -290,6 +290,11 @@ public final class MeClient {
   /** Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it. */
   public Me get(Transport.RequestOptions opts) {
     return Me.of(t.request("GET", "/v2/me", null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(Transport.RequestOptions)}, with the rest left out. */
+  public Me get() {
+    return get(null);
   }
 
 }

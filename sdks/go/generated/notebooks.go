@@ -324,7 +324,7 @@ type NotebookScreenshotQuery struct {
 	Quality *int64
 	// Url A browser's alone: the page it opens first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page.
+	// FullPage A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
 	FullPage *bool
 	// Region That part: `x,y,width,height`. At most 40 characters.
 	Region *string

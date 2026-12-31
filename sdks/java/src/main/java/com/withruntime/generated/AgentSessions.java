@@ -6,66 +6,37 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.withruntime.generated.Sandboxes.Door;
-import com.withruntime.generated.Sandboxes.JobRetry;
-import com.withruntime.generated.Sandboxes.VolumeMount;
-import com.withruntime.generated.Sandboxes.JobError;
-import com.withruntime.generated.Sandboxes.Schedule;
-import com.withruntime.generated.Sandboxes.HealthCheck;
-import com.withruntime.generated.Sandboxes.SandboxRun;
-import com.withruntime.generated.Sandboxes.MachineStart;
-import com.withruntime.generated.Sandboxes.MachineStartState;
-import com.withruntime.generated.Sandboxes.MachineReady;
-import com.withruntime.generated.Sandboxes.SnapshotSchedule;
-import com.withruntime.generated.Sandboxes.HostHeaders;
-import com.withruntime.generated.Sandboxes.NetworkRules;
-import com.withruntime.generated.Sandboxes.V1Limit;
-import com.withruntime.generated.Sandboxes.SandboxSettings;
-import com.withruntime.generated.Sandboxes.Sandbox;
-import com.withruntime.generated.Sandboxes.RunMachine;
-import com.withruntime.generated.Sandboxes.Process;
-import com.withruntime.generated.Sandboxes.CodeForms;
-import com.withruntime.generated.Sandboxes.CodeResult;
-import com.withruntime.generated.Sandboxes.CodeError;
-import com.withruntime.generated.Sandboxes.CodeRun;
-import com.withruntime.generated.Sandboxes.RunBytes;
-import com.withruntime.generated.Sandboxes.FileWritten;
-import com.withruntime.generated.Sandboxes.Point;
-import com.withruntime.generated.Sandboxes.ScreenSize;
 import com.withruntime.generated.Sandboxes.Acted;
-import com.withruntime.generated.Sandboxes.RunAnswer;
-import com.withruntime.generated.Sandboxes.RunError;
-import com.withruntime.generated.Sandboxes.Run;
-import com.withruntime.generated.Sandboxes.RunEvent;
-import com.withruntime.generated.Sandboxes.ExecEventError;
-import com.withruntime.generated.Sandboxes.ExecEvent;
-import com.withruntime.generated.Sandboxes.OutputChunk;
-import com.withruntime.generated.Sandboxes.ProcessOutput;
-import com.withruntime.generated.Sandboxes.ProcessWritten;
-import com.withruntime.generated.Sandboxes.ProcessList;
-import com.withruntime.generated.Sandboxes.FileRemoved;
-import com.withruntime.generated.Sandboxes.FileInfo;
-import com.withruntime.generated.Sandboxes.FileList;
+import com.withruntime.generated.Sandboxes.CodeEvent;
+import com.withruntime.generated.Sandboxes.CodeRun;
 import com.withruntime.generated.Sandboxes.FileEvent;
-import com.withruntime.generated.Sandboxes.FolderUnpacked;
-import com.withruntime.generated.Sandboxes.FolderUpload;
-import com.withruntime.generated.Sandboxes.FolderUploadReceived;
-import com.withruntime.generated.Sandboxes.FolderUploadAborted;
-import com.withruntime.generated.Sandboxes.FileMade;
-import com.withruntime.generated.Sandboxes.FileRenamed;
+import com.withruntime.generated.Sandboxes.FileInfo;
 import com.withruntime.generated.Sandboxes.FileLink;
 import com.withruntime.generated.Sandboxes.FileLinksRevoked;
-import com.withruntime.generated.Sandboxes.SandboxNetwork;
-import com.withruntime.generated.Sandboxes.MetricPoint;
-import com.withruntime.generated.Sandboxes.MetricsBase;
-import com.withruntime.generated.Sandboxes.SandboxMetrics;
+import com.withruntime.generated.Sandboxes.FileList;
+import com.withruntime.generated.Sandboxes.FileMade;
+import com.withruntime.generated.Sandboxes.FileRemoved;
+import com.withruntime.generated.Sandboxes.FileRenamed;
+import com.withruntime.generated.Sandboxes.FileWritten;
+import com.withruntime.generated.Sandboxes.FolderUnpacked;
+import com.withruntime.generated.Sandboxes.FolderUpload;
+import com.withruntime.generated.Sandboxes.FolderUploadAborted;
+import com.withruntime.generated.Sandboxes.FolderUploadReceived;
 import com.withruntime.generated.Sandboxes.Forked;
+import com.withruntime.generated.Sandboxes.Process;
+import com.withruntime.generated.Sandboxes.ProcessList;
+import com.withruntime.generated.Sandboxes.ProcessOutput;
+import com.withruntime.generated.Sandboxes.ProcessWritten;
+import com.withruntime.generated.Sandboxes.Run;
+import com.withruntime.generated.Sandboxes.RunEvent;
+import com.withruntime.generated.Sandboxes.Sandbox;
+import com.withruntime.generated.Sandboxes.SandboxMetrics;
+import com.withruntime.generated.Sandboxes.SandboxNetwork;
 import com.withruntime.generated.Sandboxes.Stored;
-import com.withruntime.generated.Sandboxes.CodeEvent;
 
 /** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
 public final class AgentSessions {
-  private final Transport t;
+  final Transport t;
 
   public AgentSessions(Transport t) {
     this.t = t;
@@ -263,7 +234,7 @@ public final class AgentSessions {
     /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
     public Long maxBytes;
 
-    /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, read on from its nextCursor. */
+    /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, use followProcess. */
     public Boolean follow;
 
     public AgentSessionProcessOutputQuery cursor(Long v) {
@@ -546,7 +517,7 @@ public final class AgentSessions {
     /** A browser's alone: the page it opens first. At most 8192 characters. */
     public String url;
 
-    /** A browser's alone: its whole page. */
+    /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
     public Boolean fullPage;
 
     /** That part: `x,y,width,height`. At most 40 characters. */
@@ -595,7 +566,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Sandbox create(Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agent-sessions", null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(Machines.by(t), t.request("POST", "/v2/agent-sessions", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -612,6 +583,11 @@ public final class AgentSessions {
   public EventStream<RunEvent, Run> runStream(Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/agent-sessions:run", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
+  }
+
+  /** As {@link #runStream(Transport.RequestOptions)}, with the rest left out. */
+  public EventStream<RunEvent, Run> runStream() {
+    return runStream(null);
   }
 
   /**
@@ -631,7 +607,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Sandbox get(String id, AgentSessionGetQuery query, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("GET", "/v2/agent-sessions/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Sandbox.of(Machines.by(t), t.request("GET", "/v2/agent-sessions/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -641,7 +617,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Page<Sandbox> list(AgentSessionListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/agent-sessions", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Sandbox::of);
+    return Page.of(t.request("GET", "/v2/agent-sessions", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Sandbox.of(Machines.by(t), i));
   }
 
   /**
@@ -651,7 +627,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Sandbox delete(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("DELETE", "/v2/agent-sessions/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(Machines.by(t), t.request("DELETE", "/v2/agent-sessions/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -661,7 +637,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Sandbox pause(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(Machines.by(t), t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -671,7 +647,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Sandbox resume(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(Machines.by(t), t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -711,7 +687,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public ProcessOutput processOutput(String id, String process, AgentSessionProcessOutputQuery query, Transport.RequestOptions opts) {
-    if (query != null && Boolean.TRUE.equals(query.follow)) throw new IllegalArgumentException("processOutput answers what is written so far: to follow it, read on from its nextCursor");
+    if (query != null && Boolean.TRUE.equals(query.follow)) throw new IllegalArgumentException("processOutput answers what is written so far: to follow it, use followProcess");
     return ProcessOutput.of(t.request("GET", "/v2/agent-sessions/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
@@ -789,6 +765,16 @@ public final class AgentSessions {
   public EventStream<FileEvent, Void> watchFiles(String id, AgentSessionWatchFilesQuery query, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("GET", "/v2/agent-sessions/" + Transport.path(id) + "/watch", query == null ? null : query.query(), null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"error\",\"begin\":{},\"folds\":{},\"cut\":\"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it.\"}", FileEvent::of, whole -> null, opts);
+  }
+
+  /** As {@link #watchFiles(String, AgentSessionWatchFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  public EventStream<FileEvent, Void> watchFiles(String id, AgentSessionWatchFilesQuery query) {
+    return watchFiles(id, query, null);
+  }
+
+  /** As {@link #watchFiles(String, AgentSessionWatchFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  public EventStream<FileEvent, Void> watchFiles(String id, String path) {
+    return watchFiles(id, new AgentSessionWatchFilesQuery().path(path), null);
   }
 
   /**
@@ -928,7 +914,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Forked fork(String id, Transport.RequestOptions opts) {
-    return Forked.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":fork", null, null, new Transport.Call(true, null), opts));
+    return Forked.of(Machines.by(t), t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":fork", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -938,7 +924,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Sandbox restore(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":restore", null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(Machines.by(t), t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":restore", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -947,8 +933,8 @@ public final class AgentSessions {
    * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
    */
   @Deprecated
-  public Stored snapshot(String id, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":snapshot", null, null, new Transport.Call(true, null), opts));
+  public Snapshots.Snapshot snapshot(String id, Transport.RequestOptions opts) {
+    return Stored.into(new Snapshots.Snapshot(new Snapshots(t)), t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":snapshot", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -958,7 +944,7 @@ public final class AgentSessions {
    */
   @Deprecated
   public Sandbox update(String id, Transport.RequestOptions opts) {
-    return Sandbox.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":update", null, null, new Transport.Call(true, null), opts));
+    return Sandbox.of(Machines.by(t), t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":update", null, null, new Transport.Call(true, null), opts));
   }
 
   /**
@@ -995,6 +981,11 @@ public final class AgentSessions {
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/agent-sessions/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}}}", CodeEvent::of, CodeRun::of, opts);
+  }
+
+  /** As {@link #runCodeStream(String, Transport.RequestOptions)}, with the rest left out. */
+  public EventStream<CodeEvent, CodeRun> runCodeStream(String id) {
+    return runCodeStream(id, null);
   }
 
 }

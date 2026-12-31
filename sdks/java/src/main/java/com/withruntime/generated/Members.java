@@ -4,12 +4,11 @@
 package com.withruntime.generated;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation. */
 public final class Members {
-  private final Transport t;
+  final Transport t;
 
   public Members(Transport t) {
     this.t = t;
@@ -285,7 +284,17 @@ public final class Members {
 
   /** Lists the people who hold a role in the organization, owners first, then by address. */
   public Page<Member> list(MemberListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/members", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Member::of);
+    return Page.of(t.request("GET", "/v2/members", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Member.of(i));
+  }
+
+  /** As {@link #list(MemberListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Member> list(MemberListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(MemberListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Member> list() {
+    return list(null, null);
   }
 
   /** Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after. */
@@ -293,9 +302,24 @@ public final class Members {
     return Member.of(t.request("POST", "/v2/members/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #update(String, MemberUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Member update(String id, MemberUpdate input) {
+    return update(id, input, null);
+  }
+
+  /** As {@link #update(String, MemberUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Member update(String id) {
+    return update(id, null, null);
+  }
+
   /** Removes a person from the organization, or the caller themselves when the ID is theirs (they leave), in one step: every role they hold here, their place in its teams, every API key of theirs here revoked at once, and the invitations they sent. What they made stays: it is the organization's. The last owner returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Answers `keysRevoked`. One audit log entry, `members:delete`. */
   public MemberRemoved delete(String id, Transport.RequestOptions opts) {
     return MemberRemoved.of(t.request("DELETE", "/v2/members/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public MemberRemoved delete(String id) {
+    return delete(id, null);
   }
 
 }

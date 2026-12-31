@@ -4,12 +4,11 @@
 package com.withruntime.generated;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read. */
 public final class FeedbackClient {
-  private final Transport t;
+  final Transport t;
 
   public FeedbackClient(Transport t) {
     this.t = t;
@@ -196,6 +195,11 @@ public final class FeedbackClient {
   /** Sends a report to Runtime's team. Quote the requestId of an error you hit; never send credentials, private files or user data. */
   public Feedback create(FeedbackCreate input, Transport.RequestOptions opts) {
     return Feedback.of(t.request("POST", "/v2/feedback", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** As {@link #create(FeedbackCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Feedback create(FeedbackCreate input) {
+    return create(input, null);
   }
 
 }

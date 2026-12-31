@@ -1,0 +1,37 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  redmine:
+    image: redmine:6
+    ports:
+      - "3000:3000"
+    environment:
+      REDMINE_DB_POSTGRES: db
+      REDMINE_DB_USERNAME: redmine
+      REDMINE_DB_PASSWORD: ${DB_PASSWORD:?}
+      REDMINE_DB_DATABASE: redmine
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?}
+    volumes:
+      - files:/usr/src/redmine/files
+      - plugins:/usr/src/redmine/plugins
+      - themes:/usr/src/redmine/themes
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: redmine
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redmine"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  files:
+  plugins:
+  themes:
+  db:

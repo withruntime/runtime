@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** The organization's single sign-on: its people sign in through your own identity provider (SAML), and your directory keeps them current (SCIM). Your owners set it, and nobody at Runtime can. */
 public final class SsoClient {
-  private final Transport t;
+  final Transport t;
 
   public SsoClient(Transport t) {
     this.t = t;
@@ -320,14 +320,29 @@ public final class SsoClient {
     return Sso.of(t.request("GET", "/v2/sso", null, null, new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #get(Transport.RequestOptions)}, with the rest left out. */
+  public Sso get() {
+    return get(null);
+  }
+
   /** Sets the organization's single sign-on, only once its domain is proved yours: until the TXT record is found it returns 409 `domain_unproved` with the record in `details.record`, and the connection in force stays as it was. Only for one who may do all an owner does. The first connection needs a plan with single sign-on (403 `plan_required`). A domain another organization signs in returns 409. With another provider or domain, each person is linked again at their next sign-in. */
   public Sso set(SsoSet input, Transport.RequestOptions opts) {
     return Sso.of(t.request("PUT", "/v2/sso", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
+  /** As {@link #set(SsoSet, Transport.RequestOptions)}, with the rest left out. */
+  public Sso set(SsoSet input) {
+    return set(input, null);
+  }
+
   /** Makes a token for your directory (SCIM), shown this once. The one before works until the new one is first used. Only for one who may do all an owner does; with no connection it returns 409. */
   public SsoTokenMade token(Transport.RequestOptions opts) {
     return SsoTokenMade.of(t.request("POST", "/v2/sso:token", null, null, new Transport.Call(false, null), opts));
+  }
+
+  /** As {@link #token(Transport.RequestOptions)}, with the rest left out. */
+  public SsoTokenMade token() {
+    return token(null);
   }
 
 }

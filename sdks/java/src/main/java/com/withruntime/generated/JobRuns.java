@@ -10,7 +10,7 @@ import com.withruntime.generated.Sandboxes.OutputChunk;
 
 /** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 public final class JobRuns {
-  private final Transport t;
+  final Transport t;
 
   public JobRuns(Transport t) {
     this.t = t;
@@ -146,9 +146,57 @@ public final class JobRuns {
       return this;
     }
 
+    private final transient JobRuns on;
+
+    public JobRun() {
+      this(null);
+    }
+
+    JobRun(JobRuns on) {
+      this.on = on;
+    }
+
+    private JobRuns on() {
+      if (on == null) throw new IllegalStateException("This JobRun came from no call: get it by its id first");
+      return on;
+    }
+
+    /**
+     * Returns a run.
+     *
+     * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+     */
+    @Deprecated
+    public JobRun refresh(JobRunGetQuery query) {
+      take(on().get(id, query, null));
+      return this;
+    }
+
+    /**
+     * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+     *
+     * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
+     */
+    @Deprecated
+    public JobRunOutput output(JobRunOutputQuery query) {
+      return on().output(id, query, null);
+    }
+
     static JobRun of(Object raw) {
+      return into(new JobRun(), raw);
+    }
+
+    static JobRun of(JobRuns on, Object raw) {
+      return into(new JobRun(on), raw);
+    }
+
+    void take(JobRun now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends JobRun> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      JobRun o = new JobRun();
+      JobRun o = x;
       o.id = KitJson.asString(m.get("id"));
       o.object = KitJson.asString(m.get("object"));
       o.job = KitJson.asString(m.get("job"));
@@ -165,7 +213,7 @@ public final class JobRuns {
       o.succeeded = (m.get("succeeded") instanceof Boolean b ? b : null);
       o.outputBytes = KitJson.asLong(m.get("outputBytes"));
       o.lastLines = KitJson.asString(m.get("lastLines"));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -384,7 +432,7 @@ public final class JobRuns {
    */
   @Deprecated
   public Page<JobRun> list(JobRunListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/job-runs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), JobRun::of);
+    return Page.of(t.request("GET", "/v2/job-runs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> JobRun.of(this, i));
   }
 
   /**
@@ -394,7 +442,7 @@ public final class JobRuns {
    */
   @Deprecated
   public JobRun get(String id, JobRunGetQuery query, Transport.RequestOptions opts) {
-    return JobRun.of(t.request("GET", "/v2/job-runs/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return JobRun.of(this, t.request("GET", "/v2/job-runs/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
   /**

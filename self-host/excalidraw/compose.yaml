@@ -1,0 +1,7 @@
+x-runtime: { "vcpu": 1, "memoryGB": 1, "diskGB": 8, "networks": [], "secrets": [] }
+services:
+  excalidraw:
+    image: excalidraw/excalidraw:latest
+    ports:
+      - "8080:80"
+    restart: unless-stopped

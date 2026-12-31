@@ -10,7 +10,7 @@ import com.withruntime.generated.Projects.Rename;
 
 /** One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here. */
 public final class Roles {
-  private final Transport t;
+  final Transport t;
 
   public Roles(Transport t) {
     this.t = t;
@@ -74,9 +74,77 @@ public final class Roles {
       return this;
     }
 
+    private final transient Roles on;
+
+    public Role() {
+      this(null);
+    }
+
+    Role(Roles on) {
+      this.on = on;
+    }
+
+    private Roles on() {
+      if (on == null) throw new IllegalStateException("This Role came from no call: get it by its id first");
+      return on;
+    }
+
+    /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+    public Role refresh(RoleGetQuery query) {
+      take(on().get(id, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(RoleGetQuery)}, with the rest left out. */
+    public Role refresh() {
+      take(on().get(id, null, null));
+      return this;
+    }
+
+    /** Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call. Only an owner or an admin may, and only add actions they may perform themselves across the whole organization, else 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, one that removes an action the role still holds through a wildcard such as `images:*`, or one that leaves a role no deny grant gives running commands in a sandbox or reading its files (`sandboxes:exec`, `sandboxes:read`) without `secrets:read`, since the sandbox holds its visible secrets' values. It is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed. */
+    public Role actions(RoleActionsChange input) {
+      take(on().actions(id, input, null));
+      return this;
+    }
+
+    /** As {@link #actions(RoleActionsChange)}, with the rest left out. */
+    public Role actions() {
+      take(on().actions(id, null, null));
+      return this;
+    }
+
+    /** Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409, as does renaming a role Runtime manages (its name starts with `runtime.`) or to such a name. */
+    public Role update(Rename input) {
+      take(on().update(id, input, null));
+      return this;
+    }
+
+    /** As {@link #update(Rename)}, with the rest left out. */
+    public Role update(String name) {
+      take(on().update(id, new Rename().name(name), null));
+      return this;
+    }
+
+    /** Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+    public Role delete() {
+      return on().delete(id, null);
+    }
+
     static Role of(Object raw) {
+      return into(new Role(), raw);
+    }
+
+    static Role of(Roles on, Object raw) {
+      return into(new Role(on), raw);
+    }
+
+    void take(Role now) {
+      into(this, now.toMap());
+    }
+
+    static <X extends Role> X into(X x, Object raw) {
       Map<String, Object> m = KitJson.object(raw);
-      Role o = new Role();
+      Role o = x;
       o.id = KitJson.asString(m.get("id"));
       o.object = KitJson.asString(m.get("object"));
       o.name = KitJson.asString(m.get("name"));
@@ -84,7 +152,7 @@ public final class Roles {
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.state = KitJson.asString(m.get("state"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
-      return o;
+      return x;
     }
 
     Map<String, Object> toMap() {
@@ -188,27 +256,72 @@ public final class Roles {
 
   /** Lists the organization's own roles, by name. */
   public Page<Role> list(RoleListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/roles", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Role::of);
+    return Page.of(t.request("GET", "/v2/roles", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Role.of(this, i));
+  }
+
+  /** As {@link #list(RoleListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Role> list(RoleListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(RoleListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Role> list() {
+    return list(null, null);
   }
 
   /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
   public Role get(String id, RoleGetQuery query, Transport.RequestOptions opts) {
-    return Role.of(t.request("GET", "/v2/roles/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+    return Role.of(this, t.request("GET", "/v2/roles/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(String, RoleGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Role get(String id, RoleGetQuery query) {
+    return get(id, query, null);
+  }
+
+  /** As {@link #get(String, RoleGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Role get(String id) {
+    return get(id, null, null);
   }
 
   /** Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call. Only an owner or an admin may, and only add actions they may perform themselves across the whole organization, else 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, one that removes an action the role still holds through a wildcard such as `images:*`, or one that leaves a role no deny grant gives running commands in a sandbox or reading its files (`sandboxes:exec`, `sandboxes:read`) without `secrets:read`, since the sandbox holds its visible secrets' values. It is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed. */
   public Role actions(String id, RoleActionsChange input, Transport.RequestOptions opts) {
-    return Role.of(t.request("POST", "/v2/roles/" + Transport.path(id) + ":actions", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Role.of(this, t.request("POST", "/v2/roles/" + Transport.path(id) + ":actions", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #actions(String, RoleActionsChange, Transport.RequestOptions)}, with the rest left out. */
+  public Role actions(String id, RoleActionsChange input) {
+    return actions(id, input, null);
+  }
+
+  /** As {@link #actions(String, RoleActionsChange, Transport.RequestOptions)}, with the rest left out. */
+  public Role actions(String id) {
+    return actions(id, null, null);
   }
 
   /** Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409, as does renaming a role Runtime manages (its name starts with `runtime.`) or to such a name. */
   public Role update(String id, Rename input, Transport.RequestOptions opts) {
-    return Role.of(t.request("POST", "/v2/roles/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+    return Role.of(this, t.request("POST", "/v2/roles/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #update(String, Rename, Transport.RequestOptions)}, with the rest left out. */
+  public Role update(String id, Rename input) {
+    return update(id, input, null);
+  }
+
+  /** As {@link #update(String, Rename, Transport.RequestOptions)}, with the rest left out. */
+  public Role update(String id, String name) {
+    return update(id, new Rename().name(name), null);
   }
 
   /** Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
   public Role delete(String id, Transport.RequestOptions opts) {
-    return Role.of(t.request("DELETE", "/v2/roles/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+    return Role.of(this, t.request("DELETE", "/v2/roles/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Role delete(String id) {
+    return delete(id, null);
   }
 
 }

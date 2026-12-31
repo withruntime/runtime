@@ -324,7 +324,7 @@ type AuthScreenshotQuery struct {
 	Quality *int64
 	// Url A browser's alone: the page it opens first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page.
+	// FullPage A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
 	FullPage *bool
 	// Region That part: `x,y,width,height`. At most 40 characters.
 	Region *string
@@ -464,7 +464,7 @@ func (c *Auth) Read(ctx context.Context, id string, q AuthReadQuery, opts *Reque
 	return out, nil
 }
 
-// Write Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
 func (c *Auth) Write(ctx context.Context, id string, data []byte, q AuthWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
 	if err := c.t.Do(ctx, "PUT", "/v2/auth/"+url.PathEscape(id)+"/files", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -810,7 +810,7 @@ func (g *AuthMachineFiles) Read(ctx context.Context, path string, q *AuthReadQue
 	return g.c.Read(ctx, g.id, qb, opts)
 }
 
-// Write Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
 func (g *AuthMachineFiles) Write(ctx context.Context, path string, data []byte, q *AuthWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	var qb AuthWriteQuery
 	if q != nil {

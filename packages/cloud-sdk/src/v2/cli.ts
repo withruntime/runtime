@@ -13,7 +13,7 @@ import { once } from "node:events";
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, fstatSync, openAsBlob, readFileSync, statSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, locked, NO_UNDO, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, chunks, deployed, endEach, meaning, ofFolder, quiet, routesOf, sized, tarOf, type Live, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, locked, NO_UNDO, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, chunks, deployed, endEach, meaning, ofFolder, quiet, routesOf, ofPipe, tarOf, type Live, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { cp, folder, saved } from "./cp.js";
@@ -2045,15 +2045,13 @@ export async function main(argv: string[]): Promise<number> {
     if (ours) {
       const sent = (await import("./up.js")).privateOf(ours);
       if (sent.length) process.stderr.write(`Sent with ${ours}: ${sent.join(", ")}. The image holds each that its Dockerfile copies and its .dockerignore does not name.\n`);
-      return sized(tarOf(ours), async (data) => {
-        const { uploadTo, ...image } = (await called(t, routes, c.name, { ...args, context: "upload" })) as Thing;
-        await t.request("PUT", String(uploadTo), { data, idempotent: true }).catch(async (e: Error) => {
-          const gone = await t.request("DELETE", `/v2/images/${String(image["id"])}`, { options: NO_UNDO, idempotent: true }).then(() => true, () => false);
-          process.stderr.write(gone ? "Its folder could not be sent, so no image was made.\n" : `${String(image["id"])} was made, but its folder could not be sent, so it will fail.\n`);
-          throw e;
-        });
-        return print(image);
+      const { uploadTo, ...image } = (await called(t, routes, c.name, { ...args, context: "upload" })) as Thing;
+      await t.request("PUT", String(uploadTo), { data: tarOf(ours), idempotent: true }).catch(async (e: Error) => {
+        const gone = await t.request("DELETE", `/v2/images/${String(image["id"])}`, { options: NO_UNDO, idempotent: true }).then(() => true, () => false);
+        process.stderr.write(gone ? "Its folder could not be sent, so no image was made.\n" : `${String(image["id"])} was made, but its folder could not be sent, so it will fail.\n`);
+        throw e;
       });
+      return print(image);
     }
     if (here.labels) {
       // Ours of its maker and its key stay its own: an update never takes them.
@@ -2147,8 +2145,12 @@ export async function main(argv: string[]): Promise<number> {
     return print(answer);
   }, c);
   if (!c.stdin || args["data"] !== undefined) return does();
-  const whole = async (data: Uint8Array | Blob) => ((args["data"] = data), does());
-  const sends = async () => (here.from && here.from !== "-" && statSync(here.from).size > 0 && statSync(here.from).isFile() ? whole(await openAsBlob(here.from)) : sized(here.from && here.from !== "-" ? createReadStream(here.from) : process.stdin, whole));
+  const from = here.from === "-" ? undefined : here.from;
+  const sends = async () => {
+    const at = from === undefined ? undefined : statSync(from);
+    args["data"] = at?.isFile() && at.size > 0 ? await openAsBlob(from!) : await ofPipe(from === undefined ? process.stdin : createReadStream(from));
+    return does();
+  };
   return sends().catch((e) => failed(e, c));
 }
 

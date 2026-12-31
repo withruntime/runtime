@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** Deprecated: WireGuard tunnels are no longer offered, and the list is always empty. */
 public final class Tunnels {
-  private final Transport t;
+  final Transport t;
 
   public Tunnels(Transport t) {
     this.t = t;
@@ -384,7 +384,7 @@ public final class Tunnels {
    */
   @Deprecated
   public Page<Tunnel> list(TunnelListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/tunnels", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Tunnel::of);
+    return Page.of(t.request("GET", "/v2/tunnels", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Tunnel.of(i));
   }
 
 }

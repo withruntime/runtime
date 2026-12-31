@@ -4,12 +4,11 @@
 package com.withruntime.generated;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** Deprecated: static egress IPs are no longer offered, and the list is always empty. */
 public final class EgressIps {
-  private final Transport t;
+  final Transport t;
 
   public EgressIps(Transport t) {
     this.t = t;
@@ -176,7 +175,7 @@ public final class EgressIps {
    */
   @Deprecated
   public Page<EgressIp> list(EgressIpListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/egress-ips", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), EgressIp::of);
+    return Page.of(t.request("GET", "/v2/egress-ips", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> EgressIp.of(i));
   }
 
 }

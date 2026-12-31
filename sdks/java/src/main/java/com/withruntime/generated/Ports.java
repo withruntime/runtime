@@ -4,12 +4,11 @@
 package com.withruntime.generated;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP. */
 public final class Ports {
-  private final Transport t;
+  final Transport t;
 
   public Ports(Transport t) {
     this.t = t;
@@ -247,14 +246,34 @@ public final class Ports {
     return Port.of(t.request("POST", "/v2/ports", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #create(PortCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Port create(PortCreate input) {
+    return create(input, null);
+  }
+
   /** Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's. */
   public Page<Port> list(PortListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/ports", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Port::of);
+    return Page.of(t.request("GET", "/v2/ports", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Port.of(i));
+  }
+
+  /** As {@link #list(PortListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Port> list(PortListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(PortListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Port> list() {
+    return list(null, null);
   }
 
   /** Closes a public TCP port and the connections through it. */
   public Port delete(String id, Transport.RequestOptions opts) {
     return Port.of(t.request("DELETE", "/v2/ports/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Port delete(String id) {
+    return delete(id, null);
   }
 
 }

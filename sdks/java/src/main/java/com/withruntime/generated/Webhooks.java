@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** A signed POST to your URL for each event it names. */
 public final class Webhooks {
-  private final Transport t;
+  final Transport t;
 
   public Webhooks(Transport t) {
     this.t = t;
@@ -174,14 +174,39 @@ public final class Webhooks {
     return Webhook.of(t.request("POST", "/v2/webhooks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #create(WebhookCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Webhook create(WebhookCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(WebhookCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Webhook create(String url) {
+    return create(new WebhookCreate().url(url), null);
+  }
+
   /** Lists the org's, oldest first. */
   public Page<Webhook> list(WebhookListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/webhooks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Webhook::of);
+    return Page.of(t.request("GET", "/v2/webhooks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Webhook.of(i));
+  }
+
+  /** As {@link #list(WebhookListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Webhook> list(WebhookListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(WebhookListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Webhook> list() {
+    return list(null, null);
   }
 
   /** Deletes it: nothing more is sent to it. */
   public Webhook delete(String id, Transport.RequestOptions opts) {
     return Webhook.of(t.request("DELETE", "/v2/webhooks/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Webhook delete(String id) {
+    return delete(id, null);
   }
 
 }

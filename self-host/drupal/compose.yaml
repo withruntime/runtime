@@ -1,0 +1,47 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  drupal:
+    image: drupal:11-apache
+    ports:
+      - "8080:80"
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      HASH_SALT: ${HASH_SALT:?}
+      PUBLIC_URL: ${PUBLIC_URL:?}
+    volumes:
+      - drupal:/opt/drupal
+    configs:
+      - source: settings
+        target: /settings.php
+    command: ["sh", "-c", "[ -f web/sites/default/settings.php ] || { install -m 644 /settings.php web/sites/default/settings.php && mkdir -p config && chown -R www-data web/sites config; }; exec apache2-foreground"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: drupal
+      MARIADB_USER: drupal
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 60
+    restart: unless-stopped
+configs:
+  settings:
+    content: |
+      <?php
+      $$databases['default']['default'] = ['driver' => 'mysql', 'namespace' => 'Drupal\\mysql\\Driver\\Database\\mysql', 'autoload' => 'core/modules/mysql/src/Driver/Database/mysql/', 'host' => 'db', 'port' => '3306', 'database' => 'drupal', 'username' => 'drupal', 'password' => getenv('DB_PASSWORD'), 'prefix' => '', 'init_commands' => ['isolation_level' => 'SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED']];
+      $$settings['hash_salt'] = getenv('HASH_SALT');
+      $$settings['config_sync_directory'] = '../config';
+      $$settings['reverse_proxy'] = TRUE;
+      $$settings['reverse_proxy_addresses'] = [$$_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'];
+      $$settings['trusted_host_patterns'] = ['^localhost$$', '^' . preg_quote(parse_url(getenv('PUBLIC_URL'), PHP_URL_HOST)) . '$$'];
+volumes:
+  drupal:
+  db:

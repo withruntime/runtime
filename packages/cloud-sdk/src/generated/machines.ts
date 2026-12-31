@@ -195,7 +195,7 @@ export type MachineScreenshotQuery = {
   quality?: number;
   /** A browser's alone: the page it opens first. At most 8192 characters. */
   url?: string;
-  /** A browser's alone: its whole page. */
+  /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
   fullPage?: boolean;
   /** That part: `x,y,width,height`. At most 40 characters. */
   region?: string;
@@ -246,7 +246,7 @@ export class MachineFiles {
     return this.#c.readStream(this.#id, { ...query, path: path } as MachineReadQuery, options);
   }
 
-  /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
+  /** Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
   write(path: string, data: Data, query: Omit<MachineWriteQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileWritten> {
     if (typeof path === "object") return writeEach(this, path, data);
     return this.#c.write(this.#id, data, { ...query, path: path } as MachineWriteQuery, options);
@@ -1009,7 +1009,7 @@ export class Machines {
     return chunks((options) => this.transport.request<Live>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/files`, { query: { ...query }, raw: true, events: true, options, idempotent: true }), options);
   }
 
-  /** Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
+  /** Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
   write(id: string, data: Data, query: MachineWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
     if (typeof query === "string") return byOne(this, "write", arguments);
     if ((query as { append?: unknown }).append === true) return appended(this, id, query.path, data, options);

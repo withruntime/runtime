@@ -1070,7 +1070,7 @@ module Withruntime
   # - +format+: `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png".
   # - +quality+: A jpeg's quality. At least 1. At most 100. Default: 80.
   # - +url+: A browser's alone: the page it opens first. At most 8192 characters.
-  # - +full_page+: A browser's alone: its whole page.
+  # - +full_page+: A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
   # - +region+: That part: `x,y,width,height`. At most 40 characters.
   Screenshot = Struct.new(:format, :quality, :url, :full_page, :region, keyword_init: true) do
     include Told
@@ -3319,7 +3319,7 @@ module Withruntime
       @c.read(@id, path: path, **given)
     end
 
-    # Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+    # Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
     def write(path, data, mode: nil, offset: nil, sha256: nil, idempotency_key: nil, **given)
       @c.write(@id, data, path: path, mode: mode, offset: offset, sha256: sha256, idempotency_key: idempotency_key, **given)
     end
@@ -3872,7 +3872,7 @@ module Withruntime
       @transport.request("GET", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files", query: Withruntime.fields({ "path" => path }, given), raw: true, idempotent: true)
     end
 
-    # Writes the request's bytes to a file as they come, of any size (Content-Length required), its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+    # Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
     def write(id, data, path: nil, mode: nil, offset: nil, sha256: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, path: path)
       FileWritten.from(@transport.request("PUT", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}/files", query: Withruntime.fields({ "path" => path, "mode" => mode, "offset" => offset, "sha256" => sha256 }, given), data: data, idempotency_key: idempotency_key, idempotent: true))

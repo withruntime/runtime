@@ -8,11 +8,10 @@ import java.util.List;
 import java.util.Map;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
-import com.withruntime.generated.Snapshots.StoredUpdate;
 
 /** A disk that outlives what it is attached to. */
 public final class Volumes {
-  private final Transport t;
+  final Transport t;
 
   public Volumes(Transport t) {
     this.t = t;
@@ -298,6 +297,62 @@ public final class Volumes {
     }
   }
 
+  /** One of volumes: A disk that outlives what it is attached to. */
+  public static final class Volume extends Stored {
+    private final transient Volumes own;
+
+    Volume(Volumes own) {
+      this.own = own;
+    }
+
+    /** Returns a volume. */
+    public Volume refresh(VolumeGetQuery query) {
+      take(own.get(id, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(VolumeGetQuery)}, with the rest left out. */
+    public Volume refresh() {
+      take(own.get(id, null, null));
+      return this;
+    }
+
+    /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
+    public Volume delete() {
+      return own.delete(id, null);
+    }
+
+    /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+    public Snapshots.Snapshot snapshot(VolumeSnapshot input) {
+      return own.snapshot(id, input, null);
+    }
+
+    /** As {@link #snapshot(VolumeSnapshot)}, with the rest left out. */
+    public Snapshots.Snapshot snapshot() {
+      return own.snapshot(id, null, null);
+    }
+
+    /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
+    public Volume update(VolumeUpdate input) {
+      take(own.update(id, input, null));
+      return this;
+    }
+
+    /** As {@link #update(VolumeUpdate)}, with the rest left out. */
+    public Volume update() {
+      take(own.update(id, null, null));
+      return this;
+    }
+
+    /** As {@link #update(VolumeUpdate)}, with the rest left out. */
+    public Volume update(String path) {
+      take(own.update(id, new VolumeUpdate().path(path), null));
+      return this;
+    }
+
+  }
+
+
   /** What list takes in its query. */
   public static final class VolumeListQuery {
     /** Only those of this name. */
@@ -378,33 +433,93 @@ public final class Volumes {
   }
 
   /** Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one. */
-  public Stored create(VolumeCreate input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/volumes", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  public Volume create(VolumeCreate input, Transport.RequestOptions opts) {
+    return Stored.into(new Volume(this), t.request("POST", "/v2/volumes", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #create(VolumeCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Volume create(VolumeCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(VolumeCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Volume create() {
+    return create(null, null);
   }
 
   /** Lists the project's volumes, newest first. */
   public Page<Stored> list(VolumeListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/volumes", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Stored::of);
+    return Page.of(t.request("GET", "/v2/volumes", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Stored.into(new Volume(this), i));
+  }
+
+  /** As {@link #list(VolumeListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Stored> list(VolumeListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(VolumeListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Stored> list() {
+    return list(null, null);
   }
 
   /** Returns a volume. */
-  public Stored get(String id, VolumeGetQuery query, Transport.RequestOptions opts) {
-    return Stored.of(t.request("GET", "/v2/volumes/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public Volume get(String id, VolumeGetQuery query, Transport.RequestOptions opts) {
+    return Stored.into(new Volume(this), t.request("GET", "/v2/volumes/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(String, VolumeGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Volume get(String id, VolumeGetQuery query) {
+    return get(id, query, null);
+  }
+
+  /** As {@link #get(String, VolumeGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Volume get(String id) {
+    return get(id, null, null);
   }
 
   /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
-  public Stored delete(String id, Transport.RequestOptions opts) {
-    return Stored.of(t.request("DELETE", "/v2/volumes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  public Volume delete(String id, Transport.RequestOptions opts) {
+    return Stored.into(new Volume(this), t.request("DELETE", "/v2/volumes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Volume delete(String id) {
+    return delete(id, null);
   }
 
   /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
-  public Stored snapshot(String id, VolumeSnapshot input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  public Snapshots.Snapshot snapshot(String id, VolumeSnapshot input, Transport.RequestOptions opts) {
+    return Stored.into(new Snapshots.Snapshot(new Snapshots(t)), t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #snapshot(String, VolumeSnapshot, Transport.RequestOptions)}, with the rest left out. */
+  public Snapshots.Snapshot snapshot(String id, VolumeSnapshot input) {
+    return snapshot(id, input, null);
+  }
+
+  /** As {@link #snapshot(String, VolumeSnapshot, Transport.RequestOptions)}, with the rest left out. */
+  public Snapshots.Snapshot snapshot(String id) {
+    return snapshot(id, null, null);
   }
 
   /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
-  public Stored update(String id, VolumeUpdate input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/volumes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  public Volume update(String id, VolumeUpdate input, Transport.RequestOptions opts) {
+    return Stored.into(new Volume(this), t.request("POST", "/v2/volumes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Volume update(String id, VolumeUpdate input) {
+    return update(id, input, null);
+  }
+
+  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Volume update(String id) {
+    return update(id, null, null);
+  }
+
+  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Volume update(String id, String path) {
+    return update(id, new VolumeUpdate().path(path), null);
   }
 
 }

@@ -1,0 +1,94 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+x-erpnext: &erpnext
+  image: frappe/erpnext:v15
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+  restart: unless-stopped
+x-ready: &ready
+  depends_on:
+    setup:
+      condition: service_completed_successfully
+services:
+  web:
+    <<: [*erpnext, *ready]
+    command: nginx-entrypoint.sh
+    ports:
+      - "8080:8080"
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: erp
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
+      UPSTREAM_REAL_IP_ADDRESS: 0.0.0.0/0
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      CLIENT_MAX_BODY_SIZE: 50m
+      PROXY_READ_TIMEOUT: "120"
+  backend:
+    <<: [*erpnext, *ready]
+  websocket:
+    <<: [*erpnext, *ready]
+    command: node /home/frappe/frappe-bench/apps/frappe/socketio.js
+  worker:
+    <<: [*erpnext, *ready]
+    command: bench worker --queue long,default,short
+  scheduler:
+    <<: [*erpnext, *ready]
+    command: bench schedule
+  setup:
+    <<: *erpnext
+    restart: on-failure
+    environment:
+      DB_ROOT_PASSWORD: ${DB_PASSWORD:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      PUBLIC_URL: ${PUBLIC_URL:?}
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        ls -1 apps > sites/apps.txt
+        bench set-config -g db_host db
+        bench set-config -gp db_port 3306
+        bench set-config -g redis_cache redis://cache:6379
+        bench set-config -g redis_queue redis://queue:6379
+        bench set-config -g redis_socketio redis://queue:6379
+        bench set-config -gp socketio_port 9000
+        bench set-config -g webserver_host backend
+        bench set-config -gp webserver_port 8000
+        [ -f sites/erp/installed ] || {
+          bench new-site erp --force --mariadb-user-host-login-scope=% --db-root-password "$$DB_ROOT_PASSWORD" --admin-password "$$ADMIN_PASSWORD" --install-app erpnext
+          bench --site erp enable-scheduler
+          touch sites/erp/installed
+        }
+        bench --site erp set-config host_name "$$PUBLIC_URL"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+      queue:
+        condition: service_started
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+  queue:
+    image: redis:7-alpine
+    volumes:
+      - queue:/data
+    restart: unless-stopped
+  db:
+    image: mariadb:11.8
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --skip-character-set-client-handshake
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 60
+    restart: unless-stopped
+volumes:
+  sites:
+  logs:
+  queue:
+  db:

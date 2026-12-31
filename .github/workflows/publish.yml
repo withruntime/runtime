@@ -11,8 +11,9 @@
 # out, so a tag nobody at Runtime signed publishes nothing; then it publishes the version the record names,
 # skips one the registry has and refuses one at or below its newest. Each runs
 # in the environment `release` (main and publish/* tags). npm, PyPI and
-# RubyGems trust this workflow by OIDC (no token anywhere); Maven Central and
-# the MCP registry read the environment's secrets. The Go module is the tag
+# RubyGems trust this workflow by OIDC (no token anywhere); the MCP registry
+# reads the environment's secrets. Java's files are a release of this
+# repository, which https://withruntime.com/maven serves as a Maven repository. The Go module is the tag
 # v<version> the line pushes on withruntime/go, never here. What builds or
 # uploads a package is fetched by a hash held here (`bywhatread`): it runs where that package can be published.
 name: Publish SDKs
@@ -232,14 +233,13 @@ jobs:
         working-directory: sdks/ruby
         run: gem push "withruntime-${{ steps.decide.outputs.version }}.gem"
 
-  # Withheld (registries.ts): decide says why and skips; the job stays for the day it is not.
   maven:
-    name: Maven Central com.withruntime:withruntime
+    name: Java com.withruntime:withruntime
     if: startsWith(github.ref, 'refs/tags/publish/')
     runs-on: ubuntu-24.04
     environment: release
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -254,12 +254,12 @@ jobs:
         env:
           DUE: ${{ steps.record.outputs.due }}
         run: node .github/release/cli.ts decide maven >> "$GITHUB_OUTPUT"
-      - name: Build, sign, upload and publish
+      - name: Build
+        if: steps.decide.outputs.do == 'publish'
+        run: sh .github/release/maven.sh "$RUNNER_TEMP/java"
+      - name: Publish
         if: steps.decide.outputs.do == 'publish'
         env:
           VERSION: ${{ steps.decide.outputs.version }}
-          CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
-          CENTRAL_TOKEN_PASS: ${{ secrets.CENTRAL_TOKEN_PASS }}
-          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-        run: sh .github/release/maven.sh
+          GH_TOKEN: ${{ github.token }}
+        run: sh .github/release/maven-publish.sh "$RUNNER_TEMP/java"

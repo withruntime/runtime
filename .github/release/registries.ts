@@ -1,6 +1,8 @@
 export type Target = "npm" | "mcp" | "pypi" | "maven" | "rubygems" | "go" | "langchain" | "pydantic-ai" | "google-adk" | "smolagents";
 export const TARGETS: readonly Target[] = ["npm", "mcp", "pypi", "maven", "rubygems", "go", "langchain", "pydantic-ai", "google-adk", "smolagents"];
 
+export const MAVEN = "https://withruntime.com/maven";
+
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type Registry = {
@@ -8,7 +10,6 @@ export type Registry = {
   label: string;
   read(fetcher: Fetch): Promise<string[] | { unread: string }>;
   taken?(fetcher: Fetch): Promise<string[] | { unread: string }>;
-  withheld?: string;
 };
 
 export const READ_TRIES = 3;
@@ -119,10 +120,9 @@ export const REGISTRIES: Record<Target, Registry> = {
   pypi: pypi("python", "withruntime"),
   maven: {
     pkg: "java",
-    label: "Maven Central com.withruntime:withruntime",
-    withheld: "withheld: publishing there takes Sonatype's paid plan; Maven Central keeps 1.6.2",
+    label: "Java com.withruntime:withruntime",
     read: reader(
-      "https://repo1.maven.org/maven2/com/withruntime/withruntime/maven-metadata.xml",
+      `${MAVEN}/com/withruntime/withruntime/maven-metadata.xml`,
       "text",
       (b) => [...String(b).matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]),
     ),

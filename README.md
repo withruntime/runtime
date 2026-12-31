@@ -103,11 +103,11 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [AnythingLLM](self-host/anythingllm) | chat with your own documents | `npx withruntime up anythingllm` |
 | [Appsmith](self-host/appsmith) | internal tools and admin panels in place of Retool | `npx withruntime up appsmith` |
 | [Audiobookshelf](self-host/audiobookshelf) | your audiobooks and podcasts on every device, each at the minute you left it | `npx withruntime up audiobookshelf` |
-| [authentik](self-host/authentik) | one sign-in for all your apps, by OpenID Connect, SAML or LDAP, in place of Okta or Auth0, online in under 2 minutes. | `npx withruntime up authentik` |
+| [authentik](self-host/authentik) | one sign-in for all your apps, by OpenID Connect, SAML or LDAP, in place of Okta or Auth0 | `npx withruntime up authentik` |
 | [Baserow](self-host/baserow) | an open source Airtable with no row limit, on a machine of your own. | `npx withruntime up baserow` |
 | [BookStack](self-host/bookstack) | a manual your team can find things in | `npx withruntime up bookstack` |
 | [Browserless](self-host/browserless) | a Chromium behind one address for screenshots, PDFs, Puppeteer and Playwright | `npx withruntime up browserless` |
-| [Budibase](self-host/budibase) | build internal tools, forms and automations on your own server, in place of Retool or Airtable's interfaces, online in under 3 minutes. | `npx withruntime up budibase` |
+| [Budibase](self-host/budibase) | build internal tools, forms and automations on your own server, in place of Retool or Airtable's interfaces | `npx withruntime up budibase` |
 | [Cal.com](self-host/calcom) | booking pages for you and your team on your own server, in place of Calendly, from the last open release. Online | `npx withruntime up calcom` |
 | [changedetection.io](self-host/changedetection) | be told when a page, a price or a stock level changes | `npx withruntime up changedetection` |
 | [Chatwoot](self-host/chatwoot) | a shared inbox and live chat, like Intercom | `npx withruntime up chatwoot` |
@@ -119,6 +119,10 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [Docmost](self-host/docmost) | a team wiki like Notion or Confluence | `npx withruntime up docmost` |
 | [Documenso](self-host/documenso) | send and sign documents from your own server, in place of DocuSign, with a signing certificate made at the first start. Online | `npx withruntime up documenso` |
 | [DocuSeal](self-host/docuseal) | document signing in place of DocuSign | `npx withruntime up docuseal` |
+| [draw.io](self-host/drawio) | the whole diagram editor at an address of your own | `npx withruntime up drawio` |
+| [Drupal](self-host/drupal) | Drupal 11 with Composer and a database of its own | `npx withruntime up drupal` |
+| [ERPNext](self-host/erpnext) | accounting, stock, sales, purchasing and HR with no price per person | `npx withruntime up erpnext` |
+| [Excalidraw](self-host/excalidraw) | the hand-drawn whiteboard at an address of your own | `npx withruntime up excalidraw` |
 | [Firefly III](self-host/firefly) | every account, budget and bill of yours on your own server, with its Postgres and its daily job already running. | `npx withruntime up firefly` |
 | [Flowise](self-host/flowise) | AI agents you draw, Postgres included | `npx withruntime up flowise` |
 | [FreshRSS](self-host/freshrss) | your own feed reader in place of Feedly, with new articles twice an hour | `npx withruntime up freshrss` |
@@ -132,6 +136,7 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [Invoice Ninja](self-host/invoiceninja) | invoices, quotes, payments and time sheets on your own server, in place of FreshBooks | `npx withruntime up invoiceninja` |
 | [Jellyfin](self-host/jellyfin) | your own films, series and music on every screen | `npx withruntime up jellyfin` |
 | [Jenkins](self-host/jenkins) | your own build server | `npx withruntime up jenkins` |
+| [Joomla](self-host/joomla) | Joomla 6 already installed, with its database and an administrator | `npx withruntime up joomla` |
 | [Jupyter](self-host/jupyter) | JupyterLab with NumPy, pandas, SciPy and scikit-learn, behind its own token | `npx withruntime up jupyter` |
 | [Karakeep](self-host/karakeep) | every link, note and picture you save, searchable and kept, in place of Pocket. Online | `npx withruntime up karakeep` |
 | [Kestra](self-host/kestra) | data pipelines and jobs written in YAML | `npx withruntime up kestra` |
@@ -144,6 +149,7 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [LiteLLM](self-host/litellm) | one OpenAI-style address for every model | `npx withruntime up litellm` |
 | [Matomo](self-host/matomo) | web analytics in place of Google Analytics, with every visit in your own database | `npx withruntime up matomo` |
 | [Mattermost](self-host/mattermost) | team chat with your whole history | `npx withruntime up mattermost` |
+| [Mautic](self-host/mautic) | email campaigns, landing pages, forms and lead scoring with no price per contact | `npx withruntime up mautic` |
 | [Mealie](self-host/mealie) | your recipes, meal plans and shopping lists on your own server, taken from any recipe page by its address. Online | `npx withruntime up mealie` |
 | [Meilisearch](self-host/meilisearch) | search that answers as people type | `npx withruntime up meilisearch` |
 | [Memos](self-host/memos) | quick notes in Markdown, as easy as posting to yourself | `npx withruntime up memos` |
@@ -166,6 +172,7 @@ update. Each folder holds the one Compose file it takes, which runs on any machi
 | [PocketBase](self-host/pocketbase) | a database, sign-in, file storage and an admin page in one small program | `npx withruntime up pocketbase` |
 | [Postiz](self-host/postiz) | plan and post to X, LinkedIn, Instagram, TikTok, YouTube and more from your own server, in place of Hootsuite or Buffer. | `npx withruntime up postiz` |
 | [Qdrant](self-host/qdrant) | a vector database behind a key | `npx withruntime up qdrant` |
+| [Redmine](self-host/redmine) | projects, issues, a Gantt chart, wiki and time sheets with no price per person | `npx withruntime up redmine` |
 | [Rocket.Chat](self-host/rocketchat) | team chat on your own server in place of Slack or Teams, with its MongoDB replica set made for you | `npx withruntime up rocketchat` |
 | [SearXNG](self-host/searxng) | a private search page for people and a JSON search for your AI agents | `npx withruntime up searxng` |
 | [SonarQube](self-host/sonarqube) | code quality checks for every pull request, with Postgres, ready in about a minute. | `npx withruntime up sonarqube` |

@@ -6,15 +6,14 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.withruntime.generated.Sandboxes.SnapshotSchedule;
-import com.withruntime.generated.Sandboxes.Stored;
-import com.withruntime.generated.Sandboxes.RegistryAuth;
 import com.withruntime.generated.Sandboxes.MachineStart;
+import com.withruntime.generated.Sandboxes.RegistryAuth;
+import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Snapshots.StoredUpdate;
 
 /** What anything you run boots: a root filesystem, its environment and its start. */
 public final class Images {
-  private final Transport t;
+  final Transport t;
 
   public Images(Transport t) {
     this.t = t;
@@ -534,6 +533,56 @@ public final class Images {
     }
   }
 
+  /** One of images: What anything you run boots: a root filesystem, its environment and its start. */
+  public static final class Image extends Stored {
+    private final transient Images own;
+
+    Image(Images own) {
+      this.own = own;
+    }
+
+    /** Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`). */
+    public Image refresh(ImageGetQuery query) {
+      take(own.get(id, query, null));
+      return this;
+    }
+
+    /** As {@link #refresh(ImageGetQuery)}, with the rest left out. */
+    public Image refresh() {
+      take(own.get(id, null, null));
+      return this;
+    }
+
+    /** Deletes an image version, for good. Everything already started from it keeps running. */
+    public Image delete() {
+      return own.delete(id, null);
+    }
+
+    /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
+    public ImageLogs logs(ImageLogsQuery query) {
+      return own.logs(id, query, null);
+    }
+
+    /** As {@link #logs(ImageLogsQuery)}, with the rest left out. */
+    public ImageLogs logs() {
+      return own.logs(id, null, null);
+    }
+
+    /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
+    public Image update(StoredUpdate input) {
+      take(own.update(id, input, null));
+      return this;
+    }
+
+    /** As {@link #update(StoredUpdate)}, with the rest left out. */
+    public Image update() {
+      take(own.update(id, null, null));
+      return this;
+    }
+
+  }
+
+
   /** What get takes in its query. */
   public static final class ImageGetQuery {
     /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
@@ -640,23 +689,58 @@ public final class Images {
   }
 
   /** Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`). */
-  public Stored get(String id, ImageGetQuery query, Transport.RequestOptions opts) {
-    return Stored.of(t.request("GET", "/v2/images/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  public Image get(String id, ImageGetQuery query, Transport.RequestOptions opts) {
+    return Stored.into(new Image(this), t.request("GET", "/v2/images/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #get(String, ImageGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Image get(String id, ImageGetQuery query) {
+    return get(id, query, null);
+  }
+
+  /** As {@link #get(String, ImageGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Image get(String id) {
+    return get(id, null, null);
   }
 
   /** Lists the project's images, newest first. */
   public Page<Stored> list(ImageListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/images", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Stored::of);
+    return Page.of(t.request("GET", "/v2/images", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Stored.into(new Image(this), i));
+  }
+
+  /** As {@link #list(ImageListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Stored> list(ImageListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(ImageListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Stored> list() {
+    return list(null, null);
   }
 
   /** Deletes an image version, for good. Everything already started from it keeps running. */
-  public Stored delete(String id, Transport.RequestOptions opts) {
-    return Stored.of(t.request("DELETE", "/v2/images/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  public Image delete(String id, Transport.RequestOptions opts) {
+    return Stored.into(new Image(this), t.request("DELETE", "/v2/images/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Image delete(String id) {
+    return delete(id, null);
   }
 
   /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
-  public Stored create(ImageCreate input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/images", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  public Image create(ImageCreate input, Transport.RequestOptions opts) {
+    return Stored.into(new Image(this), t.request("POST", "/v2/images", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #create(ImageCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Image create(ImageCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(ImageCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Image create() {
+    return create(null, null);
   }
 
   /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
@@ -664,9 +748,29 @@ public final class Images {
     return ImageLogs.of(t.request("GET", "/v2/images/" + Transport.path(id) + "/logs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #logs(String, ImageLogsQuery, Transport.RequestOptions)}, with the rest left out. */
+  public ImageLogs logs(String id, ImageLogsQuery query) {
+    return logs(id, query, null);
+  }
+
+  /** As {@link #logs(String, ImageLogsQuery, Transport.RequestOptions)}, with the rest left out. */
+  public ImageLogs logs(String id) {
+    return logs(id, null, null);
+  }
+
   /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
-  public Stored update(String id, StoredUpdate input, Transport.RequestOptions opts) {
-    return Stored.of(t.request("POST", "/v2/images/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  public Image update(String id, StoredUpdate input, Transport.RequestOptions opts) {
+    return Stored.into(new Image(this), t.request("POST", "/v2/images/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #update(String, StoredUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Image update(String id, StoredUpdate input) {
+    return update(id, input, null);
+  }
+
+  /** As {@link #update(String, StoredUpdate, Transport.RequestOptions)}, with the rest left out. */
+  public Image update(String id) {
+    return update(id, null, null);
   }
 
 }

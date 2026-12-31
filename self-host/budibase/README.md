@@ -1,6 +1,6 @@
 # Self-host Budibase with Docker Compose
 
-Budibase: build internal tools, forms and automations on your own server, in place of Retool or Airtable's interfaces, online in under 3 minutes.. One Compose file, run as it is on a live server before it was put here: used, every
+Budibase: build internal tools, forms and automations on your own server, in place of Retool or Airtable's interfaces. One Compose file, run as it is on a live server before it was put here: used, every
 container removed and started again, and nothing lost.
 
 ## Online with one command

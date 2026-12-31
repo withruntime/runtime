@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint. */
 public final class Otel {
-  private final Transport t;
+  final Transport t;
 
   public Otel(Transport t) {
     this.t = t;
@@ -184,14 +184,39 @@ public final class Otel {
     return Export.of(t.request("POST", "/v2/otel", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #create(ExportCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Export create(ExportCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(ExportCreate, Transport.RequestOptions)}, with the rest left out. */
+  public Export create(String endpoint) {
+    return create(new ExportCreate().endpoint(endpoint), null);
+  }
+
   /** Lists the org's, oldest first. */
   public Page<Export> list(ExportListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/otel", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Export::of);
+    return Page.of(t.request("GET", "/v2/otel", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Export.of(i));
+  }
+
+  /** As {@link #list(ExportListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Export> list(ExportListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(ExportListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Export> list() {
+    return list(null, null);
   }
 
   /** Deletes it: nothing more is sent to it. */
   public Export delete(String id, Transport.RequestOptions opts) {
     return Export.of(t.request("DELETE", "/v2/otel/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public Export delete(String id) {
+    return delete(id, null);
   }
 
 }

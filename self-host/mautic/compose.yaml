@@ -1,0 +1,73 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+x-mautic: &mautic
+  image: mautic/mautic:7-apache
+  volumes:
+    - config:/var/www/html/config
+    - logs:/var/www/html/var/logs
+    - files:/var/www/html/docroot/media/files
+    - images:/var/www/html/docroot/media/images
+x-env: &env
+  MAUTIC_DB_HOST: db
+  MAUTIC_DB_PORT: "3306"
+  MAUTIC_DB_DATABASE: mautic
+  MAUTIC_DB_USER: mautic
+  MAUTIC_DB_PASSWORD: ${DB_PASSWORD:?}
+x-ready: &ready
+  setup:
+    condition: service_completed_successfully
+services:
+  mautic:
+    <<: *mautic
+    environment:
+      <<: *env
+      DOCKER_MAUTIC_ROLE: mautic_web
+    ports:
+      - "8080:80"
+    depends_on: *ready
+    restart: unless-stopped
+  cron:
+    <<: *mautic
+    environment:
+      <<: *env
+      DOCKER_MAUTIC_ROLE: mautic_cron
+    depends_on: *ready
+    restart: unless-stopped
+  setup:
+    <<: *mautic
+    environment:
+      <<: *env
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        cd /var/www/html
+        [ -f config/installed ] || {
+          cp /templates/local.php config/local.php
+          chown -R www-data:www-data config var docroot/media
+          su -s /bin/bash www-data -c 'php bin/console mautic:install --force --admin_firstname=Admin --admin_lastname=User --admin_username=admin --admin_email=admin@example.com --admin_password="$$ADMIN_PASSWORD" "$$PUBLIC_URL"'
+          touch config/installed
+        }
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: mautic
+      MARIADB_USER: mautic
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 60
+    restart: unless-stopped
+volumes:
+  config:
+  logs:
+  files:
+  images:
+  db:

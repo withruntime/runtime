@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days. */
 public final class Invitations {
-  private final Transport t;
+  final Transport t;
 
   public Invitations(Transport t) {
     this.t = t;
@@ -481,7 +481,17 @@ public final class Invitations {
 
   /** Lists the invitations still pending, newest first. A link is shown only in its create's answer. */
   public Page<Invitation> list(InvitationListQuery query, Transport.RequestOptions opts) {
-    return Page.of(t.request("GET", "/v2/invitations", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), Invitation::of);
+    return Page.of(t.request("GET", "/v2/invitations", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Invitation.of(i));
+  }
+
+  /** As {@link #list(InvitationListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Invitation> list(InvitationListQuery query) {
+    return list(query, null);
+  }
+
+  /** As {@link #list(InvitationListQuery, Transport.RequestOptions)}, with the rest left out. */
+  public Page<Invitation> list() {
+    return list(null, null);
   }
 
   /** Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again, in this call's role: a new link and 7 more days; the links before open the same invitation. One already a member returns 409 `already_member`; with single sign-on required, one off the organization's domain 400 `sso_domain`. Each is one audit log entry, `invitations:create`. */
@@ -489,9 +499,24 @@ public final class Invitations {
     return InvitationsSent.of(t.request("POST", "/v2/invitations", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #create(InvitationCreate, Transport.RequestOptions)}, with the rest left out. */
+  public InvitationsSent create(InvitationCreate input) {
+    return create(input, null);
+  }
+
+  /** As {@link #create(InvitationCreate, Transport.RequestOptions)}, with the rest left out. */
+  public InvitationsSent create(List<String> emails) {
+    return create(new InvitationCreate().emails(emails), null);
+  }
+
   /** Cancels a pending invitation: every link sent for it opens nothing from now. One audit log entry, `invitations:delete`. */
   public InvitationCancelled delete(String id, Transport.RequestOptions opts) {
     return InvitationCancelled.of(t.request("DELETE", "/v2/invitations/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
+  }
+
+  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  public InvitationCancelled delete(String id) {
+    return delete(id, null);
   }
 
   /** Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One sent again is shown as it is now, by any of its links. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404. */
@@ -499,9 +524,29 @@ public final class Invitations {
     return InvitationShown.of(t.request("POST", "/v2/invitations:show", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
+  /** As {@link #show(InvitationToken, Transport.RequestOptions)}, with the rest left out. */
+  public InvitationShown show(InvitationToken input) {
+    return show(input, null);
+  }
+
+  /** As {@link #show(InvitationToken, Transport.RequestOptions)}, with the rest left out. */
+  public InvitationShown show(String token) {
+    return show(new InvitationToken().token(token), null);
+  }
+
   /** Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`. */
   public InvitationAccepted accept(InvitationToken input, Transport.RequestOptions opts) {
     return InvitationAccepted.of(t.request("POST", "/v2/invitations:accept", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
+  }
+
+  /** As {@link #accept(InvitationToken, Transport.RequestOptions)}, with the rest left out. */
+  public InvitationAccepted accept(InvitationToken input) {
+    return accept(input, null);
+  }
+
+  /** As {@link #accept(InvitationToken, Transport.RequestOptions)}, with the rest left out. */
+  public InvitationAccepted accept(String token) {
+    return accept(new InvitationToken().token(token), null);
   }
 
 }
