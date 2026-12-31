@@ -4,7 +4,6 @@ import { ASIDE } from "./needs.js";
 export type Built = { lines: string[]; start: string };
 type Read = (file: string) => string;
 
-const KEEPS = (...folders: string[]) => folders.map((f) => `--mount=type=cache,target=${f} `).join("");
 const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 /** What is not the program: its tests, samples, and what starts or measures it on its author's computer. */
 const BESIDE = (f: string) => ASIDE.test(f) || /(^|\/)(samples?|bench(marks?)?|demos?)\//i.test(f) || /[^/]*(Tests?|\.AppHost|ServiceDefaults|Benchmarks?)\/[^/]*$|(Tests?|\.AppHost|Benchmarks?)\.\w+$/.test(f);
@@ -36,9 +35,9 @@ function dotnetOf(files: string[], read: Read): Built | undefined {
   const lines = [`FROM mcr.microsoft.com/dotnet/sdk:${sdk}.0`, ...(node ? [NODE] : []), "ENV DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1", "WORKDIR /app", "COPY . .",
     `RUN [ ! -f global.json ] || sed -i -z 's/\\("sdk"[^{]*{\\)[^}]*/\\1"version":"1.0.100","rollForward":"latestMajor","allowPrerelease":true/' global.json`,
     ...(/<(PublishAot|PublishTrimmed|PublishSingleFile|SelfContained|PublishReadyToRun|RuntimeIdentifiers?)>/.test(own + props) ? [`RUN sed -i -E 's/<(PublishAot|PublishTrimmed|PublishSingleFile|SelfContained|PublishReadyToRun|RuntimeIdentifiers?)>[^<]*</<\\1></g' ${quoted(one)} $(find . -name Directory.Build.props)`] : []),
-    `RUN ${KEEPS("/root/.nuget/packages")}dotnet publish ${quoted(one)} -c Release -o /out${target ? ` -f ${target}` : ""} -p:TreatWarningsAsErrors=false -p:ErrorOnDuplicatePublishOutputFiles=false`,
+    `RUN dotnet publish ${quoted(one)} -c Release -o /out${target ? ` -f ${target}` : ""} -p:TreatWarningsAsErrors=false -p:ErrorOnDuplicatePublishOutputFiles=false`,
     ...(only ? ["RUN cp /out/appsettings.Development.json /out/appsettings.Production.json"] : []),
-    ...(tables ? [`RUN ${KEEPS("/root/.nuget/packages")}dotnet tool install --tool-path /tools dotnet-ef && /tools/dotnet-ef migrations bundle --project ${quoted(tables)} --startup-project ${quoted(one)} --configuration Release --force -o /out/make-tables || true`] : [])];
+    ...(tables ? [`RUN dotnet tool install --tool-path /tools dotnet-ef && /tools/dotnet-ef migrations bundle --project ${quoted(tables)} --startup-project ${quoted(one)} --configuration Release --force -o /out/make-tables || true`] : [])];
   return /Sdk\.BlazorWebAssembly/.test(own) ? { lines: [...lines, ...pages("/out/wwwroot")], start: PAGES } : { lines: [...lines, "WORKDIR /out"], start: `export ASPNETCORE_URLS=http://0.0.0.0:$PORT; ${tables ? `${sqlite ? "" : "env | grep -q '^ConnectionStrings__[^=]*=.*127.0.0.1.*Database=' && "}[ -x make-tables ] && ./make-tables; ` : ""}exec dotnet ${quoted(`${called}.dll`)}` };
 }
 
@@ -55,7 +54,7 @@ function elixirOf(files: string[], read: Read): Built | undefined {
   const exports = files.some((f) => /^config\/\w+\.exs$/.test(f) && /~r(["\/|'({[<]).*["\/|')}\]>]\w*E\b/.test(read(f))), version = newest(mix, /elixir:\s*"[^"]*?1\.(\d+)/g, exports ? 19 : 18), node = files.filter((f) => /^(apps\/[^/]+\/)?assets\/package\.json$/.test(f)).map((f) => f.replace(/\/package\.json$/, ""));
   const assets = ["mix.exs", ...apps].filter((f) => /"assets\.deploy"|assets\.deploy:/.test(read(f))).map((f) => `(cd ${f.replace(/\/?mix\.exs$/, "") || "."} && ${/assets\.setup/.test(read(f)) ? "mix assets.setup && " : ""}mix assets.deploy)`);
   return { lines: [`FROM elixir:1.${version}-otp-${version > 18 ? 28 : 27}`, ...(node.length ? [NODE] : []), "ENV MIX_ENV=prod PHX_SERVER=true LANG=C.UTF-8", "WORKDIR /app", "COPY . .",
-    `RUN ${KEEPS("/root/.hex/packages")}[ ! -f config/runtime.exs ] || mv config/runtime.exs /tmp/; ${["mix local.hex --force", "mix local.rebar --force", "mix deps.get --only prod", DEEPER, ...node.map((d) => `npm install --no-audit --prefix ${d}`), "mix compile", ...assets, "{ [ ! -f /tmp/runtime.exs ] || mv /tmp/runtime.exs config/; }"].join(" && ")}`],
+    `RUN [ ! -f config/runtime.exs ] || mv config/runtime.exs /tmp/; ${["mix local.hex --force", "mix local.rebar --force", "mix deps.get --only prod", DEEPER, ...node.map((d) => `npm install --no-audit --prefix ${d}`), "mix compile", ...assets, "{ [ ! -f /tmp/runtime.exs ] || mv /tmp/runtime.exs config/; }"].join(" && ")}`],
     start: `${/:ecto_sqlite3\b/.test(mix) ? "export DATABASE_PATH=${DATABASE_PATH:-/app/app.db}; " : ""}${/:ecto_sql\b/.test(mix) ? "mix ecto.create --quiet; mix ecto.migrate; " : ""}exec mix ${phoenix ? "phx.server" : "run --no-halt"}` };
 }
 
@@ -64,7 +63,7 @@ function scalaOf(files: string[], read: Read): Built {
   const sbt = files.filter((f) => /^(project\/)?[^/]+\.sbt$/.test(f)).map(read).join("\n"), version = files.includes("project/build.properties") ? /sbt\.version\s*=\s*([\d.]+)/.exec(read("project/build.properties"))?.[1] : undefined;
   const at = "https://repo1.maven.org/maven2/org/scala-sbt/sbt-launch/", run = "java -Xmx2g -Dsbt.color=false -jar /sbt.jar", staged = /sbt-native-packager|org\.playframework|com\.typesafe\.play|sbt-plugin/.test(sbt);
   return { lines: ["FROM eclipse-temurin:21", `ADD ${at}${version && !version.startsWith("0.") ? version : "1.10.11"}/sbt-launch-${version && !version.startsWith("0.") ? version : "1.10.11"}.jar /sbt.jar`, "WORKDIR /app", "COPY . .",
-    `RUN ${KEEPS("/root/.cache/coursier", "/root/.ivy2", "/root/.sbt")}${staged ? `${run} stage` : `${run} package && ${run} -error 'export Runtime/fullClasspath' | tail -1 > /classpath && mkdir /jars && i=0 && tr ':' '\\n' < /classpath | while read -r f; do i=$((i+1)); [ ! -e "$f" ] || cp -r "$f" "/jars/$i-$(basename "$f")"; done`}`],
+    `RUN ${staged ? `${run} stage` : `${run} package && ${run} -error 'export Runtime/fullClasspath' | tail -1 > /classpath && mkdir /jars && i=0 && tr ':' '\\n' < /classpath | while read -r f; do i=$((i+1)); [ ! -e "$f" ] || cp -r "$f" "/jars/$i-$(basename "$f")"; done`}`],
     start: staged ? `exec "$(find . -path '*/universal/stage/bin/*' -type f ! -name '*.bat' | head -1)" -Dhttp.port=$PORT -Dplay.http.secret.key=\${APPLICATION_SECRET:-$(head -c 48 /dev/urandom | base64 | tr -d '\\n')}` : `exec java -cp "$(find /jars -mindepth 1 -maxdepth 1 | tr '\\n' ':')" ${mainOf(files, read, /\.scala$/, /object\s+(\w+)[^{]*\{?[^]*?(?:def\s+(?:main|run)\b|extends\s+(?:App|IOApp|ZIOAppDefault|cask\.Main\w*))/) ?? "Main"}` };
 }
 /** The class a program starts by: its package and the name `of` finds. */
@@ -80,7 +79,7 @@ function mainOf(files: string[], read: Read, kind: RegExp, of: RegExp): string |
 function clojureOf(files: string[], read: Read): Built | undefined {
   if (files.includes("project.clj")) {
     const ring = /lein-ring/.test(read("project.clj"));
-    return { lines: ["FROM clojure:temurin-21-lein", "WORKDIR /app", "COPY . .", `RUN ${KEEPS("/root/.m2")}lein ${ring ? "ring uberjar" : "uberjar"} && cp "$(find target -name '*standalone*.jar' | head -1)" /app.jar`], start: "exec java -jar /app.jar" };
+    return { lines: ["FROM clojure:temurin-21-lein", "WORKDIR /app", "COPY . .", `RUN lein ${ring ? "ring uberjar" : "uberjar"} && cp "$(find target -name '*standalone*.jar' | head -1)" /app.jar`], start: "exec java -jar /app.jar" };
   }
   const deps = read("deps.edn"), there = (ns: string) => files.some((f) => f.endsWith(`/${ns.replaceAll(".", "/").replaceAll("-", "_")}.clj`) || f.endsWith(`/${ns.replaceAll(".", "/").replaceAll("-", "_")}.cljc`));
   const runs = [...deps.matchAll(/:([\w/-]+)\s*\{([^]*?)(?=\n\s{0,4}:[\w/-]+\s*\{|$)/g)].flatMap(([, name, of]) => { const [, how, ns] = /:(main-opts\s*\[[^\]]*?"-m"\s*"|exec-fn\s+)([\w.-]+)/.exec(of!) ?? []; return ns && there(ns) && !/^(dev|test|repl|nrepl|lint|format|build)/.test(name!) ? [{ name: name!, by: how!.startsWith("exec") ? "X" : "M" }] : []; });
@@ -94,17 +93,17 @@ function swiftOf(files: string[], read: Read): Built | undefined {
   if (!vapor && !/hummingbird|swift-nio/i.test(text)) return undefined;
   if (files.some((f) => f.endsWith(".swift") && !/(^|\/)(Tests|Examples)\//.test(f) && ((code) => /^import (CryptoKit|AppKit|UIKit|SwiftUI|Cocoa|Virtualization)\b/m.test(code) && !/^\s*#if /m.test(code))(read(f)))) return undefined;
   const least = /swift-tools-version:\s*6\.(\d+)/.exec(text)?.[1];
-  return { lines: [`FROM swift:6.${Math.max(2, Number(least ?? 0))}`, "WORKDIR /app", "COPY . .", `RUN ${KEEPS("/root/.cache/org.swift.swiftpm")}swift build -c release && cp "$(find -L .build/release -maxdepth 1 -type f -executable ! -name '*.so' ! -name '*Tests*' ! -name '*.xctest' | head -1)" /bin/program`],
+  return { lines: [`FROM swift:6.${Math.max(2, Number(least ?? 0))}`, "WORKDIR /app", "COPY . .", `RUN swift build -c release && cp "$(find -L .build/release -maxdepth 1 -type f -executable ! -name '*.so' ! -name '*Tests*' ! -name '*.xctest' | head -1)" /bin/program`],
     start: `exec /bin/program ${vapor ? "serve --env production --hostname 0.0.0.0 --port $PORT" : "--hostname 0.0.0.0 --port $PORT"}` };
 }
 
 /** Dart: a server its own compiler makes one program of; Flutter's pages, where it has a place for them. */
 function dartOf(files: string[], read: Read): Built | undefined {
   const text = read("pubspec.yaml");
-  if (/^\s+sdk:\s*flutter\b/m.test(text)) return files.includes("web/index.html") ? { lines: ["FROM debian:stable-slim", "RUN apt-get update && apt-get install -y --no-install-recommends git curl unzip xz-utils ca-certificates && git clone -q --depth 1 -b stable https://github.com/flutter/flutter /flutter", "ENV PATH=/flutter/bin:$PATH", "WORKDIR /app", "COPY . .", ...files.filter((f) => /^\.env[.-]?(example|sample|template)$/.test(f) && !files.includes(".env")).slice(0, 1).map((f) => `RUN [ -f .env ] || cp ${f} .env`), `RUN ${KEEPS("/root/.pub-cache")}flutter config --enable-web --no-analytics && flutter pub get && { ! grep -q build_runner pubspec.yaml || dart run build_runner build --delete-conflicting-outputs; } && flutter build web --release`, ...pages("/app/build/web")], start: PAGES } : undefined;
+  if (/^\s+sdk:\s*flutter\b/m.test(text)) return files.includes("web/index.html") ? { lines: ["FROM debian:stable-slim", "RUN apt-get update && apt-get install -y --no-install-recommends git curl unzip xz-utils ca-certificates && git clone -q --depth 1 -b stable https://github.com/flutter/flutter /flutter", "ENV PATH=/flutter/bin:$PATH", "WORKDIR /app", "COPY . .", ...files.filter((f) => /^\.env[.-]?(example|sample|template)$/.test(f) && !files.includes(".env")).slice(0, 1).map((f) => `RUN [ -f .env ] || cp ${f} .env`), `RUN flutter config --enable-web --no-analytics && flutter pub get && { ! grep -q build_runner pubspec.yaml || dart run build_runner build --delete-conflicting-outputs; } && flutter build web --release`, ...pages("/app/build/web")], start: PAGES } : undefined;
   const frog = /^\s+dart_frog:/m.test(text), main = ["bin/server.dart", "bin/main.dart", ...files.filter((f) => /^bin\/[\w-]+\.dart$/.test(f))].find((f) => files.includes(f) && (f === "bin/server.dart" || /\bserve\(|HttpServer\.bind|\.listen\(|shelf|serverpod/.test(files.filter((x) => /^(bin|lib)\/.*\.dart$/.test(x)).map(read).join("\n"))));
   if (!frog && !main) return undefined;
-  return { lines: ["FROM dart:stable", "WORKDIR /app", "COPY . .", `RUN ${KEEPS("/root/.pub-cache")}dart pub get && ${frog ? "dart pub global activate dart_frog_cli && dart pub global run dart_frog_cli:dart_frog build && cd build && dart pub get && dart compile exe bin/server.dart -o /bin/program" : `dart compile exe ${main} -o /bin/program`}`], start: "exec /bin/program" };
+  return { lines: ["FROM dart:stable", "WORKDIR /app", "COPY . .", `RUN dart pub get && ${frog ? "dart pub global activate dart_frog_cli && dart pub global run dart_frog_cli:dart_frog build && cd build && dart pub get && dart compile exe bin/server.dart -o /bin/program" : `dart compile exe ${main} -o /bin/program`}`], start: "exec /bin/program" };
 }
 
 /** Deno: its own task to start where it says one, else the file that serves. Its server listens where this image says, whatever port its code left out. */

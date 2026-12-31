@@ -183,8 +183,10 @@ function wayOf(said: Said, files: string[], read: Read, given: string[], first?:
     const list = steps.map((s) => /\s(?:-r|--requirement)[ =]?(\S+)/.exec(s)?.[1]?.replace(/^\.\//, "")).find((f) => f && f !== "requirements.txt" && own.includes(f)), more = steps.filter((s) => !INSTALLS.test(s) && !PIP.test(s) && !ROWS.test(s) && !/\bcollectstatic\b|\bpip[\d.]* install\b/.test(s) && !(rest.build ?? "").includes(s.replace(/^(pnpm|yarn|bun) (run )?/, "npm run ")));
     const lists = list && !own.some((f) => /^(requirements\.txt|uv\.lock|pyproject\.toml)$/.test(f)) ? `cp ${list} requirements.txt` : undefined;
     const version = python && /^3\.(8|9|1[0-4])$/.test(said.python ?? "") && !own.some((f) => /^(\.python-version|runtime\.txt|pyproject\.toml|Pipfile)$/.test(f)) ? `echo ${said.python} > .python-version` : undefined;
-    const build = [version, lists, rest.build, ...(!python && more.length ? [managers(own, its), ...more] : [])].filter(Boolean).join(" && "), once = python && more.length ? [...(lists || own.includes("requirements.txt") ? ["uv pip install -r requirements.txt"] : []), ...more].map(quiet).join("; ") : undefined;
-    return { at, project: { ...rest, ...(build && { build }), ...(once && { once }) }, ...storedOf(rest, own_, reads, given), view: [own_, reads], ...also };
+    const adds = python || !more.length ? [] : rest.build ? more : [...(steps.some((s) => INSTALLS.test(s)) ? [] : ["bun install"]), ...steps.filter((s) => INSTALLS.test(s) || more.includes(s))];
+    const build = [version, lists, rest.build, ...(adds.length ? [managers(own, its), ...adds] : [])].filter(Boolean).join(" && "), says_ = [version, lists, rest.build, ...adds].filter(Boolean).join(" && "), once = python && more.length ? [...(lists || own.includes("requirements.txt") ? ["uv pip install -r requirements.txt"] : []), ...more].map(quiet).join("; ") : undefined;
+    const says = { ...rest, ...(says_ && { build: says_ }), ...(once && { once }) };
+    return { at, project: { ...says, ...(build && { build }) }, ...storedOf(says, own_, reads, given, undefined, false, says), says, view: [own_, reads], ...also };
   }
   return { at, project, ...storedOf(project, own_, reads, given), view: [own_, reads], ...also };
 }

@@ -1,3 +1,4 @@
+import { kept } from "./images.js";
 import { ASIDE, FALLS, exampleOf, needsOf, DOTENVS } from "./needs.js";
 import { storesFor } from "./stores.js";
 import { APART, BACK, BUILT, FRONT, beginsOf, heldOf, movedTo, nodeImage, programOf, projectOf, readsAbove, storedOf, type Project, type Way } from "./project.js";
@@ -322,7 +323,7 @@ export function shownOf(all: Way[], files: string[], read: (file: string) => str
     ...(server ? ["FROM build AS said"] : []),
     "COPY <<'PAGE' /page.mjs", ...PAGE.split("\n"), "PAGE", `RUN node /page.mjs ${asks} ${page} ${looks}`,
     "FROM node:22", `COPY --from=${server ? "said" : "build"} /page.mjs /page.json /`, `COPY --from=${server ? "said" : "build"} /page /page`, "CMD [\"node\", \"/page.mjs\"]"];
-  const service = (name: string, of: string, more: string) => `  ${name}:\n    build:\n      context: ${alone ? `./${front.at}` : "."}\n${of}${args.length ? `      args: [${args.join(", ")}]\n` : ""}      dockerfile_inline: |\n${lines.map((l) => `        ${l.replaceAll("$", "$$$$")}`.trimEnd()).join("\n")}\n    restart: unless-stopped\n    network_mode: host\n${more}`;
+  const service = (name: string, of: string, more: string) => `  ${name}:\n    build:\n      context: ${alone ? `./${front.at}` : "."}\n${of}${args.length ? `      args: [${args.join(", ")}]\n` : ""}      dockerfile_inline: |\n${kept(lines).map((l) => `        ${l.replaceAll("$", "$$$$")}`.trimEnd()).join("\n")}\n    restart: unless-stopped\n    network_mode: host\n${more}`;
   const shows = `${server ? service("front", "      target: build\n", `    environment:\n      PORT: "${serves}"\n      HOSTNAME: "0.0.0.0"\n`) : ""}${service("page", "", "")}`, whole = { front: front.at, back: at, port: Number(answers), ...(server && { serves: Number(serves) }) };
   if (own) return { ...way, project: { ...(project as Extract<Project, { kind: "compose" }>), whole: { ...whole, page: { text: shows, port: Number(page) } } } };
   const text = (at ? movedTo(box.beside.text, at) : box.beside.text).replace(/^      PORT: .*$/m, `      PORT: "${answers}"`), more = { ...(box.needs && { needs: box.needs }), ...(box.works && { works: true as const }), whole };

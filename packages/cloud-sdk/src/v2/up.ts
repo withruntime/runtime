@@ -15,7 +15,7 @@ import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keys
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
 import { plainCaddy } from "./caddy.js";
-import { AUDIT, emptied, PNPM, saysAudit, type Setting, startedBy, withHttps, withSettings } from "./images.js";
+import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, startedBy, unkept, withHttps, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
@@ -893,6 +893,8 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
   if (source !== undefined) { const { copyOf: _, ...others } = by.fields; by = { ...by, fields: others }; }
   const [own, read] = [readOf(dir, all.filter((f) => !MACHINES_OWN.test(f))), (f: string) => textOf(readFileSync(join(dir, f)))];
   const flag = argv.indexOf("--start"), begins = by.fields["start"], word = flag >= 0 ? argv[flag + 1] : typeof begins === "object" ? JSON.stringify(begins) : (begins as string | undefined), start = word?.trim().startsWith("{") ? String((JSON.parse(word) as Thing)["cmd"] ?? "") : word;
+  const empty = by.label || !isFile(join(dir, ".gitmodules")) ? [] : [...readFileSync(join(dir, ".gitmodules"), "utf8").matchAll(/^\s*path\s*=\s*(.*\S)\s*$/gm)].map(([, p]) => p!).filter((p) => !existsSync(join(dir, p)) || (statSync(join(dir, p)).isDirectory() && !readdirSync(join(dir, p)).length));
+  if (empty.length) say(`${empty.join(", ")}: empty here, since your copy was made without its Git submodules. To get ${empty.length > 1 ? "them" : "it"}: git submodule update --init --recursive`);
   const given = argv.flatMap((a, i) => /^(\w+)=/.exec(argv[i - 1] === "--env" ? a : /^--env=(.*)$/.exec(a)?.[1] ?? "")?.[1] ?? []).concat(Object.keys((by.fields["env"] as Thing | undefined) ?? {}));
   const said = waysOf(own, read, given), parts = said.filter((w) => !w.author), over = parts[0]?.under, folders = over ? parts.filter((w) => w.at) : parts, every = folders[0]?.at ? readOf(dir, filesOf(dir, ["", ...folders.map((w) => w.at)], had).sent.filter((f) => !MACHINES_OWN.test(f))) : own;
   const hosted = start ? [] : waysThere(own, read, given, parts[0]), first = hosted[0], again = new Map<Way, (there: [stores: string, program: string]) => Way | undefined>();
@@ -1078,7 +1080,7 @@ function unsaid(text: string, held: (readonly [name: string, value: string])[]):
 export function mendOf(project: Project, as: string, fetched: boolean, held: (readonly [name: string, value: string])[] = []): string {
   const worker = project.kind !== "site" && project.worker;
   const text = project.kind !== "compose" ? undefined : project.stores ? `${project.stores.replace(/^volumes:.*\n/m, "")}${project.beside!.text.replace(/^services:\n/, "")}` : project.beside?.text ?? project.text;
-  const ran = text ? `this Compose file, generated from your files:\n${unsaid(text, held).trimEnd().replace(/^/gm, "  ")}`
+  const ran = text ? `this Compose file, generated from your files:\n${unsaid(unkept(text).replace(/^ +COPY --chmod=644 <<'HTTPS' [^]*?\n +HTTPS\n +ENV NODE_OPTIONS=.*\n/gm, ""), held).trimEnd().replace(/^/gm, "  ")}`
     : project.kind === "compose" ? "its own Compose file, unchanged"
     : [["build", project.build], ["start", project.kind === "app" ? project.web ?? "what its Procfile, package.json or app.py says" : undefined]].filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join("\n  ").replace(/^/, "\n  ") || "the pages it holds";
   return `What up ran: ${ran}\nIf that is not how to run it, say how in one file at the top of ${fetched ? "a copy of it" : as === "." ? "this folder" : as}, and run up ${fetched ? "there" : "again"}. up uses that file before anything else it reads:\n`
@@ -1570,7 +1572,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const publish = kind === "app"
     ? `${putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")}${fresh ? ` && ${fresh}` : ""}`
     : `{ ${kind === "site" && project.bare ? `d=${project.out ?? "$(mktemp -d)"}; ` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${begun ? BESIDE(at, begun, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin), kind === "site" && project.bare) : ALONE}; ${kind === "site" && (project.build || functions || project.bare) ? `${SHOWS(keysOf.map(quoted), functions ? ["node_modules", ...BESIDES(functions)] : [], project.bare === true)}; ` : ""}${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); ${RETIRED}; }`;
-  const builds_ = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${up}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(commit.from)}; } || true; ` : ""}${project.build})`;
+  const builds_ = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${up}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(commit.from)}; } || true; ` : ""}${fresh ? `${REFETCHES}; ` : ""}${project.build})`;
   const build = builds_ && `{ [ ! -e ${at}.cut ] || find . \\( -name node_modules -o -name .venv \\) -prune -exec rm -rf {} +; touch ${at}.cut; ${builds_}; c=$?; [ $c -gt 128 ] || rm -f ${at}.cut; (exit $c); }`;
   const first_ = kind === "compose" ? compose : build;
   /** The files and how they are built, as another `up` of the same has them: with no word that is one `up`'s own, nor the port a try before found and put right there. */

@@ -22,6 +22,64 @@ function stagesOf(lines: string[]) {
   return stages;
 }
 
+/** What each tool keeps on its machine for the next build: what it downloads, or compiles by content, and never a folder that a running program reads (Deno's,
+ * installed gems, a virtual store of pnpm's). `set` is what it needs to be told for that. */
+const KEPT: [of: RegExp, at: string[], set?: string][] = [
+  [/\b(npm|npx)\b/, ["/root/.npm/_cacache"]],
+  [/\bbunx?\b/, ["/root/.bun/install/cache"]],
+  [/\bpnpm\b/, ["/root/.local/share/pnpm/store"], "npm_config_enable_global_virtual_store=false pnpm_config_enable_global_virtual_store=false"],
+  [/\byarn\b/, ["/usr/local/share/.cache/yarn"]],
+  [/\buv\b/, ["/root/.cache/uv"], "UV_LINK_MODE=copy"],
+  [/\bpip[\d.]* install\b/, ["/root/.cache/pip"]],
+  [/\bbundle install\b/, ["/usr/local/bundle/cache"]],
+  [/\bcomposer install\b/, ["/tmp/cache"]],
+  [/\bgo (build|mod|install|get)\b/, ["/go/pkg/mod", "/root/.cache/go-build"]],
+  [/\bcargo\b/, ["/usr/local/cargo/registry", "/usr/local/cargo/git"]],
+  [/\b(mvnw?|lein|clojure -T:build)\b/, ["/root/.m2"]],
+  [/\bgradlew?\b/, ["/home/gradle/.gradle", "/root/.gradle"]],
+  [/\bsbt\b/, ["/root/.cache/coursier", "/root/.ivy2", "/root/.sbt"]],
+  [/\bdotnet\b/, ["/root/.nuget/packages"]],
+  [/\bmix (local|deps)\b/, ["/root/.hex/packages"]],
+  [/\bswift build\b/, ["/root/.cache/org.swift.swiftpm"]],
+  [/\b(dart|flutter) pub\b/, ["/root/.pub-cache"]],
+  [/\b(cabal|stack) (install|update)\b/, ["/root/.cache/cabal/packages", "/root/.stack/pantry"]],
+  [/\b(shards|crystal)\b/, ["/root/.cache/shards", "/root/.cache/crystal"]],
+  [/\bziglang build\b/, ["/root/.cache/zig"]],
+  [/\bgleam\b/, ["/root/.cache/gleam"]],
+];
+/** Takes out what Next.js fetched for the build before, which the next one would write into its pages again. */
+export const REFETCHES = "find . -name node_modules -prune -o -type d -path '*/.next/cache/fetch-cache' -prune -exec rm -rf {} +";
+/** Puts back what Next.js compiled, before a build, and keeps it after one that succeeded: by its folder and its name, as a file of its own, since a build may
+ * take away its whole `.next`. No name of a variable stands in it: Docker Compose warns of each when a build fails. */
+const NEXT_CACHE = String.raw`#!/bin/sh
+set -- "$1" "/kept/$({ pwd; grep -m1 '"name"' package.json; } 2> /dev/null | md5sum | cut -c1-32)"
+if [ "$1" = restore ]; then
+  [ ! -s "$2" ] || tar xf "$2" 2> /dev/null
+  ${REFETCHES}
+else
+  find . -name node_modules -prune -o -type d -path '*/.next/cache' -prune -print > /tmp/next-cache
+  [ ! -s /tmp/next-cache ] || { rm -f "$2".*; set -- "$2" "$(mktemp "$2.XXXXXX")" && tar cf "$2" -T /tmp/next-cache && mv "$2" "$1"; }
+fi
+exit 0`.split("\n");
+/** `lines` of an image that `up` writes, each step after the project's files are in it with what its tools keep ([`KEPT`], [`NEXT_CACHE`]). */
+export function kept(lines: string[]): string[] {
+  const from = lines.findIndex((l) => l.startsWith("COPY "));
+  return lines.flatMap((line, n) => {
+    const [, mounts, does] = (n > from && /^RUN ((?:--\S+ )*)([^]*)$/.exec(line)) || [];
+    if (!does) return [line];
+    const its = KEPT.filter(([of]) => of.test(does)), pages = /\b(npm|npx|pnpm|bunx?|yarn)\b/.test(does) && /\bbuild\b/.test(does), set = its.flatMap(([, , s]) => s ?? []);
+    const at = [...its.flatMap(([, folders]) => folders), ...(pages ? ["/kept"] : [])].map((f) => `--mount=type=cache,target=${f} `).join(""), first = `RUN ${at}${mounts}${set.length ? `export ${set.join(" ")}; ` : ""}`;
+    return pages ? ["COPY --chmod=755 <<'KEPT' /bin/next-cache", ...NEXT_CACHE, "KEPT", `${first}next-cache restore; ( ${does} ) && next-cache save`] : [`${first}${does}`];
+  });
+}
+
+/** The Compose file `text` without what [`kept`] puts around the steps of its images: what builds the program, and nothing else. */
+export const unkept = (text: string): string =>
+  text
+    .replace(/^ +COPY --chmod=755 <<'KEPT' [^]*?\n +KEPT\n/gm, "")
+    .replace(/^( +RUN )(?:--mount=type=cache,target=(?!\/app\/)\S+ )+(?:export (?:(?:UV_LINK_MODE|p?npm_config_enable_global_virtual_store)=\w+ ?)+; )?/gm, "$1")
+    .replace(/next-cache restore; \( (.*) \) && next-cache save$/gm, "$1");
+
 /** The steps by which a Node program in an image knows its visitors came by https, last of all, so that what the image sets itself is kept. */
 export const HTTPS = ["COPY --chmod=644 <<'HTTPS' /https.cjs", ...String.raw`const { IncomingMessage, Server } = require("http"), { isIP, Socket } = require("net"), { emit } = Server.prototype, NEXT = Symbol.for("NextInternalRequestMeta"), FROM = Symbol("from");
 const peerOf = Object.getOwnPropertyDescriptor(Socket.prototype, "remoteAddress").get, MEMBER = /^(::ffff:)?100\.(11[2-9]|12[0-7])\./, ROUTER = /^(::ffff:)?(127\.0\.0\.1|10\.250\.\d+\.1)$/, HERE = /^(::ffff:)?127\.|^::1$/;
