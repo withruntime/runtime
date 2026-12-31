@@ -163,8 +163,10 @@ export const insistsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*
  * image does not start on an empty one. Never another name: an app given a password for a server that has none is refused by it. */
 export const sealsOf = (text: string) => [...new Set([...text.replace(/^\s*#.*$/gm, "").matchAll(/\b(?:POSTGRES|MYSQL_ROOT|MARIADB_ROOT|MONGO_INITDB_ROOT|MINIO_ROOT|MSSQL_SA)_PASSWORD["']?\s*[:=]\s*["']?\$\{?([A-Za-z_]\w*)\}?["']?\s*$/gm)].map(([, k]) => k!))];
 
-/** The random value a Compose file's name is given, of `hex`: as long as the file says it must be (`${KEY:?32 characters}`), else whole. */
+/** The random value a Compose file's name is given, of `hex`: as long as the file says it must be (`${KEY:?32 characters}`), else whole. SQL Server's own takes
+ * none without a capital letter. */
 export const drawnOf = (text: string, name: string, hex: string) => {
+  if (new RegExp(`\\b(MSSQL_)?SA_PASSWORD["']?\\s*[:=]\\s*["']?\\$\\{?${name}\\b`).test(text)) return `Az9${hex}`;
   const n = Number(new RegExp(`\\$\\{${name}:?\\?[^}]*?\\b(\\d+) characters`).exec(text)?.[1]);
   return n >= 16 && n <= hex.length ? hex.slice(0, n) : hex;
 };
@@ -186,6 +188,15 @@ export function laravelOf(files: string[], read: (file: string) => string): stri
   if (!files.includes("artisan")) return undefined;
   const said = new Map([...files.filter((f) => !f.includes("/") && exampleOf(f)), ...files.filter((f) => DOTENVS.includes(f))].flatMap((f) => pairs(read(f))));
   return /^(localhost|127\.0\.0\.1|\[?::1\]?|0\.0\.0\.0)$/.test(said.get("DB_HOST") || "localhost") ? /^(pgsql|mysql|mariadb)$/.exec(said.get("DB_CONNECTION") ?? "")?.[0] : undefined;
+}
+
+/** What a Laravel project speaks to Redis by, where its pages need one: its sessions, cache or queue are kept there by its own .env or, with nothing said there, by its
+ * settings. Undefined where they are kept elsewhere: its example alone keeps nothing. */
+export function redisOf(files: string[], read: (file: string) => string): string | undefined {
+  if (!files.includes("artisan")) return undefined;
+  const own = new Map(files.filter((f) => DOTENVS.includes(f)).flatMap((f) => pairs(read(f))));
+  const said = (k: string, f: string) => own.get(k) || (files.includes(f) ? new RegExp(`\\benv\\(\\s*["']${k}["']\\s*,\\s*["'](\\w+)["']`).exec(read(f))?.[1] : undefined);
+  return ([["SESSION_DRIVER", "session"], ["CACHE_STORE", "cache"], ["CACHE_DRIVER", "cache"], ["QUEUE_CONNECTION", "queue"]] as const).some(([k, f]) => said(k, `config/${f}.php`) === "redis") ? said("REDIS_CLIENT", "config/database.php") ?? "phpredis" : undefined;
 }
 
 /** What Python code that reads its settings by decouple names (`config("SECRET_KEY")`), where it `insists` on one that nothing gives: neither `set`, nor the file

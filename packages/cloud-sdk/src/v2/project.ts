@@ -3,7 +3,7 @@ import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
 import { HTTPS } from "./images.js";
 import { languageOf, writtenOf } from "./languages.js";
-import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, runsOf, URL_OF } from "./needs.js";
+import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, redisOf, runsOf, URL_OF } from "./needs.js";
 import { storesFor } from "./stores.js";
 import { type Tables, tablesOf } from "./tables.js";
 import type { Front } from "./whole.js";
@@ -95,7 +95,9 @@ export function answers(code: string): boolean {
 export const SETTINGS_FILES = `[${DOTENVS.map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
 /** The Compose text `text` with only those of its files of settings that hold one: Compose refuses the whole project over one with a line that is none. */
 const settled = (text: string, files: string[], read: (file: string) => string) => DOTENVS.filter((f) => files.includes(f) && !/^\s*(export\s+)?[\w.-]+\s*=/m.test(read(f))).reduce((t, f) => t.replace(`{path: ${f}, required: false}, `, ""), text);
-const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
+const BELIEVES = { ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true", SERVER_FORWARD_HEADERS_STRATEGY: "native", QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING: "true", FORWARDED_ALLOW_IPS: "127.0.0.1,100.96.1.1" };
+export const TOLD = Object.entries(BELIEVES).map(([k, v]) => `      ${k}: "\${${k}:-${v}}"\n`).join("");
+const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n${TOLD}      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
 
 /** `project` with its program at `port`, as its owner says: the container `up` writes for it shares that one and is told it. Two programs in one, an
  * author's own Compose file and a web service's program are each at the port they say. */
@@ -112,7 +114,7 @@ const besides = (text: string): Project => {
 };
 
 /** What a program is not: the databases, queues and mail catchers a Compose file runs for one. */
-const STORES = /(^|\/)(postgres|postgis|pgvector|timescaledb(-ha)?|mysql|mariadb|mongo|redis|redis-stack(-server)?|valkey|keydb|dragonfly|memcached|rabbitmq|nats|kafka|cp-kafka|zookeeper|cp-zookeeper|redpanda|elasticsearch|opensearch|kibana|opensearch-dashboards|clickhouse(-server)?|qdrant|minio|mc|localstack|adminer|pgadmin4?|phpmyadmin|mongo-express|redis-commander|redisinsight|mailhog|mailpit|maildev|meilisearch|typesense)$/;
+const STORES = /(^|\/)(postgres|postgis|pgvector|timescaledb(-ha)?|mysql|mariadb|mongo|redis|redis-stack(-server)?|valkey|keydb|dragonfly|memcached|rabbitmq|nats|kafka|cp-kafka|zookeeper|cp-zookeeper|redpanda|elasticsearch|opensearch|kibana|opensearch-dashboards|clickhouse(-server)?|qdrant|weaviate|chroma|neo4j|cassandra|couchdb|influxdb|mssql\/server|dynamodb-local|azurite|pgbouncer|minio|mc|seaweedfs|garage|rustfs|localstack|adminer|pgadmin4?|phpmyadmin|mongo-express|redis-commander|redisinsight|mailhog|mailpit|maildev|meilisearch|typesense)$/;
 
 /** Whether a Compose file, `text`, runs only what its program needs, and not it. */
 export function storesOf(text: string): boolean {
@@ -226,10 +228,10 @@ const servesBy = (files: string[], read: (file: string) => string) => files.some
 });
 const WEB_CRATE = /^(axum|actix-web|rocket|warp|hyper|poem|salvo|tide|tiny_http|loco-rs|laravel-rust)\b/m;
 
-/** What a PHP project installs, and what its pages are built with where it builds any. */
+/** What a PHP project installs (with its author's own tools only where it does not load without them, as where its settings name one), and what its pages are built with where it builds any. */
 /** A Laravel or Symfony program's mode: its visitors', whatever the `.env` of its author's computer says. Laravel's error page shows a stranger
  * its settings and queries, and Symfony's asks for packages that are its author's alone. A mode of another name (`staging`) is its own. */
-const ONLINE = 'case "${APP_ENV:-$(sed -n "s/^APP_ENV=//p" .env 2> /dev/null | tail -1)}" in ""|local|dev*|test*) if [ -f artisan ]; then export APP_ENV=production APP_DEBUG=false; elif [ -f bin/console ]; then export APP_ENV=prod APP_DEBUG=0; fi;; esac; ';
+const ONLINE = '[ ! -f artisan ] || export LOG_CHANNEL="${LOG_CHANNEL:-stderr}"; case "${APP_ENV:-$(sed -n "s/^APP_ENV=//p" .env 2> /dev/null | tail -1)}" in ""|local|dev*|test*) if [ -f artisan ]; then export APP_ENV=production APP_DEBUG=false; elif [ -f bin/console ]; then export APP_ENV=prod APP_DEBUG=0; fi;; esac; ';
 /** The same mode for every command run beside it (`bin/console`), which a build without dev packages needs: Symfony reads this file last. */
 const MODE = 'if [ -f bin/console ] && [ -n "$APP_ENV" ]; then printf "\\nAPP_ENV=%s\\nAPP_DEBUG=%s\\n" "$APP_ENV" "${APP_DEBUG:-0}" >> .env.local; fi; ';
 /** Symfony's tables, made once its database answers. */
@@ -268,7 +270,7 @@ const OTHERS: [string, string[], string | undefined, string][] = [
   ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/go/pkg/mod", "/root/.cache/go-build")}` + "[ -d vendor ] || export GOFLAGS=-mod=mod; go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "CARGO"], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 ruby bin/rails assets:precompile > /tmp/said 2>&1 || { cat /tmp/said; grep -q 'Unrecognized command' /tmp/said; }; fi"], "if [ -f bin/rails ] && { [ -n \"$DATABASE_URL\" ] || grep -qsE '^ *adapter: *(sqlite3|mysql2|trilogy)' config/database.yml; }; then ruby bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
-  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install --no-audit || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${PHP} && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install --no-audit && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}${PHP_SERVES}`],
+  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install --no-audit || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}{ ${PHP} || ${PHP.replace(" --no-dev", "")}; } && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install --no-audit && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; php artisan migrate --force; fi; ${TABLES}${PHP_SERVES}`],
   ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/root/.m2")}` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.jar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
   ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ${KEEPS_FOR("/home/gradle/.gradle", "/root/.gradle")}` + "if [ -f gradlew ]; then sh gradlew assemble; else gradle assemble; fi && cp \"$(find . -path '*/build/libs/*.jar' ! -name '*-plain.jar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
@@ -339,7 +341,7 @@ export function phpOf(files: string[], read: (file: string) => string): string[]
   const asks = [said("composer.json"), ...(said("composer.lock").packages ?? [])].flatMap((p) => Object.keys(p.require ?? {}));
   const code = files.filter((f) => f.endsWith(".php") && !ASIDE.test(f)).map(read).join("\n"), both = files.includes("artisan") || asks.some((k) => /^doctrine\/(dbal|orm|doctrine-bundle)$/.test(k));
   const named = asks.flatMap((k) => /^ext-(amqp|apcu|bcmath|calendar|exif|gd|gettext|gmp|igbinary|imagick|imap|intl|ldap|memcached|mongodb|mysqli|pcntl|pdo_mysql|pdo_pgsql|pgsql|redis|soap|sockets|xsl|zip)$/i.exec(k)?.[1]?.toLowerCase() ?? []);
-  return [...new Set([...(both || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(both || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_(real_)?connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...(/\bimagecreate\w*\s*\(/.test(code) ? ["gd"] : []), ...(/\bnew \\?ZipArchive\b/.test(code) ? ["zip"] : []), ...(/\bnew \\?(NumberFormatter|IntlDateFormatter|Collator)\b/.test(code) ? ["intl"] : []), ...(/\bbc(add|sub|mul|div|mod|pow|comp)\s*\(/.test(code) ? ["bcmath"] : []), ...named])].sort();
+  return [...new Set([...(both || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(both || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_(real_)?connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...(/\bimagecreate\w*\s*\(/.test(code) ? ["gd"] : []), ...(redisOf(files, read) === "phpredis" ? ["redis"] : []), ...(/\bnew \\?ZipArchive\b/.test(code) ? ["zip"] : []), ...(/\bnew \\?(NumberFormatter|IntlDateFormatter|Collator)\b/.test(code) ? ["intl"] : []), ...(/\bbc(add|sub|mul|div|mod|pow|comp)\s*\(/.test(code) ? ["bcmath"] : []), ...named])].sort();
 }
 
 const extensionsOf = (files: string[], read: (file: string) => string): string[] => {

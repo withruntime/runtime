@@ -1,0 +1,91 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  web:
+    image: caddy:2-alpine
+    ports:
+      - "8080:8080"
+    configs:
+      - source: caddy
+        target: /etc/caddy/Caddyfile
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+  server:
+    image: ghcr.io/instantdb/server:latest
+    environment:
+      DATABASE_URL: postgresql://instant:${DB_PASSWORD:?}@db:5432/instant
+      INSTANT_BACKEND_URL: ${PUBLIC_URL:?}/server
+      INSTANT_DASHBOARD_URL: ${PUBLIC_URL:?}
+      INSTANT_SUPERUSER_EMAIL: ${INSTANT_SUPERUSER_EMAIL:-admin@example.com}
+      RESEND_TOKEN:
+      INSTANT_DASHBOARD_EMAIL_SENDER_EMAIL:
+      INSTANT_APP_EMAIL_SENDER_EMAIL:
+      INSTANT_TEAM_EMAIL_SENDER_EMAIL:
+      JAVA_OPTS: -Xmx1536m
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${PUBLIC_URL:?}
+      S3_BUCKET: instant-files
+      S3_APP_BACKUPS_BUCKET: instant-backups
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: minio
+      AWS_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:?}
+    volumes:
+      - config:/app/resources/config
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf localhost:8888/health/system"]
+      interval: 2s
+      retries: 90
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  dashboard:
+    image: ghcr.io/instantdb/dashboard:latest
+    environment:
+      INSTANT_BACKEND_URL: ${PUBLIC_URL:?}/server
+    restart: unless-stopped
+  minio:
+    image: cgr.dev/chainguard/minio
+    entrypoint: sh -c "mkdir -p /data/instant-files /data/instant-backups && minio server /data"
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:?}
+    volumes:
+      - minio:/data
+    restart: unless-stopped
+  db:
+    image: ghcr.io/instantdb/postgresql:postgresql-17-pg-hint-plan
+    command: postgres -c wal_level=logical -c max_replication_slots=10 -c max_wal_senders=10 -c shared_preload_libraries=pg_hint_plan
+    environment:
+      POSTGRES_USER: instant
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: instant
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U instant"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+configs:
+  caddy:
+    content: |
+      :8080 {
+        handle_path /server/* {
+          reverse_proxy server:8888
+        }
+        handle /instant-files/* {
+          reverse_proxy minio:9000
+        }
+        handle /instant-backups/* {
+          reverse_proxy minio:9000
+        }
+        handle {
+          reverse_proxy dashboard:3000
+        }
+      }
+volumes:
+  config:
+  minio:
+  db:

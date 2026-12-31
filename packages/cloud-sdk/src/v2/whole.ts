@@ -69,6 +69,7 @@ async function planned([told, port, ...rest]) {
 const HOP = new Set(["connection", "keep-alive", "proxy-connection", "te", "trailer", "upgrade", "expect", "http2-settings"]), TEXT = /^(text\/(html|css|javascript|x-component)|application\/(javascript|json))\b/, ZIPS = /^(text\/(?!event-stream)|application\/(javascript|json|xml|manifest\+json|wasm)|image\/svg)/;
 const TYPES = Object.fromEntries("html htm:text/html|css:text/css|js mjs cjs:text/javascript|json map:application/json|webmanifest:application/manifest+json|txt:text/plain|md:text/markdown|xml:application/xml|csv:text/csv|svg:image/svg+xml|png:image/png|jpg jpeg:image/jpeg|gif:image/gif|webp:image/webp|avif:image/avif|ico:image/x-icon|woff:font/woff|woff2:font/woff2|ttf:font/ttf|otf:font/otf|mp4:video/mp4|webm:video/webm|mov:video/quicktime|mp3:audio/mpeg|ogg:audio/ogg|wav:audio/wav|m4a:audio/mp4|pdf:application/pdf|wasm:application/wasm|zip:application/zip|gz:application/gzip|glb:model/gltf-binary".split("|").flatMap((s) => { const [k, v] = s.split(":"); return k.split(" ").map((x) => [x, /^text|json$|javascript|xml$/.test(v) ? v + "; charset=utf-8" : v]); }));
 const at = {}, hostOf = (port) => at[port] ?? "127.0.0.1", one = (v) => (v.length > 1 ? v : v[0]);
+const askerOf = ({ remoteAddress: at, remotePort: port }, told) => (/^(::ffff:)?(100\.(11[2-9]|12[0-7])\.)/.test(at) || (/^(::ffff:)?(127\.0\.0\.1|10\.250\.\d+\.1)$/.test(at) && port >= 49152 && port < 53248) ? at : told ?? at);
 const whose = (req) => ({ host: req.headers.host ?? "localhost", proto: String(req.headers["x-forwarded-proto"] ?? "http").split(",")[0].trim() });
 
 /** The part that answers a path: the longest that begins it, before the one for all; else the first whose pattern has it. */
@@ -149,7 +150,7 @@ function hand(req, res, { file, stat, swap: its }) {
 function toldOf(req, it, path) {
   const h = {}, { host, proto } = whose(req);
   for (const [k, v] of Object.entries(req.headersDistinct)) if (!HOP.has(k)) h[k] = k === "cookie" ? v.join("; ") : one(v);
-  Object.assign(h, { host, "x-forwarded-host": host, "x-forwarded-proto": proto, "x-forwarded-for": h["x-forwarded-for"] ?? req.socket.remoteAddress ?? "" });
+  Object.assign(h, { host, "x-forwarded-host": host, "x-forwarded-proto": proto, "x-forwarded-for": askerOf(req.socket, h["x-forwarded-for"]) ?? "" });
   if (it.home) h.host = "localhost:" + it.to, h.origin?.replace(/^https?:\/\//, "") === host && (h.origin = "http://localhost:" + (plan.dev ?? 3000));
   if (it.swap) delete h["accept-encoding"];
   const query = req.url.slice(path.length);

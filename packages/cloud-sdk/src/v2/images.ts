@@ -22,12 +22,12 @@ function stagesOf(lines: string[]) {
 
 /** The steps by which a Node program in an image knows its visitors came by https, last of all, so that what the image sets itself is kept. */
 export const HTTPS = ["COPY --chmod=644 <<'HTTPS' /https.cjs", ...String.raw`const { IncomingMessage, Server } = require("http"), { isIP, Socket } = require("net"), { emit } = Server.prototype, NEXT = Symbol.for("NextInternalRequestMeta"), FROM = Symbol("from");
-const peerOf = Object.getOwnPropertyDescriptor(Socket.prototype, "remoteAddress").get, MEMBER = /^(::ffff:)?100\.(11[2-9]|12[0-7])\./;
+const peerOf = Object.getOwnPropertyDescriptor(Socket.prototype, "remoteAddress").get, MEMBER = /^(::ffff:)?100\.(11[2-9]|12[0-7])\./, ROUTER = /^(::ffff:)?(127\.0\.0\.1|10\.250\.\d+\.1)$/, HERE = /^(::ffff:)?127\.|^::1$/;
 const visited = (host, url) => ({ get initURL() { return host && this.invokePath ? url?.replace(/^(\w+:\/\/)[^/]*/, (_, scheme) => scheme + host) : url; }, set initURL(its) { url = its; } });
 const kept = (req, value) => Object.defineProperty(req, NEXT, { value, writable: true, enumerable: true, configurable: true });
 Object.defineProperty(IncomingMessage.prototype, NEXT, { configurable: true, get() { return this.socket?.[FROM] === undefined ? undefined : kept(this, visited(this.headers["x-forwarded-host"]))[NEXT]; }, set(its) { kept(this, its); } });
 const visitedBy = (socket, told) => {
-  const peer = peerOf.call(socket), first = told.split(",")[0].trim(), value = peer && !MEMBER.test(peer) && isIP(first) ? first : peer;
+  const peer = peerOf.call(socket), first = told.split(",")[0].trim(), raw = ROUTER.test(peer) && socket.remotePort >= 49152 && socket.remotePort < 53248, value = peer && !raw && !MEMBER.test(peer) && isIP(first) && !HERE.test(first) ? first : peer;
   if (socket.remoteAddress !== value) Object.defineProperties(socket, { remoteAddress: { value, configurable: true }, remoteFamily: { value: value && "IPv" + isIP(value), configurable: true } });
 };
 Server.prototype.emit = function (name, req) {

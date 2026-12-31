@@ -133,6 +133,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Hermes Agent](self-host/hermes) | Nous Research's agent that learns how you work, running 24/7 | `npx withruntime up hermes` |
 | [Home Assistant](self-host/home-assistant) | automations, history and a dashboard you can open from anywhere | `npx withruntime up home-assistant` |
 | [Immich](self-host/immich) | your own photo library in place of Google Photos or iCloud, with search by what is in a photo | `npx withruntime up immich` |
+| [Instant](self-host/instant) | the server, its dashboard, Postgres and file storage on a machine of your own | `npx withruntime up instant` |
 | [Invoice Ninja](self-host/invoiceninja) | invoices, quotes, payments and time tracking on your own server, in place of FreshBooks | `npx withruntime up invoiceninja` |
 | [Jellyfin](self-host/jellyfin) | stream your own films, series and music to every device | `npx withruntime up jellyfin` |
 | [Jenkins](self-host/jenkins) | your own build server | `npx withruntime up jenkins` |

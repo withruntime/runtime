@@ -33,7 +33,7 @@ function dotnetOf(files: string[], read: Read): Built | undefined {
   const packs = [...text.values()].join("\n"), sqlite = /EntityFrameworkCore\.Sqlite/.test(packs) && !/SqlServer|Npgsql|MySql|Pomelo/i.test(packs);
   const its_ = one.replace(/[^/]*$/, ""), dev = `${its_}appsettings.Development.json`;
   const only = files.includes(dev) && !files.includes(`${its_}appsettings.Production.json`) && [...read(dev).matchAll(/^(?: {2}| {4}|\t)"([\w:]+)"\s*:/gm)].some(([, k]) => !/^(Logging|AllowedHosts|DetailedErrors|ConnectionStrings|Default|Microsoft.*|LogLevel)$/.test(k!));
-  const lines = [`FROM mcr.microsoft.com/dotnet/sdk:${sdk}.0`, ...(node ? [NODE] : []), "ENV DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true", "WORKDIR /app", "COPY . .",
+  const lines = [`FROM mcr.microsoft.com/dotnet/sdk:${sdk}.0`, ...(node ? [NODE] : []), "ENV DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1", "WORKDIR /app", "COPY . .",
     `RUN [ ! -f global.json ] || sed -i -z 's/\\("sdk"[^{]*{\\)[^}]*/\\1"version":"1.0.100","rollForward":"latestMajor","allowPrerelease":true/' global.json`,
     ...(/<(PublishAot|PublishTrimmed|PublishSingleFile|SelfContained|PublishReadyToRun|RuntimeIdentifiers?)>/.test(own + props) ? [`RUN sed -i -E 's/<(PublishAot|PublishTrimmed|PublishSingleFile|SelfContained|PublishReadyToRun|RuntimeIdentifiers?)>[^<]*</<\\1></g' ${quoted(one)} $(find . -name Directory.Build.props)`] : []),
     `RUN ${KEEPS("/root/.nuget/packages")}dotnet publish ${quoted(one)} -c Release -o /out${target ? ` -f ${target}` : ""} -p:TreatWarningsAsErrors=false -p:ErrorOnDuplicatePublishOutputFiles=false`,
