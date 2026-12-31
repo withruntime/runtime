@@ -6,7 +6,7 @@ type Thing = Record<string, unknown>;
 type Read = (file: string) => string;
 type Host = "vercel" | "cloudflare" | "netlify";
 export type Declared = { host: Host; key: string; name: string; cron: string; said: string; path: string; file: string; zone?: string; method?: "GET" | "POST"; event?: string };
-export type Schedules = { runs: Declared[]; not: string[] };
+export type Schedules = { runs: Declared[]; not: string[]; unread: { host: Host; file: string }[] };
 /** On a cron job, which of its project's schedules it is, and of which app; on the app, that it has some. */
 export const SCHEDULE = "compose.schedule", OF = "compose.app";
 
@@ -32,7 +32,7 @@ function cronOf(said: string, sundayIs1 = false): string | undefined {
 
 /** `folders`: where Netlify's functions are. */
 export function schedulesOf(files: string[], read: Read, folders: string[] = []): Schedules {
-  const runs: Declared[] = [], not: string[] = [], text = (f: string) => (files.includes(f) ? read(f).replace(/\r/g, "") : "");
+  const runs: Declared[] = [], not: string[] = [], unread: Schedules["unread"] = [], text = (f: string) => (files.includes(f) ? read(f).replace(/\r/g, "") : "");
   const add = (host: Host, file: string, key: string, said: string, name: string, path: string, more: Pick<Declared, "zone" | "method" | "event"> = {}) => {
     const cron = cronOf(said, host === "cloudflare"), its = slug(name);
     if (!cron) return void not.push(`${name} is scheduled at "${said}" in ${file}, which a cron job cannot express. Create one at a time it can: npx withruntime cron-jobs --help`);
@@ -49,15 +49,20 @@ export function schedulesOf(files: string[], read: Read, folders: string[] = [])
       add("vercel", "vercel.json", `schedules/${name}`, s.schedule, name, path, { event: name, method: s.requestMethod === "GET" ? "GET" : "POST", ...(s.timezone && { zone: s.timezone }) });
       if (s.function) not.push(`${path} could be called only by its schedule at Vercel. Here anyone with the app's URL can call it: set CRON_SECRET, and answer only a request whose authorization header is "Bearer " and that secret.`);
     }
-  } catch {}
+  } catch { unread.push({ host: "vercel", file: "vercel.json" }); }
   const wrangler = ["wrangler.json", "wrangler.jsonc", "wrangler.toml"].find((f) => files.includes(f));
   if (wrangler) {
     let crons: unknown = [];
-    try { crons = wrangler.endsWith(".toml") ? texts(lists(text(wrangler), "triggers", "crons")) : (jsonc(text(wrangler)) as { triggers?: { crons?: unknown } }).triggers?.crons; } catch {}
+    try { crons = wrangler.endsWith(".toml") ? texts(lists(text(wrangler), "triggers", "crons")) : (jsonc(text(wrangler)) as { triggers?: { crons?: unknown } }).triggers?.crons; } catch { unread.push({ host: "cloudflare", file: wrangler }); }
+    if (wrangler.endsWith(".toml") && /^[ \t]*triggers[ \t]*[.=]/m.test(text(wrangler))) unread.push({ host: "cloudflare", file: wrangler });
     for (const [i, c] of (Array.isArray(crons) ? crons : []).entries()) if (typeof c === "string") add("cloudflare", wrangler, String(i), c, "cron", c);
   }
   const own = files.find((f) => /^cloudflare\.config\.[cm]?[jt]s$/.test(f));
-  if (own && !wrangler) for (const [i, [, , c]] of [...text(own).replace(/^[ \t]*\/\/.*$/gm, "").matchAll(/\btriggers\.scheduled\(\s*\{\s*schedule:\s*(["'`])(.*?)\1/g)].entries()) add("cloudflare", own, String(i), c!, "cron", c!);
+  if (own && !wrangler) {
+    const code = text(own).replace(/^[ \t]*\/\/.*$/gm, ""), its = [...code.matchAll(/\btriggers\.scheduled\(\s*\{\s*schedule:\s*(["'`])(.*?)\1/g)];
+    for (const [i, [, , c]] of its.entries()) add("cloudflare", own, String(i), c!, "cron", c!);
+    if (code.split(/\btriggers\.scheduled\(/).length - 1 > its.length) unread.push({ host: "cloudflare", file: own });
+  }
   const toml = text("netlify.toml"), told = new Map([...toml.matchAll(/^[ \t]*\[functions\.(?:"([^"]+)"|'([^']+)'|([\w-]+))\][^\n]*\n((?:(?![ \t]*\[)[^\n]*\n?)*)/gm)].flatMap(([, a, b, c, its]) => { const s = /^[ \t]*schedule[ \t]*=[ \t]*(["'])(.*?)\1/m.exec(its!)?.[2]; return s ? [[(a ?? b ?? c)!, s] as [string, string]] : []; }));
   for (const at of folders) for (const f of files.filter((x) => x.startsWith(`${at}/`) && /\.[cm]?[jt]sx?$/.test(x) && !/\.(test|spec|d)\./.test(x))) {
     const [top, ...rest] = f.slice(at.length + 1).split("/"), name = rest.length ? top! : top!.replace(/\.[^.]+$/, "");
@@ -78,7 +83,7 @@ export function schedulesOf(files: string[], read: Read, folders: string[] = [])
     const cron = its("cronSchedule"), name = slug(its("name")!);
     if (cron) not.push(`${its("name")} of ${f} runs its own command at "${cron}" and ends: npx withruntime cron-jobs create --name ${name} --schedule "${cron}" --run "${its("start(?:Command)?|command") || "COMMAND"}"`);
   }
-  return { runs, not };
+  return { runs, not, unread };
 }
 
 /** Asks the app once at its private name, as its own cloud asks it, and ends well where it answers 2xx. Only a connection it refused, as one that is starting does, is asked again. */
@@ -99,10 +104,11 @@ const KEYED = "cat /functions/.schedule-key 2> /dev/null; true";
 /** Each schedule of the project as a cron job beside its app `id`, which ends with it. A new one is paused, since the cloud it comes from may still run it; its owner's pause or start is
  * never changed after. Whether the app has any. */
 export async function scheduled(t: Transport, routes: ReturnType<typeof routesOf>, { id, name, host, port, product, files, read, functions, labels, networks, copy, had, pages }: { id: string; name: string; host: string; port?: number; product: string; files: string[]; read: Read; functions: string[]; labels: Thing; networks?: () => Promise<string>; copy: boolean; had: boolean; pages: boolean }, say: (line: string) => void): Promise<boolean> {
-  const { runs, not } = schedulesOf(files, read, functions.filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)));
+  const { runs, not, unread } = schedulesOf(files, read, functions.filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)));
   if (copy) return runs.length > 0 && say("Its schedules run on the app it is a copy of, and not here."), false;
   for (const line of not) say(line);
   if (!runs.length && !had) return false;
+  if (had) for (const { file } of unread) say(`${file} can't be read, so the cron jobs made from it stay as they are.`);
   const ask = (verb: string, args: Thing, options?: ReturnType<typeof endsWith>) => callRoute(t, routes[`cronJobs.${verb}`]!, args, options) as Promise<Thing>;
   const inside = async (script: string) => String(((await callRoute(t, routes[`${product}.exec`]!, { id, cwd: "/", cmd: ["bash", "-c", script] })) as Thing)["stdout"] ?? "").trim();
   const there = new Map((((await ask("list", { label: [`${OF}:${id}`], limit: 100 }))["items"] ?? []) as Thing[]).map((j) => [String((j["labels"] as Thing)[SCHEDULE]), j]));
@@ -123,8 +129,8 @@ export async function scheduled(t: Transport, routes: ReturnType<typeof routesOf
     if (Array.isArray(made["networks"]) && !made["networks"].length) say(`${job} can't reach ${name}: this key's machines join no private network. Create it with a key of the whole project.`);
     waits.push([job, r]);
   }
-  for (const j of there.values()) await ask("delete", { id: j["id"] }, NO_UNDO), say(`${String(j["name"])}: deleted, because the project no longer has its schedule.`);
+  for (const [key, j] of there) if (!unread.some(({ host }) => key.startsWith(`${host}:`))) await ask("delete", { id: j["id"] }, NO_UNDO), say(`${String(j["name"])}: deleted, because the project no longer has its schedule.`);
   if (waits.length) say(`Paused until you start ${waits.length > 1 ? "them" : "it"}, so nothing runs twice: ${waits.map(([job]) => job).join(", ")}. Once ${[...new Set(waits.map(([, r]) => NAMED[r.host]))].join(" and ")} no longer runs ${waits.length > 1 ? "them" : "it"}: ${waits.map(([job]) => `npx withruntime cron-jobs resume ${job}`).join(" && ")}`);
-  return runs.length > 0;
+  return runs.length > 0 || unread.length > 0;
 }
 const dotenv = (files: string[], read: Read) => [".env.production.local", ".env.local", ".env.production", ".env"].filter((f) => files.includes(f)).map((f) => /^[ \t]*(?:export[ \t]+)?CRON_SECRET[ \t]*=[ \t]*(["']?)(.*?)\1[ \t]*$/m.exec(read(f))?.[2]).find(Boolean) ?? "";

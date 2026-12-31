@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 24.24.0 # Its npm is 11.21: an older one can move no tag by this job's own proof, and every release up to 1.84.2 was `latest` at once.
           registry-url: https://registry.npmjs.org
       # The signed record, checked in this job on the very commit it
       # publishes, before anything else reads it. The tag reaches the check
@@ -64,10 +64,7 @@ jobs:
       - name: Publish
         if: steps.decide.outputs.do == 'publish'
         working-directory: packages/cloud-sdk
-        # Trusted publishing needs npm 11.5.1 or later; provenance comes with it.
         run: |
-          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)' "$(npm --version)" ||
-            { echo "npm $(npm --version) is older than 11.5.1, which trusted publishing needs." >&2; exit 1; }
           version=$(node -p 'require("./package.json").version') was=$(npm view withruntime dist-tags.latest)
           # npx reads which version is `latest` anew and looks for it in the list it kept for 5 minutes: a version listed as it becomes `latest`
           # ends every npx of whoever ran one just before (ETARGET, 28 Dec: 45 releases in a day). So it is listed first and is `latest` once every
