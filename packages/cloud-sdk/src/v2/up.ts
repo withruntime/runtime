@@ -19,7 +19,7 @@ import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { joinedOf, waysThere } from "./hosts.js";
-import { awayOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
+import { awayOf, desktopOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
 import { SCHEDULE, scheduled, schedulesOf } from "./schedules.js";
 import { commandsOf, document } from "./table.js";
@@ -105,12 +105,12 @@ const BUILDERS = /^(Dockerfile.*|(docker-)?compose.*\.ya?ml|pyproject\.toml|setu
  * stamps its version ends without it. */
 export function commitOf(dir: string): { pack: Buffer; said: (pack: string) => string } | undefined {
   const [head, objects] = [git(dir, "rev-parse", "--verify", "HEAD")?.trim(), git(dir, "rev-list", "--objects", "--no-object-names", "--filter=blob:none", "-1", "HEAD")];
-  if (!head || head.length !== 40 || !objects) return undefined;
+  if (!head || !objects) return undefined;
   const named = (list?: string) => (list ?? "").split("\n").filter((n) => /^[\w][\w./+-]*$/.test(n));
   const [branch = "main"] = named(git(dir, "symbolic-ref", "--short", "HEAD")), tags = named(git(dir, "tag", "--points-at", "HEAD"));
   try {
     const pack = execFileSync("git", [...GIT, "-C", dir, "pack-objects", "--stdout", "-q", "--threads=1"], { input: objects, stdio: ["pipe", "pipe", "ignore"], maxBuffer: 2 ** 30 });
-    return { pack, said: (at) => `git index-pack --stdin < ${at} > /dev/null && echo ${head} > .git/shallow && git symbolic-ref HEAD refs/heads/${branch} && for r in ${[`heads/${branch}`, ...tags.map((t) => `tags/${t}`)].join(" ")}; do git -c core.logAllRefUpdates=false update-ref "refs/$r" ${head}; done && git read-tree HEAD` };
+    return { pack, said: (at) => `${head.length === 64 ? "rm -rf .git && git init -q --object-format=sha256 && " : ""}git index-pack --stdin < ${at} > /dev/null && echo ${head} > .git/shallow && git symbolic-ref HEAD refs/heads/${branch} && for r in ${[`heads/${branch}`, ...tags.map((t) => `tags/${t}`)].join(" ")}; do git -c core.logAllRefUpdates=false update-ref "refs/$r" ${head}; done && git read-tree HEAD` };
   } catch {
     return undefined;
   }
@@ -190,9 +190,18 @@ function fetched({ url, ref, folder }: Address, under: string): string {
   for (const own of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete process.env[own];
   const run = (...args: string[]) => execFileSync("git", [...GIT, "-C", top, ...["allow=never", "https.allow=always", "ssh.allow=always"].flatMap((p) => ["-c", `protocol.${p}`]), ...args], { encoding: "utf8", stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
   try {
-    run("init", "-q");
-    run("remote", "add", "origin", url);
-    run("fetch", "-q", "--depth", "1", "origin", ref || "HEAD");
+    const fetch = (...format: string[]) => {
+      run("init", "-q", ...format);
+      run("remote", "add", "origin", url);
+      run("fetch", "-q", "--depth", "1", "origin", ref || "HEAD");
+    };
+    try {
+      fetch();
+    } catch (e) {
+      if (!/\bsha256\b/.test(String((e as { stderr?: string }).stderr)) && ref.length !== 64) throw e;
+      rmSync(join(top, ".git"), { recursive: true, force: true });
+      fetch("--object-format=sha256");
+    }
     run("checkout", "-q", "FETCH_HEAD");
   } catch (e) {
     const { code, stderr } = e as { code?: string; stderr?: string };
@@ -869,6 +878,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     by = { ...by, fields: others };
     for (const w of ways) if (w.project.kind === "app") w.project.worker = true;
   }
+  if (!ways.length && desktopOf(own, read)) throw new Unsaid(`${by.as("")} is a desktop app: it opens a window on its user's own computer (Electron), so there is nothing to put online. If it also has a web version, pass the command that starts it on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   if (!ways.length) throw new Unsaid(`no file in ${by.as("")} shows how to run it. Add one of these at the top level or in a subfolder: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for a process that serves no requests), a package.json, a Python app, another language's build file (go.mod, Cargo.toml, a web .csproj, mix.exs), an index.php or an index.html. Or pass the start command of a web app that listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   const top = basename(realpathSync(dir));
   const name = nameIn(argv) ?? (by.fields["name"] as string | undefined) ?? nameOf(top);
@@ -1507,7 +1517,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
   const from = kind === "compose" || !project.build ? "." : kind === "site" && project.out ? project.out : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
-  const wrote = kind === "site" && project.build ? `find . \\( -name node_modules -o -name '.*' ! -name . \\) -prune -o -name index.html -newer ${at}.sent -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-` : "true";
+  const wrote = kind === "site" && project.build ? `find . \\( -name node_modules -o -name '.*' ! -name . ! -name .cloudflare \\) -prune -o -name index.html -newer ${at}.sent -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-` : "true";
   const fresh = kind === "app" && project.build && own.some((f) => /(^|\/)package\.json$/.test(f) && /"next"\s*:/.test(read(f))) ? `python3 -I -c ${quoted(FRESH)} ${at} /app` : undefined;
   const publish = kind === "app"
     ? `${putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")}${fresh ? ` && ${fresh}` : ""}`

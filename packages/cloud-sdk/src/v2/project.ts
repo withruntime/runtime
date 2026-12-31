@@ -31,7 +31,7 @@ export const ELSEWHERE = `x=; while IFS= read -r u; do u=\${u#*/}; [ ! -f "$d/$u
 if [ -n "$x" ]; then t=$(mktemp -d); mkdir -p "$t/$x"; cp -a "$d/." "$t/$x/"; cp -al "$t/$x/." "$t/"; rm "$t/index.html"; echo "<!doctype html><script>location.replace('/$x/' + location.search + location.hash)</script><meta http-equiv=\\"refresh\\" content=\\"1; url=/$x/\\">" > "$t/index.html"; d=$t; fi`;
 
 /** Where builds write a site, looked for in this order once one has run. */
-export const BUILT = ["dist", "build", "out", "build/client", ".output/public", "public", "_site", "dist/*/browser", "dist/*", ".vitepress/dist", "*/.vitepress/dist", "*/.vuepress/dist"];
+export const BUILT = ["dist", "build", "out", "build/client", ".output/public", "public", "_site", "dist/*/browser", "dist/*", ".vitepress/dist", "*/.vitepress/dist", "*/.vuepress/dist", ".cloudflare/output/v1/workers/default/assets"];
 
 /** A `start` that is a framework's server for its author's own computer, or a build's watcher: no start of a service. */
 const DEV = /^(npx |bunx )?(vite(?! preview)|(react-scripts|craco|react-app-rewired) start|vue-cli-service serve|ng serve|(astro|next|nuxt|nuxi|gatsby|docusaurus|remix|react-router) (dev|develop|start$)|(vercel|vc|netlify|ntl) dev|webpack|parcel)\b/;
@@ -278,8 +278,8 @@ const OTHERS: [string, string[], string | undefined, string][] = [
 
 /** The Java a build names, as the oldest official one that has it; 21 when it names none. */
 function jdkOf(files: string[], read: (file: string) => string): string {
-  const text = files.filter((f) => /(^|\/)(pom\.xml|build\.gradle(\.kts)?)$/.test(f)).map(read).join("\n");
-  const asked = Math.max(0, ...[...text.matchAll(/<(?:java\.version|maven\.compiler\.(?:release|source)|release)>\s*(?:1\.)?(\d+)|JavaLanguageVersion\.of\((\d+)|(?:source|target)Compatibility\s*=\s*["']?(?:JavaVersion\.VERSION_)?(?:1[._])?(\d+)/g)].map((m) => Number(m[1] ?? m[2] ?? m[3])));
+  const text = files.filter((f) => /(^|\/)pom\.xml$|\.gradle(\.kts)?$/.test(f)).map(read).join("\n"), set = files.filter((f) => /(^|\/)(gradle\.properties|libs\.versions\.toml)$/.test(f)).map(read).join("\n");
+  const asked = Math.max(0, ...[...text.matchAll(/<(?:java\.version|maven\.compiler\.(?:release|source)|release)>\s*(?:1\.)?(\d+)|(?:JavaLanguageVersion\.of|jvmToolchain)\((\d+)|(?:source|target)Compatibility\s*=\s*["']?(?:JavaVersion\.VERSION_)?(?:1[._])?(\d+)/g), ...set.matchAll(/^(?:java|jdk|jvm)(?:[._-]?(?:version|toolchain|target))*\s*=\s*()()["']?(\d+)["']?\s*$/gim)].map((m) => Number(m[1] || m[2] || m[3])));
   return String(!asked ? 21 : ([17, 21, 25].find((v) => v >= asked) ?? asked));
 }
 
@@ -776,6 +776,16 @@ function filedOf(files: string[], read: (file: string) => string, runs: string):
 /** The check, before a project's packages, that one manager alone installs them. Ours takes the versions of that one's lock file, and says its name. */
 const ONLY = /\bonly-allow (pnpm|yarn|npm)\b|\b(pnpm|yarn)\b[^\n]*\bnpm_(execpath|config_user_agent)\b|\bnpm_(execpath|config_user_agent)\b[^\n]*\b(pnpm|yarn)\b/;
 
+/** Whether the package at the top of `files` starts by opening a window on its user's own computer: a machine has no screen, and its page alone finds
+ * none of what the window gives it. */
+export function desktopOf(files: string[], read: (file: string) => string): boolean {
+  if (!files.includes("package.json")) return false;
+  const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object };
+  if (!("electron" in { ...p.dependencies, ...p.devDependencies })) return false;
+  const runs = runsOf(p.scripts?.["start"] ?? p.scripts?.["dev"] ?? "", p.scripts ?? {}, [], read);
+  return /\belectron(-vite|-forge|mon)?(?=$|[\s"'])/m.test(runs.replace(/\b(npm|yarn|pnpm|bun) run [\w:.-]+/g, ""));
+}
+
 function nodeOf(files: string[], read: (file: string) => string, web?: string, shares?: string, works?: string | true): Project | undefined {
   const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; homepage?: string; packageManager?: string; workspaces?: unknown };
   const works_ = p.scripts?.["start"] ?? p.scripts?.["dev"] ?? "", tool = web === undefined && !p.scripts?.["build"] && DEV.test(works_) ? BUILDS.exec(works_)?.[1] : undefined, docs = !p.scripts?.["build"] && !works_ && /^(vitepress|vuepress(-vite|-webpack)?) build\b/.test(p.scripts?.["docs:build"] ?? ""), builds = p.scripts?.["build"] ?? (tool ? `${tool} build` : docs ? p.scripts?.["docs:build"] : undefined);
@@ -831,6 +841,11 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
     const its = typeof works === "string" ? works : start && !dev && !/\b(nodemon|ts-node-dev)\b/.test(runs) ? begins ?? "npm start" : reads && `${/\.[cm]?ts$/.test(reads) ? "bun" : "node"} ${reads}`;
     if (its) return { kind: "app", worker: true, ...(build && { build }), web: its, ...migrate };
   }
+  const apart = (is: RegExp) => Object.keys(p.scripts ?? {}).find((k) => is.test(k)), itsSite = (script: string): Project => ({ kind: "site", build: `${install} && ${OLD} && npm run ${script}` });
+  if (web === undefined && typeof works !== "string" && desktopOf(files, read)) {
+    const pages = apart(/^build[:-](web|browser)$/);
+    return pages ? itsSite(pages) : undefined;
+  }
   const plain = uses("next") && exported(text("next.config.js", "next.config.mjs", "next.config.ts"));
   if (web || (start && !(plain && /\bnext start\b/.test(runs)) && !(dev && !(uses("next") && /next start/.test(start))))) return { kind: "app", build, ...(!web && begins && { web: begins }), ...migrate };
   const app = (web: string): Project => ({ kind: "app", build, web, ...migrate });
@@ -846,6 +861,8 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
     if (uses("react-router-hono-server")) return app("node build/server/index.js");
     if (uses("@react-router/serve")) return app("node_modules/.bin/react-router-serve build/server/index.js");
   }
+  const demo = builds && !run && !first("index.html") && (modules || "exports" in p || "module" in p) ? apart(/^build[:-](app|demo|site|website|web|pages|playground|examples?)$/) : undefined;
+  if (demo) return itsSite(demo);
   if (builds && !modules && !first("server.js", "server.ts") && !(main && /\.listen\(\s*(\d|((Number|parseInt)\()?[^()]*port\b)/i.test(read(main)))) return { kind: "site", build };
   return run ? app(run) : first("index.html") ? { kind: "site" } : undefined;
 }
