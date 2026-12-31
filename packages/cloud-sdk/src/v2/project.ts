@@ -776,10 +776,13 @@ function filedOf(files: string[], read: (file: string) => string, runs: string):
 /** The check, before a project's packages, that one manager alone installs them. Ours takes the versions of that one's lock file, and says its name. */
 const ONLY = /\bonly-allow (pnpm|yarn|npm)\b|\b(pnpm|yarn)\b[^\n]*\bnpm_(execpath|config_user_agent)\b|\bnpm_(execpath|config_user_agent)\b[^\n]*\b(pnpm|yarn)\b/;
 
+/** Whether Python's `files` draw a window or call Windows itself, and none answers a visitor. */
+const drawn = (files: string[], read: (file: string) => string) => files.some((f) => /^\s*(import|from)\s+(tkinter|customtkinter|ttkbootstrap|PyQt[56]|PySide[26]|wx|kivy|pygame|turtle|pyautogui|win32(api|gui|con))\b|\bctypes\.(windll|WinDLL)\b/m.test(read(f))) && !files.some((f) => OPENS.test(read(f)) || answers(read(f)));
+
 /** Whether the package at the top of `files` starts by opening a window on its user's own computer: a machine has no screen, and its page alone finds
  * none of what the window gives it. */
 export function desktopOf(files: string[], read: (file: string) => string): boolean {
-  if (!files.includes("package.json")) return false;
+  if (!files.includes("package.json")) return drawn(files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f) && !ASIDE.test(f)), read);
   const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object };
   if (!("electron" in { ...p.dependencies, ...p.devDependencies })) return false;
   const runs = runsOf(p.scripts?.["start"] ?? p.scripts?.["dev"] ?? "", p.scripts ?? {}, [], read);
@@ -1051,5 +1054,5 @@ function pythonOf(files: string[], read: (file: string) => string, asksUv: boole
   }
   const starts = byName.filter((f) => depth(f) === 1 && !/^(setup|conftest|test_.*|.*_test)\.py$/.test(f) && answers(read(f)) && /\.run\(|run_app\(|serve_forever\(|(run|start)_webhook\(|\.listen\(|\bserve\(/.test(read(f)));
   const main = byName.find((f) => depth(f) === 1 && rank(f) < order.length) ?? (starts.length === 1 ? starts[0] : undefined);
-  return main ? { kind: "app", web: main === "app.py" ? undefined : `python ${main}` } : undefined;
+  return main && !drawn(files, read) ? { kind: "app", web: main === "app.py" ? undefined : `python ${main}` } : undefined;
 }

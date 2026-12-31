@@ -3,8 +3,8 @@ import { posix } from "node:path";
 /** `database`: each name of a database's to what it holds, `host` the database's. `secrets`: names a random value fits.
  * `addresses`: names that hold the app's own address, each to the path after it. `others`: what is left for its owner. `theirs`: its code reads a database's
  * address that its owner gives, so none is made and nothing is changed in one. `store`: each name a client of Redis over HTTPS reads, to
- * whether it holds the store's address or its password. */
-export type Needs = { database: Record<string, (host: string, open?: string) => string>; theirs?: true; tls?: true; store?: Record<string, "url" | "token">; secrets: string[]; addresses: Record<string, string>; others: string[] };
+ * whether it holds the store's address or its password. `trusts`: names that are `true` where a visitor's own address is to be believed. */
+export type Needs = { database: Record<string, (host: string, open?: string) => string>; theirs?: true; tls?: true; store?: Record<string, "url" | "token">; secrets: string[]; addresses: Record<string, string>; trusts?: string[]; others: string[] };
 
 /** How code reads one, in each language `up` runs. */
 export const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*"|(?:get|fetch)_env!?\(\s*"|GetEnvironmentVariable\(\s*"|Environment\.get\(\s*"|Platform\.environment\[\s*["']|System\/getenv\s+"|(?:lookupEnv|getEnv)\s+"|Sys\.getenv\(\s*["'])([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
@@ -29,6 +29,13 @@ export const FALLS = String.raw`(?!(?:\s+as\s+string)?(?:\s*\|\s*undefined)?\s*\
 const BARELY = new RegExp(String.raw`\b(?:process\.env|import\.meta\.env)\.([A-Z][A-Z0-9_]*)\b${FALLS}`, "g");
 const ADDRESS = /(^|_)(AUTH|BASE|APP|SITE|SERVER|PUBLIC|ROOT|WEB)_UR[LI]$/;
 const LOCAL = /^\w+(?:\+\w+)?:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?::\d+)?(\/.*)?$/;
+
+/** What a sign-in library reads by itself, in no line of the project's: its address, what it signs with, and what has it believe the address a visitor asked for. */
+const SIGN_IN: [RegExp, address: string, secret: string, trusts?: string][] = [
+  [/"next-auth"\s*:\s*"(?:[~^>=v ]*5\b|[^"]*beta)/, "AUTH_URL", "AUTH_SECRET", "AUTH_TRUST_HOST"],
+  [/"next-auth"\s*:/, "NEXTAUTH_URL", "NEXTAUTH_SECRET"],
+  [/"better-auth"\s*:/, "BETTER_AUTH_URL", "BETTER_AUTH_SECRET"],
+];
 
 /** The address a machine's program answers at, of the machine's `url`: a container says its port 80's, whichever port the Compose file `up` wrote it opens. */
 export const originAt = (url: string, text?: string) => {
@@ -223,6 +230,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, adonis = adonisOf(files), symfony = files.includes("bin/console") && files.includes("composer.json"), postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
   for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel || adonis], ["APP_URL", adonis], ["APP_SECRET", symfony], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)]] as const) if (is) reads.add(name);
   const held = new Set([...set, ...ownOf(files.filter((f) => DOTENVS.includes(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
+  const [, address, secret, trusts] = SIGN_IN.find(([its]) => its.test(packages)) ?? [];
+  if (secret && ![...reads, ...held].some((k) => /(^|[^O])AUTH_SECRET$/.test(k))) reads.add(secret);
   const decoupled = decoupledOf(files, read, (k) => held.has(k));
   for (const k of decoupled.names) reads.add(k);
   for (const k of decoupled.insists) insisted.add(k);
@@ -254,6 +263,11 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
     const given = /new Redis\(\s*\{[^}]*?\burl:\s*(?:process\.env|env)\.(\w+)[^}]*?\btoken:\s*(?:process\.env|env)\.(\w+)/.exec(code), shared = https === "@vercel/kv" ? /import\s*\{[^}]*\bkv\b[^}]*\}\s*from\s*["']@vercel\/kv/.test(code) : /\bRedis\.fromEnv\(/.test(code), prefix = https === "@vercel/kv" ? "KV_REST_API" : "UPSTASH_REDIS_REST";
     const store = Object.fromEntries<"url" | "token">([...(given ? [[given[1]!, "url"], [given[2]!, "token"]] as const : []), ...(shared ? [[`${prefix}_URL`, "url"], [`${prefix}_TOKEN`, "token"]] as const : []), ...wants.filter((k) => reads.has(k) && OVER_NAME.test(k)).map((k) => [k, OVER_NAME.exec(k)![1] ? "url" : "token"] as const)]);
     if (Object.values(store).includes("url") && !Object.keys(store).some((k) => held.has(k))) needs.store = store;
+  }
+  if (address && !held.has(address)) {
+    const local = LOCAL.exec(own.get(address) ?? example.get(address) ?? "");
+    if (local || (address === "NEXTAUTH_URL" && !held.has("AUTH_TRUST_HOST"))) needs.addresses[address] = (local?.[1] ?? "").replace(/\/$/, "");
+    else if (trusts && !held.has(trusts)) needs.trusts = [trusts];
   }
   for (const k of wants) {
     const local = LOCAL.exec(example.get(k) ?? "");

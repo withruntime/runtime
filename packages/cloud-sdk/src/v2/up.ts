@@ -655,6 +655,8 @@ for p in glob.glob(glob.escape(at) + "-*"):
 /** What of another `up` runs on a machine, as its processes name it: a build, by the `up` that began it and what it is of, which a newer one of the same follows and
  * another ends; or what may change its data or what is online (a setup, a migration, a start), which is only waited for, as is all of a CLI that named neither. */
 const [MARK, STOPPED] = ["/var/tmp/up.by", "stopped"];
+/** There from the first `up` of a machine until what it runs has answered: files in their place are no sign of that, since an `up` may be cut off while its program starts. */
+const NEVER = "/var/tmp/up.never";
 const RUNS = /: up (build|finish) [0-9a-f]{16}(?: ([0-9a-f]{64}))?;|\{ (?:if )?\[ -[ef] \/var\/tmp\/up\.(?:sent|once) \]/;
 
 /** Begins an `up`, $2, on its machine, and says what is there for it. A build is of the files sent, how it is built ($3, one word of both), and each setting that
@@ -878,7 +880,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     by = { ...by, fields: others };
     for (const w of ways) if (w.project.kind === "app") w.project.worker = true;
   }
-  if (!ways.length && desktopOf(own, read)) throw new Unsaid(`${by.as("")} is a desktop app: it opens a window on its user's own computer (Electron), so there is nothing to put online. If it also has a web version, pass the command that starts it on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
+  if (!ways.length && desktopOf(own, read)) throw new Unsaid(`${by.as("")} is a desktop app: it opens a window on its user's own computer, so there is nothing to put online. If it also has a web version, pass the command that starts it on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   if (!ways.length) throw new Unsaid(`no file in ${by.as("")} shows how to run it. Add one of these at the top level or in a subfolder: a Compose file, a Dockerfile, a Procfile (web: <command>, or worker: <command> for a process that serves no requests), a package.json, a Python app, another language's build file (go.mod, Cargo.toml, a web .csproj, mix.exs), an index.php or an index.html. Or pass the start command of a web app that listens on $PORT: npx withruntime up ${by.as("")} --start '<command>'`);
   const top = basename(realpathSync(dir));
   const name = nameIn(argv) ?? (by.fields["name"] as string | undefined) ?? nameOf(top);
@@ -1088,7 +1090,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** Its labels as they are, changed so. */
   const mark = async (change: (its: Thing) => Thing) => { made = kept.made = { ...made, labels: change({ ...(made?.["labels"] as Thing | undefined) }) }; await call("update", { id: made["id"], labels: made["labels"] }); };
   /** It answers: what said it never had goes. */
-  const online = async () => { const does = ends(); if ([UNSERVED, UNMET].some((k) => k in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark(({ [UNSERVED]: _, [UNMET]: __, ...l }) => l); return await does, 0; };
+  const online = async () => { const does = ends(true); if ([UNSERVED, UNMET].some((k) => k in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark(({ [UNSERVED]: _, [UNMET]: __, ...l }) => l); return await does, 0; };
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
   /** What the project says where its own page at `port` of its machine is an error of its server (`logs` prints its program's last lines), told to its owner. */
   let untabled = false;
@@ -1125,7 +1127,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     return code;
   };
   /** How it ended was told: the next `up` of the same builds anew. */
-  const ends = async () => void (await call("exec", { id: made!["id"], ...(kind === "compose" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", `[ ! -e /var/tmp/up.built ] || echo told >> /var/tmp/up.built; ${kind === "site" ? "[ ! -e /var/tmp/up.once ] || : > /var/tmp/up.once" : "true"}`] }).catch(() => undefined));
+  const ends = async (served = false) => void (await call("exec", { id: made!["id"], ...(kind === "compose" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", `${served ? `rm -f ${NEVER}; ` : ""}[ ! -e /var/tmp/up.built ] || echo told >> /var/tmp/up.built; ${kind === "site" ? "[ ! -e /var/tmp/up.once ] || : > /var/tmp/up.once" : "true"}`] }).catch(() => undefined));
   const call = (verb: string, args: Thing) => callRoute(t, routes[`${product}.${verb}`]!, args) as Promise<Thing>;
   const shown = kind === "site" && !project.build && !project.bare, keysOf = kind === "site" ? all.filter((f) => PRIVATE[0].test(f)).sort() : [], unshown = shown ? keysOf.filter((f) => !/(^|\/)\./.test(f)) : [];
   const ignored = kind === "compose" ? namedOf(dir, all) : [];
@@ -1296,7 +1298,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   async function wants(): Promise<typeof NONE> {
     const at = both ? both.back : kind === "compose" ? above : undefined, under = at ? own.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)) : both ? own.filter((f) => !f.startsWith(`${both.front}/`)) : own, readIts = at ? (f: string) => read(`${at}/${f}`) : read;
     const all = needsOf(under, readIts, [], kind === "site");
-    if (kind !== "compose" && ![all.database, all.secrets, all.addresses, all.others, all.store ?? {}].some((n) => Object.keys(n).length)) return NONE;
+    if (kind !== "compose" && ![all.database, all.secrets, all.addresses, all.others, all.trusts ?? [], all.store ?? {}].some((n) => Object.keys(n).length)) return NONE;
     const said = String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", 'while IFS= read -r -d "" v; do [[ ${v#*=} =~ ^(https://)?80-[0-9a-f]{32}[.] ]] && continue; case $v in *@"$0":*|*="$0") echo "=${v%%=*}";; esac; echo "${v%%=*}"; done < <(env -0); sed -nE "s/^(export )?(\\w+)=.*/-\\2/p" /etc/environment /etc/default/locale 2>/dev/null; true', database] }))["stdout"]).split("\n");
     const needs = needsOf(under, readIts, [...said, ...Object.keys(theirs), ...Object.keys(lacks)], kind === "site"), env: Record<string, string> = {};
     if (project.kind === "compose" && project.beside && !project.stores) {
@@ -1335,6 +1337,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       if (!open) say(`This project's Redis client needs a public address, and ${name}-kv has none. To open one, protected by its password: npx withruntime key-value-stores update ${name}-kv --doors '[{"port":6379,"protocol":"tls"}]', and run this again.`);
       else for (const [k, holds] of stores) env[k] = holds === "url" ? `https://${new URL(open).hostname}` : decodeURIComponent(new URL(open).password);
     }
+    for (const k of needs.trusts ?? []) env[k] = "true";
     for (const k of needs.secrets) env[k] = k === "APP_KEY" ? `base64:${randomBytes(32).toString("base64")}` : randomBytes(32).toString("hex");
     const port = project.kind === "compose" && Object.keys(needs.addresses).length ? /^      PORT: "(\d+)"$/m.exec(ownText ?? "")?.[1] : undefined;
     const url = made!["url"] ?? (port && (await linkAt(Number(port))));
@@ -1366,7 +1369,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     }
   };
   const newest = !kept.mark, token = (kept.mark ??= randomBytes(8).toString("hex")), up = `${at}-${token}`;
-  const names_ = newest ? call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", `compgen -e; ${kind === "app" ? "[ -e /app/.runtime-up ] || echo =never" : "true"}`] }) : undefined;
+  const names_ = newest ? call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", `compgen -e; ${kind === "app" ? "[ -e /app/.runtime-up ] && " : ""}[ ! -e ${NEVER} ] || echo =never`] }) : undefined;
   names_?.catch(() => undefined);
   /** What an `up` before this one gave the file `its` there: as it runs, else as the build that waits for its end holds it. */
   const gave = async (its: string, from: string) => String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null || cat -- "$1" 2> /dev/null; true', its, from] }))["stdout"]);
@@ -1530,7 +1533,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const unmoved = (text: string) => (moved ? text.replace(moved, /^    ports: .*$/m.exec(asBefore ?? "")?.[0] ?? moved) : text), itsOwn = /(^|\/)\.git\/(index|logs\/|FETCH_HEAD|ORIG_HEAD)/;
   const [digest, settings_] = digestOf([...sent.filter((f) => !itsOwn.test(f)).map((f): [string, string | Buffer] => [f, sentAs.get(f) ?? join(dir, f)]), ...Object.entries(aside).map(([f, text]): [string, Buffer] => [f, Buffer.from(near(f, unmoved(text)))])], how, [...names, ...Object.keys((asked["env"] as Thing | undefined) ?? {}), ...Object.keys(env ?? {})]);
   const asks_ = async (first: boolean) => {
-    const its = await call("exec", { id, ...user, cwd: "/", env: env && { ...(asked["env"] as Thing | undefined), ...env }, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', ASKS, at, token, digest, first ? "first" : "", ...settings_, "--", ...(kind === "compose" ? [] : Object.keys(needsOf(own, read).database))] });
+    const its = await call("exec", { id, ...user, cwd: "/", env: env && { ...(asked["env"] as Thing | undefined), ...env }, cmd: ["bash", "-c", `${unmet() ? `: > ${NEVER}; ` : ""}python3 -I -c "$0" "$@"`, ASKS, at, token, digest, first ? "first" : "", ...settings_, "--", ...(kind === "compose" ? [] : Object.keys(needsOf(own, read).database))] });
     if (its["exitCode"] !== 0) throw new Error(`${name} could not begin a deploy (exit ${String(its["exitCode"])}): ${String(its["stderr"] ?? "").trim().split("\n").at(-1)}`);
     return JSON.parse(String(its["stdout"])) as Asks;
   };

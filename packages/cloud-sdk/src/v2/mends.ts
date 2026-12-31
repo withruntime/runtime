@@ -12,7 +12,7 @@ export type Knows = { files: string[]; read: (file: string) => string; given: (n
 
 const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
 const LACKS = [
-  new RegExp(`(?<![\\w$])(${NAME})(?!\\w)["'\`)\\]]*(?:\\s+(?:environment|env|variable|var|is|are|was|has|must|not|been|be|and|or|config\\w*|value|setting|to|a|["'\`]?${NAME}["'\`]?)\\b,?)*[\\s:]+["'\`]?(?:[Rr]equired|[Mm]issing|not set|not defined|not configured|not provided|not found|undefined|unset|empty|be set|be provided|be defined|be configured)`, "g"),
+  new RegExp(`(?<![\\w$])(${NAME})(?!\\w)["'\`)\\]]*(?:\\s+(?:environment|env|variable|var|is|are|was|has|must|not|been|be|and|or|config\\w*|value|setting|to|a|["'\`]?${NAME}["'\`]?)\\b,?)*[\\s:]+(?:(?:is|are|was|must)\\s+)?["'\`]?(?:[Rr]equired|[Mm]issing|not set|not defined|not configured|not provided|not found|undefined|unset|empty|be set|be provided|be defined|be configured)`, "g"),
   new RegExp(`(?<![\\w$])(${NAME})["'\`]?:\\s*(?:Too (?:small|short)|Required|Invalid (?:input|type|url|string)|String must contain (?:at least|exactly)|[Ee]xpected \\w+, received undefined)|(?<![\\w$])(${NAME}) must (?:be|have|contain) (?:at least |exactly |precisely |an? )?\\d+[- ](?:char|byte|hex)`, "g"),
   new RegExp(`(?:[Mm]issing|[Rr]equired?s?|[Ss]et|[Pp]rovide|[Dd]efine|[Cc]onfigure|[Nn]eeds?)\\b[^\\n]{0,60}?(?<![\\w$])(${NAME})(?!\\w)`, "g"),
 ];

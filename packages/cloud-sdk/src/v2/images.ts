@@ -21,9 +21,10 @@ function stagesOf(lines: string[]) {
 }
 
 /** The steps by which a Node program in an image knows its visitors came by https, last of all, so that what the image sets itself is kept. */
-export const HTTPS = ["COPY --chmod=644 <<'HTTPS' /https.cjs", ...String.raw`const { Server } = require("http"), { emit } = Server.prototype;
+export const HTTPS = ["COPY --chmod=644 <<'HTTPS' /https.cjs", ...String.raw`const { Server } = require("http"), { emit } = Server.prototype, NEXT = Symbol.for("NextInternalRequestMeta");
+const visited = (host, url) => ({ get initURL() { return host && this.invokePath ? url?.replace(/^(\w+:\/\/)[^/]*/, (_, scheme) => scheme + host) : url; }, set initURL(its) { url = its; } });
 Server.prototype.emit = function (name, req) {
-  if (/^(request|upgrade|checkContinue|connect)$/.test(name)) req.socket.encrypted = /^https\b/.test(req.headers["x-forwarded-proto"]);
+  if (/^(request|upgrade|checkContinue|connect)$/.test(name)) (req.socket.encrypted = /^https\b/.test(req.headers["x-forwarded-proto"])), (req[NEXT] = visited(req.headers["x-forwarded-host"]));
   return emit.apply(this, arguments);
 };`.split("\n"), "HTTPS", 'ENV NODE_OPTIONS="${NODE_OPTIONS:-} --require /https.cjs"'];
 /** `text`, the Dockerfile `file`, with [`HTTPS`] at the end of each stage that a Node program starts in; undefined where it has none, or names a syntax older than files in it. */
