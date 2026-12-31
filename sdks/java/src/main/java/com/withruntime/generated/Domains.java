@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Your own hostname serving a port of anything you run, with HTTPS. */
+/** Your own hostname for a port of one of your machines, with HTTPS. */
 public final class Domains {
   final Transport t;
 
@@ -15,21 +15,21 @@ public final class Domains {
     this.t = t;
   }
 
-  /** A custom domain to add, or to point at something else you run or another port. */
+  /** A custom domain to add, or to point to a different machine or port. */
   public static final class DomainCreate {
     /** The hostname, at most 253 characters. */
     public String hostname;
 
-    /** What to serve. */
+    /** The machine to serve, by ID. */
     public String sandboxId;
 
-    /** The port to serve, 1 to 65535; the one its `url` opens when omitted. */
+    /** Port to serve, 1 to 65535. Defaults to the port that `url` opens. */
     public Long port;
 
-    /** Where to send visitors on to, path kept: `shop.example.com`. Empty ends it. */
+    /** Redirect visitors to this hostname, keeping the path: `shop.example.com`. An empty string removes the redirect. */
     public String redirectTo;
 
-    /** 301, 302, 307 or 308. Default: 308. */
+    /** Redirect status code: 301, 302, 307 or 308. Default: 308. */
     public Long redirectStatus;
 
     public DomainCreate hostname(String v) {
@@ -81,7 +81,7 @@ public final class Domains {
 
   /** A domain's certificate. */
   public static final class DomainCertificate {
-    /** `ready` once it is issued; one is asked for when the name is proved. */
+    /** `ready` once issued. It is requested when the domain is verified. */
     public String status;
 
     public DomainCertificate status(String v) {
@@ -103,27 +103,27 @@ public final class Domains {
     }
   }
 
-  /** A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts. */
+  /** A custom domain's settings: the port it serves, and its ownership verification. */
   public static final class DomainSettings {
-    /** The port it serves. At least 1. At most 65535. */
+    /** The port it serves on that machine. At least 1. At most 65535. */
     public Long port;
 
-    /** The token the TXT record at `_runtime-challenge.&lt;hostname&gt;` holds as `runtime-verify=&lt;token&gt;`. */
+    /** Verification token: set a TXT record at `_runtime-challenge.&lt;hostname&gt;` to `runtime-verify=&lt;token&gt;`. */
     public String token;
 
-    /** When the TXT record last held the token. */
+    /** When the TXT record was last verified. */
     public String verifiedAt;
 
-    /** When the TXT record was last looked up. */
+    /** When the TXT record was last checked. */
     public String checkedAt;
 
-    /** What the last lookup found wrong. */
+    /** Problem found by the last check. */
     public String checkError;
 
-    /** The hostname it sends visitors on to. */
+    /** Hostname it redirects to. */
     public String redirectTo;
 
-    /** By which status. */
+    /** Redirect status code. */
     public Long redirectStatus;
 
     public DomainSettings port(Long v) {
@@ -187,27 +187,27 @@ public final class Domains {
     }
   }
 
-  /** A custom domain: your own hostname serving a port of anything you run. */
+  /** A custom domain: your own hostname for a port of one of your machines. */
   public static final class Domain {
-    /** The port it serves. At least 1. At most 65535. */
+    /** The port it serves on that machine. At least 1. At most 65535. */
     public Long port;
 
-    /** The token the TXT record at `_runtime-challenge.&lt;hostname&gt;` holds as `runtime-verify=&lt;token&gt;`. */
+    /** Verification token: set a TXT record at `_runtime-challenge.&lt;hostname&gt;` to `runtime-verify=&lt;token&gt;`. */
     public String token;
 
-    /** When the TXT record last held the token. */
+    /** When the TXT record was last verified. */
     public String verifiedAt;
 
-    /** When the TXT record was last looked up. */
+    /** When the TXT record was last checked. */
     public String checkedAt;
 
-    /** What the last lookup found wrong. */
+    /** Problem found by the last check. */
     public String checkError;
 
-    /** The hostname it sends visitors on to. */
+    /** Hostname it redirects to. */
     public String redirectTo;
 
-    /** By which status. */
+    /** Redirect status code. */
     public Long redirectStatus;
 
     /** Its ID. */
@@ -216,22 +216,22 @@ public final class Domains {
     /** Always `domain`. */
     public String object;
 
-    /** The hostname, lower case. */
+    /** The hostname, in lower case. */
     public String hostname;
 
-    /** What it serves. */
+    /** The machine it serves, by ID. */
     public String sandboxId;
 
-    /** `ready` once every host routes it. */
+    /** `ready` once it is routed everywhere. */
     public String state;
 
-    /** Turned off by Runtime. */
+    /** Whether Runtime has disabled it. */
     public Boolean disabled;
 
     /** When it was added. */
     public String createdAt;
 
-    /** The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs. */
+    /** DNS records to set, each with `type`, `name` and `value`: a TXT record that verifies ownership, and a CNAME that points the domain to Runtime. */
     public List<Map<String, String>> records;
 
     /** Its certificate. */
@@ -336,7 +336,7 @@ public final class Domains {
     }
 
     private Domains on() {
-      if (on == null) throw new IllegalStateException("This Domain came from no call: get it by its hostname first");
+      if (on == null) throw new IllegalStateException("This Domain isn't connected to a client: get it by its hostname first");
       return on;
     }
 
@@ -346,19 +346,19 @@ public final class Domains {
       return this;
     }
 
-    /** As {@link #refresh(DomainGetQuery)}, with the rest left out. */
+    /** As {@link #refresh(DomainGetQuery)}, without the other options. */
     public Domain refresh() {
       take(on().get(hostname, null, null));
       return this;
     }
 
-    /** Checks the TXT record now; the name is served once it matches. */
+    /** Checks the TXT record now. The domain is served once it matches. */
     public Domain verify() {
       take(on().verify(hostname, null));
       return this;
     }
 
-    /** Stops serving the hostname. Remove its DNS records too. */
+    /** Removes a domain. Remove its DNS records too. */
     public Domain delete() {
       return on().delete(hostname, null);
     }
@@ -421,15 +421,15 @@ public final class Domains {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class DomainListQuery {
-    /** Only those of what has this ID or name. */
+    /** Only those of the machine with this ID or name. */
     public String sandboxId;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public DomainListQuery sandboxId(String v) {
@@ -456,12 +456,12 @@ public final class Domains {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class DomainGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public DomainGetQuery wait(Double v) {
@@ -482,27 +482,27 @@ public final class Domains {
     }
   }
 
-  /** Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there. */
+  /** Adds a hostname for a port of one of your machines, checks its TXT record, and returns the DNS records to set. Call it again with a different machine or port to change where it points. */
   public Domain create(DomainCreate input, Transport.RequestOptions opts) {
     return Domain.of(this, t.request("POST", "/v2/domains", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(DomainCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(DomainCreate, Transport.RequestOptions)}, without the other options. */
   public Domain create(DomainCreate input) {
     return create(input, null);
   }
 
-  /** Lists the org's custom domains, or those of one thing you run, oldest first. A key held to a project is answered that project's. */
+  /** Lists the organization's custom domains, or those of one machine, oldest first. A key limited to a project only sees that project's. */
   public Page<Domain> list(DomainListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/domains", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Domain.of(this, i));
   }
 
-  /** As {@link #list(DomainListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(DomainListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Domain> list(DomainListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(DomainListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(DomainListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Domain> list() {
     return list(null, null);
   }
@@ -512,32 +512,32 @@ public final class Domains {
     return Domain.of(this, t.request("GET", "/v2/domains/" + Transport.path(hostname), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, DomainGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, DomainGetQuery, Transport.RequestOptions)}, without the other options. */
   public Domain get(String hostname, DomainGetQuery query) {
     return get(hostname, query, null);
   }
 
-  /** As {@link #get(String, DomainGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, DomainGetQuery, Transport.RequestOptions)}, without the other options. */
   public Domain get(String hostname) {
     return get(hostname, null, null);
   }
 
-  /** Checks the TXT record now; the name is served once it matches. */
+  /** Checks the TXT record now. The domain is served once it matches. */
   public Domain verify(String hostname, Transport.RequestOptions opts) {
     return Domain.of(this, t.request("POST", "/v2/domains/" + Transport.path(hostname) + ":verify", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #verify(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #verify(String, Transport.RequestOptions)}, without the other options. */
   public Domain verify(String hostname) {
     return verify(hostname, null);
   }
 
-  /** Stops serving the hostname. Remove its DNS records too. */
+  /** Removes a domain. Remove its DNS records too. */
   public Domain delete(String hostname, Transport.RequestOptions opts) {
     return Domain.of(this, t.request("DELETE", "/v2/domains/" + Transport.path(hostname), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Domain delete(String hostname) {
     return delete(hostname, null);
   }

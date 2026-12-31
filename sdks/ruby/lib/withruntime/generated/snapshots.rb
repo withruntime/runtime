@@ -6,9 +6,9 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
-  # A change to a snapshot, an image version or a volume: each field left out stays as it is.
-  # - +delete_after_seconds+: Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
-  # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
+  # Changes to a snapshot, image version or volume. Omitted fields keep their value.
+  # - +delete_after_seconds+: Delete it permanently this many seconds from now. Send it again to restart the timer; 0 removes it (kept until you delete it). At least 0. At most 315360000.
+  # - +delete_protection+: If true, block deletes (409 `delete_protected`) until you set it to false. Not allowed while it has a `deleteAt`, unless you also send `deleteAfterSeconds` 0.
   StoredUpdate = Struct.new(:delete_after_seconds, :delete_protection, keyword_init: true) do
     include Told
 
@@ -30,11 +30,11 @@ module Withruntime
   end
 
 
-  # One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
+  # A resource of +snapshots+: A saved copy of a machine's memory and disk, to create new machines from, or of a volume's disk, to restore as a new volume.
   class Snapshot
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -42,7 +42,7 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -52,12 +52,12 @@ module Withruntime
       @info.object
     end
 
-    # Its name in its project.
+    # Its name.
     def name
       @info.name
     end
 
-    # Where it is.
+    # Current state.
     def state
       @info.state
     end
@@ -67,42 +67,42 @@ module Withruntime
       @info.labels
     end
 
-    # What it was made to hold, in bytes.
+    # Capacity in bytes.
     def size_bytes
       @info.size_bytes
     end
 
-    # What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`.
+    # Bytes stored now. 0 until first measured, a few minutes after it is `ready`.
     def stored_bytes
       @info.stored_bytes
     end
 
-    # What it was made from (what a snapshot was taken of, an image's base), if anything.
+    # The ID of its source, if any: the machine or volume a snapshot was taken of, or an image's base.
     def parent_id
       @info.parent_id
     end
 
-    # What it is attached to now, if any.
+    # The ID of what it is attached to, if anything.
     def attached_to
       @info.attached_to
     end
 
-    # A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet.
+    # Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet.
     def moving
       @info.moving
     end
 
-    # When it was made.
+    # When it was created.
     def created_at
       @info.created_at
     end
 
-    # An image's version of its name: each build or keep of a name is its next.
+    # An image's version number. Each build or save under the same name adds one.
     def version
       @info.version
     end
 
-    # Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
+    # URL to `PUT` the build context to, as a tar, for an image created with `context: "upload"`. Set while the build waits for it.
     def upload_to
       @info.upload_to
     end
@@ -112,22 +112,22 @@ module Withruntime
       @info.tags
     end
 
-    # An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after.
+    # An image's `ENTRYPOINT`, from its config.
     def entrypoint
       @info.entrypoint
     end
 
-    # An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given.
+    # An image's `CMD`, from its config.
     def cmd
       @info.cmd
     end
 
-    # Why an image's build failed.
+    # Why the image build failed.
     def error
       @info.error
     end
 
-    # The setup command of its repository that failed, on an image that is there all the same.
+    # The repository setup command that failed. The image was still created.
     def setup_error
       @info.setup_error
     end
@@ -137,32 +137,32 @@ module Withruntime
       @info.deleted_at
     end
 
-    # Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    # Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
     def undo
       @info.undo
     end
 
-    # Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    # When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
     def undo_until
       @info.undo_until
     end
 
-    # When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted.
+    # When it will be deleted permanently (`deleteAfterSeconds`). Not set: kept until you delete it.
     def delete_at
       @info.delete_at
     end
 
-    # Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
+    # Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached.
     def delete_waits_for
       @info.delete_waits_for
     end
 
-    # Whether its delete is refused (409 `delete_protected`) until an update turns this off.
+    # Whether deletes are blocked (409 `delete_protected`) until an update turns this off.
     def delete_protection
       @info.delete_protection
     end
 
-    # A volume's snapshot schedule; none: off.
+    # A volume's automatic snapshot schedule. Not set when off.
     def snapshot_schedule
       @info.snapshot_schedule
     end
@@ -177,19 +177,19 @@ module Withruntime
       self
     end
 
-    # Deletes a snapshot, its memory and its disk.
+    # Deletes a snapshot with its memory and disk.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
+    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`).
     def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key, **given)
       self
     end
   end
 
-  # The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
+  # A saved copy of a machine's memory and disk, to create new machines from, or of a volume's disk, to restore as a new volume.
   class Snapshots
     include Told
 
@@ -209,12 +209,12 @@ module Withruntime
       Snapshot.new(self, Stored.from(@transport.request("GET", "/v2/snapshots/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Deletes a snapshot, its memory and its disk.
+    # Deletes a snapshot with its memory and disk.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/snapshots/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
+    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`).
     def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       Stored.from(@transport.request("POST", "/v2/snapshots/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true))
     end

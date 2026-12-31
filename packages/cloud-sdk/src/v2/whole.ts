@@ -1,7 +1,3 @@
-/* A project whose top says nothing and which is two programs: pages in one folder (`frontend`) and what answers them in another (`backend`). Both run
-   on one machine at one address ([`wholeOf`]), as on their author's computer, where the pages' own dev server sends each call on. Run alone, the pages
-   would come, and every call they make would fail. 24 of 450 strangers' projects are so. */
-
 import { ASIDE, FALLS, exampleOf, needsOf, DOTENVS, storesFor } from "./needs.js";
 import { APART, BACK, BUILT, FRONT, heldOf, movedTo, nodeImage, programOf, projectOf, readsAbove, storedOf, type Way } from "./project.js";
 
@@ -54,14 +50,14 @@ async function planned([told, port, ...rest]) {
       const { target, rewrite, pathRewrite } = typeof o === "string" ? { target: o } : o;
       let to; try { to = new URL(String(target?.href ?? target)); } catch { return []; }
       // Another company's server is asked with what its author's computer holds, a key among it: never sent on for whoever asks.
-      if (!/^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(to.hostname)) return console.error("Its dev server sends " + on + " to " + to.host + ", which is not this project's: not sent on here."), [];
+      if (!/^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(to.hostname)) return console.error("Its dev server sends " + on + " to " + to.host + ", which is not part of this project: not forwarded here."), [];
       return [{ on: on.replace(/\/\*+$/, ""), port: to.port || "80", rewrite: rewrite ?? (pathRewrite && ((p) => Object.entries(pathRewrite).reduce((x, [a, b]) => x.replace(new RegExp(a), b), p))) }];
     });
     // Those of another program of its author's own are none of this one's.
     const mine = its.some((p) => p.port === back) ? its.filter((p) => p.port === back) : its;
     parts = [...mine.map(({ on, rewrite }) => {
       const top = on.replace(/\/$/, ""), is = rewrite && !on.startsWith("^") ? rewrite(top + "/its-path") : top + "/its-path", known = is.endsWith("/its-path");
-      if (!known) console.error("What its dev server makes of " + on + " is not known here: sent on as it is.");
+      if (!known) console.error("What its dev server makes of " + on + " is not supported here: forwarded unchanged.");
       return { on: [on], ...behind, ...(known && is !== top + "/its-path" && { from: top, as: is.slice(0, -"/its-path".length) }) };
     }), { on: ["/"], dir: basename(out), swap: names("'" + out + "'"), other: behind }];
   }
@@ -246,10 +242,8 @@ export function saidOf(pages: string[], pageOf: (file: string) => string, port: 
 /** The port at which `pages`, each read by `pageOf`, ask the program behind them, whose files are `its`; undefined where they say none. */
 export function askedOf(pages: string[], pageOf: (file: string) => string, its: string[]): string | undefined {
   const said = (r: RegExp) => pages.filter((f) => r.test(f)).flatMap((f) => [...pageOf(f).replace(/^\s*(\/\/|#).*$/gm, "").matchAll(HERE)].map(([, port]) => port!));
-  // Its dev server's settings first, then its example's, then its code's: never a model's or a database's own port.
   const tells = [/^(next\.config\.[cm]?[jt]s|vite\.config\.[cm]?[jt]s|(src\/)?proxy\.conf\.js(on)?|package\.json|vue\.config\.js|src\/setupProxy\.js)$/, /^\.env(\.(example|sample|development|local|production))?$/, /^(?!.*locales?\/).*\.([cm]?[jt]sx?|vue|svelte)$/].map((r) => said(r).filter((p) => !/^(5173|4173|11434|1234|5432|6379|27017)$/.test(p)));
   const proxies = pages.some((f) => /^vite\.config\./.test(f) && /\bproxy\s*:/.test(pageOf(f)));
-  // Nor of itself: a call of pages' own address that no function of theirs, nor another's server by their host's own rules, answers.
   const near = !pages.some((f) => /^(api|functions|netlify)\//.test(f) || (/^(vercel\.json|netlify\.toml|(public\/)?_redirects)$/.test(f) && /https?:\/\//.test(pageOf(f)))) && pages.some((f) => /\.([cm]?[jt]sx?|vue|svelte)$/.test(f) && /["'`]\/api(?=[/"'`?$])/.test(pageOf(f)));
   return tells.find((ports) => ports.length)?.[0] ?? (proxies || near || saidOf(pages, pageOf, "").length ? (its.some((f) => /^(pom\.xml|build\.gradle)/.test(f)) ? "8080" : its.some((f) => f.endsWith(".py")) ? "8000" : "3000") : undefined);
 }
@@ -259,7 +253,6 @@ export function askedOf(pages: string[], pageOf: (file: string) => string, its: 
  * the pages say where it is. `given`: the names the command gives a value. `there`: the two files an `up` before wrote.
  * `hosted`: its Compose file runs its databases, and they are what the program runs beside. */
 export function wholeOf(ways: Way[], files: string[], read: (file: string) => string, given: string[] = [], there?: [stores: string, program: string], hosted = false): Way | undefined {
-  // Next.js's own server is pages too, where nothing it reads is its owner's to give: that one is a program for itself.
   const next = (w: Way) => {
     const its = files.filter((f) => f.startsWith(`${w.at}/`)).map((f) => f.slice(w.at.length + 1)), its_ = (f: string) => read(`${w.at}/${f}`);
     if (w.project.kind !== "app" || !w.project.build || w.project.worker || !its.includes("package.json") || !/"next"\s*:/.test(its_("package.json")) || !/\bnext start\b/.test(its_("package.json"))) return false;
@@ -275,19 +268,13 @@ export function wholeOf(ways: Way[], files: string[], read: (file: string) => st
   if (program?.kind !== "compose" || !program.beside) return undefined;
   const told = askedOf(pages, pageOf, its);
   if (!told) return undefined;
-  // An image that says its port is asked there.
   const port = program.beside.port === 8080 ? told : String(program.beside.port), at = port === "8080" ? 3000 : 8080, server = front.project.kind === "app";
-  // Its own server's port: the one its start says, else its author's, where the program behind it has not that one.
   const own_ = server && /next start[^"&|;]*\s(?:-p|--port)[ =](\d+)/.exec(pageOf("package.json"))?.[1], serves = own_ || ([port, String(at)].includes("3000") ? "3001" : "3000");
   if (server && [port, String(at)].includes(serves)) return undefined;
   const text = (back.at ? movedTo(program.beside.text, back.at) : program.beside.text).replace(/^      PORT: .*$/m, `      PORT: "${port}"`);
-  // A name given to the command is the pages' build's too, now and at each later deploy.
   const args = [...new Set([...given.filter((k) => OPEN.test(k)), ...(/^      args: \[(.*)\]$/m.exec(there?.[0] ?? "")?.[1]?.split(", ").filter(Boolean) ?? [])])];
-  // What its example says of its author's computer is so here: a page built without it would not know the program's address.
   const says = saidOf(pages, pageOf, told, server).filter(([k]) => !args.includes(k)).map(([k, v]) => `ENV ${k}=${v}`);
-  // Pages that read a file over their folder are built there all the same: the whole project is.
   const made = (front.project as { build: string }).build, cd = `(cd ${front.at} && `, building = made.startsWith(cd) ? made.slice(cd.length, -1) : made;
-  // Beside a program at the top, whose .dockerignore may leave its pages out, they are built of their own folder.
   const alone = !back.at && !readsAbove(front.at, files, read), lines = [...nodeImage([...(alone ? [`WORKDIR /app/${front.at}`, "COPY . ."] : ["WORKDIR /app", "COPY . .", `WORKDIR /app/${front.at}`]), ...args.flatMap((k) => [`ARG ${k}`, `ENV ${k}=$${k}`]), ...says, `RUN touch /page.began && ${building}`], server ? (front.project.kind === "app" && front.project.web) || "npm start" : undefined, " AS build"),
     ...(server ? ["FROM build AS said"] : []),
     "COPY <<'PAGE' /page.mjs", ...PAGE.split("\n"), "PAGE", server ? `RUN node /page.mjs ${port} ${at} ${serves}` : `RUN node /page.mjs ${port} ${at} ${BUILT.filter((d) => d !== "public" || !pages.includes("public/index.html")).join(" ")}`,

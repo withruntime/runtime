@@ -49,232 +49,232 @@ from .sandboxes import CodeEvent
 
 @told
 class NotebookRun:
-    """A notebook's run."""
+    """The run of a notebook."""
 
     def __init__(self, client: "Notebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     def get(self, *, wait: Optional[float] = None, **given: NoReturn) -> Run:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.get_run(self._id, wait=wait, **given)
 
 
 @told
 class NotebookFiles:
-    """A notebook's files."""
+    """The files of a notebook."""
 
     def __init__(self, client: "Notebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     def read(self, path: str, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.read(self._id, path=path, **given)
 
     def write(self, path: str, *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.write(self._id, mode=mode, offset=offset, sha256=sha256, path=path, idempotency_key=idempotency_key, **given)
 
     def remove(self, *, idempotency_key: Optional[str] = None) -> FileRemoved:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.remove(self._id, idempotency_key=idempotency_key)
 
     def stat(self, path: str, *, sha256: Optional[bool] = None, **given: NoReturn) -> FileInfo:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.stat(self._id, sha256=sha256, path=path, **given)
 
     def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None, **given: NoReturn) -> FileList:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path, **given)
 
     def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path, **given)
 
     def upload_folder(self, path: str, *, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.upload_folder(self._id, user=user, path=path, idempotency_key=idempotency_key, **given)
 
     def begin_folder_upload(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.begin_folder_upload(self._id, idempotency_key=idempotency_key, **given)
 
     def write_folder_upload(self, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadReceived:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.write_folder_upload(self._id, upload, offset=offset, idempotency_key=idempotency_key, **given)
 
     def commit_folder_upload(self, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.commit_folder_upload(self._id, upload, idempotency_key=idempotency_key, **given)
 
     def abort_folder_upload(self, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadAborted:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.abort_folder_upload(self._id, upload, idempotency_key=idempotency_key, **given)
 
     def mkdir(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileMade:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.mkdir(self._id, idempotency_key=idempotency_key, **given)
 
     def rename(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileRenamed:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.rename(self._id, idempotency_key=idempotency_key, **given)
 
     def link(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLink:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.link(self._id, idempotency_key=idempotency_key, **given)
 
     def revoke_links(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLinksRevoked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.revoke_links(self._id, idempotency_key=idempotency_key, **given)
 
     def __call__(self, *args: Any, **given: Any) -> Any:
-        """Its list."""
+        """Same as ``list``."""
         return self.list(*args, **given)
 
 
 @told
 class NotebookProcesses:
-    """A notebook's processes."""
+    """The processes of a notebook."""
 
     def __init__(self, client: "Notebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, level=level, search=search, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     def write(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.write_process(self._id, process, idempotency_key=idempotency_key, **given)
 
     def signal(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.signal_process(self._id, process, idempotency_key=idempotency_key, **given)
 
     def resize(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.resize_process(self._id, process, idempotency_key=idempotency_key, **given)
 
     def list(self, **given: NoReturn) -> ProcessList:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.list_processes(self._id, **given)
 
     def __call__(self, *args: Any, **given: Any) -> Any:
-        """Its list."""
+        """Same as ``list``."""
         return self.list(*args, **given)
 
 
 @told
 class NotebookWatch:
-    """A notebook's watch."""
+    """The watch of a notebook."""
 
     def __init__(self, client: "Notebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     def files(self, path: str, *, recursive: Optional[bool] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.watch_files(self._id, recursive=recursive, path=path, **given)
 
 
 @told
 class NotebookNetwork:
-    """A notebook's network."""
+    """The network of a notebook."""
 
     def __init__(self, client: "Notebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     def get(self, **given: NoReturn) -> SandboxNetwork:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.get_network(self._id, **given)
 
     def set(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxNetwork:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.set_network(self._id, idempotency_key=idempotency_key, **given)
 
 
 @told
 class Notebook:
-    """One of notebooks: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead."""
+    """A resource of ``notebooks``: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead."""
 
     def __init__(self, client: "Notebooks", info: SandboxInfo) -> None:
         self._c = client
-        #: What it was when last read.
+        #: The resource's fields, as last read.
         self.info = owned(self, info)
         self.run = NotebookRun(client, info.id)
         self.files = NotebookFiles(client, info.id)
@@ -284,77 +284,77 @@ class Notebook:
 
     @property
     def id(self) -> str:
-        """Its id."""
+        """The resource's id."""
         return read(self, "id")
 
     @property
     def vcpu(self) -> Optional[int]:
-        """Its vCPUs, 1 to 32; its product's default when omitted."""
+        """Number of vCPUs, 1 to 32. Defaults to the product's default."""
         return read(self, "vcpu")
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 GB to 4 GiB per vCPU, 4 GiB when omitted."""
+        """Memory in GB (10^9 bytes), 1 to 8 GB per vCPU. Fractions such as `2.5` are allowed. A value below the minimum is raised to it; a value above the maximum is rejected. Defaults to 2 GB per vCPU if you set `vcpu`, else to the product's default. Max machines (`cpu: max`) have 2 GB to 4 GiB per vCPU, 4 GiB by default."""
         return read(self, "memory_gb")
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size."""
+        """Disk size in GB (10^9 bytes), up to 8 GB per GB of memory. A larger disk raises the memory and vCPUs to match. Defaults to the largest of 8 GB, 4 GB per GB of memory and the image's size."""
         return read(self, "disk_gb")
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """`standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes."""
+        """CPU type: `standard` (default) or `max`. Max is our fastest CPU, AMD Zen 5, up to 8 vCPUs, for CI runners and sandboxes."""
         return read(self, "cpu")
 
     @property
     def image(self) -> Optional[str]:
-        """The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted."""
+        """The image to boot: a name (latest version), `name:version`, `name:tag` or ID. Defaults to Runtime's image."""
         return read(self, "image")
 
     @property
     def user(self) -> Optional[str]:
-        """Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Default user for commands. `runtime` (uid 1000, with sudo), `root`, or any user in the image, by name or uid. Defaults to the image's user (an OCI image's `USER`, or root if it has none), else `runtime`."""
         return read(self, "user")
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
+        """TCP ports to expose to the internet, each at its own address. An allowed connection resumes a paused machine. None by default, except a database's own port; `[]` exposes none. `RUNTIME_DOOR` holds the first named door's address."""
         return read(self, "doors")
 
     @property
     def copies(self) -> Optional[int]:
-        """How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`."""
+        """Number of instances of a web service or worker. Each is billed as one machine. Updates replace them one at a time without dropping requests; each instance's disk is deleted with it. For a cron job, the number of parallel runs at each scheduled time, numbered from 0 in `RUNTIME_TASK_INDEX`. Can't be combined with `volumes` or `maxCost`."""
         return read(self, "copies")
 
     @property
     def max_copies(self) -> Optional[int]:
-        """It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet."""
+        """Autoscale up to this many instances. Adds instances when they are busy or requests are queued, and goes back down to `copies` when idle."""
         return read(self, "max_copies")
 
     @property
     def make_password(self) -> Optional[bool]:
-        """Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always."""
+        """Generate a password at create. It is available in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, and returned by the create call but not by get; forks keep it. Always on for databases."""
         return read(self, "make_password")
 
     @property
     def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits."""
+        """Names of the secrets it can use, stored or its own; `[]` for none. Not set, or only its own secrets, when it gets every stored secret whose scope allows it."""
         return read(self, "secrets")
 
     @property
     def schedule(self) -> Optional["Schedule"]:
-        """When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule."""
+        """Its schedule, if it has one: when it runs, whether it is paused, the next run, and why the last run couldn't be started."""
         return read(self, "schedule")
 
     @property
     def health_check(self) -> Optional["HealthCheck"]:
-        """The path each new version answers before it serves; none when its port alone says it is ready."""
+        """The health check for new versions. Not set when only the port is checked."""
         return read(self, "health_check")
 
     @property
     def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]:
-        """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
+        """The kind of product: `sandbox` for a sandbox, `app` for an app, and so on."""
         return read(self, "object")
 
     @property
@@ -364,7 +364,7 @@ class Notebook:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
-        """Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused`, `finished` once its one time ran, or `error` when its last time made no run (`schedule.lastError` says why); only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
+        """State of the machine, not of its `run` command, which has exited once `endedAt` is set. For a cron job, the state of its schedule: `scheduled`, `paused`, `finished` (a one-time schedule has run) or `error` (the last run couldn't be started; see `schedule.lastError`). Only cron jobs are `scheduled` or `finished`."""
         return read(self, "state")
 
     @property
@@ -379,152 +379,152 @@ class Notebook:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer alone."""
+        """When it was deleted. Only returned by the delete call."""
         return read(self, "deleted_at")
 
     @property
     def undo(self) -> Optional[str]:
-        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        """Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final."""
         return read(self, "undo")
 
     @property
     def undo_until(self) -> Optional[str]:
-        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        """When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it."""
         return read(self, "undo_until")
 
     @property
     def revision(self) -> Optional[int]:
-        """Its revision, changed by every change to it: what an update's If-Match names."""
+        """Revision number, changed by every update. Use it in `If-Match`."""
         return read(self, "revision")
 
     @property
     def idle_pause_seconds(self) -> Optional[int]:
-        """Seconds with nothing happening before it pauses; 0 never."""
+        """Idle seconds before it pauses; 0 means never."""
         return read(self, "idle_pause_seconds")
 
     @property
     def restore_history_days(self) -> Optional[int]:
-        """Days of its disk's history kept off-site; 0 none."""
+        """Days of disk history kept off-site; 0 for none."""
         return read(self, "restore_history_days")
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored."""
+        """The point in time its disk was restored or branched to: the requested `at`, or the latest complete second before it if the disk was changing faster than it was copied off-site. Not set if never restored."""
         return read(self, "restored_to")
 
     @property
     def max_cost(self) -> Optional[str]:
-        """The most it may cost in all, in US dollars; none when it has no such cap."""
+        """Maximum total cost in US dollars, if set."""
         return read(self, "max_cost")
 
     @property
     def spent(self) -> Optional[str]:
-        """What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID."""
+        """Cost so far in US dollars, counted towards `maxCost`. Only set with a `maxCost`; for other machines, use `usage.export` with the ID."""
         return read(self, "spent")
 
     @property
     def auto_wake(self) -> Optional[bool]:
-        """Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`."""
+        """Whether a call resumes it when paused. If false, only a resume call does, and other calls return 409 `sandbox_paused`."""
         return read(self, "auto_wake")
 
     @property
     def exit_code(self) -> Optional[int]:
-        """Its run's exit code, once its run ended; none for one a signal or its timeout ended."""
+        """Exit code of `run`, once it has exited. Not set if a signal or its timeout ended it."""
         return read(self, "exit_code")
 
     @property
     def ended_at(self) -> Optional[str]:
-        """When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`."""
+        """When `run` exited. Stays set afterwards. To wait for it, use getRun's `wait`."""
         return read(self, "ended_at")
 
     @property
     def last_lines(self) -> Optional[str]:
-        """The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it."""
+        """The last lines of `run`'s output (stdout and stderr, up to 20 lines or 4 KiB), once it has exited. Reading them doesn't resume the machine."""
         return read(self, "last_lines")
 
     @property
     def paused_at(self) -> Optional[str]:
-        """When its pause began (or its run ended), while it is paused."""
+        """When it was paused (or its `run` exited), while it is paused."""
         return read(self, "paused_at")
 
     @property
     def start(self) -> Optional["MachineStartState"]:
-        """The command it starts, where it came from, and how it went in this life, when it has one."""
+        """Its start command, if any: where it came from, and its status since the last boot."""
         return read(self, "start")
 
     @property
     def ready(self) -> Optional["MachineReady"]:
-        """An update's answer alone, for one with `files` and a start with a ready check: how its wait went."""
+        """Readiness check result. Only returned by an update with `files`, when the start command has a readiness check."""
         return read(self, "ready")
 
     @property
     def only_answers(self) -> Optional[bool]:
-        """`true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each."""
+        """If `true`, it accepts connections on the project's private network but can't open any, because its image may be third-party code and no `networks` were set at create. List `networks` at create to give it access to them."""
         return read(self, "only_answers")
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost."""
+        """After an update of `image`: an image with the previous version's disk, saved once that version finished its last request. Kept for 7 days (extend it with an images update) and billed as disk. Update to this image to roll back, or delete it to stop the cost."""
         return read(self, "previous_image")
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
-        """What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it."""
+        """Settings that couldn't be applied, each with the reason: for example, a size it can't grow to, or files that couldn't be written. The requested change is kept until you send another."""
         return read(self, "refused")
 
     @property
     def password(self) -> Optional[str]:
-        """The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. In a database's, `user` is who signs in with it. A database's `connection` answers it again."""
+        """The generated password (`makePassword`). Returned by create, and by a `getOrCreate` that finds an existing one, if the API key can run commands in it; never by get. For a database, `user` is the matching user name, and `connection` returns the password again."""
         return read(self, "password")
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it."""
+        """Returned with `password` for databases other than MySQL that are exposed to the internet: the full connection string, password included."""
         return read(self, "connection_string")
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
+        """URL that opens it, for products that serve a port: 8080 for an app, site or function, 80 for a container, 6080 for a desktop, 9222 for a browser's DevTools. Valid for a day, or until the calling key expires if sooner; a `public` one is a permanent plain URL. Not returned in lists, for keys that can't share ports, or if the link couldn't be signed. To share another port, use previews.create."""
         return read(self, "url")
 
     @property
     def cdp_url(self) -> Optional[str]:
-        """A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`."""
+        """A browser's DevTools WebSocket URL, including its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`."""
         return read(self, "cdp_url")
 
     @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted."""
+        """When it will be deleted permanently (from `deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused). Not set: kept until you delete it."""
         return read(self, "delete_at")
 
     @property
     def delete_paused_after_seconds(self) -> Optional[int]:
-        """Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept."""
+        """Seconds it can stay paused, by you or from idling, before it is deleted. Not set: kept."""
         return read(self, "delete_paused_after_seconds")
 
     @property
     def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
-        """Its snapshots on a timer."""
+        """Its automatic snapshot schedule."""
         return read(self, "snapshot_schedule")
 
     @property
     def timeout_seconds(self) -> Optional[int]:
-        """Seconds it runs before it pauses, from each wake; none on one with no time limit."""
+        """Seconds it runs after each resume before it pauses. Not set without a time limit."""
         return read(self, "timeout_seconds")
 
     @property
     def pauses_at(self) -> Optional[str]:
-        """When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit."""
+        """When its time limit pauses it, with disk and memory kept. Not set while it isn't running, or without a time limit."""
         return read(self, "pauses_at")
 
     @property
     def delete_protection(self) -> Optional[bool]:
-        """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
+        """Whether deletes are blocked (409 `delete_protected`) until an update turns this off."""
         return read(self, "delete_protection")
 
     @property
     def v1_limit(self) -> Optional["V1Limit"]:
-        """Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit."""
+        """Its time limit as in 1.0, read-only, which a v1 call may have set to delete it; none without a time limit."""
         return read(self, "v1_limit")
 
     def __repr__(self) -> str:
@@ -532,123 +532,123 @@ class Notebook:
 
     @classmethod
     def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Notebook":
-        """Makes one and returns it, as ``Runtime().notebooks.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
-        or ``api_key``. The other arguments are the create's.
+        """Creates one and returns it. Same as ``Runtime().notebooks.create()``, with its own client. Uses ``RUNTIME_API_KEY``,
+        or ``api_key``. The other arguments are those of create.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return Notebooks(Transport(api_key=api_key, base_url=base_url, project=project)).create(idempotency_key=idempotency_key, **given)
 
     @classmethod
     def run(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Run":
-        """Makes one, runs its steps on it and deletes it unless kept, in one call, as ``Runtime().notebooks.run()`` does,
-        with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's.
+        """Creates one, runs steps in it and deletes it (unless ``keep`` is set), in one call. Same as ``Runtime().notebooks.run()``,
+        with its own client. Uses ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are those of run.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return Notebooks(Transport(api_key=api_key, base_url=base_url, project=project)).run(idempotency_key=idempotency_key, **given)
 
     @classmethod
     def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "EventStream[RunEvent, Run]":
-        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As ``Runtime().notebooks.run_stream()`` does, with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``."""
+        """Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as ``Runtime().notebooks.run_stream()``, with its own client. Uses ``RUNTIME_API_KEY``, or ``api_key``."""
         return Notebooks(Transport(api_key=api_key, base_url=base_url, project=project)).run_stream(idempotency_key=idempotency_key, **given)
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Notebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         keep(self, (self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
     def delete(self, *, idempotency_key: Optional[str] = None) -> NotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.delete(self.id, idempotency_key=idempotency_key)
 
     def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Notebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         keep(self, self._c.pause(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     def resume(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Notebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         keep(self, self._c.resume(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     def exec(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.exec(self.id, idempotency_key=idempotency_key, **given)
 
     def metrics(self, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.metrics(self.id, range=range, **given)
 
     def fork(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ForkedItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.fork(self.id, idempotency_key=idempotency_key, **given)
 
     def restore(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Notebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return kept_or_new(self, self._c.restore(self.id, idempotency_key=idempotency_key, **given))
 
     def snapshot(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.snapshot(self.id, idempotency_key=idempotency_key, **given)
 
     def update(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Notebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         keep(self, self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, region=region, **given)
 
     def act(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.act(self.id, idempotency_key=idempotency_key, **given)
 
     def run_code_stream(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> EventStream[CodeEvent, CodeRun]:
-        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        """Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice."""
         return self._c.run_code_stream(self.id, idempotency_key=idempotency_key, **given)
 
     def run_code(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> CodeRun:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return self._c.run_code(self.id, idempotency_key=idempotency_key, **given)
 
@@ -656,7 +656,7 @@ class Notebook:
         return self
 
     def __exit__(self, *exc: Any) -> None:
-        """Deletes it when the ``with`` block that holds it ends."""
+        """Deletes it at the end of the ``with`` block."""
         from ._runtime import no_undo
         with no_undo():
             self.delete()
@@ -670,40 +670,40 @@ class Notebooks:
         self._transport = transport
 
     def create(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Notebook:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Notebook(self, SandboxInfo.from_dict(self._transport.request("POST", f"/v2/notebooks", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def run(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Run:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Run.from_dict(self._transport.request("POST", f"/v2/notebooks:run", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def run_stream(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> EventStream[RunEvent, Run]:
-        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
+        """Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run."""
         return EventStream(lambda key: self._transport.request("POST", f"/v2/notebooks:run", query=compact({}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
                 lambda d: Run.from_dict(d), idempotency_key)
 
     def get_run(self, id: str, *, wait: Optional[float] = None, **given: NoReturn) -> Run:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Run.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/run", query=compact({"wait": wait}, given), idempotent=True))
 
     def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> Notebook:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Notebook(self, SandboxInfo.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
     def list(self, *, state: Optional[str] = None, name: Optional[str] = None, created_after: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[NotebookItem]:
@@ -715,289 +715,289 @@ class Notebooks:
         return page(self._transport.request("GET", f"/v2/notebooks", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (Notebook, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> NotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(self._transport.request("DELETE", f"/v2/notebooks/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (Notebook, self))
 
     def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> NotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:pause", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Notebook, self))
 
     def resume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> NotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:resume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Notebook, self))
 
     def exec(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Process.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:exec", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def read(self, id: str, *, path: str, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/files", query=compact({"path": path}, given), idempotent=True)
 
     def write(self, id: str, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileWritten.from_dict(self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return ProcessOutput.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "level": level, "search": search, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
     def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return ProcessWritten.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}:write", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def signal_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Process.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}:signal", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def resize_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Process.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}:resize", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def list_processes(self, id: str, **given: NoReturn) -> ProcessList:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return ProcessList.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/processes", query=compact({}, given), idempotent=True))
 
     def remove(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRemoved:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileRemoved.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:remove", idempotency_key=idempotency_key, idempotent=True))
 
     def stat(self, id: str, *, path: str, sha256: Optional[bool] = None, **given: NoReturn) -> FileInfo:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileInfo.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/files/stat", query=compact({"path": path, "sha256": sha256}, given), idempotent=True))
 
     def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None, **given: NoReturn) -> FileList:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileList.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/files/list", query=compact({"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, given), idempotent=True))
 
     def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/watch", query=compact({"path": path, "recursive": recursive}, given), idempotent=True)
 
     def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/files/archive", query=compact({"path": path, "gzip": gzip, "user": user, "exclude": exclude}, given), idempotent=True)
 
     def upload_folder(self, id: str, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUnpacked.from_dict(self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/files/archive", query=compact({"path": path, "user": user}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def begin_folder_upload(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUpload.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files/archive/uploads", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def write_folder_upload(self, id: str, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadReceived:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUploadReceived.from_dict(self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/files/archive/uploads/{quoted(upload)}", query=compact({"offset": offset}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUnpacked.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files/archive/uploads/{quoted(upload)}:commit", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadAborted:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUploadAborted.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files/archive/uploads/{quoted(upload)}:abort", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def mkdir(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileMade:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileMade.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:mkdir", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def rename(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileRenamed:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileRenamed.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:rename", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def link(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLink:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileLink.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:link", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLinksRevoked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileLinksRevoked.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:revokeLinks", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def get_network(self, id: str, **given: NoReturn) -> SandboxNetwork:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return SandboxNetwork.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/network", query=compact({}, given), idempotent=True))
 
     def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return SandboxMetrics.from_dict(self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/metrics", query=compact({"range": range}, given), idempotent=True))
 
     def set_network(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxNetwork:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return SandboxNetwork.from_dict(self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/network", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def fork(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ForkedItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(Forked.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:fork", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Notebook, self), "sandboxes")
 
     def restore(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> NotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:restore", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Notebook, self))
 
     def snapshot(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SnapshotItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(Stored.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:snapshot", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
 
     def update(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> NotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (Notebook, self))
 
     def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page, "region": region}, given), idempotent=True)
 
     def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Acted.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:act", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def run_code(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> CodeRun:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return CodeRun.from_dict(self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:runCode", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> EventStream[CodeEvent, CodeRun]:
-        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        """Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice."""
         return EventStream(lambda key: self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:runCode", query=compact({}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
                 lambda d: CodeRun.from_dict(d), idempotency_key)
 
@@ -1005,232 +1005,232 @@ class Notebooks:
 
 @told
 class AsyncNotebookRun:
-    """A notebook's run."""
+    """The run of a notebook."""
 
     def __init__(self, client: "AsyncNotebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     async def get(self, *, wait: Optional[float] = None, **given: NoReturn) -> Run:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.get_run(self._id, wait=wait, **given)
 
 
 @told
 class AsyncNotebookFiles:
-    """A notebook's files."""
+    """The files of a notebook."""
 
     def __init__(self, client: "AsyncNotebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     async def read(self, path: str, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.read(self._id, path=path, **given)
 
     async def write(self, path: str, *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.write(self._id, mode=mode, offset=offset, sha256=sha256, path=path, idempotency_key=idempotency_key, **given)
 
     async def remove(self, *, idempotency_key: Optional[str] = None) -> FileRemoved:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.remove(self._id, idempotency_key=idempotency_key)
 
     async def stat(self, path: str, *, sha256: Optional[bool] = None, **given: NoReturn) -> FileInfo:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.stat(self._id, sha256=sha256, path=path, **given)
 
     async def list(self, path: Optional[str] = None, *, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None, **given: NoReturn) -> FileList:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.list_files(self._id, depth=depth, limit=limit, hidden=hidden, glob=glob, path=path, **given)
 
     async def download_folder(self, path: str, *, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.download_folder(self._id, gzip=gzip, user=user, exclude=exclude, path=path, **given)
 
     async def upload_folder(self, path: str, *, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.upload_folder(self._id, user=user, path=path, idempotency_key=idempotency_key, **given)
 
     async def begin_folder_upload(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.begin_folder_upload(self._id, idempotency_key=idempotency_key, **given)
 
     async def write_folder_upload(self, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadReceived:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.write_folder_upload(self._id, upload, offset=offset, idempotency_key=idempotency_key, **given)
 
     async def commit_folder_upload(self, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.commit_folder_upload(self._id, upload, idempotency_key=idempotency_key, **given)
 
     async def abort_folder_upload(self, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadAborted:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.abort_folder_upload(self._id, upload, idempotency_key=idempotency_key, **given)
 
     async def mkdir(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileMade:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.mkdir(self._id, idempotency_key=idempotency_key, **given)
 
     async def rename(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileRenamed:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.rename(self._id, idempotency_key=idempotency_key, **given)
 
     async def link(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLink:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.link(self._id, idempotency_key=idempotency_key, **given)
 
     async def revoke_links(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLinksRevoked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.revoke_links(self._id, idempotency_key=idempotency_key, **given)
 
     def __call__(self, *args: Any, **given: Any) -> Any:
-        """Its list."""
+        """Same as ``list``."""
         return self.list(*args, **given)
 
 
 @told
 class AsyncNotebookProcesses:
-    """A notebook's processes."""
+    """The processes of a notebook."""
 
     def __init__(self, client: "AsyncNotebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     async def output(self, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.process_output(self._id, process, cursor=cursor, tail=tail, since=since, until=until, level=level, search=search, wait_seconds=wait_seconds, max_bytes=max_bytes, follow=follow, **given)
 
     async def write(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.write_process(self._id, process, idempotency_key=idempotency_key, **given)
 
     async def signal(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.signal_process(self._id, process, idempotency_key=idempotency_key, **given)
 
     async def resize(self, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.resize_process(self._id, process, idempotency_key=idempotency_key, **given)
 
     async def list(self, **given: NoReturn) -> ProcessList:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.list_processes(self._id, **given)
 
     def __call__(self, *args: Any, **given: Any) -> Any:
-        """Its list."""
+        """Same as ``list``."""
         return self.list(*args, **given)
 
 
 @told
 class AsyncNotebookWatch:
-    """A notebook's watch."""
+    """The watch of a notebook."""
 
     def __init__(self, client: "AsyncNotebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     async def files(self, path: str, *, recursive: Optional[bool] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.watch_files(self._id, recursive=recursive, path=path, **given)
 
 
 @told
 class AsyncNotebookNetwork:
-    """A notebook's network."""
+    """The network of a notebook."""
 
     def __init__(self, client: "AsyncNotebooks", id: str) -> None:
         self._c = client
         self._id = id
 
     async def get(self, **given: NoReturn) -> SandboxNetwork:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.get_network(self._id, **given)
 
     async def set(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxNetwork:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.set_network(self._id, idempotency_key=idempotency_key, **given)
 
 
 @told
 class AsyncNotebook:
-    """One of notebooks: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead."""
+    """A resource of ``notebooks``: Deprecated: notebooks were removed. Run JupyterLab on a sandbox instead."""
 
     def __init__(self, client: "AsyncNotebooks", info: SandboxInfo) -> None:
         self._c = client
-        #: What it was when last read.
+        #: The resource's fields, as last read.
         self.info = owned(self, info)
         self.run = AsyncNotebookRun(client, info.id)
         self.files = AsyncNotebookFiles(client, info.id)
@@ -1240,77 +1240,77 @@ class AsyncNotebook:
 
     @property
     def id(self) -> str:
-        """Its id."""
+        """The resource's id."""
         return read(self, "id")
 
     @property
     def vcpu(self) -> Optional[int]:
-        """Its vCPUs, 1 to 32; its product's default when omitted."""
+        """Number of vCPUs, 1 to 32. Defaults to the product's default."""
         return read(self, "vcpu")
 
     @property
     def memory_gb(self) -> Optional[float]:
-        """Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 GB to 4 GiB per vCPU, 4 GiB when omitted."""
+        """Memory in GB (10^9 bytes), 1 to 8 GB per vCPU. Fractions such as `2.5` are allowed. A value below the minimum is raised to it; a value above the maximum is rejected. Defaults to 2 GB per vCPU if you set `vcpu`, else to the product's default. Max machines (`cpu: max`) have 2 GB to 4 GiB per vCPU, 4 GiB by default."""
         return read(self, "memory_gb")
 
     @property
     def disk_gb(self) -> Optional[float]:
-        """Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size."""
+        """Disk size in GB (10^9 bytes), up to 8 GB per GB of memory. A larger disk raises the memory and vCPUs to match. Defaults to the largest of 8 GB, 4 GB per GB of memory and the image's size."""
         return read(self, "disk_gb")
 
     @property
     def cpu(self) -> Optional[Literal["standard", "max", "unknown"]]:
-        """`standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes."""
+        """CPU type: `standard` (default) or `max`. Max is our fastest CPU, AMD Zen 5, up to 8 vCPUs, for CI runners and sandboxes."""
         return read(self, "cpu")
 
     @property
     def image(self) -> Optional[str]:
-        """The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted."""
+        """The image to boot: a name (latest version), `name:version`, `name:tag` or ID. Defaults to Runtime's image."""
         return read(self, "image")
 
     @property
     def user(self) -> Optional[str]:
-        """Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`."""
+        """Default user for commands. `runtime` (uid 1000, with sudo), `root`, or any user in the image, by name or uid. Defaults to the image's user (an OCI image's `USER`, or root if it has none), else `runtime`."""
         return read(self, "user")
 
     @property
     def doors(self) -> Optional[List["Door"]]:
-        """Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`."""
+        """TCP ports to expose to the internet, each at its own address. An allowed connection resumes a paused machine. None by default, except a database's own port; `[]` exposes none. `RUNTIME_DOOR` holds the first named door's address."""
         return read(self, "doors")
 
     @property
     def copies(self) -> Optional[int]:
-        """How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`."""
+        """Number of instances of a web service or worker. Each is billed as one machine. Updates replace them one at a time without dropping requests; each instance's disk is deleted with it. For a cron job, the number of parallel runs at each scheduled time, numbered from 0 in `RUNTIME_TASK_INDEX`. Can't be combined with `volumes` or `maxCost`."""
         return read(self, "copies")
 
     @property
     def max_copies(self) -> Optional[int]:
-        """It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet."""
+        """Autoscale up to this many instances. Adds instances when they are busy or requests are queued, and goes back down to `copies` when idle."""
         return read(self, "max_copies")
 
     @property
     def make_password(self) -> Optional[bool]:
-        """Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always."""
+        """Generate a password at create. It is available in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, and returned by the create call but not by get; forks keep it. Always on for databases."""
         return read(self, "make_password")
 
     @property
     def secrets(self) -> Optional[List[str]]:
-        """The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits."""
+        """Names of the secrets it can use, stored or its own; `[]` for none. Not set, or only its own secrets, when it gets every stored secret whose scope allows it."""
         return read(self, "secrets")
 
     @property
     def schedule(self) -> Optional["Schedule"]:
-        """When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule."""
+        """Its schedule, if it has one: when it runs, whether it is paused, the next run, and why the last run couldn't be started."""
         return read(self, "schedule")
 
     @property
     def health_check(self) -> Optional["HealthCheck"]:
-        """The path each new version answers before it serves; none when its port alone says it is ready."""
+        """The health check for new versions. Not set when only the port is checked."""
         return read(self, "health_check")
 
     @property
     def object(self) -> Literal["sandbox", "function", "app", "worker", "site", "ci", "browser", "desktop", "container", "build", "job", "postgres", "mysql", "cache", "docdb", "search", "queue", "stream", "analytics", "workflows", "auth", "unknown"]:
-        """Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on."""
+        """The kind of product: `sandbox` for a sandbox, `app` for an app, and so on."""
         return read(self, "object")
 
     @property
@@ -1320,7 +1320,7 @@ class AsyncNotebook:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "scheduled", "finished", "unknown"]:
-        """Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused`, `finished` once its one time ran, or `error` when its last time made no run (`schedule.lastError` says why); only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set."""
+        """State of the machine, not of its `run` command, which has exited once `endedAt` is set. For a cron job, the state of its schedule: `scheduled`, `paused`, `finished` (a one-time schedule has run) or `error` (the last run couldn't be started; see `schedule.lastError`). Only cron jobs are `scheduled` or `finished`."""
         return read(self, "state")
 
     @property
@@ -1335,152 +1335,152 @@ class AsyncNotebook:
 
     @property
     def deleted_at(self) -> Optional[str]:
-        """When it was deleted: a delete's answer alone."""
+        """When it was deleted. Only returned by the delete call."""
         return read(self, "deleted_at")
 
     @property
     def undo(self) -> Optional[str]:
-        """Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final."""
+        """Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final."""
         return read(self, "undo")
 
     @property
     def undo_until(self) -> Optional[str]:
-        """Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended."""
+        """When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it."""
         return read(self, "undo_until")
 
     @property
     def revision(self) -> Optional[int]:
-        """Its revision, changed by every change to it: what an update's If-Match names."""
+        """Revision number, changed by every update. Use it in `If-Match`."""
         return read(self, "revision")
 
     @property
     def idle_pause_seconds(self) -> Optional[int]:
-        """Seconds with nothing happening before it pauses; 0 never."""
+        """Idle seconds before it pauses; 0 means never."""
         return read(self, "idle_pause_seconds")
 
     @property
     def restore_history_days(self) -> Optional[int]:
-        """Days of its disk's history kept off-site; 0 none."""
+        """Days of disk history kept off-site; 0 for none."""
         return read(self, "restore_history_days")
 
     @property
     def restored_to(self) -> Optional[str]:
-        """The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored."""
+        """The point in time its disk was restored or branched to: the requested `at`, or the latest complete second before it if the disk was changing faster than it was copied off-site. Not set if never restored."""
         return read(self, "restored_to")
 
     @property
     def max_cost(self) -> Optional[str]:
-        """The most it may cost in all, in US dollars; none when it has no such cap."""
+        """Maximum total cost in US dollars, if set."""
         return read(self, "max_cost")
 
     @property
     def spent(self) -> Optional[str]:
-        """What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID."""
+        """Cost so far in US dollars, counted towards `maxCost`. Only set with a `maxCost`; for other machines, use `usage.export` with the ID."""
         return read(self, "spent")
 
     @property
     def auto_wake(self) -> Optional[bool]:
-        """Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`."""
+        """Whether a call resumes it when paused. If false, only a resume call does, and other calls return 409 `sandbox_paused`."""
         return read(self, "auto_wake")
 
     @property
     def exit_code(self) -> Optional[int]:
-        """Its run's exit code, once its run ended; none for one a signal or its timeout ended."""
+        """Exit code of `run`, once it has exited. Not set if a signal or its timeout ended it."""
         return read(self, "exit_code")
 
     @property
     def ended_at(self) -> Optional[str]:
-        """When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`."""
+        """When `run` exited. Stays set afterwards. To wait for it, use getRun's `wait`."""
         return read(self, "ended_at")
 
     @property
     def last_lines(self) -> Optional[str]:
-        """The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it."""
+        """The last lines of `run`'s output (stdout and stderr, up to 20 lines or 4 KiB), once it has exited. Reading them doesn't resume the machine."""
         return read(self, "last_lines")
 
     @property
     def paused_at(self) -> Optional[str]:
-        """When its pause began (or its run ended), while it is paused."""
+        """When it was paused (or its `run` exited), while it is paused."""
         return read(self, "paused_at")
 
     @property
     def start(self) -> Optional["MachineStartState"]:
-        """The command it starts, where it came from, and how it went in this life, when it has one."""
+        """Its start command, if any: where it came from, and its status since the last boot."""
         return read(self, "start")
 
     @property
     def ready(self) -> Optional["MachineReady"]:
-        """An update's answer alone, for one with `files` and a start with a ready check: how its wait went."""
+        """Readiness check result. Only returned by an update with `files`, when the start command has a readiness check."""
         return read(self, "ready")
 
     @property
     def only_answers(self) -> Optional[bool]:
-        """`true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each."""
+        """If `true`, it accepts connections on the project's private network but can't open any, because its image may be third-party code and no `networks` were set at create. List `networks` at create to give it access to them."""
         return read(self, "only_answers")
 
     @property
     def previous_image(self) -> Optional[str]:
-        """After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost."""
+        """After an update of `image`: an image with the previous version's disk, saved once that version finished its last request. Kept for 7 days (extend it with an images update) and billed as disk. Update to this image to roll back, or delete it to stop the cost."""
         return read(self, "previous_image")
 
     @property
     def refused(self) -> Optional[Dict[str, str]]:
-        """What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it."""
+        """Settings that couldn't be applied, each with the reason: for example, a size it can't grow to, or files that couldn't be written. The requested change is kept until you send another."""
         return read(self, "refused")
 
     @property
     def password(self) -> Optional[str]:
-        """The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. In a database's, `user` is who signs in with it. A database's `connection` answers it again."""
+        """The generated password (`makePassword`). Returned by create, and by a `getOrCreate` that finds an existing one, if the API key can run commands in it; never by get. For a database, `user` is the matching user name, and `connection` returns the password again."""
         return read(self, "password")
 
     @property
     def connection_string(self) -> Optional[str]:
-        """Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it."""
+        """Returned with `password` for databases other than MySQL that are exposed to the internet: the full connection string, password included."""
         return read(self, "connection_string")
 
     @property
     def url(self) -> Optional[str]:
-        """For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port."""
+        """URL that opens it, for products that serve a port: 8080 for an app, site or function, 80 for a container, 6080 for a desktop, 9222 for a browser's DevTools. Valid for a day, or until the calling key expires if sooner; a `public` one is a permanent plain URL. Not returned in lists, for keys that can't share ports, or if the link couldn't be signed. To share another port, use previews.create."""
         return read(self, "url")
 
     @property
     def cdp_url(self) -> Optional[str]:
-        """A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`."""
+        """A browser's DevTools WebSocket URL, including its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`."""
         return read(self, "cdp_url")
 
     @property
     def delete_at(self) -> Optional[str]:
-        """When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted."""
+        """When it will be deleted permanently (from `deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused). Not set: kept until you delete it."""
         return read(self, "delete_at")
 
     @property
     def delete_paused_after_seconds(self) -> Optional[int]:
-        """Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept."""
+        """Seconds it can stay paused, by you or from idling, before it is deleted. Not set: kept."""
         return read(self, "delete_paused_after_seconds")
 
     @property
     def snapshot_schedule(self) -> Optional["SnapshotSchedule"]:
-        """Its snapshots on a timer."""
+        """Its automatic snapshot schedule."""
         return read(self, "snapshot_schedule")
 
     @property
     def timeout_seconds(self) -> Optional[int]:
-        """Seconds it runs before it pauses, from each wake; none on one with no time limit."""
+        """Seconds it runs after each resume before it pauses. Not set without a time limit."""
         return read(self, "timeout_seconds")
 
     @property
     def pauses_at(self) -> Optional[str]:
-        """When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit."""
+        """When its time limit pauses it, with disk and memory kept. Not set while it isn't running, or without a time limit."""
         return read(self, "pauses_at")
 
     @property
     def delete_protection(self) -> Optional[bool]:
-        """Whether its delete is refused (409 `delete_protected`) until an update turns this off."""
+        """Whether deletes are blocked (409 `delete_protected`) until an update turns this off."""
         return read(self, "delete_protection")
 
     @property
     def v1_limit(self) -> Optional["V1Limit"]:
-        """Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit."""
+        """Its time limit as in 1.0, read-only, which a v1 call may have set to delete it; none without a time limit."""
         return read(self, "v1_limit")
 
     def __repr__(self) -> str:
@@ -1488,123 +1488,123 @@ class AsyncNotebook:
 
     @classmethod
     async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncNotebook":
-        """Makes one and returns it, as ``Runtime().notebooks.create()`` does, with a client of its own: ``RUNTIME_API_KEY``,
-        or ``api_key``. The other arguments are the create's.
+        """Creates one and returns it. Same as ``Runtime().notebooks.create()``, with its own client. Uses ``RUNTIME_API_KEY``,
+        or ``api_key``. The other arguments are those of create.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await AsyncNotebooks(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(idempotency_key=idempotency_key, **given)
 
     @classmethod
     async def run(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Run":
-        """Makes one, runs its steps on it and deletes it unless kept, in one call, as ``Runtime().notebooks.run()`` does,
-        with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are the run's.
+        """Creates one, runs steps in it and deletes it (unless ``keep`` is set), in one call. Same as ``Runtime().notebooks.run()``,
+        with its own client. Uses ``RUNTIME_API_KEY``, or ``api_key``. The other arguments are those of run.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await AsyncNotebooks(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run(idempotency_key=idempotency_key, **given)
 
     @classmethod
     def run_stream(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncEventStream[RunEvent, Run]":
-        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As ``Runtime().notebooks.run_stream()`` does, with a client of its own: ``RUNTIME_API_KEY``, or ``api_key``."""
+        """Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as ``Runtime().notebooks.run_stream()``, with its own client. Uses ``RUNTIME_API_KEY``, or ``api_key``."""
         return AsyncNotebooks(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).run_stream(idempotency_key=idempotency_key, **given)
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncNotebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         keep(self, (await self._c.get(self.id, wait=wait, if_state=if_state, **given)).info)
         return self
 
     async def delete(self, *, idempotency_key: Optional[str] = None) -> AsyncNotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.delete(self.id, idempotency_key=idempotency_key)
 
     async def pause(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncNotebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         keep(self, await self._c.pause(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     async def resume(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncNotebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         keep(self, await self._c.resume(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     async def exec(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.exec(self.id, idempotency_key=idempotency_key, **given)
 
     async def metrics(self, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.metrics(self.id, range=range, **given)
 
     async def fork(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncForkedItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.fork(self.id, idempotency_key=idempotency_key, **given)
 
     async def restore(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncNotebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return kept_or_new(self, await self._c.restore(self.id, idempotency_key=idempotency_key, **given))
 
     async def snapshot(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.snapshot(self.id, idempotency_key=idempotency_key, **given)
 
     async def update(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncNotebook":
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         keep(self, await self._c.update(self.id, idempotency_key=idempotency_key, **given))
         return self
 
     async def screenshot(self, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.screenshot(self.id, format=format, quality=quality, url=url, full_page=full_page, region=region, **given)
 
     async def act(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.act(self.id, idempotency_key=idempotency_key, **given)
 
     def run_code_stream(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncEventStream[CodeEvent, CodeRun]:
-        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        """Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice."""
         return self._c.run_code_stream(self.id, idempotency_key=idempotency_key, **given)
 
     async def run_code(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> CodeRun:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
         return await self._c.run_code(self.id, idempotency_key=idempotency_key, **given)
 
@@ -1612,7 +1612,7 @@ class AsyncNotebook:
         return self
 
     async def __aexit__(self, *exc: Any) -> None:
-        """Deletes it when the ``async with`` block that holds it ends."""
+        """Deletes it at the end of the ``async with`` block."""
         from ._runtime import no_undo
         with no_undo():
             await self.delete()
@@ -1626,40 +1626,40 @@ class AsyncNotebooks:
         self._transport = transport
 
     async def create(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncNotebook:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return AsyncNotebook(self, SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/notebooks", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     async def run(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Run:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Run.from_dict(await self._transport.request("POST", f"/v2/notebooks:run", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def run_stream(self, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncEventStream[RunEvent, Run]:
-        """Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice."""
+        """Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run."""
         return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/notebooks:run", query=compact({}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}, RunEvent.from_dict,
                 lambda d: Run.from_dict(d), idempotency_key)
 
     async def get_run(self, id: str, *, wait: Optional[float] = None, **given: NoReturn) -> Run:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Run.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/run", query=compact({"wait": wait}, given), idempotent=True))
 
     async def get(self, id: str, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> AsyncNotebook:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return AsyncNotebook(self, SandboxInfo.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
     def list(self, *, state: Optional[str] = None, name: Optional[str] = None, created_after: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncNotebookItem]:
@@ -1671,289 +1671,289 @@ class AsyncNotebooks:
         return async_page(self._transport.request("GET", f"/v2/notebooks", query=compact({"state": state, "name": name, "createdAfter": created_after, "label": label, "cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: made(SandboxInfo.from_dict(d), (AsyncNotebook, self)), lambda c: self.list(state=state, name=name, created_after=created_after, label=label, cursor=c, limit=limit, **given), limit)
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> AsyncNotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(await self._transport.request("DELETE", f"/v2/notebooks/{quoted(id)}", idempotency_key=idempotency_key, idempotent=True)), (AsyncNotebook, self))
 
     async def pause(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncNotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:pause", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncNotebook, self))
 
     async def resume(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncNotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:resume", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncNotebook, self))
 
     async def exec(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Process.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:exec", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def read(self, id: str, *, path: str, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/files", query=compact({"path": path}, given), idempotent=True)
 
     async def write(self, id: str, *, path: str, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileWritten.from_dict(await self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/files", query=compact({"path": path, "mode": mode, "offset": offset, "sha256": sha256}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def process_output(self, id: str, process: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, since: Optional[str] = None, until: Optional[str] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, wait_seconds: Optional[float] = None, max_bytes: Optional[int] = None, follow: Optional[bool] = None, **given: NoReturn) -> ProcessOutput:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         if follow:
             raise TypeError("process_output answers what is written so far: to follow it, use follow_process")
         return ProcessOutput.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}/output", query=compact({"cursor": cursor, "tail": tail, "since": since, "until": until, "level": level, "search": search, "waitSeconds": wait_seconds, "maxBytes": max_bytes, "follow": follow}, given), idempotent=True))
 
     async def write_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> ProcessWritten:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return ProcessWritten.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}:write", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def signal_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Process.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}:signal", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def resize_process(self, id: str, process: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Process:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Process.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/processes/{quoted(process)}:resize", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def list_processes(self, id: str, **given: NoReturn) -> ProcessList:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return ProcessList.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/processes", query=compact({}, given), idempotent=True))
 
     async def remove(self, id: str, *, idempotency_key: Optional[str] = None) -> FileRemoved:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileRemoved.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:remove", idempotency_key=idempotency_key, idempotent=True))
 
     async def stat(self, id: str, *, path: str, sha256: Optional[bool] = None, **given: NoReturn) -> FileInfo:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileInfo.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/files/stat", query=compact({"path": path, "sha256": sha256}, given), idempotent=True))
 
     async def list_files(self, id: str, *, path: Optional[str] = None, depth: Optional[int] = None, limit: Optional[int] = None, hidden: Optional[bool] = None, glob: Optional[str] = None, **given: NoReturn) -> FileList:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileList.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/files/list", query=compact({"path": path, "depth": depth, "limit": limit, "hidden": hidden, "glob": glob}, given), idempotent=True))
 
     async def watch_files(self, id: str, *, path: str, recursive: Optional[bool] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/watch", query=compact({"path": path, "recursive": recursive}, given), idempotent=True)
 
     async def download_folder(self, id: str, *, path: str, gzip: Optional[bool] = None, user: Optional[str] = None, exclude: Optional[str] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/files/archive", query=compact({"path": path, "gzip": gzip, "user": user, "exclude": exclude}, given), idempotent=True)
 
     async def upload_folder(self, id: str, *, path: str, user: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUnpacked.from_dict(await self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/files/archive", query=compact({"path": path, "user": user}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def begin_folder_upload(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUpload:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUpload.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files/archive/uploads", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def write_folder_upload(self, id: str, upload: str, *, offset: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadReceived:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUploadReceived.from_dict(await self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/files/archive/uploads/{quoted(upload)}", query=compact({"offset": offset}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def commit_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUnpacked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUnpacked.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files/archive/uploads/{quoted(upload)}:commit", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def abort_folder_upload(self, id: str, upload: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FolderUploadAborted:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FolderUploadAborted.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files/archive/uploads/{quoted(upload)}:abort", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def mkdir(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileMade:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileMade.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:mkdir", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def rename(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileRenamed:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileRenamed.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:rename", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def link(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLink:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileLink.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:link", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def revoke_links(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileLinksRevoked:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return FileLinksRevoked.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}/files:revokeLinks", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def get_network(self, id: str, **given: NoReturn) -> SandboxNetwork:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return SandboxNetwork.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/network", query=compact({}, given), idempotent=True))
 
     async def metrics(self, id: str, *, range: Optional[Literal["15m", "1h", "unknown"]] = None, **given: NoReturn) -> SandboxMetrics:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return SandboxMetrics.from_dict(await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/metrics", query=compact({"range": range}, given), idempotent=True))
 
     async def set_network(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> SandboxNetwork:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return SandboxNetwork.from_dict(await self._transport.request("PUT", f"/v2/notebooks/{quoted(id)}/network", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def fork(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncForkedItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(Forked.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:fork", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncNotebook, self), "sandboxes")
 
     async def restore(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncNotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:restore", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncNotebook, self))
 
     async def snapshot(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncSnapshotItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(Stored.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:snapshot", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
 
     async def update(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncNotebookItem:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return made(SandboxInfo.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:update", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncNotebook, self))
 
     async def screenshot(self, id: str, *, format: Optional[Literal["png", "jpeg", "pdf", "unknown"]] = None, quality: Optional[int] = None, url: Optional[str] = None, full_page: Optional[bool] = None, region: Optional[str] = None, **given: NoReturn) -> None:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return await self._transport.request("GET", f"/v2/notebooks/{quoted(id)}/screenshot", query=compact({"format": format, "quality": quality, "url": url, "fullPage": full_page, "region": region}, given), idempotent=True)
 
     async def act(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Acted:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return Acted.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:act", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     async def run_code(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> CodeRun:
-        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        """Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
 
-        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+        Deprecated: Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
         """
-        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.")
+        deprecated("Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.")
         return CodeRun.from_dict(await self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:runCode", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
     def run_code_stream(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncEventStream[CodeEvent, CodeRun]:
-        """Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice."""
+        """Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice."""
         return AsyncEventStream(lambda key: self._transport.request("POST", f"/v2/notebooks/{quoted(id)}:runCode", query=compact({}, given), idempotency_key=key, idempotent=True, events=True), {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}}}, CodeEvent.from_dict,
                 lambda d: CodeRun.from_dict(d), idempotency_key)
 

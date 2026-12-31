@@ -64,7 +64,7 @@ import com.withruntime.generated.Sandboxes.SnapshotRequest;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Sandboxes.Terminal;
 
-/** What every product you run does. */
+/** The calls shared by all machine products. */
 public abstract class Machines {
   final Transport t;
   private final String at;
@@ -105,9 +105,9 @@ public abstract class Machines {
     };
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public abstract static class GetRunQuery<Q extends GetRunQuery<Q>> {
-    /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait for it to finish, 0 to 60. It returns after at most 50 seconds. At least 0. At most 60. */
     public Double wait;
 
     public Q wait(Double v) {
@@ -127,12 +127,12 @@ public abstract class Machines {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public abstract static class GetQuery<Q extends GetQuery<Q>> {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public Q wait(Double v) {
@@ -158,24 +158,24 @@ public abstract class Machines {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public abstract static class ListQuery<Q extends ListQuery<Q>> {
-    /** Only those in these states, comma-separated. */
+    /** Filter by state, comma-separated. */
     public String state;
 
-    /** Only the one of this name. */
+    /** Filter by name. */
     public String name;
 
-    /** Only those made since. */
+    /** Filter by creation time: only those created since. */
     public String createdAfter;
 
-    /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+    /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
     public List<String> label;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public Q state(String v) {
@@ -225,7 +225,7 @@ public abstract class Machines {
     }
   }
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public abstract static class ReadQuery<Q extends ReadQuery<Q>> {
     /** The file's path. */
     public String path;
@@ -247,18 +247,18 @@ public abstract class Machines {
     }
   }
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public abstract static class WriteQuery<Q extends WriteQuery<Q>> {
     /** The file's path. */
     public String path;
 
-    /** Its mode, in octal (`644`). */
+    /** File mode in octal (`644`). */
     public String mode;
 
-    /** Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+    /** Write at this byte offset, keeping the rest of the file, which is created if missing. If it fails, part of the range may have been written: send it again. To upload in parallel, write parts in any order to a new path, then rename the file with its size and sha256 to move it into place once complete. At least 0. */
     public Long offset;
 
-    /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset. */
+    /** SHA-256 of the content, in hex. A mismatch returns 409 `checksum_mismatch`. Can't be used with offset. */
     public String sha256;
 
     public Q path(String v) {
@@ -296,33 +296,33 @@ public abstract class Machines {
     }
   }
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public abstract static class ProcessOutputQuery<Q extends ProcessOutputQuery<Q>> {
-    /** Output after this byte. At least 0. Default: 0. */
+    /** Return output after this byte offset. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+    /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
     public Long tail;
 
-    /** Only what was written from this time on: a time, or how long ago (`10m`). */
+    /** Only output since this time: a timestamp, or how long ago (`10m`). */
     public String since;
 
-    /** Only what was written before it. */
+    /** Only output before this time. */
     public String until;
 
-    /** Only lines this bad or worse. */
+    /** Only lines with at least this log level. */
     public String level;
 
-    /** Only lines that hold this text, in capitals or not. */
+    /** Only lines that contain this text (case-insensitive). */
     public String search;
 
-    /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
+    /** Seconds to wait for new output or for the process to exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
-    /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
+    /** Maximum number of bytes. At least 4096. At most 196608. Default: 65536. */
     public Long maxBytes;
 
-    /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. */
+    /** Stream NDJSON events from the cursor until the process exits, like `Accept: application/x-ndjson`. */
     public Boolean follow;
 
     public Q cursor(Long v) {
@@ -390,12 +390,12 @@ public abstract class Machines {
     }
   }
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public abstract static class StatQuery<Q extends StatQuery<Q>> {
     /** The file's path. */
     public String path;
 
-    /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
+    /** Also return the file's SHA-256, computed from its content, for example to verify an uploaded file. Default: false. */
     public Boolean sha256;
 
     public Q path(String v) {
@@ -421,21 +421,21 @@ public abstract class Machines {
     }
   }
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public abstract static class ListFilesQuery<Q extends ListFilesQuery<Q>> {
-    /** The directory; a relative one is as in a command. Default: ".". */
+    /** The directory. Relative paths are resolved from the working directory. Default: ".". */
     public String path;
 
-    /** How deep to list. At least 1. At most 10. Default: 1. */
+    /** Maximum depth. At least 1. At most 10. Default: 1. */
     public Long depth;
 
-    /** At most this many entries. At least 1. At most 2000. Default: 2000. */
+    /** Maximum number of entries. At least 1. At most 2000. Default: 2000. */
     public Long limit;
 
-    /** List entries whose names start with a dot. Default: true. */
+    /** Include entries whose names start with a dot. Default: true. */
     public Boolean hidden;
 
-    /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
+    /** Only entries whose path, relative to the directory, matches this glob: `*` within a name, `**` across directories, `?` for one character, `{a,b}` for alternatives (`**\/*.py`). At most 512 characters, 32 wildcards and 64 alternatives. Unless depth is set, it searches as deep as the glob goes (10 levels for `**`), and up to 50,000 entries instead of 2,000. At most 512 characters. */
     public String glob;
 
     public Q path(String v) {
@@ -479,12 +479,12 @@ public abstract class Machines {
     }
   }
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public abstract static class WatchFilesQuery<Q extends WatchFilesQuery<Q>> {
-    /** The folder; a relative one is as in a command. */
+    /** The directory. Relative paths are resolved from the working directory. */
     public String path;
 
-    /** Watch every folder under it too, those made later among them. Default: false. */
+    /** Also watch all subdirectories, including new ones. Default: false. */
     public Boolean recursive;
 
     public Q path(String v) {
@@ -510,18 +510,18 @@ public abstract class Machines {
     }
   }
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public abstract static class DownloadFolderQuery<Q extends DownloadFolderQuery<Q>> {
-    /** The folder, such as `/workspace/app`; a relative one is as in a command. */
+    /** The directory, such as `/workspace/app`. Relative paths are resolved from the working directory. */
     public String path;
 
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+    /** User that creates the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
     public String user;
 
-    /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
+    /** Paths to exclude, relative to the directory and comma-separated (`node_modules,.cache`). No wildcards, at most 32. */
     public String exclude;
 
     public Q path(String v) {
@@ -559,12 +559,12 @@ public abstract class Machines {
     }
   }
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public abstract static class UploadFolderQuery<Q extends UploadFolderQuery<Q>> {
-    /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
+    /** The directory, such as `/workspace/app`, created if missing. Relative paths are resolved from the working directory. */
     public String path;
 
-    /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+    /** User that extracts the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
     public String user;
 
     public Q path(String v) {
@@ -590,9 +590,9 @@ public abstract class Machines {
     }
   }
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public abstract static class WriteFolderUploadQuery<Q extends WriteFolderUploadQuery<Q>> {
-    /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
+    /** Byte offset of the part in the archive, no higher than the number of bytes received so far. Bytes that were already received are skipped, so a retry never extracts them twice. At least 0. Default: 0. */
     public Long offset;
 
     public Q offset(Long v) {
@@ -612,9 +612,9 @@ public abstract class Machines {
     }
   }
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public abstract static class MetricsQuery<Q extends MetricsQuery<Q>> {
-    /** The window: the last `15m` or `1h`. Default: "1h". */
+    /** Time range: the last `15m` or `1h`. Default: "1h". */
     public String range;
 
     public Q range(String v) {
@@ -634,21 +634,21 @@ public abstract class Machines {
     }
   }
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public abstract static class ScreenshotQuery<Q extends ScreenshotQuery<Q>> {
-    /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
+    /** `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png". */
     public String format;
 
-    /** A jpeg's quality. At least 1. At most 100. Default: 80. */
+    /** JPEG quality. At least 1. At most 100. Default: 80. */
     public Long quality;
 
-    /** A browser's alone: the page it opens first. At most 8192 characters. */
+    /** Browsers only: open this URL first. At most 8192 characters. */
     public String url;
 
-    /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
+    /** Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum. */
     public Boolean fullPage;
 
-    /** That part: `x,y,width,height`. At most 40 characters. */
+    /** Capture only this area: `x,y,width,height`. At most 40 characters. */
     public String region;
 
     public Q format(String v) {
@@ -692,63 +692,63 @@ public abstract class Machines {
     }
   }
 
-  /** Creates a machine, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a machine, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   public Sandbox create(SandboxCreate input, Transport.RequestOptions opts) {
     return Sandbox.of(me, t.request("POST", at, null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(SandboxCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(SandboxCreate, Transport.RequestOptions)}, without the other options. */
   public Sandbox create(SandboxCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(SandboxCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(SandboxCreate, Transport.RequestOptions)}, without the other options. */
   public Sandbox create() {
     return create(null, null);
   }
 
-  /** Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), answered as that call is; then deletes it, unless `keep`. An exit code is an answer; only a call's own error stops the run, named on its step. Every step is checked before anything is made. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
+  /** Creates a machine, runs `steps` on it in order (exec, runCode, read, write, screenshot, act), and deletes it, unless `keep` is set. Accepts the same settings as a create. A nonzero exit code doesn't stop the run; an API error does, and is reported with its step. All steps are validated before anything is created. With `preview`, it returns the plan without creating anything. With `Accept: application/x-ndjson`, it streams events: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
   public Run run(RunRequest input, Transport.RequestOptions opts) {
     return Run.of(t.request("POST", at + ":run", null, input == null ? null : input.toMap(), new Transport.Call(true, true, null), opts));
   }
 
-  /** As {@link #run(RunRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #run(RunRequest, Transport.RequestOptions)}, without the other options. */
   public Run run(RunRequest input) {
     return run(input, null);
   }
 
-  /** As {@link #run(RunRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #run(RunRequest, Transport.RequestOptions)}, without the other options. */
   public Run run(List<RunStep> steps) {
     return run(new RunRequest().steps(steps), null);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. */
   public EventStream<RunEvent, Run> runStream(RunRequest input, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", at + ":run", null, input == null ? null : input.toMap(), new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
-  /** As {@link #runStream(RunRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runStream(RunRequest, Transport.RequestOptions)}, without the other options. */
   public EventStream<RunEvent, Run> runStream(RunRequest input) {
     return runStream(input, null);
   }
 
-  /** As {@link #runStream(RunRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runStream(RunRequest, Transport.RequestOptions)}, without the other options. */
   public EventStream<RunEvent, Run> runStream(List<RunStep> steps) {
     return runStream(new RunRequest().steps(steps), null);
   }
 
-  /** Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. */
+  /** Returns a machine's run: the result of each step so far, its error, and `endedAt` once it has finished. Kept for 14 days after the machine is deleted, with the last 256 KiB of output in total. A create's own `run` command is returned as one `exec` step. */
   public Run getRun(String id, GetRunQuery<?> query, Transport.RequestOptions opts) {
     return Run.of(t.request("GET", at + "/" + Transport.path(id) + "/run", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #getRun(String, GetRunQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #getRun(String, GetRunQuery, Transport.RequestOptions)}, without the other options. */
   public Run getRun(String id, GetRunQuery<?> query) {
     return getRun(id, query, null);
   }
 
-  /** As {@link #getRun(String, GetRunQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #getRun(String, GetRunQuery, Transport.RequestOptions)}, without the other options. */
   public Run getRun(String id) {
     return getRun(id, null, null);
   }
@@ -758,12 +758,12 @@ public abstract class Machines {
     return Sandbox.of(me, t.request("GET", at + "/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, GetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, GetQuery, Transport.RequestOptions)}, without the other options. */
   public Sandbox get(String id, GetQuery<?> query) {
     return get(id, query, null);
   }
 
-  /** As {@link #get(String, GetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, GetQuery, Transport.RequestOptions)}, without the other options. */
   public Sandbox get(String id) {
     return get(id, null, null);
   }
@@ -773,537 +773,537 @@ public abstract class Machines {
     return Page.of(t.request("GET", at, query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Sandbox.of(me, i));
   }
 
-  /** As {@link #list(ListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(ListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Sandbox> list(ListQuery<?> query) {
     return list(query, null);
   }
 
-  /** As {@link #list(ListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(ListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Sandbox> list() {
     return list(null, null);
   }
 
-  /** Deletes a machine, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes. */
+  /** Deletes a machine, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted. */
   public Sandbox delete(String id, Transport.RequestOptions opts) {
     return Sandbox.of(me, t.request("DELETE", at + "/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Sandbox delete(String id) {
     return delete(id, null);
   }
 
-  /** Pauses a machine: stopped with its memory and disk kept, until a call to it resumes it. */
+  /** Pauses a machine: stops it, keeping its memory and disk. The next call to it resumes it. */
   public Sandbox pause(String id, Transport.RequestOptions opts) {
     return Sandbox.of(me, t.request("POST", at + "/" + Transport.path(id) + ":pause", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #pause(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #pause(String, Transport.RequestOptions)}, without the other options. */
   public Sandbox pause(String id) {
     return pause(id, null);
   }
 
-  /** Resumes a machine that is paused where it was, its memory and processes as they were. */
+  /** Resumes a machine that is paused, with its memory and processes intact. */
   public Sandbox resume(String id, Transport.RequestOptions opts) {
     return Sandbox.of(me, t.request("POST", at + "/" + Transport.path(id) + ":resume", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #resume(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #resume(String, Transport.RequestOptions)}, without the other options. */
   public Sandbox resume(String id) {
     return resume(id, null);
   }
 
-  /** Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`. */
+  /** Runs a command and returns its process and output when it exits, or immediately with wait false. A paused machine is resumed first; with autoWake false, the call returns 409 `sandbox_paused` instead. A retry with the same Idempotency-Key doesn't run the command again: it returns the first run's process. A different command with the same key returns 409 `idempotency_key_reused`. After 20 seconds, the response starts with status 200 and sends spaces until the command exits; an error after that is in the body, with its `status`. */
   public Process exec(String id, ExecRequest input, Transport.RequestOptions opts) {
-    if (input != null && Boolean.TRUE.equals(input.stream)) throw new IllegalArgumentException("exec answers once it ends: for its output as it comes, use execStream");
+    if (input != null && Boolean.TRUE.equals(input.stream)) throw new IllegalArgumentException("exec returns when the command ends. For its output as it is written, use execStream");
     return Process.of(t.request("POST", at + "/" + Transport.path(id) + ":exec", null, input == null ? null : input.toMap(), new Transport.Call(true, true, input != null ? input.timeoutSeconds : null), opts));
   }
 
-  /** As {@link #exec(String, ExecRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #exec(String, ExecRequest, Transport.RequestOptions)}, without the other options. */
   public Process exec(String id, ExecRequest input) {
     return exec(id, input, null);
   }
 
-  /** As {@link #exec(String, ExecRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #exec(String, ExecRequest, Transport.RequestOptions)}, without the other options. */
   public Process exec(String id, String cmd) {
     return exec(id, new ExecRequest().cmd(cmd), null);
   }
 
-  /** Returns a file's bytes. */
+  /** Returns a file's content. */
   public byte[] read(String id, ReadQuery<?> query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", at + "/" + Transport.path(id) + "/files", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** As {@link #read(String, ReadQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #read(String, ReadQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] read(String id, ReadQuery<?> query) {
     return read(id, query, null);
   }
 
-  /** As {@link #read(String, ReadQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #read(String, ReadQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] read(String id, String path) {
     return read(id, new SandboxReadQuery().path(path), null);
   }
 
-  /** Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
+  /** Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place. */
   public FileWritten write(String id, byte[] data, WriteQuery<?> query, Transport.RequestOptions opts) {
     return FileWritten.of(t.requestData("PUT", at + "/" + Transport.path(id) + "/files", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #write(String, byte[], WriteQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #write(String, byte[], WriteQuery, Transport.RequestOptions)}, without the other options. */
   public FileWritten write(String id, byte[] data, WriteQuery<?> query) {
     return write(id, data, query, null);
   }
 
-  /** As {@link #write(String, byte[], WriteQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #write(String, byte[], WriteQuery, Transport.RequestOptions)}, without the other options. */
   public FileWritten write(String id, String path, byte[] data) {
     return write(id, data, new SandboxWriteQuery().path(path), null);
   }
 
-  /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Returns a process's output (logs) after a cursor, and the cursor to continue from. Use `start` as the process ID for the machine's start command. The latest 1 MiB is kept; truncated is true if the cursor is older than that. */
   public ProcessOutput processOutput(String id, String process, ProcessOutputQuery<?> query, Transport.RequestOptions opts) {
     if (query != null && Boolean.TRUE.equals(query.follow)) throw new IllegalArgumentException("processOutput answers what is written so far: to follow it, use followProcess");
     return ProcessOutput.of(t.request("GET", at + "/" + Transport.path(id) + "/processes/" + Transport.path(process) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #processOutput(String, String, ProcessOutputQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #processOutput(String, String, ProcessOutputQuery, Transport.RequestOptions)}, without the other options. */
   public ProcessOutput processOutput(String id, String process, ProcessOutputQuery<?> query) {
     return processOutput(id, process, query, null);
   }
 
-  /** As {@link #processOutput(String, String, ProcessOutputQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #processOutput(String, String, ProcessOutputQuery, Transport.RequestOptions)}, without the other options. */
   public ProcessOutput processOutput(String id, String process) {
     return processOutput(id, process, null, null);
   }
 
-  /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
+  /** Sends input to a process started with stdinOpen or a pty, and returns how much input it has received. */
   public ProcessWritten writeProcess(String id, String process, ProcessInput input, Transport.RequestOptions opts) {
     return ProcessWritten.of(t.request("POST", at + "/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":write", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #writeProcess(String, String, ProcessInput, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #writeProcess(String, String, ProcessInput, Transport.RequestOptions)}, without the other options. */
   public ProcessWritten writeProcess(String id, String process, ProcessInput input) {
     return writeProcess(id, process, input, null);
   }
 
-  /** As {@link #writeProcess(String, String, ProcessInput, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #writeProcess(String, String, ProcessInput, Transport.RequestOptions)}, without the other options. */
   public ProcessWritten writeProcess(String id, String process) {
     return writeProcess(id, process, null, null);
   }
 
-  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its process group; SIGKILL goes to everything it started. A process that has exited is left alone, so it is safe to retry. */
   public Process signalProcess(String id, String process, ProcessSignal input, Transport.RequestOptions opts) {
     return Process.of(t.request("POST", at + "/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":signal", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #signalProcess(String, String, ProcessSignal, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #signalProcess(String, String, ProcessSignal, Transport.RequestOptions)}, without the other options. */
   public Process signalProcess(String id, String process, ProcessSignal input) {
     return signalProcess(id, process, input, null);
   }
 
-  /** As {@link #signalProcess(String, String, ProcessSignal, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #signalProcess(String, String, ProcessSignal, Transport.RequestOptions)}, without the other options. */
   public Process signalProcess(String id, String process) {
     return signalProcess(id, process, null, null);
   }
 
-  /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
+  /** Resizes the terminal of a process started with a pty (columns and rows; the process gets SIGWINCH), and returns the process. Returns 409 if it has no pty. A process that has exited is left alone, so it is safe to retry. */
   public Process resizeProcess(String id, String process, Terminal input, Transport.RequestOptions opts) {
     return Process.of(t.request("POST", at + "/" + Transport.path(id) + "/processes/" + Transport.path(process) + ":resize", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #resizeProcess(String, String, Terminal, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #resizeProcess(String, String, Terminal, Transport.RequestOptions)}, without the other options. */
   public Process resizeProcess(String id, String process, Terminal input) {
     return resizeProcess(id, process, input, null);
   }
 
-  /** Lists a machine's processes, newest first: those running and those that ended lately. */
+  /** Lists a machine's processes, newest first: running and recently exited ones. */
   public ProcessList listProcesses(String id, Transport.RequestOptions opts) {
     return ProcessList.of(t.request("GET", at + "/" + Transport.path(id) + "/processes", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #listProcesses(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #listProcesses(String, Transport.RequestOptions)}, without the other options. */
   public ProcessList listProcesses(String id) {
     return listProcesses(id, null);
   }
 
-  /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
+  /** Removes a file, link or directory (use recursive for a directory that isn't empty). If it doesn't exist, the call succeeds with removed false. */
   public FileRemoved remove(String id, FileRemove input, Transport.RequestOptions opts) {
     return FileRemoved.of(t.request("POST", at + "/" + Transport.path(id) + "/files:remove", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #remove(String, FileRemove, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #remove(String, FileRemove, Transport.RequestOptions)}, without the other options. */
   public FileRemoved remove(String id, FileRemove input) {
     return remove(id, input, null);
   }
 
-  /** As {@link #remove(String, FileRemove, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #remove(String, FileRemove, Transport.RequestOptions)}, without the other options. */
   public FileRemoved remove(String id, String path) {
     return remove(id, new FileRemove().path(path), null);
   }
 
-  /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
+  /** Returns information about a path: a file, directory or link, or exists false if there is nothing. With sha256=true, it includes the file's SHA-256. */
   public FileInfo stat(String id, StatQuery<?> query, Transport.RequestOptions opts) {
     return FileInfo.of(t.request("GET", at + "/" + Transport.path(id) + "/files/stat", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #stat(String, StatQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #stat(String, StatQuery, Transport.RequestOptions)}, without the other options. */
   public FileInfo stat(String id, StatQuery<?> query) {
     return stat(id, query, null);
   }
 
-  /** As {@link #stat(String, StatQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #stat(String, StatQuery, Transport.RequestOptions)}, without the other options. */
   public FileInfo stat(String id, String path) {
     return stat(id, new SandboxStatQuery().path(path), null);
   }
 
-  /** Lists a directory's entries in path order, to a depth. */
+  /** Lists a directory's entries by path, down to a given depth. */
   public FileList listFiles(String id, ListFilesQuery<?> query, Transport.RequestOptions opts) {
     return FileList.of(t.request("GET", at + "/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #listFiles(String, ListFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #listFiles(String, ListFilesQuery, Transport.RequestOptions)}, without the other options. */
   public FileList listFiles(String id, ListFilesQuery<?> query) {
     return listFiles(id, query, null);
   }
 
-  /** As {@link #listFiles(String, ListFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #listFiles(String, ListFilesQuery, Transport.RequestOptions)}, without the other options. */
   public FileList listFiles(String id) {
     return listFiles(id, null, null);
   }
 
-  /** As {@link #listFiles(String, ListFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #listFiles(String, ListFilesQuery, Transport.RequestOptions)}, without the other options. */
   public FileList listFiles(String id, String path) {
     return listFiles(id, new SandboxListFilesQuery().path(path), null);
   }
 
-  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  /** Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported. */
   public EventStream<FileEvent, Void> watchFiles(String id, WatchFilesQuery<?> query, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("GET", at + "/" + Transport.path(id) + "/watch", query == null ? null : query.query(), null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
-        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"error\",\"begin\":{},\"folds\":{},\"cut\":\"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it.\"}", FileEvent::of, whole -> null, opts);
+        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"error\",\"begin\":{},\"folds\":{},\"cut\":\"The watch ended: its machine paused, or the connection was lost. Changes since then are not reported, so watch the folder again, then list it.\"}", FileEvent::of, whole -> null, opts);
   }
 
-  /** As {@link #watchFiles(String, WatchFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #watchFiles(String, WatchFilesQuery, Transport.RequestOptions)}, without the other options. */
   public EventStream<FileEvent, Void> watchFiles(String id, WatchFilesQuery<?> query) {
     return watchFiles(id, query, null);
   }
 
-  /** As {@link #watchFiles(String, WatchFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #watchFiles(String, WatchFilesQuery, Transport.RequestOptions)}, without the other options. */
   public EventStream<FileEvent, Void> watchFiles(String id, String path) {
     return watchFiles(id, new SandboxWatchFilesQuery().path(path), null);
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a machine. A paused one is woken first. */
+  /** Streams a directory of any size as a tar archive (`application/x-tar`, or `application/gzip` with gzip). Paths in it are relative to the directory (`./a.txt`). If it fails partway, for example at a file it can't read, the archive is truncated so that every tar reader rejects it. At most 4 at a time in a machine. A paused machine is resumed first. */
   public byte[] downloadFolder(String id, DownloadFolderQuery<?> query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", at + "/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** As {@link #downloadFolder(String, DownloadFolderQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #downloadFolder(String, DownloadFolderQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] downloadFolder(String id, DownloadFolderQuery<?> query) {
     return downloadFolder(id, query, null);
   }
 
-  /** As {@link #downloadFolder(String, DownloadFolderQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #downloadFolder(String, DownloadFolderQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] downloadFolder(String id, String path) {
     return downloadFolder(id, new SandboxDownloadFolderQuery().path(path), null);
   }
 
-  /** Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
+  /** Extracts a tar archive of any size (plain, gzip, bzip2, xz or zstd) from the request body into a directory as it arrives. The directory is created if missing. If tar fails, the error includes its message: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A paused machine is resumed first. */
   public FolderUnpacked uploadFolder(String id, byte[] data, UploadFolderQuery<?> query, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.requestData("PUT", at + "/" + Transport.path(id) + "/files/archive", query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #uploadFolder(String, byte[], UploadFolderQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #uploadFolder(String, byte[], UploadFolderQuery, Transport.RequestOptions)}, without the other options. */
   public FolderUnpacked uploadFolder(String id, byte[] data, UploadFolderQuery<?> query) {
     return uploadFolder(id, data, query, null);
   }
 
-  /** As {@link #uploadFolder(String, byte[], UploadFolderQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #uploadFolder(String, byte[], UploadFolderQuery, Transport.RequestOptions)}, without the other options. */
   public FolderUnpacked uploadFolder(String id, String path, byte[] data) {
     return uploadFolder(id, data, new SandboxUploadFolderQuery().path(path), null);
   }
 
-  /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
+  /** Starts uploading a directory in parts, which are extracted as they arrive. Send the parts in order by offset with writeFolderUpload, then call commitFolderUpload. An upload is cancelled after 10 minutes without a call. A paused machine is resumed first. */
   public FolderUpload beginFolderUpload(String id, FolderUploadBegin input, Transport.RequestOptions opts) {
     return FolderUpload.of(t.request("POST", at + "/" + Transport.path(id) + "/files/archive/uploads", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #beginFolderUpload(String, FolderUploadBegin, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #beginFolderUpload(String, FolderUploadBegin, Transport.RequestOptions)}, without the other options. */
   public FolderUpload beginFolderUpload(String id, FolderUploadBegin input) {
     return beginFolderUpload(id, input, null);
   }
 
-  /** As {@link #beginFolderUpload(String, FolderUploadBegin, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #beginFolderUpload(String, FolderUploadBegin, Transport.RequestOptions)}, without the other options. */
   public FolderUpload beginFolderUpload(String id, String path) {
     return beginFolderUpload(id, new FolderUploadBegin().path(path), null);
   }
 
-  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be. */
+  /** Uploads one part of the archive, of any size, at its offset, and returns the total number of bytes received. If earlier bytes are missing, it returns 409 `upload_incomplete` with the number received: send the parts in order. If tar has failed, it returns the same error as the commit. */
   public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, WriteFolderUploadQuery<?> query, Transport.RequestOptions opts) {
     return FolderUploadReceived.of(t.requestData("PUT", at + "/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload), query == null ? null : query.query(), data, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #writeFolderUpload(String, String, byte[], WriteFolderUploadQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #writeFolderUpload(String, String, byte[], WriteFolderUploadQuery, Transport.RequestOptions)}, without the other options. */
   public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data, WriteFolderUploadQuery<?> query) {
     return writeFolderUpload(id, upload, data, query, null);
   }
 
-  /** As {@link #writeFolderUpload(String, String, byte[], WriteFolderUploadQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #writeFolderUpload(String, String, byte[], WriteFolderUploadQuery, Transport.RequestOptions)}, without the other options. */
   public FolderUploadReceived writeFolderUpload(String id, String upload, byte[] data) {
     return writeFolderUpload(id, upload, data, null, null);
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Completes a directory upload. Returns the directory once everything is extracted, or tar's error: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A retry returns the same result. An upload is removed 10 minutes after its last part or commit. */
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
     return FolderUnpacked.of(t.request("POST", at + "/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":commit", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #commitFolderUpload(String, String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #commitFolderUpload(String, String, Transport.RequestOptions)}, without the other options. */
   public FolderUnpacked commitFolderUpload(String id, String upload) {
     return commitFolderUpload(id, upload, null);
   }
 
-  /** Stops a folder upload's tar; what it unpacked so far stays. */
+  /** Cancels a directory upload. Files that were already extracted are kept. */
   public FolderUploadAborted abortFolderUpload(String id, String upload, Transport.RequestOptions opts) {
     return FolderUploadAborted.of(t.request("POST", at + "/" + Transport.path(id) + "/files/archive/uploads/" + Transport.path(upload) + ":abort", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #abortFolderUpload(String, String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #abortFolderUpload(String, String, Transport.RequestOptions)}, without the other options. */
   public FolderUploadAborted abortFolderUpload(String id, String upload) {
     return abortFolderUpload(id, upload, null);
   }
 
-  /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
+  /** Creates a directory, and its parents unless parents is false. If it already exists, the call succeeds with created false. */
   public FileMade mkdir(String id, FileMkdir input, Transport.RequestOptions opts) {
     return FileMade.of(t.request("POST", at + "/" + Transport.path(id) + "/files:mkdir", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #mkdir(String, FileMkdir, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #mkdir(String, FileMkdir, Transport.RequestOptions)}, without the other options. */
   public FileMade mkdir(String id, FileMkdir input) {
     return mkdir(id, input, null);
   }
 
-  /** As {@link #mkdir(String, FileMkdir, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #mkdir(String, FileMkdir, Transport.RequestOptions)}, without the other options. */
   public FileMade mkdir(String id, String path) {
     return mkdir(id, new FileMkdir().path(path), null);
   }
 
-  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again. */
+  /** Moves a file, link or directory. Returns 409 if the new path exists, unless overwrite is set. With size or sha256, a file uploaded in parts is only moved if it is complete and matches; otherwise it returns 409 `upload_incomplete` or `checksum_mismatch` and nothing is moved. Safe to retry with sha256. */
   public FileRenamed rename(String id, FileRename input, Transport.RequestOptions opts) {
     return FileRenamed.of(t.request("POST", at + "/" + Transport.path(id) + "/files:rename", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #rename(String, FileRename, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #rename(String, FileRename, Transport.RequestOptions)}, without the other options. */
   public FileRenamed rename(String id, FileRename input) {
     return rename(id, input, null);
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. */
+  /** Creates an expiring URL for one file that works without an API key. GET downloads it (Range requests work; archive: true downloads a directory as .tar.gz), and PUT with the raw body uploads it (up to maxBytes; Content-Length is required). The link has the permissions of the key that created it, so an upload link needs write. It stops working when the key is revoked, with revokeLinks, or when the machine is deleted. A paused machine is resumed when the link is used, unless wake is false. */
   public FileLink link(String id, FileLinkCreate input, Transport.RequestOptions opts) {
     return FileLink.of(t.request("POST", at + "/" + Transport.path(id) + "/files:link", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #link(String, FileLinkCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #link(String, FileLinkCreate, Transport.RequestOptions)}, without the other options. */
   public FileLink link(String id, FileLinkCreate input) {
     return link(id, input, null);
   }
 
-  /** As {@link #link(String, FileLinkCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #link(String, FileLinkCreate, Transport.RequestOptions)}, without the other options. */
   public FileLink link(String id, String path) {
     return link(id, new FileLinkCreate().path(path), null);
   }
 
-  /** Ends every file link made for a machine so far; links made after work. */
+  /** Revokes all existing file links of a machine. New links can still be created. */
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
     return FileLinksRevoked.of(t.request("POST", at + "/" + Transport.path(id) + "/files:revokeLinks", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #revokeLinks(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #revokeLinks(String, Transport.RequestOptions)}, without the other options. */
   public FileLinksRevoked revokeLinks(String id) {
     return revokeLinks(id, null);
   }
 
-  /** Returns where a machine may connect out. */
+  /** Returns the outbound network rules of a machine. */
   public SandboxNetwork getNetwork(String id, Transport.RequestOptions opts) {
     return SandboxNetwork.of(t.request("GET", at + "/" + Transport.path(id) + "/network", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #getNetwork(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #getNetwork(String, Transport.RequestOptions)}, without the other options. */
   public SandboxNetwork getNetwork(String id) {
     return getNetwork(id, null);
   }
 
-  /** Returns a machine's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Returns a machine's CPU, memory, disk and pressure metrics, measured on the host over 0.2 seconds. Reading them doesn't resume a paused machine or prevent an idle pause. A machine that isn't running has no current values. */
   public SandboxMetrics metrics(String id, MetricsQuery<?> query, Transport.RequestOptions opts) {
     return SandboxMetrics.of(t.request("GET", at + "/" + Transport.path(id) + "/metrics", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #metrics(String, MetricsQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #metrics(String, MetricsQuery, Transport.RequestOptions)}, without the other options. */
   public SandboxMetrics metrics(String id, MetricsQuery<?> query) {
     return metrics(id, query, null);
   }
 
-  /** As {@link #metrics(String, MetricsQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #metrics(String, MetricsQuery, Transport.RequestOptions)}, without the other options. */
   public SandboxMetrics metrics(String id) {
     return metrics(id, null, null);
   }
 
-  /** Replaces where a machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
+  /** Replaces the outbound network rules of a machine. They apply to new connections immediately. Open connections that are no longer allowed are closed within a second. */
   public SandboxNetwork setNetwork(String id, NetworkRules input, Transport.RequestOptions opts) {
     return SandboxNetwork.of(t.request("PUT", at + "/" + Transport.path(id) + "/network", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #setNetwork(String, NetworkRules, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #setNetwork(String, NetworkRules, Transport.RequestOptions)}, without the other options. */
   public SandboxNetwork setNetwork(String id, NetworkRules input) {
     return setNetwork(id, input, null);
   }
 
-  /** As {@link #setNetwork(String, NetworkRules, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #setNetwork(String, NetworkRules, Transport.RequestOptions)}, without the other options. */
   public SandboxNetwork setNetwork(String id) {
     return setNetwork(id, null, null);
   }
 
-  /** Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Clones a machine, with its current memory and disk, into `count` running copies on the same server. A retry with the same Idempotency-Key returns the same copies. */
   public Forked fork(String id, ForkRequest input, Transport.RequestOptions opts) {
     return Forked.of(me, t.request("POST", at + "/" + Transport.path(id) + ":fork", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #fork(String, ForkRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #fork(String, ForkRequest, Transport.RequestOptions)}, without the other options. */
   public Forked fork(String id, ForkRequest input) {
     return fork(id, input, null);
   }
 
-  /** As {@link #fork(String, ForkRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #fork(String, ForkRequest, Transport.RequestOptions)}, without the other options. */
   public Forked fork(String id) {
     return fork(id, null, null);
   }
 
-  /** Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
+  /** Restores a machine's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result. */
   public Sandbox restore(String id, RestoreRequest input, Transport.RequestOptions opts) {
     return Sandbox.of(me, t.request("POST", at + "/" + Transport.path(id) + ":restore", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #restore(String, RestoreRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #restore(String, RestoreRequest, Transport.RequestOptions)}, without the other options. */
   public Sandbox restore(String id, RestoreRequest input) {
     return restore(id, input, null);
   }
 
-  /** As {@link #restore(String, RestoreRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #restore(String, RestoreRequest, Transport.RequestOptions)}, without the other options. */
   public Sandbox restore(String id, String at) {
     return restore(id, new RestoreRequest().at(at), null);
   }
 
-  /** Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Takes a snapshot of a machine's memory and disk, as a backup or to create new ones from. With `image`, saves its disk as the next version of that image, including its memory with `memory`. It keeps running. A retry with the same Idempotency-Key returns the same snapshot. */
   public Snapshots.Snapshot snapshot(String id, SnapshotRequest input, Transport.RequestOptions opts) {
     return Stored.into(new Snapshots.Snapshot(new Snapshots(t)), t.request("POST", at + "/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #snapshot(String, SnapshotRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #snapshot(String, SnapshotRequest, Transport.RequestOptions)}, without the other options. */
   public Snapshots.Snapshot snapshot(String id, SnapshotRequest input) {
     return snapshot(id, input, null);
   }
 
-  /** As {@link #snapshot(String, SnapshotRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #snapshot(String, SnapshotRequest, Transport.RequestOptions)}, without the other options. */
   public Snapshots.Snapshot snapshot(String id) {
     return snapshot(id, null, null);
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); omitted fields stay unchanged. Sending a lifetime (`deleteAfterSeconds`) again before it ends restarts it from now; 0 removes it. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one has the changed environment before this returns (a paused one, on resume): each process it starts after the response has it, and running processes keep the one they started with, until `restart: true` restarts its start command. Its vCPUs, memory and disk grow live, without interrupting its commands. One paused or stopped is not resumed for it: it is checked at once like a live resize (more vCPUs than it was created with room for: 409; over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next resume applies them before the call that resumed it runs. A smaller size, or one that failed, returns 409 with the reason, and nothing is changed. With If-Match, applied only if its revision matches, else 412. Retrying with the same Idempotency-Key and body while it is the latest change returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   public Sandbox update(String id, MachineUpdate input, Transport.RequestOptions opts) {
     return Sandbox.of(me, t.request("POST", at + "/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #update(String, MachineUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, MachineUpdate, Transport.RequestOptions)}, without the other options. */
   public Sandbox update(String id, MachineUpdate input) {
     return update(id, input, null);
   }
 
-  /** As {@link #update(String, MachineUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, MachineUpdate, Transport.RequestOptions)}, without the other options. */
   public Sandbox update(String id) {
     return update(id, null, null);
   }
 
-  /** Returns what a machine's screen shows now: its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol). Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Takes a screenshot of a machine: the X display `:1`, or a browser's page. Returns 409 `display_not_running` (`browser_not_running` for a browser) if it isn't running. A paused machine is resumed first. */
   public byte[] screenshot(String id, ScreenshotQuery<?> query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", at + "/" + Transport.path(id) + "/screenshot", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** As {@link #screenshot(String, ScreenshotQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #screenshot(String, ScreenshotQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] screenshot(String id, ScreenshotQuery<?> query) {
     return screenshot(id, query, null);
   }
 
-  /** As {@link #screenshot(String, ScreenshotQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #screenshot(String, ScreenshotQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] screenshot(String id) {
     return screenshot(id, null, null);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Controls the mouse and keyboard of a machine (the X display `:1`, or a browser's page): moves, clicks, drags, scrolls and types, one step after another, and returns the mouse position. It stops at the first step that fails and returns 409 `act_failed` with that step. Returns 409 `display_not_running` (`browser_not_running` for a browser) if it isn't running. A paused machine is resumed first. */
   public Acted act(String id, ActRequest input, Transport.RequestOptions opts) {
     return Acted.of(t.request("POST", at + "/" + Transport.path(id) + ":act", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #act(String, ActRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #act(String, ActRequest, Transport.RequestOptions)}, without the other options. */
   public Acted act(String id, ActRequest input) {
     return act(id, input, null);
   }
 
-  /** As {@link #act(String, ActRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #act(String, ActRequest, Transport.RequestOptions)}, without the other options. */
   public Acted act(String id, List<Action> actions) {
     return act(id, new ActRequest().actions(actions), null);
   }
 
-  /** Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first. */
+  /** Runs Python, JavaScript, TypeScript or bash code in a machine, like a notebook cell. Each `context` and `language` has its own kernel, so variables, imports and functions are kept for the next call. Returns the output, values and displayed results (text, HTML, images), and any exception with its traceback, or streams them with `Accept: application/x-ndjson`. Code is interrupted after `timeoutSeconds` or when you disconnect, and its context is kept. Returns 409 `kernel_not_installed` if the image doesn't have python3, Node.js 22 or bash. A paused machine is resumed first. */
   public CodeRun runCode(String id, RunCode input, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", at + "/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #runCode(String, RunCode, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runCode(String, RunCode, Transport.RequestOptions)}, without the other options. */
   public CodeRun runCode(String id, RunCode input) {
     return runCode(id, input, null);
   }
 
-  /** As {@link #runCode(String, RunCode, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runCode(String, RunCode, Transport.RequestOptions)}, without the other options. */
   public CodeRun runCode(String id, String code) {
     return runCode(id, new RunCode().code(code), null);
   }
 
-  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  /** Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice. */
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", at + "/" + Transport.path(id) + ":runCode", null, input == null ? null : input.toMap(), new Transport.Call(false, null), new Transport.RequestOptions().idempotencyKey(key), input != null ? input.timeoutSeconds : null),
-        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
+        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}},\"cut\":\"The connection ended before the last event, so the result of the call is unknown. It is not retried, as that would run it twice.\"}", CodeEvent::of, CodeRun::of, opts);
   }
 
-  /** As {@link #runCodeStream(String, RunCode, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runCodeStream(String, RunCode, Transport.RequestOptions)}, without the other options. */
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, RunCode input) {
     return runCodeStream(id, input, null);
   }
 
-  /** As {@link #runCodeStream(String, RunCode, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runCodeStream(String, RunCode, Transport.RequestOptions)}, without the other options. */
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, String code) {
     return runCodeStream(id, new RunCode().code(code), null);
   }
 
-  /** Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that. */
+  /** Runs a command and streams its output, with stdout and stderr in order. After it exits, wait() returns the process with its exit code. If output is written faster than you read it, truncated is true and droppedBytes is the number of bytes missing: write large output to a file and read that instead. */
   public LiveStream<OutputChunk, Process> execStream(String id, ExecRequest input, Transport.RequestOptions opts) {
     ExecRequest its = ExecRequest.of(input == null ? Map.of() : input.toMap()).wait(false);
     return followed(id, () -> exec(id, its, opts), 0, opts);
   }
 
-  /** As {@link #execStream(String, ExecRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #execStream(String, ExecRequest, Transport.RequestOptions)}, without the other options. */
   public LiveStream<OutputChunk, Process> execStream(String id, ExecRequest input) {
     return execStream(id, input, null);
   }
 
-  /** As {@link #execStream(String, ExecRequest, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #execStream(String, ExecRequest, Transport.RequestOptions)}, without the other options. */
   public LiveStream<OutputChunk, Process> execStream(String id, String cmd) {
     return execStream(id, new ExecRequest().cmd(cmd), null);
   }
 
-  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
+  /** Streams the output of a running process by its ID, from cursor (default: the beginning, or the last lines with tail). After it exits, wait() returns the process with its exit code. For cursor, use nextCursor from an earlier read, or a chunk's offset to get that chunk again. */
   public LiveStream<OutputChunk, Process> followProcess(String id, String process, long cursor, Transport.RequestOptions opts) {
     return followed(id, () -> LiveStream.known(processOutput(id, process, new SandboxProcessOutputQuery().cursor(cursor).maxBytes(4096L), opts).process, process), cursor, opts);
   }
 
-  /** As {@link #followProcess(String, String, long, Transport.RequestOptions)}, from its start. */
+  /** As {@link #followProcess(String, String, long, Transport.RequestOptions)}, from the start. */
   public LiveStream<OutputChunk, Process> followProcess(String id, String process) {
     return followProcess(id, process, 0, null);
   }

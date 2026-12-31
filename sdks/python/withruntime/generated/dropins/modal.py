@@ -140,106 +140,106 @@ class Image(_Held):
     from_id = aio(_from_id, _from_id_async, on_class=True)
 
     def _from_name(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.from_name", "an image is found by name with images.get")
+        raise Refused("modal", "Image.from_name", "to find an image by name, use images.get")
 
     async def _from_name_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.from_name", "an image is found by name with images.get")
+        raise Refused("modal", "Image.from_name", "to find an image by name, use images.get")
 
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
     def _pip_install(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.pip_install", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.pip_install", "to build an image, use images.create with a dockerfile")
 
     async def _pip_install_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.pip_install", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.pip_install", "to build an image, use images.create with a dockerfile")
 
     pip_install = aio(_pip_install, _pip_install_async)
 
     def _uv_pip_install(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.uv_pip_install", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.uv_pip_install", "to build an image, use images.create with a dockerfile")
 
     async def _uv_pip_install_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.uv_pip_install", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.uv_pip_install", "to build an image, use images.create with a dockerfile")
 
     uv_pip_install = aio(_uv_pip_install, _uv_pip_install_async)
 
     def _apt_install(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.apt_install", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.apt_install", "to build an image, use images.create with a dockerfile")
 
     async def _apt_install_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.apt_install", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.apt_install", "to build an image, use images.create with a dockerfile")
 
     apt_install = aio(_apt_install, _apt_install_async)
 
     def _run_commands(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.run_commands", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.run_commands", "to build an image, use images.create with a dockerfile")
 
     async def _run_commands_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.run_commands", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.run_commands", "to build an image, use images.create with a dockerfile")
 
     run_commands = aio(_run_commands, _run_commands_async)
 
     def _env(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.env", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.env", "to build an image, use images.create with a dockerfile")
 
     async def _env_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.env", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.env", "to build an image, use images.create with a dockerfile")
 
     env = aio(_env, _env_async)
 
     def _workdir(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.workdir", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.workdir", "to build an image, use images.create with a dockerfile")
 
     async def _workdir_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.workdir", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.workdir", "to build an image, use images.create with a dockerfile")
 
     workdir = aio(_workdir, _workdir_async)
 
     def _entrypoint(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.entrypoint", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.entrypoint", "to build an image, use images.create with a dockerfile")
 
     async def _entrypoint_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.entrypoint", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.entrypoint", "to build an image, use images.create with a dockerfile")
 
     entrypoint = aio(_entrypoint, _entrypoint_async)
 
     def _dockerfile_commands(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.dockerfile_commands", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.dockerfile_commands", "to build an image, use images.create with a dockerfile")
 
     async def _dockerfile_commands_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.dockerfile_commands", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.dockerfile_commands", "to build an image, use images.create with a dockerfile")
 
     dockerfile_commands = aio(_dockerfile_commands, _dockerfile_commands_async)
 
     def _add_local_file(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.add_local_file", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.add_local_file", "to build an image, use images.create with a dockerfile")
 
     async def _add_local_file_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.add_local_file", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.add_local_file", "to build an image, use images.create with a dockerfile")
 
     add_local_file = aio(_add_local_file, _add_local_file_async)
 
     def _add_local_dir(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.add_local_dir", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.add_local_dir", "to build an image, use images.create with a dockerfile")
 
     async def _add_local_dir_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.add_local_dir", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.add_local_dir", "to build an image, use images.create with a dockerfile")
 
     add_local_dir = aio(_add_local_dir, _add_local_dir_async)
 
     def _from_dockerfile(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.from_dockerfile", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.from_dockerfile", "to build an image, use images.create with a dockerfile")
 
     async def _from_dockerfile_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.from_dockerfile", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.from_dockerfile", "to build an image, use images.create with a dockerfile")
 
     from_dockerfile = aio(_from_dockerfile, _from_dockerfile_async, on_class=True)
 
     def _build(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.build", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.build", "to build an image, use images.create with a dockerfile")
 
     async def _build_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Image.build", "an image's build steps are images.create's dockerfile")
+        raise Refused("modal", "Image.build", "to build an image, use images.create with a dockerfile")
 
     build = aio(_build, _build_async)
 
@@ -477,10 +477,10 @@ class Sandbox(_Held):
     terminate = aio(_terminate, _terminate_async)
 
     def _set_tags(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.set_tags", "a sandbox's labels are set with sandboxes.update")
+        raise Refused("modal", "Sandbox.set_tags", "to set a sandbox's labels, use sandboxes.update")
 
     async def _set_tags_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.set_tags", "a sandbox's labels are set with sandboxes.update")
+        raise Refused("modal", "Sandbox.set_tags", "to set a sandbox's labels, use sandboxes.update")
 
     set_tags = aio(_set_tags, _set_tags_async)
 
@@ -563,62 +563,62 @@ class Sandbox(_Held):
     tunnels = aio(_tunnels, _tunnels_async)
 
     def _list(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.list", "sandboxes are listed with sandboxes.list and the label modal-app")
+        raise Refused("modal", "Sandbox.list", "to list sandboxes, use sandboxes.list with the label modal-app")
 
     async def _list_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.list", "sandboxes are listed with sandboxes.list and the label modal-app")
+        raise Refused("modal", "Sandbox.list", "to list sandboxes, use sandboxes.list with the label modal-app")
 
     list = aio(_list, _list_async, on_class=True)
 
     def _snapshot_directory(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.snapshot_directory", "a directory is snapshotted with its whole disk (snapshot_filesystem)")
+        raise Refused("modal", "Sandbox.snapshot_directory", "to snapshot a directory, snapshot the whole disk with snapshot_filesystem")
 
     async def _snapshot_directory_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.snapshot_directory", "a directory is snapshotted with its whole disk (snapshot_filesystem)")
+        raise Refused("modal", "Sandbox.snapshot_directory", "to snapshot a directory, snapshot the whole disk with snapshot_filesystem")
 
     snapshot_directory = aio(_snapshot_directory, _snapshot_directory_async)
 
     def _create_connect_token(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.create_connect_token", "a preview's token is sent as x-runtime-preview-token")
+        raise Refused("modal", "Sandbox.create_connect_token", "send the preview's token in the x-runtime-preview-token header")
 
     async def _create_connect_token_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.create_connect_token", "a preview's token is sent as x-runtime-preview-token")
+        raise Refused("modal", "Sandbox.create_connect_token", "send the preview's token in the x-runtime-preview-token header")
 
     create_connect_token = aio(_create_connect_token, _create_connect_token_async)
 
     def __experimental_snapshot(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox._experimental_snapshot", "a sandbox's memory is kept by pausing it (sandboxes.pause)")
+        raise Refused("modal", "Sandbox._experimental_snapshot", "to keep a sandbox's memory, pause it with sandboxes.pause")
 
     async def __experimental_snapshot_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox._experimental_snapshot", "a sandbox's memory is kept by pausing it (sandboxes.pause)")
+        raise Refused("modal", "Sandbox._experimental_snapshot", "to keep a sandbox's memory, pause it with sandboxes.pause")
 
     _experimental_snapshot = aio(__experimental_snapshot, __experimental_snapshot_async)
 
     def __experimental_from_snapshot(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox._experimental_from_snapshot", "a sandbox's memory is kept by pausing it (sandboxes.pause)")
+        raise Refused("modal", "Sandbox._experimental_from_snapshot", "to keep a sandbox's memory, pause it with sandboxes.pause")
 
     async def __experimental_from_snapshot_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox._experimental_from_snapshot", "a sandbox's memory is kept by pausing it (sandboxes.pause)")
+        raise Refused("modal", "Sandbox._experimental_from_snapshot", "to keep a sandbox's memory, pause it with sandboxes.pause")
 
     _experimental_from_snapshot = aio(__experimental_from_snapshot, __experimental_from_snapshot_async, on_class=True)
 
     def __experimental_set_outbound_network_policy(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox._experimental_set_outbound_network_policy", "a sandbox's outbound network is set with sandboxes.setNetwork")
+        raise Refused("modal", "Sandbox._experimental_set_outbound_network_policy", "to set outbound network rules, use sandboxes.setNetwork")
 
     async def __experimental_set_outbound_network_policy_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox._experimental_set_outbound_network_policy", "a sandbox's outbound network is set with sandboxes.setNetwork")
+        raise Refused("modal", "Sandbox._experimental_set_outbound_network_policy", "to set outbound network rules, use sandboxes.setNetwork")
 
     _experimental_set_outbound_network_policy = aio(__experimental_set_outbound_network_policy, __experimental_set_outbound_network_policy_async)
 
     @property
     def _experimental_sidecars(self) -> Any:
-        raise Refused("modal", "Sandbox._experimental_sidecars", "a sidecar is a sandbox of its own, reached over a private network")
+        raise Refused("modal", "Sandbox._experimental_sidecars", "use a second sandbox on the same private network instead of a sidecar")
 
     def _mount_image(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.mount_image", "a snapshot is mounted as a volume made from it (volumes.create)")
+        raise Refused("modal", "Sandbox.mount_image", "to mount a snapshot, create a volume from it with volumes.create")
 
     async def _mount_image_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.mount_image", "a snapshot is mounted as a volume made from it (volumes.create)")
+        raise Refused("modal", "Sandbox.mount_image", "to mount a snapshot, create a volume from it with volumes.create")
 
     mount_image = aio(_mount_image, _mount_image_async)
 
@@ -663,10 +663,10 @@ class SandboxSnapshot(_Held):
         pass
 
     def _from_id(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "SandboxSnapshot.from_id", "a sandbox's memory is kept by pausing it (sandboxes.pause)")
+        raise Refused("modal", "SandboxSnapshot.from_id", "to keep a sandbox's memory, pause it with sandboxes.pause")
 
     async def _from_id_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "SandboxSnapshot.from_id", "a sandbox's memory is kept by pausing it (sandboxes.pause)")
+        raise Refused("modal", "SandboxSnapshot.from_id", "to keep a sandbox's memory, pause it with sandboxes.pause")
 
     from_id = aio(_from_id, _from_id_async, on_class=True)
 
@@ -676,18 +676,18 @@ class Secret(_Held):
         self.name = name
 
     def _from_name(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Secret.from_name", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env")
+        raise Refused("modal", "Secret.from_name", "store the secret with `secrets.set` and list it in the create call's `secrets`, or pass the value in env")
 
     async def _from_name_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Secret.from_name", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env")
+        raise Refused("modal", "Secret.from_name", "store the secret with `secrets.set` and list it in the create call's `secrets`, or pass the value in env")
 
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
     def _from_dict(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Secret.from_dict", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env")
+        raise Refused("modal", "Secret.from_dict", "store the secret with `secrets.set` and list it in the create call's `secrets`, or pass the value in env")
 
     async def _from_dict_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Secret.from_dict", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env")
+        raise Refused("modal", "Secret.from_dict", "store the secret with `secrets.set` and list it in the create call's `secrets`, or pass the value in env")
 
     from_dict = aio(_from_dict, _from_dict_async, on_class=True)
 
@@ -697,10 +697,10 @@ class Volume(_Held):
         self.name = name
 
     def _from_name(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Volume.from_name", "a volume is created by volumes.create; get-or-create by name is not yet served")
+        raise Refused("modal", "Volume.from_name", "get-or-create by name isn't supported yet; create the volume with volumes.create")
 
     async def _from_name_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Volume.from_name", "a volume is created by volumes.create; get-or-create by name is not yet served")
+        raise Refused("modal", "Volume.from_name", "get-or-create by name isn't supported yet; create the volume with volumes.create")
 
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
@@ -710,10 +710,10 @@ class Server(_Held):
         pass
 
     def _from_name(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Server.from_name", "a deployed Modal server is not a sandbox")
+        raise Refused("modal", "Server.from_name", "deployed Modal servers aren't sandboxes")
 
     async def _from_name_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Server.from_name", "a deployed Modal server is not a sandbox")
+        raise Refused("modal", "Server.from_name", "deployed Modal servers aren't sandboxes")
 
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
@@ -723,10 +723,10 @@ class Dict(_Held):
         pass
 
     def _from_name(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Dict.from_name", "a Modal Dict is not a sandbox; keep state in a sandbox's files or a volume")
+        raise Refused("modal", "Dict.from_name", "Modal Dicts aren't supported; store data in a sandbox's files or a volume")
 
     async def _from_name_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Dict.from_name", "a Modal Dict is not a sandbox; keep state in a sandbox's files or a volume")
+        raise Refused("modal", "Dict.from_name", "Modal Dicts aren't supported; store data in a sandbox's files or a volume")
 
     from_name = aio(_from_name, _from_name_async, on_class=True)
 
@@ -736,18 +736,18 @@ class Probe(_Held):
         pass
 
     def _with_exec(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Probe.with_exec", "a sandbox is ready once create answers")
+        raise Refused("modal", "Probe.with_exec", "a sandbox is ready when create returns")
 
     async def _with_exec_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Probe.with_exec", "a sandbox is ready once create answers")
+        raise Refused("modal", "Probe.with_exec", "a sandbox is ready when create returns")
 
     with_exec = aio(_with_exec, _with_exec_async, on_class=True)
 
     def _with_tcp(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Probe.with_tcp", "a sandbox is ready once create answers")
+        raise Refused("modal", "Probe.with_tcp", "a sandbox is ready when create returns")
 
     async def _with_tcp_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Probe.with_tcp", "a sandbox is ready once create answers")
+        raise Refused("modal", "Probe.with_tcp", "a sandbox is ready when create returns")
 
     with_tcp = aio(_with_tcp, _with_tcp_async, on_class=True)
 
@@ -1058,17 +1058,17 @@ class _SandboxFilesystem:
     remove = aio(_remove, _remove_async)
 
     def _copy_from_local(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.filesystem.copy_from_local", "a local file is read and written by the program itself, then sent with write_bytes or read with read_bytes")
+        raise Refused("modal", "Sandbox.filesystem.copy_from_local", "read or write the local file in your own code, and use write_bytes and read_bytes for the sandbox")
 
     async def _copy_from_local_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.filesystem.copy_from_local", "a local file is read and written by the program itself, then sent with write_bytes or read with read_bytes")
+        raise Refused("modal", "Sandbox.filesystem.copy_from_local", "read or write the local file in your own code, and use write_bytes and read_bytes for the sandbox")
 
     copy_from_local = aio(_copy_from_local, _copy_from_local_async)
 
     def _copy_to_local(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.filesystem.copy_to_local", "a local file is read and written by the program itself, then sent with write_bytes or read with read_bytes")
+        raise Refused("modal", "Sandbox.filesystem.copy_to_local", "read or write the local file in your own code, and use write_bytes and read_bytes for the sandbox")
 
     async def _copy_to_local_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("modal", "Sandbox.filesystem.copy_to_local", "a local file is read and written by the program itself, then sent with write_bytes or read with read_bytes")
+        raise Refused("modal", "Sandbox.filesystem.copy_to_local", "read or write the local file in your own code, and use write_bytes and read_bytes for the sandbox")
 
     copy_to_local = aio(_copy_to_local, _copy_to_local_async)

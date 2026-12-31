@@ -22,10 +22,9 @@ var routes = func() map[string]Route {
 // served is each transport's routes from the API's served description.
 var served sync.Map
 
-// Call calls any verb by its name, product.verb (sandboxes.create), with its
-// arguments by name: its path's parts, its query's fields and its body's. A
-// verb newer than this SDK is found in the API's own served description, so
-// it is callable before the SDK is updated.
+// Call calls any API method by name, product.method (sandboxes.create), with
+// named arguments for the path, the query and the body. Methods that are newer
+// than this SDK work too: they are looked up in the API's OpenAPI document.
 func (k *Runtime) Call(ctx context.Context, name string, args map[string]any, opts *RequestOptions) (any, error) {
 	r, ok := routes[name]
 	if !ok {
@@ -34,7 +33,7 @@ func (k *Runtime) Call(ctx context.Context, name string, args map[string]any, op
 			return nil, err
 		}
 		if r, ok = got[name]; !ok {
-			return nil, fmt.Errorf("no verb %s: GET /v2/openapi.json names each", name)
+			return nil, fmt.Errorf("unknown method %s: GET /v2/openapi.json lists them all", name)
 		}
 	}
 	return CallRoute(ctx, k.Transport, r, args, opts)
@@ -55,15 +54,15 @@ func (k *Runtime) servedRoutes(ctx context.Context) (map[string]Route, error) {
 
 // RunArgs is what Run takes.
 type RunArgs struct {
-	// Cmd The command: text is run by `bash -lc` (`sh -lc` in an image without bash); a list is the program and its arguments, run without a shell.
+	// Cmd The command. A string runs with `bash -lc` (`sh -lc` if the image has no bash); a list is a program and its arguments, run without a shell.
 	Cmd any `json:"cmd"`
-	// Image The image it boots, by name or ID; Runtime's default image when omitted.
+	// Image Image name or ID. Defaults to Runtime's default image.
 	Image *string `json:"image,omitzero"`
-	// Vcpu Its vCPUs; 2 when omitted.
+	// Vcpu vCPUs (default 2).
 	Vcpu *int64 `json:"vcpu,omitzero"`
-	// MemoryGb Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells; when omitted, 2 GB per vCPU it names, else 4.
+	// MemoryGb Memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. Defaults to 2 GB per vCPU if vCPUs are set, otherwise 4 GB.
 	MemoryGb *float64 `json:"memoryGB,omitzero"`
-	// Cwd The directory it runs in; the image's WORKDIR, else home, when omitted.
+	// Cwd Working directory. Defaults to the image's WORKDIR or, if it has none, the home directory.
 	Cwd *string `json:"cwd,omitzero"`
 	// Env Environment variables to add.
 	Env map[string]string `json:"env,omitzero"`
@@ -71,11 +70,11 @@ type RunArgs struct {
 	Stdin *string `json:"stdin,omitzero"`
 	// StdinText Text sent to its standard input.
 	StdinText *string `json:"stdinText,omitzero"`
-	// TimeoutSeconds Seconds it may run before it is stopped; it runs to its end when omitted.
+	// TimeoutSeconds Timeout in seconds. By default, there is none.
 	TimeoutSeconds *float64 `json:"timeoutSeconds,omitzero"`
 }
 
-// Run Runs a command in a new sandbox and deletes the sandbox after, whether the command succeeded or not. Returns the command's result.
+// Run Runs a command in a new sandbox and returns its result. The sandbox is deleted afterwards, even if the command fails.
 func (k *Runtime) Run(ctx context.Context, a RunArgs, opts *RequestOptions) (answer any, err error) {
 	a0, err := k.Call(ctx, "sandboxes.create", map[string]any{"image": a.Image, "vcpu": a.Vcpu, "memoryGB": a.MemoryGb}, opts)
 	if err != nil {

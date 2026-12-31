@@ -12,38 +12,38 @@ import (
 
 // PortCreate A public TCP port to open.
 type PortCreate struct {
-	// SandboxID What to carry to.
+	// SandboxID The machine to forward to, by ID.
 	SandboxID string `json:"sandboxId"`
-	// Port The port to carry to, 1 to 65535.
+	// Port Target port on the machine, 1 to 65535.
 	Port int64 `json:"port"`
-	// Protocol `tcp`, the only one a public port carries: any other is refused, never made as TCP.
+	// Protocol `tcp`, the only supported protocol. Any other value is rejected.
 	Protocol *string `json:"protocol,omitzero"`
 }
 
-// PortSettings A public TCP port's settings, as it keeps them.
+// PortSettings A public TCP port's settings.
 type PortSettings struct {
-	// Port The port it carries to. At least 1. At most 65535.
+	// Port The target port on the machine. At least 1. At most 65535.
 	Port int64 `json:"port"`
 }
 
-// Port A public TCP port: raw TCP from a public address and port to a port of anything you run.
+// Port A public TCP port: forwards raw TCP from a public address and port to a port of one of your machines.
 type Port struct {
 	PortSettings
 	// ID Its ID.
 	ID string `json:"id"`
 	// Object Always `port`.
 	Object string `json:"object"`
-	// Connect `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the name of what it carries to (`<sandbox hex>.runtimehost.com`) and its public port.
+	// Connect `address:publicPort` (`[address]:publicPort` for IPv6) for clients to connect to: the machine's hostname (`<sandbox hex>.runtimehost.com`) and the public port.
 	Connect string `json:"connect"`
 	// Address The public address to connect to.
 	Address string `json:"address"`
 	// PublicPort The public port to connect to.
 	PublicPort int64 `json:"publicPort"`
-	// SandboxID What it carries to.
+	// SandboxID The ID of what it forwards to.
 	SandboxID string `json:"sandboxId"`
-	// State Its state: `ready` once every edge carries it.
+	// State `ready` once every edge server forwards it.
 	State string `json:"state"`
-	// Disabled Turned off by Runtime: no connection passes.
+	// Disabled Whether Runtime has disabled it, which blocks all connections.
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was opened.
 	CreatedAt string `json:"createdAt"`
@@ -53,11 +53,11 @@ type Port struct {
 
 // PortListQuery is what List takes in its query.
 type PortListQuery struct {
-	// SandboxID Only the ports of what has this ID.
+	// SandboxID Only those of the machine with this ID.
 	SandboxID *string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -75,12 +75,12 @@ func (q PortListQuery) values() url.Values {
 	return v
 }
 
-// Ports A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP.
+// Ports A public TCP port that forwards to one of your machines, for databases, game servers and anything else that isn't HTTP.
 type Ports struct {
 	t *Transport
 }
 
-// Create Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port.
+// Create Opens a public TCP port that forwards raw TCP to a port of one of your machines. The public port is assigned from a pool of 10,000; returns 409 if all are in use. At most 1,000 per organization. Calling it again for the same machine and port returns the same public port.
 func (c *Ports) Create(ctx context.Context, in PortCreate, opts *RequestOptions) (*Port, error) {
 	out := new(Port)
 	if err := c.t.Do(ctx, "POST", "/v2/ports", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -89,7 +89,7 @@ func (c *Ports) Create(ctx context.Context, in PortCreate, opts *RequestOptions)
 	return out, nil
 }
 
-// List Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's.
+// List Lists the organization's public TCP ports, or those of one machine, oldest first. A key limited to a project only sees that project's.
 func (c *Ports) List(ctx context.Context, q PortListQuery, opts *RequestOptions) (*Page[Port], error) {
 	out := new(Page[Port])
 	if err := c.t.Do(ctx, "GET", "/v2/ports", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -98,7 +98,7 @@ func (c *Ports) List(ctx context.Context, q PortListQuery, opts *RequestOptions)
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Ports) ListAll(ctx context.Context, q PortListQuery, opts *RequestOptions) iter.Seq2[Port, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Port], error) {
 		q.Cursor = cursor
@@ -106,7 +106,7 @@ func (c *Ports) ListAll(ctx context.Context, q PortListQuery, opts *RequestOptio
 	})
 }
 
-// Delete Closes a public TCP port and the connections through it.
+// Delete Closes a public TCP port and its open connections.
 func (c *Ports) Delete(ctx context.Context, id string, opts *RequestOptions) (*Port, error) {
 	out := new(Port)
 	if err := c.t.Do(ctx, "DELETE", "/v2/ports/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {

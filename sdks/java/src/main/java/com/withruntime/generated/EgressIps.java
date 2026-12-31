@@ -19,7 +19,7 @@ public final class EgressIps {
     /** 4 or 6. */
     public Long family;
 
-    /** Its monthly price when it was reserved, in US dollars (`"5.00"`); it does not change. */
+    /** Its monthly price, fixed when it was reserved, in US dollars (`"5.00"`). */
     public String rate;
 
     public EgressIpSettings family(Long v) {
@@ -48,12 +48,12 @@ public final class EgressIps {
     }
   }
 
-  /** A static egress IP, no longer offered: `GET /v2/egress-ips` always answers an empty page. */
+  /** A static egress IP, no longer offered: `GET /v2/egress-ips` always returns an empty page. */
   public static final class EgressIp {
     /** 4 or 6. */
     public Long family;
 
-    /** Its monthly price when it was reserved, in US dollars (`"5.00"`); it does not change. */
+    /** Its monthly price, fixed when it was reserved, in US dollars (`"5.00"`). */
     public String rate;
 
     /** Its ID. */
@@ -65,10 +65,10 @@ public final class EgressIps {
     /** The address. */
     public String address;
 
-    /** Its state: `ready` once what you run sends from it. */
+    /** `ready` once your machines use it for outbound traffic. */
     public String state;
 
-    /** Turned off: what you run sends from the shared addresses. */
+    /** Whether it is disabled, so your machines use the shared addresses. */
     public Boolean disabled;
 
     /** When it was reserved. */
@@ -142,12 +142,12 @@ public final class EgressIps {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class EgressIpListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public EgressIpListQuery cursor(String v) {
@@ -169,9 +169,9 @@ public final class EgressIps {
   }
 
   /**
-   * Deprecated: always answers an empty page, as static egress IPs are no longer offered.
+   * Deprecated: always returns an empty page, because static egress IPs are no longer offered.
    *
-   * @deprecated Always answers an empty page, as static egress IPs are no longer offered.
+   * @deprecated Always returns an empty page, because static egress IPs are no longer offered.
    */
   @Deprecated
   public Page<EgressIp> list(EgressIpListQuery query, Transport.RequestOptions opts) {

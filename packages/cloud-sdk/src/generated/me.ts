@@ -4,65 +4,65 @@
 import type { RequestOptions, Transport } from "./runtime.js";
 import { told } from "./runtime.js";
 
-/** The spend cap a key's creates are held to, and what is left under it. */
+/** The spend cap that applies to a key, and what is left of it. */
 export interface KeySpendCap {
-  /** The most everything its holder runs may spend over windowSeconds, in US dollars. */
+  /** The cap within windowSeconds, in US dollars. */
   cap: string;
-  /** What they spent over the window, in US dollars, as the cap counts it. */
+  /** Spend within the window, in US dollars. */
   spent: string;
-  /** What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it. */
+  /** Remaining: cap minus spend, never below 0. At 0, creates return 403 until earlier spend leaves the window. */
   remaining: string;
-  /** The rolling window the cap counts over, in seconds. */
+  /** Rolling window for the cap, in seconds. */
   windowSeconds: number;
 }
 
-/** How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card. */
+/** Onboarding progress, as shown on the start page: whether an agent has signed in, and whether its first create required a card. */
 export interface Start {
-  /** The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none. */
+  /** Name of the agent that signed in ("Claude Code"). Not set if it didn't give one. */
   agent?: string;
-  /** An agent signed in: a key its sign-in made is live. */
+  /** Whether an agent has signed in and its key is active. */
   connected: boolean;
-  /** Something you run was refused 402 `card_required` for the organization at least once. */
+  /** Whether a create in the organization has returned 402 `card_required` at least once. */
   asked: boolean;
-  /** The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first. */
+  /** The page the sign-up started from (`/ci-cd/vs/github-actions`), if known. It tells which product the person came for, which the start prompt sets up first. */
   landing?: string;
 }
 
-/** Who is calling: the key, the agent it is, the org it acts for, and what admits it. */
+/** The caller: the key, its agent, its organization and its permissions. */
 export interface Me {
   /** Always `me`. */
   object: "me" | (string & {});
   /** The organization the key acts for. */
   orgId: string;
-  /** The organization's name, as its members see it. */
+  /** The organization's name. */
   orgName: string;
-  /** Its plan on the price card. */
+  /** The organization's plan. */
   plan: string;
   /** The key's ID. */
   keyId: string;
-  /** Who the key acts as: an agent, a CI pipeline, a team or a person, by its ID. */
+  /** ID of who the key acts as: an agent, CI pipeline, team or person. */
   agentId?: string;
   /** The project the call acts in. */
   projectId: string;
   /** The project's name. */
   projectName?: string;
-  /** The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role. */
+  /** Built-in role (owner, admin, developer, viewer, billing). Not set for a custom role. */
   role?: string;
-  /** The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow. */
+  /** The key's custom role. Change the role's permissions with `roles.actions`; the key's secret stays the same. Not set for a key that uses a built-in role or several of its owner's grants. */
   roleId?: string;
-  /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. For a person signed in to the console, every action they may do there. */
+  /** The role's actions: everything the key is allowed to do, as long as the person it acts for is allowed to as well. Shared by every key with this role. For a person signed in to the console, every action they are allowed there. */
   actions?: string[];
-  /** What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone). */
+  /** Scope of calls that don't name a resource: `org` (the whole organization) or `project` (only the key's project). */
   scope: "org" | "project" | (string & {});
-  /** How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end). */
+  /** Billing state: `test` (no card yet; calls that create or change machines, volumes or addresses return 402 `card_required`), `trial`, `live`, `grace` (a payment is due; everything runs until it is paused) or `paused` (everything is paused until you pay, and deleted when the retention period ends). */
   billing?: "test" | "trial" | "live" | "grace" | "paused" | (string & {});
-  /** The spend cap this key's creates are held to, the tightest of its own and those of the keys it was made with, and what is left under it: the figures `GET /v2/usage` answers, read here by a key that may not read the usage. Omitted when none holds it. */
+  /** The spend cap that applies to this key, the lowest of its own and its parent keys', and what is left of it. Same numbers as `GET /v2/usage`, but readable by a key without access to usage. Not set if no cap applies. */
   keySpendCap?: KeySpendCap;
-  /** How far its start has come. */
+  /** Onboarding progress. */
   start?: Start;
 }
 
-/** Who is calling: the key, the organization it acts for, its project, and the role that admits it. */
+/** The caller: the key, its organization, project and role. */
 export class MeClient {
   static {
     told(this);
@@ -72,7 +72,7 @@ export class MeClient {
     this.transport = transport;
   }
 
-  /** Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it. */
+  /** Returns information about the key: the agent it acts as, its organization, plan, project and role, and what is left of its spend cap, if any. Works with every key. */
   get(options?: RequestOptions): Promise<Me> {
     return this.transport.request<Me>("GET", `/v2/me`, { options, idempotent: true });
   }

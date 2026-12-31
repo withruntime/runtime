@@ -4,52 +4,52 @@
 package com.withruntime.generated;
 
 
-/** A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was. */
+/** A remote Linux desktop with Chromium, for computer-use agents: `screenshot` returns the screen, and `act` controls the mouse and keyboard. Watch it in a browser through noVNC on port 6080, using its signed URL; the VNC server itself only accepts connections from inside the desktop. It pauses after 300 idle seconds, keeping its screen as it was. */
 public final class Desktops extends Machines {
   public Desktops(Transport t) {
     super(t, "/v2/desktops");
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class DesktopGetRunQuery extends Machines.GetRunQuery<DesktopGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class DesktopGetQuery extends Machines.GetQuery<DesktopGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class DesktopListQuery extends Machines.ListQuery<DesktopListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class DesktopReadQuery extends Machines.ReadQuery<DesktopReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class DesktopWriteQuery extends Machines.WriteQuery<DesktopWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class DesktopProcessOutputQuery extends Machines.ProcessOutputQuery<DesktopProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class DesktopStatQuery extends Machines.StatQuery<DesktopStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class DesktopListFilesQuery extends Machines.ListFilesQuery<DesktopListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class DesktopWatchFilesQuery extends Machines.WatchFilesQuery<DesktopWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class DesktopDownloadFolderQuery extends Machines.DownloadFolderQuery<DesktopDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class DesktopUploadFolderQuery extends Machines.UploadFolderQuery<DesktopUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class DesktopWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<DesktopWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class DesktopMetricsQuery extends Machines.MetricsQuery<DesktopMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class DesktopScreenshotQuery extends Machines.ScreenshotQuery<DesktopScreenshotQuery> {}
 
 }

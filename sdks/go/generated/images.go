@@ -12,119 +12,119 @@ import (
 
 // ImageFile A file of an image build's context, sent inline.
 type ImageFile struct {
-	// Path Its path in the build context, which `COPY` and `ADD` read.
+	// Path Path in the build context, for `COPY` and `ADD`.
 	Path string `json:"path"`
-	// Content Its content: UTF-8 text, or base64 when `encoding` says so.
+	// Content File content: UTF-8 text, or base64 if `encoding` is `base64`.
 	Content string `json:"content"`
 	// Encoding `utf8` (the default) or `base64`.
 	Encoding *string `json:"encoding,omitzero"`
-	// Mode Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511.
+	// Mode Permission bits as a decimal number, 0 to 511 (octal 0777): 493 is 0755, 420 is 0644. At least 0. At most 511.
 	Mode *int64 `json:"mode,omitzero"`
 }
 
-// ImageRecipe An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`.
+// ImageRecipe An image defined by packages, files and commands, converted to a Dockerfile: `FROM` the base, then `env`, one `RUN` each for apt, pip and npm packages, the files, and the commands in `workdir`.
 type ImageRecipe struct {
-	// Base The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`. What you make from the image runs as its base's `USER`, and as `root` when that names none, Runtime's own included: name `user: "runtime"` at its create to run as the sandbox's usual user.
+	// Base Base image: `runtime` (the default) or an OCI image such as `python:3.12-slim`. Machines created from the result run as the base's `USER`, or as `root` if it has none, which includes `runtime`: pass `user: "runtime"` at create to run as the usual sandbox user.
 	Base *string `json:"base,omitzero"`
-	// Apt Debian packages, each `name` or `name=version`. At most 500 items.
+	// Apt Debian packages, as `name` or `name=version`. At most 500 items.
 	Apt []string `json:"apt,omitzero"`
-	// Pip Python packages, each as pip takes one: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items.
+	// Pip Python packages, in pip's format: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items.
 	Pip []string `json:"pip,omitzero"`
-	// Npm npm packages, installed globally: `typescript`, `@scope/tool@1`. At most 500 items.
+	// Npm npm packages to install globally: `typescript`, `@scope/tool@1`. At most 500 items.
 	Npm []string `json:"npm,omitzero"`
-	// Commands Shell commands, each run by `/bin/sh` in `workdir` after the packages and files. At most 500 items.
+	// Commands Shell commands, run with `/bin/sh` in `workdir` after packages and files are added. At most 500 items.
 	Commands []string `json:"commands,omitzero"`
-	// Env Environment set before the packages; `$NAME` names its base's.
+	// Env Environment variables, set before packages are installed. `$NAME` refers to the base image's variables.
 	Env map[string]string `json:"env,omitzero"`
-	// Files Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items.
+	// Files Files to add to the image, with absolute paths. At most 1 MiB in total. At most 256 items.
 	Files []ImageFile `json:"files,omitzero"`
-	// Workdir Where its commands run and everything you run from it starts: `/workspace` by default.
+	// Workdir Working directory for `commands` and for machines created from the image. Defaults to `/workspace`.
 	Workdir *string `json:"workdir,omitzero"`
 }
 
-// ImageBuild What an image's build runs on: a server of its own, deleted once the build ends.
+// ImageBuild The build machine for an image, deleted when the build ends.
 type ImageBuild struct {
-	// Vcpu Its vCPUs; a build server's default when omitted. At least 1. At most 8.
+	// Vcpu Number of vCPUs. Has a default. At least 1. At most 8.
 	Vcpu *int64 `json:"vcpu,omitzero"`
-	// MemoryGb Its memory in GB; a build server's default when omitted. At least 1. At most 16.
+	// MemoryGb Memory in GB. Has a default. At least 1. At most 16.
 	MemoryGb *float64 `json:"memoryGB,omitzero"`
-	// DiskGb Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32.
+	// DiskGb Disk size in GB, which has to fit the base image, earlier stages and context. Has a default, at least the image's size. At least 4. At most 32.
 	DiskGb *float64 `json:"diskGB,omitzero"`
-	// TimeoutSeconds Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800.
+	// TimeoutSeconds Build timeout in seconds. At least 60. At most 3600. Default: 1800.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 }
 
-// ImageCreate An image to build, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`.
+// ImageCreate An image to create, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`.
 type ImageCreate struct {
-	// Name Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version.
+	// Name A name of 1 to 128 letters, digits, `.`, `_` and `-`, with an optional tag (`app:v1`). Each build with the same name creates its next version.
 	Name *string `json:"name,omitzero"`
-	// Labels Labels to find it by.
+	// Labels Labels to filter by.
 	Labels map[string]string `json:"labels,omitzero"`
-	// Image An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
+	// Image An OCI image to import: `python:3.12-slim`, `ghcr.io/org/app:1`. Pin a digest with `repo@sha256:<64 hex digits>`. For a private image, set `pullSecret`.
 	Image *string `json:"image,omitzero"`
-	// PullSecret The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission.
+	// PullSecret Name of the secret with the registry login for a private `image`. Create it as a hidden secret with header `Authorization`, format `Basic {value}`, the base64 of `username:token` as its value, the registry's token service as its host (`auth.docker.io` for Docker Hub, otherwise the registry's own host) and scope `{"none": true}`, so none of your machines get it. It is used for this import only. The API key needs the `secrets:use` permission.
 	PullSecret *string `json:"pullSecret,omitzero"`
-	// RegistryAuth A private `image`'s registry login, for this pull alone, stored nowhere.
+	// RegistryAuth Registry login for a private `image`. Used for this pull only and never stored.
 	RegistryAuth *RegistryAuth `json:"registryAuth,omitzero"`
-	// Dockerfile A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
+	// Dockerfile Dockerfile content. Supports multi-stage builds, `ARG`, `COPY --from` and heredocs. `COPY` reads from `files`.
 	Dockerfile *string `json:"dockerfile,omitzero"`
-	// Recipe Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
+	// Recipe Packages, files and commands, converted to a Dockerfile. Can't be combined with `files` or `context`.
 	Recipe *ImageRecipe `json:"recipe,omitzero"`
-	// Files The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
+	// Files Inline build context for the Dockerfile, at most 1 MiB in total. For a larger one, use `context`. At most 256 items.
 	Files []ImageFile `json:"files,omitzero"`
-	// Context A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`.
+	// Context Build context: a folder that contains a Dockerfile. Either `upload`, or the https URL of a public Git repository ending in `.git`, optionally with `#` and a branch, tag or commit, and `:` and a subfolder (`https://github.com/owner/name.git#main:web`). For `upload`, `PUT` the folder as a tar, gzipped or not, to `uploadTo` from the response within 10 minutes. The Dockerfile's `FROM` must be a registry image, not `runtime`. `.dockerignore` applies to uploads but not to repositories. Requires `builds:write`.
 	Context *string `json:"context,omitzero"`
-	// Devcontainer A public repository, set up as its `devcontainer.json`, its GitHub Actions job or its package files say: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file.
+	// Devcontainer Public repository to set up as a dev environment, from its `devcontainer.json`, GitHub Actions job or package files: `owner/name`, optionally with `#` and a branch, tag or commit, and `:` and the file.
 	Devcontainer *string `json:"devcontainer,omitzero"`
-	// DockerfilePath The Dockerfile's path in `context`; `Dockerfile` when omitted.
+	// DockerfilePath Path of the Dockerfile in `context`. Defaults to `Dockerfile`.
 	DockerfilePath *string `json:"dockerfilePath,omitzero"`
-	// Target The stage to build instead of the last.
+	// Target Build stage to target. Defaults to the last.
 	Target *string `json:"target,omitzero"`
-	// BuildArgs The Dockerfile's `ARG` values.
+	// BuildArgs Values for the Dockerfile's `ARG`s.
 	BuildArgs map[string]string `json:"buildArgs,omitzero"`
-	// Env Environment everything you run from it starts with, over the Dockerfile's `ENV`.
+	// Env Environment variables for machines created from the image. Overrides the Dockerfile's `ENV`.
 	Env map[string]string `json:"env,omitzero"`
-	// Start What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
+	// Start Start command for machines created from the image. Overrides the Dockerfile's `ENTRYPOINT` and `CMD`.
 	Start *MachineStart `json:"start,omitzero"`
-	// Build What its build runs on.
+	// Build Size and timeout of the build machine.
 	Build *ImageBuild `json:"build,omitzero"`
-	// DeleteAfterSeconds Seconds until Runtime deletes this version, with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+	// DeleteAfterSeconds Delete this version permanently after this many seconds. 0 or omitted: kept until you delete it. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
-	// DeleteProtection Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
+	// DeleteProtection Block deletes of this version (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 }
 
 // ImageLogLine One line of an image's build log.
 type ImageLogLine struct {
-	// Seq Its number, from 1.
+	// Seq Line number, starting at 1.
 	Seq int64 `json:"seq"`
 	// At When it was written.
 	At string `json:"at"`
-	// Stream `build` (the build's output) or `system` (Runtime's).
+	// Stream `build` (build output) or `system` (messages from Runtime).
 	Stream string `json:"stream"`
-	// Text The line, without its newline.
+	// Text The line, without the newline.
 	Text string `json:"text"`
 }
 
-// ImageLogs An image's build log after a line.
+// ImageLogs Part of an image's build log.
 type ImageLogs struct {
 	// Lines The lines after `after`, in order.
 	Lines []ImageLogLine `json:"lines"`
-	// NextAfter The last line's number: send it as `after` to read on.
+	// NextAfter Number of the last line. Pass it as `after` to get the next lines.
 	NextAfter int64 `json:"nextAfter"`
 	// State The image's state.
 	State string `json:"state"`
-	// Truncated Whether lines before these were dropped.
+	// Truncated Whether earlier lines were dropped.
 	Truncated bool `json:"truncated"`
-	// Done Whether the build has ended: no line comes after these.
+	// Done Whether the build has ended and there are no more lines.
 	Done bool `json:"done"`
 }
 
 // ImageGetQuery is what Get takes in its query.
 type ImageGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -141,15 +141,15 @@ func (q ImageGetQuery) values() url.Values {
 
 // ImageListQuery is what List takes in its query.
 type ImageListQuery struct {
-	// Name Only those of this name.
+	// Name Filter by name.
 	Name *string
-	// State Only those in these states, comma-separated.
+	// State Filter by state, comma-separated.
 	State *string
-	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
+	// Label Filter by label: key:value, or only the key for any value. Repeat it to require several labels.
 	Label []string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -175,9 +175,9 @@ func (q ImageListQuery) values() url.Values {
 
 // ImageLogsQuery is what Logs takes in its query.
 type ImageLogsQuery struct {
-	// After Lines after this one. At least 0. Default: 0.
+	// After Return lines after this one. At least 0. Default: 0.
 	After *int64
-	// Limit At most this many lines. At least 1. At most 1000. Default: 1000.
+	// Limit Maximum number of lines. At least 1. At most 1000. Default: 1000.
 	Limit *int64
 }
 
@@ -192,12 +192,12 @@ func (q ImageLogsQuery) values() url.Values {
 	return v
 }
 
-// Images What anything you run boots: a root filesystem, its environment and its start.
+// Images An image that machines boot from: a root filesystem, environment and start command.
 type Images struct {
 	t *Transport
 }
 
-// Get Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`).
+// Get Returns an image by ID, name (latest version) or tag (`name:tag`).
 func (c *Images) Get(ctx context.Context, id string, q ImageGetQuery, opts *RequestOptions) (*Image, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "GET", "/v2/images/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -215,7 +215,7 @@ func (c *Images) List(ctx context.Context, q ImageListQuery, opts *RequestOption
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Images) ListAll(ctx context.Context, q ImageListQuery, opts *RequestOptions) iter.Seq2[Stored, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Stored], error) {
 		q.Cursor = cursor
@@ -223,7 +223,7 @@ func (c *Images) ListAll(ctx context.Context, q ImageListQuery, opts *RequestOpt
 	})
 }
 
-// Delete Deletes an image version, for good. Everything already started from it keeps running.
+// Delete Permanently deletes an image version. Machines created from it keep running.
 func (c *Images) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "DELETE", "/v2/images/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -232,7 +232,7 @@ func (c *Images) Delete(ctx context.Context, id string, opts *RequestOptions) (*
 	return out, nil
 }
 
-// Create Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Builds an image from an OCI image or a Dockerfile on a separate machine, and returns immediately in state `making`. The state becomes `ready` once built, or `failed` with `error`. Pausing or deleting the build machine cancels the build. Each build with the same name creates the next version. A retry with the same Idempotency-Key returns the same image.
 func (c *Images) Create(ctx context.Context, in ImageCreate, opts *RequestOptions) (*Image, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/images", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -241,7 +241,7 @@ func (c *Images) Create(ctx context.Context, in ImageCreate, opts *RequestOption
 	return newImage(c, out), nil
 }
 
-// Logs Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
+// Logs Returns an image's build log after a given line. During the build it is updated every 2 seconds; afterwards, the last 256 KiB are kept.
 func (c *Images) Logs(ctx context.Context, id string, q ImageLogsQuery, opts *RequestOptions) (*ImageLogs, error) {
 	out := new(ImageLogs)
 	if err := c.t.Do(ctx, "GET", "/v2/images/"+url.PathEscape(id)+"/logs", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -250,7 +250,7 @@ func (c *Images) Logs(ctx context.Context, id string, q ImageLogsQuery, opts *Re
 	return out, nil
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
+// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`).
 func (c *Images) Update(ctx context.Context, id string, in StoredUpdate, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/images/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -259,10 +259,10 @@ func (c *Images) Update(ctx context.Context, id string, in StoredUpdate, opts *R
 	return out, nil
 }
 
-// Image is one of images: What anything you run boots: a root filesystem, its environment and its start.
+// Image is a resource of images: An image that machines boot from: a root filesystem, environment and start command.
 type Image struct {
 	c *Images
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *Stored
 }
 
@@ -273,7 +273,7 @@ func newImage(c *Images, info *Stored) *Image {
 // ID is its id.
 func (s *Image) ID() string { return s.Info.ID }
 
-// Refresh Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`).
+// Refresh Returns an image by ID, name (latest version) or tag (`name:tag`).
 func (s *Image) Refresh(ctx context.Context, q *ImageGetQuery, opts *RequestOptions) error {
 	var qb ImageGetQuery
 	if q != nil {
@@ -287,12 +287,12 @@ func (s *Image) Refresh(ctx context.Context, q *ImageGetQuery, opts *RequestOpti
 	return nil
 }
 
-// Delete Deletes an image version, for good. Everything already started from it keeps running.
+// Delete Permanently deletes an image version. Machines created from it keep running.
 func (s *Image) Delete(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Logs Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
+// Logs Returns an image's build log after a given line. During the build it is updated every 2 seconds; afterwards, the last 256 KiB are kept.
 func (s *Image) Logs(ctx context.Context, q *ImageLogsQuery, opts *RequestOptions) (*ImageLogs, error) {
 	var qb ImageLogsQuery
 	if q != nil {
@@ -301,7 +301,7 @@ func (s *Image) Logs(ctx context.Context, q *ImageLogsQuery, opts *RequestOption
 	return s.c.Logs(ctx, s.Info.ID, qb, opts)
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
+// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`).
 func (s *Image) Update(ctx context.Context, in *StoredUpdate, opts *RequestOptions) error {
 	var b StoredUpdate
 	if in != nil {

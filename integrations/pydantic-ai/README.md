@@ -2,8 +2,7 @@
 
 Runtime sandboxes as a [Pydantic AI](https://ai.pydantic.dev) toolset. Each
 agent run gets its own [Runtime](https://withruntime.com) sandbox,
-isolated with its own kernel, memory and disk. The sandbox is made when the run
-starts and deleted when it ends, whether the run finished, failed or was
+isolated with its own kernel, memory and disk. The sandbox is created when the run starts and deleted when it ends, whether the run finished, failed or was
 cancelled.
 
 ```bash
@@ -28,19 +27,18 @@ The model sees four tools:
 | `runtime_write_file` | Creates or replaces a text file                       |
 | `runtime_list_files` | Lists a directory with each entry's type and size     |
 
-Relative paths are under `/workspace`. Output past 20,000 characters is cut
-from the front, keeping the end, where errors are.
+Relative paths are under `/workspace`. Output over 20,000 characters is truncated from the start, keeping the end, where errors usually appear.
 
 ## Options
 
 - `RuntimeToolset(create={...})` sets each run's sandbox: `vcpu`, `memory_gb`,
   `image`, `network`, `labels` and the rest of `sandboxes.create`. Unless you
-  set `delete_after_seconds`, the sandbox is deleted ten minutes after this
-  process stops renewing it, so a crashed process leaves nothing behind.
-- `RuntimeToolset(sandbox)` uses an `AsyncSandbox` you created. Every run
-  shares it, and it is never deleted for you. Use this to keep files between
+  set `delete_after_seconds`, the sandbox is also deleted ten minutes
+  after its process crashes.
+- `RuntimeToolset(sandbox)` uses an `AsyncSandbox` you created. All runs
+  share it, and it is never deleted automatically. Use this to keep files between
   runs, for example with `AsyncRuntime().sandboxes.get_or_create("user-42")`.
-- `timeout_seconds`, `max_output_chars` and `root` tune the tools.
+- `timeout_seconds`, `max_output_chars` and `root` configure the tools.
   `instructions=None` leaves the agent's instructions unchanged.
 
 ## Tests

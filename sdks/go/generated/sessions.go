@@ -9,60 +9,60 @@ import (
 	"net/url"
 )
 
-// SessionCreate A session to make.
+// SessionCreate A session to create.
 type SessionCreate struct {
-	// MachineID What it reaches (anything you run), by its ID.
+	// MachineID ID of the machine it can access.
 	MachineID string `json:"machineId"`
-	// ExpiresInSeconds Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400.
+	// ExpiresInSeconds Lifetime in seconds, 60 to 86400 (default 3600). It never outlives the key that creates it. At least 60. At most 86400.
 	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitzero"`
-	// Name Its name: your own handle for it, such as the user it is for. At least 1 character. At most 64 characters.
+	// Name Your own name for it, such as the user it is for. At least 1 character. At most 64 characters.
 	Name *string `json:"name,omitzero"`
 }
 
-// Session A session: a token for one thing you run, for a frontend.
+// Session A session: a token that gives your frontend access to one machine.
 type Session struct {
-	// ID Its ID.
+	// ID Session ID.
 	ID string `json:"id"`
 	// Object Always `session`.
 	Object string `json:"object"`
-	// MachineID What it reaches, alone.
+	// MachineID ID of the only machine it can access.
 	MachineID string `json:"machineId"`
-	// Name Its name, as its maker gave it.
+	// Name Name you gave it.
 	Name string `json:"name"`
-	// AccountID The person it acts as or for.
+	// AccountID The person it acts as, or on behalf of.
 	AccountID *string `json:"accountId,omitzero"`
-	// AgentID The agent or CI pipeline it acts as.
+	// AgentID The ID of the agent or CI pipeline it acts as.
 	AgentID *string `json:"agentId,omitzero"`
-	// State `active` while it works; `deleted` once ended: a delete's answer.
+	// State `active`, or `deleted` once ended (in the delete call's response).
 	State string `json:"state"`
-	// CreatedAt When it was made.
+	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
-	// ExpiresAt When it stops working: its own end, or the end of the key that made it, the sooner.
+	// ExpiresAt When it expires: at its own expiry or when the key that created it expires, whichever is sooner.
 	ExpiresAt string `json:"expiresAt"`
-	// DeletedAt When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`.
+	// DeletedAt When it was deleted, or when the key that created it was revoked. Not set for a session that expired at `expiresAt`.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
-// SessionCreated A session just made, with its token: shown this once, never again.
+// SessionCreated A new session with its token, which is shown only once.
 type SessionCreated struct {
 	Session
-	// Token The token, to send as `Authorization: Bearer <token>` from the frontend.
+	// Token The token. Send it from the frontend as `Authorization: Bearer <token>`.
 	Token string `json:"token"`
 }
 
-// Format is how every verb of fmt prints it: its credential is hidden.
+// Format hides the credential when the value is printed with fmt.
 func (v SessionCreated) Format(f fmt.State, verb rune) {
 	type plain SessionCreated
 	v.Token = hidden(v.Token)
 	fmt.Fprintf(f, fmt.FormatString(f, verb), plain(v))
 }
 
-// Sessions A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key.
+// Sessions A short-lived token for a frontend to access one machine directly. It can read the machine, run commands and processes, read and write files and sign preview links, and nothing else. It acts as the key that created it and stops working with that key.
 type Sessions struct {
 	t *Transport
 }
 
-// Create Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`.
+// Create Creates a session for one machine and returns its token once. The token can read the machine, run commands and processes, read and write files and sign preview links, and nothing else. It acts as the caller and expires after `expiresInSeconds` (default an hour, at most a day), or when the caller's key expires or is revoked. The API supports CORS for sessions, so a web page can use the token directly. A retry with the same Idempotency-Key and body returns 409 `conflict` with the existing session in `details.made`, without its token; with a different body, it returns 409 `idempotency_key_reused`.
 func (c *Sessions) Create(ctx context.Context, in SessionCreate, opts *RequestOptions) (*SessionCreated, error) {
 	out := new(SessionCreated)
 	if err := c.t.Do(ctx, "POST", "/v2/sessions", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -71,7 +71,7 @@ func (c *Sessions) Create(ctx context.Context, in SessionCreate, opts *RequestOp
 	return out, nil
 }
 
-// Delete Ends a session now: its next call is refused. Its maker ends its own; an owner or an admin, any of the organization's. Ended already, it returns 404.
+// Delete Ends a session immediately. You can end your own sessions, and owners and admins any in the organization. Returns 404 if it has already ended.
 func (c *Sessions) Delete(ctx context.Context, id string, opts *RequestOptions) (*Session, error) {
 	out := new(Session)
 	if err := c.t.Do(ctx, "DELETE", "/v2/sessions/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {

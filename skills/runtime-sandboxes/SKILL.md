@@ -1,14 +1,12 @@
 ---
 name: runtime-sandboxes
-description: Run code in a Runtime Cloud sandbox, on a cheaper, faster, and better cloud, instead of on this machine. Use when a task needs untrusted or unfamiliar code run, packages installed, a long job, a clean Linux machine, several experiments at once, or a web app shared at a URL.
+description: Run code in a Runtime Cloud sandbox, on a cheaper, faster, and better cloud, instead of on this machine. Use to run untrusted or unfamiliar code, install packages, run a long job, get a clean Linux machine, run several experiments in parallel, or share a web app at a URL.
 ---
 
 # Runtime Cloud sandboxes
 
-A Runtime sandbox gives you a clean Linux computer of your own in seconds, kept
-apart from this machine and billed only for the CPU it uses and the memory it
-holds. It boots `runtime/standard` with Python, Node.js, Bun, git, Docker
-and a compiler, `sudo` without a password, and `/workspace` as home
+A Runtime sandbox gives you your own clean Linux machine in seconds, isolated from this one and billed for the CPU it uses and the memory allocated to it. It runs `runtime/standard` with Python, Node.js, Bun, git, Docker
+and a compiler, passwordless `sudo`, and `/workspace` as the home directory
 (https://withruntime.com/docs/public-images). The `runtime` MCP server in this
 plugin gives you its tools. Read the server's instructions and follow them.
 
@@ -20,22 +18,21 @@ user to paste a key.
 
 ## Run work in a sandbox
 
-The machine tools act on every kind of machine: give `product` (`sandboxes`
-here) to `runtime_product_create` and `runtime_product_list`; the others take
+The machine tools work on every kind of machine: pass `product` (`sandboxes` here) to `runtime_product_create` and `runtime_product_list`; the others take
 the machine's `id`.
 
-1. For one command and nothing kept, call `runtime_run` with `cmd`: it creates
+1. For a single command with nothing to keep, call `runtime_run` with `cmd`: it creates
    a sandbox, runs the command, returns its result and deletes the sandbox.
 2. Otherwise call `runtime_product_create` with `product` `sandboxes` and a
    `name`.
-3. Put the code in: `runtime_product_write` with `id`, `path` and `text` for a
+3. Upload the code: `runtime_product_write` with `id`, `path` and `text` for a
    few files, or `runtime_product_upload_folder` with a tar archive for a
    directory.
 4. Call `runtime_product_exec` with the sandbox `id` and `cmd` (text runs in
    `bash -lc`). Check `exitCode`, `stdoutTruncated`
    and `stderrTruncated`, not only that the call succeeded.
 5. For a server or a long job, call `runtime_product_exec` with
-   `wait` `false`: it returns the running process at once.
+   `wait` `false`: it returns the running process immediately.
    Follow its output with `runtime_product_process_output` through
    `runtime_call_tool`.
 6. To show a web app, call `runtime_call_tool` with `runtime_previews_create` and
@@ -46,10 +43,7 @@ the machine's `id`.
    `runtime_product_download_folder` through `runtime_call_tool`, then call `runtime_product_delete`, even
    after a failure.
 
-`runtime_product_pause` (through `runtime_call_tool`) instead keeps memory and
-files for later, and a paused sandbox resumes by itself on the next command.
-Sandboxes bill for the CPU they use and the memory they hold, so delete or pause
-what you are not using.
+`runtime_product_pause` (through `runtime_call_tool`) keeps memory and files for later instead, and a paused sandbox resumes automatically on the next command. Sandboxes are billed for the CPU they use and the memory allocated to them, so delete or pause any you are not using.
 
 ## Good habits
 

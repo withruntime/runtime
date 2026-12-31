@@ -11,11 +11,11 @@ import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
 export type { MachineGetRunQuery as AuthGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type AuthGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -36,36 +36,36 @@ export { MachineFiles as AuthMachineFiles } from "./machines.js";
 export { MachineProcesses as AuthMachineProcesses } from "./machines.js";
 export { MachineNetwork as AuthMachineNetwork } from "./machines.js";
 
-/** One of auth: Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. All it keeps is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so any number of its copies over one database serve as one. The secret that signs its sessions and seals its keys is never in that database, so a reader of it holds none it can use: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. Its tokens are signed ES256, their public keys at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A resource of `auth`: Sign-in for your app's users, on Better Auth, with users stored in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, with its full API at `/api/auth` for Better Auth's client: sign-up and sign-in with a password, an emailed code or OAuth providers, and sessions by cookie or `Authorization: Bearer`. All data is in the `auth` schema of the Postgres in `DATABASE_URL`, which it can reach without a password on a shared private network, so you can run any number of copies over one database. The secret that signs sessions and encrypts keys is never stored in that database, so access to the database doesn't expose it: Runtime Cloud generates one at create, in the `RUNTIME_PASSWORD` variable, and copies keep it. Your own `BETTER_AUTH_SECRET` (32 characters or more) overrides it. Tokens are signed with ES256, with public keys at `/api/auth/jwks`. Codes and links are sent through your own email provider, set with `SMTP_URL` and `EMAIL_FROM`. An OAuth provider is enabled when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set. Set your app's origins in `BETTER_AUTH_TRUSTED_ORIGINS` and the server's public URL in `BETTER_AUTH_URL`. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class AuthMachine extends Machine {
 
   constructor(client: Auth, info: SandboxInfo) {
     super(client, info);
   }
 
-  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port. */
+  /** URL that opens it, for products that serve a port: 8080 for an app, site or function, 80 for a container, 6080 for a desktop, 9222 for a browser's DevTools. Valid for a day, or until the calling key expires if sooner; a `public` one is a permanent plain URL. Not returned in lists, for keys that can't share ports, or if the link couldn't be signed. To share another port, use previews.create. */
   override get url(): string {
     return super.url as string;
   }
 
-  /** Makes one and returns it, as `new Runtime().auth.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().auth.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<AuthMachine> {
     return new Auth(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().auth.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().auth.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Auth(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().auth.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().auth.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Auth(new Transport(options)).runStream(input, options);
   }
 }
 
 
-/** Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. All it keeps is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so any number of its copies over one database serve as one. The secret that signs its sessions and seals its keys is never in that database, so a reader of it holds none it can use: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. Its tokens are signed ES256, their public keys at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** Sign-in for your app's users, on Better Auth, with users stored in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, with its full API at `/api/auth` for Better Auth's client: sign-up and sign-in with a password, an emailed code or OAuth providers, and sessions by cookie or `Authorization: Bearer`. All data is in the `auth` schema of the Postgres in `DATABASE_URL`, which it can reach without a password on a shared private network, so you can run any number of copies over one database. The secret that signs sessions and encrypts keys is never stored in that database, so access to the database doesn't expose it: Runtime Cloud generates one at create, in the `RUNTIME_PASSWORD` variable, and copies keep it. Your own `BETTER_AUTH_SECRET` (32 characters or more) overrides it. Tokens are signed with ES256, with public keys at `/api/auth/jwks`. Codes and links are sent through your own email provider, set with `SMTP_URL` and `EMAIL_FROM`. An OAuth provider is enabled when its `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are set. Set your app's origins in `BETTER_AUTH_TRUSTED_ORIGINS` and the server's public URL in `BETTER_AUTH_URL`. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class Auth extends Machines {
   constructor(transport: Transport) {
     super(transport, "auth");
@@ -76,9 +76,9 @@ export class Auth extends Machines {
     return new AuthMachine(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<AuthMachine[]>;
-  /** Creates an auth server, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates an auth server, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<AuthMachine>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);

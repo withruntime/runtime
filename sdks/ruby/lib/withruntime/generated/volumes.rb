@@ -7,9 +7,9 @@ require_relative "sandboxes"
 require_relative "snapshots"
 
 module Withruntime
-  # Where a new volume goes.
-  # - +to+: What it is attached to, by ID or name: anything you run in its project.
-  # - +path+: Where that mounts it, such as `/data`.
+  # Where to attach a new volume.
+  # - +to+: The machine to attach it to, by ID or name, in the same project.
+  # - +path+: Mount path, such as `/data`.
   VolumeAttach = Struct.new(:to, :path, keyword_init: true) do
     include Told
 
@@ -31,7 +31,7 @@ module Withruntime
   end
 
   # A volume's settings.
-  # - +snapshot_schedule+: Its snapshots on a timer; off when omitted.
+  # - +snapshot_schedule+: Automatic snapshot schedule. Off by default.
   VolumeSettings = Struct.new(:snapshot_schedule, keyword_init: true) do
     include Told
 
@@ -50,16 +50,16 @@ module Withruntime
     end
   end
 
-  # A volume to create: an empty disk, formatted ext4 at its first mount.
-  # - +snapshot_schedule+: Its snapshots on a timer; off when omitted.
-  # - +name+: Its name in its project. Two volumes may share a name: then give its ID.
-  # - +labels+: Labels to find it by.
-  # - +size_mib+: Its size in MiB, 64 to 409600 (400 GiB); 10240 (10 GiB) when omitted. An update can grow it, never shrink it. It bills its size while attached to something running, and only the bytes it holds at rest. Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. Default: 10240.
-  # - +from+: A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
-  # - +delete_after_seconds+: Seconds until Runtime deletes it and what it holds, with no undo; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
-  # - +delete_protection+: Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
-  # - +attach+: What to attach it to once it is made, as an update's `attachedTo` does.
-  # - +scratch+: Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
+  # A volume to create: an empty disk, formatted as ext4 on first mount.
+  # - +snapshot_schedule+: Automatic snapshot schedule. Off by default.
+  # - +name+: A name. Names don't have to be unique; if two volumes share one, use the ID.
+  # - +labels+: Labels to filter by.
+  # - +size_mib+: Size in MiB, 64 to 409600 (400 GiB). Defaults to 10240 (10 GiB). It can be grown later, but not shrunk. Billed for its full size while attached to a running machine, and otherwise only for the bytes stored. Can't be combined with `from`, which uses the snapshot's size. At least 64. At most 409600. Default: 10240.
+  # - +from+: Volume snapshot (`ready`) to restore, by name or ID. The new volume has the snapshot's content and size. A restore always creates a new volume and never overwrites one.
+  # - +delete_after_seconds+: Delete the volume and its data permanently after this many seconds. If it is attached then, it is deleted once what it is attached to ends. 0 or omitted: kept until you delete it. At least 0. At most 315360000.
+  # - +delete_protection+: Block deletes (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`.
+  # - +attach+: Attach it once created, as `attachedTo` in an update.
+  # - +scratch+: Use a scratch volume, for caches you can rebuild: writes are as fast as on a CI runner's own disk, but aren't copied off-site while attached, and if the server crashes the volume goes back to its last snapshot. Can only be set at create. Defaults to false, also when restoring a scratch volume's snapshot.
   VolumeCreate = Struct.new(:snapshot_schedule, :name, :labels, :size_mib, :from, :delete_after_seconds, :delete_protection, :attach, :scratch, keyword_init: true) do
     include Told
 
@@ -94,9 +94,9 @@ module Withruntime
     end
   end
 
-  # A volume's snapshot to keep.
-  # - +name+: Its name: a call may name it by it, or by its ID where two share one.
-  # - +labels+: Labels to find it by.
+  # A volume snapshot to take.
+  # - +name+: A name. If two snapshots share one, use the ID.
+  # - +labels+: Labels to filter by.
   VolumeSnapshot = Struct.new(:name, :labels, keyword_init: true) do
     include Told
 
@@ -117,14 +117,14 @@ module Withruntime
     end
   end
 
-  # A change to a volume: each field left out stays as it is.
-  # - +delete_after_seconds+: Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
-  # - +delete_protection+: true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
-  # - +size_mib+: A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600.
-  # - +snapshot_schedule+: Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
-  # - +attached_to+: What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. That runs on, or starts again from its disk with the volume mounted where a file under `path` is open. A cron job's runs each attach it.
-  # - +path+: Where `attachedTo` mounts it, such as `/data`.
-  # - +detach_from+: What to detach it from, by ID or name; empty (`""`) for whatever has it. That runs on, or starts again from its disk without it where a file of the volume is open; a paused one is woken to let go of it, then pauses again. Refused where something else has it.
+  # Changes to a volume. Omitted fields keep their value.
+  # - +delete_after_seconds+: Delete it permanently this many seconds from now. Send it again to restart the timer; 0 removes it (kept until you delete it). At least 0. At most 315360000.
+  # - +delete_protection+: If true, block deletes (409 `delete_protected`) until you set it to false. Not allowed while it has a `deleteAt`, unless you also send `deleteAfterSeconds` 0.
+  # - +size_mib+: New, larger size in MiB, up to 409600 (400 GiB). The volume must be detached and can't shrink. Its data is kept, and the file system grows on the next mount. At least 64. At most 409600.
+  # - +snapshot_schedule+: New automatic snapshot schedule. Set `everySeconds` to 0 to turn it off.
+  # - +attached_to+: The machine to attach it to at `path`, by ID or name, in the same project. The machine keeps its other volumes and keeps running, or reboots from its disk if a file under `path` is open. For a cron job, each run attaches it.
+  # - +path+: Mount path in `attachedTo`, such as `/data`.
+  # - +detach_from+: The machine to detach it from, by ID or name, or `""` for whichever has it. The machine keeps running, or reboots from its disk if a file on the volume is open; a paused one is resumed briefly to release it. Fails if the volume is attached to a different machine.
   VolumeUpdate = Struct.new(:delete_after_seconds, :delete_protection, :size_mib, :snapshot_schedule, :attached_to, :path, :detach_from, keyword_init: true) do
     include Told
 
@@ -156,11 +156,11 @@ module Withruntime
   end
 
 
-  # One of volumes: A disk that outlives what it is attached to.
+  # A resource of +volumes+: A persistent disk that is independent of the machine it is attached to.
   class Volume
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -168,7 +168,7 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -178,12 +178,12 @@ module Withruntime
       @info.object
     end
 
-    # Its name in its project.
+    # Its name.
     def name
       @info.name
     end
 
-    # Where it is.
+    # Current state.
     def state
       @info.state
     end
@@ -193,42 +193,42 @@ module Withruntime
       @info.labels
     end
 
-    # What it was made to hold, in bytes.
+    # Capacity in bytes.
     def size_bytes
       @info.size_bytes
     end
 
-    # What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`.
+    # Bytes stored now. 0 until first measured, a few minutes after it is `ready`.
     def stored_bytes
       @info.stored_bytes
     end
 
-    # What it was made from (what a snapshot was taken of, an image's base), if anything.
+    # The ID of its source, if any: the machine or volume a snapshot was taken of, or an image's base.
     def parent_id
       @info.parent_id
     end
 
-    # What it is attached to now, if any.
+    # The ID of what it is attached to, if anything.
     def attached_to
       @info.attached_to
     end
 
-    # A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet.
+    # Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet.
     def moving
       @info.moving
     end
 
-    # When it was made.
+    # When it was created.
     def created_at
       @info.created_at
     end
 
-    # An image's version of its name: each build or keep of a name is its next.
+    # An image's version number. Each build or save under the same name adds one.
     def version
       @info.version
     end
 
-    # Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
+    # URL to `PUT` the build context to, as a tar, for an image created with `context: "upload"`. Set while the build waits for it.
     def upload_to
       @info.upload_to
     end
@@ -238,22 +238,22 @@ module Withruntime
       @info.tags
     end
 
-    # An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after.
+    # An image's `ENTRYPOINT`, from its config.
     def entrypoint
       @info.entrypoint
     end
 
-    # An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given.
+    # An image's `CMD`, from its config.
     def cmd
       @info.cmd
     end
 
-    # Why an image's build failed.
+    # Why the image build failed.
     def error
       @info.error
     end
 
-    # The setup command of its repository that failed, on an image that is there all the same.
+    # The repository setup command that failed. The image was still created.
     def setup_error
       @info.setup_error
     end
@@ -263,32 +263,32 @@ module Withruntime
       @info.deleted_at
     end
 
-    # Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    # Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
     def undo
       @info.undo
     end
 
-    # Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    # When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
     def undo_until
       @info.undo_until
     end
 
-    # When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted.
+    # When it will be deleted permanently (`deleteAfterSeconds`). Not set: kept until you delete it.
     def delete_at
       @info.delete_at
     end
 
-    # Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
+    # Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached.
     def delete_waits_for
       @info.delete_waits_for
     end
 
-    # Whether its delete is refused (409 `delete_protected`) until an update turns this off.
+    # Whether deletes are blocked (409 `delete_protected`) until an update turns this off.
     def delete_protection
       @info.delete_protection
     end
 
-    # A volume's snapshot schedule; none: off.
+    # A volume's automatic snapshot schedule. Not set when off.
     def snapshot_schedule
       @info.snapshot_schedule
     end
@@ -303,24 +303,24 @@ module Withruntime
       self
     end
 
-    # Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted.
+    # Deletes a volume and its data. Returns 409 if it is attached: detach it first (`detachFrom` in an update) or delete the machine. Its snapshots are kept until you delete them.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot.
     def snapshot(name: nil, labels: nil, idempotency_key: nil, **given)
       @c.snapshot(@info.id, name: name, labels: labels, idempotency_key: idempotency_key, **given)
     end
 
-    # Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
+    # Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots.
     def update(delete_after_seconds: nil, delete_protection: nil, size_mib: nil, snapshot_schedule: nil, attached_to: nil, path: nil, detach_from: nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, size_mib: size_mib, snapshot_schedule: snapshot_schedule, attached_to: attached_to, path: path, detach_from: detach_from, idempotency_key: idempotency_key, **given)
       self
     end
   end
 
-  # A disk that outlives what it is attached to.
+  # A persistent disk that is independent of the machine it is attached to.
   class Volumes
     include Told
 
@@ -330,7 +330,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one.
+    # Creates a volume, empty or from a snapshot. A volume is a persistent disk that is kept when its machine is deleted. A retry with the same Idempotency-Key returns the same volume.
     def create(snapshot_schedule: nil, name: nil, labels: nil, size_mib: nil, from: nil, delete_after_seconds: nil, delete_protection: nil, attach: nil, scratch: nil, idempotency_key: nil, **given)
       Volume.new(self, Stored.from(@transport.request("POST", "/v2/volumes", body: Withruntime.fields({ "snapshotSchedule" => snapshot_schedule, "name" => name, "labels" => labels, "sizeMiB" => size_mib, "from" => from, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "attach" => attach, "scratch" => scratch }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
@@ -345,17 +345,17 @@ module Withruntime
       Volume.new(self, Stored.from(@transport.request("GET", "/v2/volumes/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted.
+    # Deletes a volume and its data. Returns 409 if it is attached: detach it first (`detachFrom` in an update) or delete the machine. Its snapshots are kept until you delete them.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/volumes/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
+    # Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot.
     def snapshot(id, name: nil, labels: nil, idempotency_key: nil, **given)
       Stored.from(@transport.request("POST", "/v2/volumes/#{Withruntime.quoted(id)}:snapshot", body: Withruntime.fields({ "name" => name, "labels" => labels }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
+    # Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots.
     def update(id, delete_after_seconds: nil, delete_protection: nil, size_mib: nil, snapshot_schedule: nil, attached_to: nil, path: nil, detach_from: nil, idempotency_key: nil, **given)
       Stored.from(@transport.request("POST", "/v2/volumes/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "sizeMiB" => size_mib, "snapshotSchedule" => snapshot_schedule, "attachedTo" => attached_to, "path" => path, "detachFrom" => detach_from }, given), idempotency_key: idempotency_key, idempotent: true))
     end

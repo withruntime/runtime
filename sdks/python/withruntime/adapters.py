@@ -1,11 +1,10 @@
-"""What a Runtime adapter does with a sandbox it makes: its create fields, a lease that deletes it when the process
-that made it dies, its delete when the framework's run ends, and the four tools a model calls in it.
+"""Shared code of the framework adapters (pydantic-ai, google-adk, smolagents, langchain-withruntime): creates a sandbox,
+renews its expiry while the process runs, deletes it when the framework's run ends, and defines the four tools a model
+can call.
 
-The one home every framework adapter (pydantic-ai, google-adk, smolagents, langchain-withruntime) imports, where each
-once held a copy of its own. A sandbox an adapter made is deleted, never stopped: on Runtime a stopped sandbox is
-paused, and a paused one keeps its disk, billed, until someone deletes it.
+Adapters delete their sandboxes instead of stopping them, because a stopped sandbox is only paused and its disk is
+billed until it is deleted.
 """
-# No `from __future__ import annotations`: frameworks build each tool's argument schema from its annotations.
 import asyncio
 import base64
 import hashlib
@@ -66,13 +65,8 @@ logger = logging.getLogger("withruntime.adapters")
 
 
 def create_fields(create: Optional[Dict[str, Any]], created_by: str) -> Tuple[Dict[str, Any], bool]:
-    """``sandboxes.create``'s fields for a sandbox the adapter makes, and whether the adapter keeps its lease ahead.
-
-    The caller's fields, a ``created_by`` label, and a ``delete_after_seconds`` lease of ``LEASE_SECONDS``, kept
-    ahead while the process lives. A life the caller sets (``delete_after_seconds``, or 0.x's ``timeout_seconds``) is
-    theirs and is never renewed. 0.x's ``memory_mib`` is read as ``memory_gb``; its ``on_lease_end`` and ``region``
-    say nothing on 1.x and are dropped.
-    """
+    """The ``sandboxes.create`` fields for a sandbox created by an adapter, and whether the adapter renews its
+    expiry."""
     fields = dict(create or {})
     old_lease = fields.pop("timeout_seconds", None)
     fields.pop("on_lease_end", None)
@@ -89,7 +83,8 @@ def create_fields(create: Optional[Dict[str, Any]], created_by: str) -> Tuple[Di
 
 
 class Lease:
-    """Keeps a sandbox's ``delete_after_seconds`` ``LEASE_SECONDS`` ahead from a daemon thread until ``end()``."""
+    """Keeps a sandbox alive while this process runs: a daemon thread keeps moving ``delete_after_seconds``
+    ``LEASE_SECONDS`` ahead, until ``end()``."""
 
     def __init__(self, sandbox: Any) -> None:
         self._done = threading.Event()
@@ -110,7 +105,7 @@ class Lease:
 
 
 class AsyncLease:
-    """``Lease`` for an ``AsyncSandbox``: a task on the running loop, until ``end()`` or the loop's end."""
+    """``Lease`` for an ``AsyncSandbox``. Runs as a task in the current event loop, until ``end()`` or the loop ends."""
 
     def __init__(self, sandbox: Any) -> None:
         self._task = asyncio.get_running_loop().create_task(self._run(sandbox))
@@ -139,8 +134,8 @@ def _next() -> None:
 
 
 async def acreate(runtime: Any, **fields: Any) -> Any:
-    """``sandboxes.create``, which waits while the account runs all it may at once and this process holds some of it: a
-    wide run then starts its next sandbox as one of its own ends, and none of its tasks fails for the limit."""
+    """Calls ``sandboxes.create``. If the account is at its concurrency limit and this process holds some of the
+    sandboxes, waits for one of them to end, so tasks in a large run don't fail because of the limit."""
     woken = False
     try:
         while True:
@@ -163,7 +158,7 @@ async def acreate(runtime: Any, **fields: Any) -> Any:
 
 
 def delete(sandbox: Any) -> None:
-    """Deletes a sandbox; one already gone is fine."""
+    """Deletes a sandbox. Does nothing if it is already gone."""
     try:
         with no_undo():
             sandbox.delete()
@@ -172,8 +167,8 @@ def delete(sandbox: Any) -> None:
 
 
 async def adelete(sandbox: Any) -> None:
-    """Deletes an ``AsyncSandbox``, waiting at most ``DELETE_WAIT_SECONDS``. The delete runs in a task of its own, so
-    a cancel of the run that is ending (Ctrl-C, a timeout) never cuts it short."""
+    """Deletes an ``AsyncSandbox``, waiting at most ``DELETE_WAIT_SECONDS``. The delete runs in its own task, so
+    canceling the run (Ctrl-C, a timeout) doesn't interrupt it."""
 
     async def run() -> None:
         try:
@@ -188,14 +183,15 @@ async def adelete(sandbox: Any) -> None:
     try:
         await asyncio.wait_for(asyncio.shield(task), DELETE_WAIT_SECONDS)
     except asyncio.TimeoutError:
-        logger.warning("Runtime: sandbox %s's delete did not answer in %s s; its lease deletes it", sandbox.id, DELETE_WAIT_SECONDS)
+        logger.warning("Runtime: deleting sandbox %s took longer than %s s; it will be deleted when its lease ends", sandbox.id, DELETE_WAIT_SECONDS)
 
 
 async def kept_image(
     runtime: Any, name: str, created_by: str, again: bool = False, pack: Optional[Callable[[], bytes]] = None, **pulled: Any
 ) -> str:
-    """The id of the image kept under ``name``, else of one made now and kept a week: of the Dockerfile's folder
-    ``pack`` packs, or as ``pulled`` says (``images.create``'s own fields). ``runtime`` is an ``AsyncRuntime``."""
+    """Returns the ID of the image called ``name``. If there is none, builds it from the folder that ``pack`` packs, or
+    creates it with the ``images.create`` fields in ``pulled``, and keeps it for a week. ``runtime`` is an
+    ``AsyncRuntime``."""
     image = None
     if not again:
         try:
@@ -217,7 +213,7 @@ async def kept_image(
 
 
 def folder_held(folder: Path) -> bytes:
-    """What names a build of ``folder``: each file's path, size, bytes and whether it runs."""
+    """A hash of ``folder`` that identifies its build: each file's path, size, contents and executable bit."""
     held = hashlib.sha256()
     for file in sorted(f for f in folder.rglob("*") if f.is_file()):
         held.update(f"{file.relative_to(folder)} {file.stat().st_mode & 0o111} {file.stat().st_size}\n".encode() + file.read_bytes())
@@ -235,8 +231,8 @@ def _of(path: Path) -> Path:
 
 
 def packed(paths: Dict[str, Any], bare: Iterable[str] = ()) -> bytes:
-    """A .tar.gz of files and folders by their path in it, each a ``Path`` or a file's own bytes; a folder whose path is
-    in ``bare`` holds nothing."""
+    """Creates a .tar.gz of files and folders. Each entry is a ``Path`` or the file's bytes. Folders in ``bare`` are
+    added empty."""
     out = BytesIO()
     with tarfile.open(fileobj=out, mode="w:gz", compresslevel=1) as tar:
         for name, what in paths.items():
@@ -256,7 +252,7 @@ def packed(paths: Dict[str, Any], bare: Iterable[str] = ()) -> bytes:
 
 
 def unpacked(archive: bytes, folder: Path) -> None:
-    """A sandbox's .tar.gz laid in ``folder``. What a program there may have written to reach outside it is left out."""
+    """Extracts a .tar.gz from a sandbox into ``folder``. Entries that would write outside the folder are skipped."""
     folder.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=BytesIO(archive), mode="r:gz") as tar:
         for member in tar:
@@ -267,8 +263,8 @@ def unpacked(archive: bytes, folder: Path) -> None:
 
 
 def built_from(folder: Path, dockerfile: Optional[Path] = None) -> Dict[str, Any]:
-    """What ``kept_image`` builds a Dockerfile (``folder``'s own when none is named) from: its folder's files in the call
-    itself where they fit it, else the folder uploaded."""
+    """The source of a Dockerfile build for ``kept_image``: the folder's files in the request itself if they fit,
+    otherwise the uploaded folder."""
     dockerfile = dockerfile or folder / "Dockerfile"
     held = sorted(folder.rglob("*"))
     files = [f for f in held if f.is_file() and f != folder / "Dockerfile"]
@@ -276,7 +272,7 @@ def built_from(folder: Path, dockerfile: Optional[Path] = None) -> Dict[str, Any
     if not whole or len(files) > INLINE_FILES or sum(f.stat().st_size for f in files) > INLINE_BYTES:
         given: Dict[str, Any] = {".": folder}
         if dockerfile != folder / "Dockerfile":
-            given["./Dockerfile"] = dockerfile.read_bytes()  # the last of a name is the one a tar unpacks
+            given["./Dockerfile"] = dockerfile.read_bytes()
         return {"pack": lambda: packed(given)}
     inline = [
         ImageFile(path=f.relative_to(folder).as_posix(), content=base64.b64encode(f.read_bytes()).decode(), encoding="base64", mode=f.stat().st_mode & 0o777)
@@ -286,10 +282,10 @@ def built_from(folder: Path, dockerfile: Optional[Path] = None) -> Dict[str, Any
 
 
 async def once(name: str, make: Callable[[], Awaitable[str]]) -> str:
-    """The image ``make`` makes or finds under ``name``: a run's tasks start together and share one build of it."""
+    """Creates the image ``name`` once, even when many tasks start at the same time and need it."""
     making = _making.get(name)
     lost = making is not None and not making.done() and making.get_loop() is not asyncio.get_running_loop()
-    if making is None or lost or making.done() and (making.cancelled() or making.exception()):  # a failed one is made again
+    if making is None or lost or making.done() and (making.cancelled() or making.exception()):
         making = _making[name] = asyncio.ensure_future(make())
     return await asyncio.shield(making)
 
@@ -297,9 +293,10 @@ async def once(name: str, make: Callable[[], Awaitable[str]]) -> str:
 async def kept_disk(
     runtime: Any, name: str, created_by: str, build: Callable[[Any], Awaitable[None]], again: bool = False, pull_secret: Optional[str] = None
 ) -> str:
-    """The id of the image kept under ``name``, else of the disk of a sandbox whose Docker ``build`` had build and pull
-    what a task's services run, kept a week: each task's sandbox starts from it. A login scoped to the label
-    ``<created_by>-builder`` is that sandbox's alone: none that runs a task carries it."""
+    """Returns the ID of the image called ``name``. If there is none, creates it from a sandbox in which Docker built
+    and pulled what a task's services need, and keeps it for a week. Each task's sandbox starts from it. A registry
+    login limited to the label ``<created_by>-builder`` is only available in that sandbox, not in the ones that run
+    tasks."""
     if not again:
         try:
             return (await runtime.images.get(name)).id
@@ -320,8 +317,8 @@ async def kept_disk(
 
 
 async def must(sandbox: Any, command: str, seconds: Optional[float] = 600, env: Optional[Dict[str, str]] = None) -> str:
-    """What ``command`` said, run as root in ``sandbox``; one that failed is raised, with the end of what it said. What the
-    error quotes is the command: a value of its caller's goes in ``env``, which no error holds."""
+    """Runs ``command`` as root in ``sandbox`` and returns its output. Raises an error with the end of the output if it
+    fails. The error includes the command but not ``env``, so pass secrets in ``env``."""
     ran = await sandbox.exec(["bash", "-c", command], user="root", timeout_seconds=seconds, env=env)
     del env
     if ran.exit_code:
@@ -369,8 +366,9 @@ def sandbox_tools(
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
     max_output_chars: int = DEFAULT_MAX_OUTPUT_CHARS,
 ) -> List[Callable[..., Any]]:
-    """``runtime_exec``, ``runtime_read_file``, ``runtime_write_file`` and ``runtime_list_files`` as coroutines bound
-    to an ``AsyncSandbox``. Relative paths are under ``root``; output is cut to ``max_output_chars``, keeping its end."""
+    """Returns the tools ``runtime_exec``, ``runtime_read_file``, ``runtime_write_file`` and ``runtime_list_files`` as
+    coroutines for an ``AsyncSandbox``. Relative paths start at ``root``. Output longer than ``max_output_chars`` is
+    cut from the start."""
     base = posixpath.normpath(root)
     default_timeout = timeout_seconds
 

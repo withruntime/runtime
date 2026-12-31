@@ -12,96 +12,96 @@ import type { RunEvent } from "./sandboxes.js";
 
 /** GitHub Actions jobs to run on Runtime. */
 export interface CiConnect {
-  /** Not read: the repositories are the ones picked on GitHub's install page. At least 3 characters. At most 200 characters. */
+  /** Ignored: repositories are selected on GitHub's install page. At least 3 characters. At most 200 characters. */
   repository?: string;
 }
 
-/** What a person does to connect: open the page. */
+/** The step a person has to complete to connect: opening the page. */
 export interface CiNextStep {
-  /** Runtime's GitHub App's authorization on GitHub, which goes on to its install page for a person with none. */
+  /** Authorization page of Runtime's GitHub App. It continues to the install page if the app isn't installed yet. */
   url: string;
-  /** What the page asks of them. */
+  /** Instructions for the person. */
   message: string;
-  /** Always 0: nothing is to be called again; GitHub returns the person to the console once installed. */
+  /** Always 0: there is nothing to poll. GitHub returns the person to the console after installation. */
   againSeconds: number;
 }
 
-/** A connect: the page where a person approves Runtime's GitHub App, and installs it if they have not. */
+/** A connection request: the page where a person authorizes Runtime's GitHub App and, if needed, installs it. */
 export interface CiConnection {
   /** Always `ci_connection`. */
   object: "ci_connection" | (string & {});
-  /** The repository the call named, else empty: the repositories are the ones picked on GitHub's install page. */
+  /** The repository named in the call, or empty: repositories are selected on GitHub's install page. */
   repository: string;
   /** Always `needs_authorization`. */
   status: "needs_authorization" | (string & {});
-  /** What it tells a person. */
+  /** Message for the person. */
   message: string;
-  /** GitHub's page to open. */
+  /** GitHub page to open. */
   next?: CiNextStep;
 }
 
-/** How a repository's last job on Runtime's CI runners ended, from its runner's own record, kept 14 days. */
+/** Result of a repository's latest job on Runtime's CI runners. Kept for 14 days. */
 export interface CiLastJob {
-  /** `succeeded`, `failed` or `canceled`, as GitHub's runner said it. */
+  /** `succeeded`, `failed` or `canceled`, as reported by GitHub's runner. */
   result: string;
-  /** When its runner's run ended. */
+  /** When the run ended. */
   endedAt: string;
-  /** Its seconds, from GitHub's runner's start of the job to its end. */
+  /** Duration in seconds, from GitHub's runner starting the job to its end. */
   seconds?: number;
-  /** Its runner size by its machine's whole shape: its `runs-on` label, else that shape (`1 vCPU, 4 GB`). */
+  /** Runner size: its `runs-on` label or, if it has none, its size (`1 vCPU, 4 GB`). */
   size: string;
-  /** The step that failed, by its name on GitHub. */
+  /** Name of the failed step on GitHub. */
   step?: string;
 }
 
-/** The pull request Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), as GitHub holds it; or why it has none. */
+/** The pull request that Runtime's GitHub App opened in a repository to move its Linux x64 jobs (from the branch `runtime/run-ci-on-runtime`), or the reason there is none. */
 export interface CiPullRequest {
   /** The repository, `owner/name`. */
   repository: string;
-  /** The pull request's page on GitHub. */
+  /** URL of the pull request on GitHub. */
   url?: string;
-  /** Its title, which says the repository's own saving. */
+  /** Title, which includes the repository's estimated savings. */
   title?: string;
-  /** Why none was opened: `nothing` (no job's `runs-on` to move), `permissions` (the installation has not accepted the App's write permissions on GitHub) or `failed` (tried again). */
+  /** Why there is no pull request: `nothing` (no job's `runs-on` can be moved), `permissions` (the App's write permissions haven't been accepted on GitHub) or `failed` (it is retried). */
   fault?: string;
-  /** Whether a job of it waits on GitHub for a machine (an organization with no card: add one). */
+  /** Whether one of its jobs is waiting for a machine because the organization has no card. Add one to run it. */
   waiting: boolean;
-  /** How its last job on Runtime ended; none before its first. */
+  /** Result of its latest job on Runtime. Not set before the first one. */
   lastJob?: CiLastJob;
-  /** Its jobs on Runtime that ended today (UTC); none before its first. */
+  /** Number of jobs on Runtime that ended today (UTC). Not set before the first one. */
   jobsToday?: number;
-  /** The median of its jobs' seconds over the 14 days their records are kept; none before its first. */
+  /** Median job duration in seconds over the last 14 days. Not set before the first one. */
   medianSeconds?: number;
 }
 
-/** An installation of Runtime's GitHub App connected to this organization: its repositories' jobs with Runtime's `runs-on` label run on its CI runners. */
+/** An installation of Runtime's GitHub App connected to this organization. Jobs in its repositories with Runtime's `runs-on` label run on its CI runners. */
 export interface CiInstallation {
-  /** GitHub's number for the installation. */
+  /** GitHub's installation ID. */
   installationId: number;
-  /** The GitHub account (a user or an organization) it is installed on. */
+  /** The GitHub account (user or organization) it is installed on. */
   account: string;
-  /** The key the connect made, which its jobs' runners are made with: revoking it disconnects GitHub. */
+  /** The key created for this connection, used to create runners. Revoke it to disconnect GitHub. */
   keyId: string;
   /** When it was connected. */
   connectedAt: string;
-  /** The pull request in each repository it reaches; empty while the first is being opened. */
+  /** The pull request in each of its repositories. Empty while the first one is being opened. */
   pullRequests: CiPullRequest[];
-  /** Why it runs nothing: `no-repositories` when it reaches none (pick them on GitHub); or why its jobs run with no build cache: `no-cache` when its key lacks the cache's actions (an older key: connect again). */
+  /** Why something doesn't work: `no-repositories` if no repository is selected (select them on GitHub), or `no-cache` if jobs run without a build cache because the key is too old to have that permission (connect again). */
   fault?: string;
 }
 
 /** Every installation of Runtime's GitHub App connected to this organization. */
 export interface CiInstallationList {
-  /** Each, newest first; empty when GitHub is not connected. */
+  /** The installations, newest first. Empty if GitHub isn't connected. */
   items: CiInstallation[];
 }
 
 export type { MachineGetRunQuery as CiRunnerGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type CiRunnerGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -122,31 +122,31 @@ export { MachineFiles as CiRunnerFiles } from "./machines.js";
 export { MachineProcesses as CiRunnerProcesses } from "./machines.js";
 export { MachineNetwork as CiRunnerNetwork } from "./machines.js";
 
-/** One of ciRunners: A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. */
+/** A resource of `ciRunners`: A CI runner that runs a repository's checks (its `run` command) with git, Docker, Node.js, Bun, Python and a compiler. CPU and memory billing stops when the command exits. */
 export class CiRunner extends Machine {
 
   constructor(client: CiRunners, info: SandboxInfo) {
     super(client, info);
   }
 
-  /** Makes one and returns it, as `new Runtime().ciRunners.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().ciRunners.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<CiRunner> {
     return new CiRunners(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().ciRunners.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().ciRunners.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new CiRunners(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().ciRunners.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().ciRunners.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new CiRunners(new Transport(options)).runStream(input, options);
   }
 }
 
 
-/** A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. */
+/** A CI runner that runs a repository's checks (its `run` command) with git, Docker, Node.js, Bun, Python and a compiler. CPU and memory billing stops when the command exits. */
 export class CiRunners extends Machines {
   constructor(transport: Transport) {
     super(transport, "ci-runners");
@@ -157,9 +157,9 @@ export class CiRunners extends Machines {
     return new CiRunner(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<CiRunner[]>;
-  /** Creates a CI runner, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a CI runner, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<CiRunner>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
@@ -176,12 +176,12 @@ export class CiRunners extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => new CiRunner(this, info as never), { id: id });
   }
 
-  /** Connects GitHub to this organization: it answers `next`, Runtime's GitHub App's authorization on GitHub, where the person who called approves it and, if it is installed on no account they reach, installs it and picks the repositories; GitHub returns them to the console and the installation is connected. Their repositories' jobs, public and private, then run on CI runners of this organization, billed to it, made with a key the connect makes here that reaches CI runners and each repository's Docker build cache (the organization's caps hold, and any set on the key; revoking it disconnects). An installation already on GitHub connects as it is. A job runs on Runtime once its `runs-on` names Runtime's label (`runtime`, or a size such as `runtime-4cpu`): in each repository it reaches, the App opens one pull request from the branch `runtime/run-ci-on-runtime`, titled with its own saving, that changes only the `runs-on` line of every Linux x64 job; merging it moves those jobs, closing it leaves them on GitHub for good. Asked by a person, or by a key of theirs: they finish it signed in to the console in the same browser. An organization with no card connects too: its jobs wait on GitHub, where Runtime's check run on the commit says to add the card with the page that adds it, and start within 3 minutes of it. */
+  /** Connects GitHub to this organization. Returns `next` with a GitHub page where a person authorizes Runtime's GitHub App and, if needed, installs it and selects repositories. GitHub then returns them to the console, and the installation is connected. An existing installation is connected as it is. Jobs from these repositories, public and private, run on this organization's CI runners and are billed to it. A job runs on Runtime when its `runs-on` is a Runtime label (`runtime`, or a size such as `runtime-4cpu`). In each repository, the App opens one pull request from the branch `runtime/run-ci-on-runtime`, with the estimated savings in its title, that only changes the `runs-on` line of Linux x64 jobs. Merge it to move those jobs, or close it to keep them on GitHub; it isn't opened again. The connection creates a key for CI runners and each repository's Docker build cache: the organization's spend caps apply, and any you set on the key, and revoking it disconnects GitHub. The call has to be made by a person or with their key, and they have to complete it signed in to the console in the same browser. Without a card, you can connect too: jobs wait on GitHub, where Runtime's check run links to the page to add one, and start within 3 minutes after that. */
   connect(input: CiConnect = {}, options?: RequestOptions): Promise<CiConnection> {
     return this.transport.request<CiConnection>("POST", `/v2/ci-runners:connect`, { body: input, options, idempotent: true });
   }
 
-  /** Lists the installations of Runtime's GitHub App connected to this organization, newest first: its GitHub account, when it was connected and the key its jobs' runners are made with. Empty until GitHub is connected (`ciRunners.connect`). An installation whose key is revoked, or that is uninstalled on GitHub, leaves the list within a minute. Its repositories are the ones picked on GitHub; change them in the App's settings there. */
+  /** Lists the connected installations of Runtime's GitHub App, newest first, each with its GitHub account, connection time and the key used to create runners. Empty until GitHub is connected (`ciRunners.connect`). An installation is removed from the list within a minute after its key is revoked or it is uninstalled on GitHub. Change its repositories in the App's settings on GitHub. */
   listConnections(options?: RequestOptions): Promise<CiInstallationList> {
     return this.transport.request<CiInstallationList>("GET", `/v2/ci-runners/connections`, { options, idempotent: true });
   }

@@ -117,17 +117,17 @@ export * from "./undo.js";
 export * from "./feedback.js";
 export * from "./routes.js";
 
-/** What run takes. */
+/** The parameters of run. */
 export interface RunArgs {
-  /** The command: text is run by `bash -lc` (`sh -lc` in an image without bash); a list is the program and its arguments, run without a shell. */
+  /** The command. A string runs with `bash -lc` (`sh -lc` if the image has no bash); a list is a program and its arguments, run without a shell. */
   cmd: string | string[];
-  /** The image it boots, by name or ID; Runtime's default image when omitted. */
+  /** Image name or ID. Defaults to Runtime's default image. */
   image?: string;
-  /** Its vCPUs; 2 when omitted. At most 32. */
+  /** vCPUs (default 2). At most 32. */
   vcpu?: number;
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells; when omitted, 2 GB per vCPU it names, else 4. */
+  /** Memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. Defaults to 2 GB per vCPU if vCPUs are set, otherwise 4 GB. */
   memoryGB?: number;
-  /** The directory it runs in; the image's WORKDIR, else home, when omitted. */
+  /** Working directory. Defaults to the image's WORKDIR or, if it has none, the home directory. */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
@@ -135,12 +135,12 @@ export interface RunArgs {
   stdin?: string | Uint8Array;
   /** Text sent to its standard input. */
   stdinText?: string;
-  /** Seconds it may run before it is stopped; it runs to its end when omitted. */
+  /** Timeout in seconds. By default, there is none. */
   timeoutSeconds?: number;
 }
 
-/** Runtime: every product's client over one transport. `new Runtime()` reads
- * RUNTIME_API_KEY; `await runtime.sandboxes.create()` is a sandbox to work in. */
+/** The Runtime client, with every product. `new Runtime()` uses RUNTIME_API_KEY.
+ * To create a sandbox: `await runtime.sandboxes.create()`. */
 export class Runtime {
   static {
     told(this);
@@ -258,13 +258,13 @@ export class Runtime {
     this.feedback = new FeedbackClient(this.transport);
   }
 
-  /** Calls any verb by its name, `product.verb` (`sandboxes.create`), with
-   * its arguments by name: its path's parts, its query's fields and its
-   * body's. A verb newer than this SDK is found in the API's own served
-   * description, so it is callable before the SDK is updated. */
+  /** Calls any API method by name, `product.method` (`sandboxes.create`), with
+   * named arguments for the path, the query and the body. Methods that are
+   * newer than this SDK work too: they are looked up in the API's OpenAPI
+   * document. */
   async call<T = unknown>(name: string, args: Record<string, unknown> = {}, options?: RequestOptions): Promise<T> {
     const route = ROUTES[name] ?? (await this.#routes())[name];
-    if (!route) throw new TypeError(`No verb ${name}: GET /v2/openapi.json names each.`);
+    if (!route) throw new TypeError(`Unknown method ${name}. GET /v2/openapi.json lists them all.`);
     return (await callRoute(this.transport, route, args, options)) as T;
   }
 
@@ -276,7 +276,7 @@ export class Runtime {
     return this.#served;
   }
 
-  /** Runs a command in a new sandbox and deletes the sandbox after, whether the command succeeded or not. Returns the command's result. */
+  /** Runs a command in a new sandbox and returns its result. The sandbox is deleted afterwards, even if the command fails. */
   async run(args: RunArgs, options?: RequestOptions): Promise<Ran<Process>> {
     const a0 = await this.call<Record<string, unknown>>("sandboxes.create", defined({ image: args.image, vcpu: args.vcpu, memoryGB: args.memoryGB }), options);
     try {
@@ -288,7 +288,7 @@ export class Runtime {
   }
 }
 
-/** Its products by another cloud's word for each. */
+/** Product names from other clouds, as aliases. */
 export interface Runtime {
   readonly machine: Sandboxes;
   readonly machines: Sandboxes;

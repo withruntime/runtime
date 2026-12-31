@@ -7,13 +7,13 @@ import com.withruntime.generated.Postgres.Connection;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A PostgreSQL 18 database (runtime/postgres) that stores durable workflows. A workflow is a plain function: the result of each step is saved in this database before the next one starts, so a run that continues after a crash or lost connection skips completed steps. The client in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python) installs the engine, a few SQL functions, when it first connects. Workers on its private networks connect by name without a password, and any worker can take over the runs of one that is gone. It doesn't pause when idle unless you set `idlePauseSeconds`. */
 public final class Workflows extends Machines {
   public Workflows(Transport t) {
     super(t, "/v2/workflows");
   }
 
-  /** One of workflows: A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+  /** A resource of workflows: A PostgreSQL 18 database (runtime/postgres) that stores durable workflows. A workflow is a plain function: the result of each step is saved in this database before the next one starts, so a run that continues after a crash or lost connection skips completed steps. The client in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python) installs the engine, a few SQL functions, when it first connects. Workers on its private networks connect by name without a password, and any worker can take over the runs of one that is gone. It doesn't pause when idle unless you set `idlePauseSeconds`. */
   public static final class WorkflowsMachine extends Sandbox {
     private final transient Workflows own;
 
@@ -22,7 +22,7 @@ public final class Workflows extends Machines {
       this.own = own;
     }
 
-    /** Returns how to connect to a workflow engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+    /** Returns how to connect to a workflow engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
     public Connection connection() {
       return own.connection(id, null);
     }
@@ -65,54 +65,54 @@ public final class Workflows extends Machines {
     return (WorkflowsMachine) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class WorkflowsGetRunQuery extends Machines.GetRunQuery<WorkflowsGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class WorkflowsGetQuery extends Machines.GetQuery<WorkflowsGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class WorkflowsListQuery extends Machines.ListQuery<WorkflowsListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class WorkflowsReadQuery extends Machines.ReadQuery<WorkflowsReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class WorkflowsWriteQuery extends Machines.WriteQuery<WorkflowsWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class WorkflowsProcessOutputQuery extends Machines.ProcessOutputQuery<WorkflowsProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class WorkflowsStatQuery extends Machines.StatQuery<WorkflowsStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class WorkflowsListFilesQuery extends Machines.ListFilesQuery<WorkflowsListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class WorkflowsWatchFilesQuery extends Machines.WatchFilesQuery<WorkflowsWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class WorkflowsDownloadFolderQuery extends Machines.DownloadFolderQuery<WorkflowsDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class WorkflowsUploadFolderQuery extends Machines.UploadFolderQuery<WorkflowsUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class WorkflowsWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<WorkflowsWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class WorkflowsMetricsQuery extends Machines.MetricsQuery<WorkflowsMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class WorkflowsScreenshotQuery extends Machines.ScreenshotQuery<WorkflowsScreenshotQuery> {}
 
-  /** Returns how to connect to a workflow engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a workflow engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   public Connection connection(String id, Transport.RequestOptions opts) {
     return Connection.of(t.request("GET", "/v2/workflows/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #connection(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #connection(String, Transport.RequestOptions)}, without the other options. */
   public Connection connection(String id) {
     return connection(id, null);
   }

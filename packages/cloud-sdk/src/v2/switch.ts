@@ -11,9 +11,7 @@ type Sdk = {
   is: RegExp;
   set: (api: string, key: string) => Record<string, string>;
   unset?: string[];
-  // Harm: a package before `from` calls its maker whatever address it is given, and would hand it the Runtime key.
   least?: { package: string; from: [number, number] };
-  // Harm: a framework that takes its address in its code alone calls its maker with the Runtime key, wherever the variables point.
   coded?: { package: string; is: RegExp; says: RegExp; how: string };
 };
 
@@ -37,7 +35,7 @@ export const SDKS: Sdk[] = [
     guide: "switch-from-browserbase",
     is: /browserbase|stagehand/,
     set: (api, key) => ({ BROWSERBASE_BASE_URL: `${api}/browserbase`, BROWSERBASE_API_KEY: key }),
-    coded: { package: "@browserbasehq/stagehand", is: /stagehand/, says: /BROWSERBASE_BASE_URL|disableAPI|disable_api/, how: "Stagehand calls Browserbase unless its code names the address: baseUrl: process.env.BROWSERBASE_BASE_URL in Stagehand 4, disableAPI: true in Stagehand 3" },
+    coded: { package: "@browserbasehq/stagehand", is: /stagehand/, says: /BROWSERBASE_BASE_URL|disableAPI|disable_api/, how: "Stagehand calls Browserbase unless its code sets the URL: baseUrl: process.env.BROWSERBASE_BASE_URL in Stagehand 4, disableAPI: true in Stagehand 3" },
   },
   {
     name: "Kernel",
@@ -108,13 +106,13 @@ function says(dir: string, word: RegExp): boolean {
 
 export function tooOld(s: Sdk, dir: string): string | undefined {
   const c = s.coded;
-  if (c && (named(dir).some((n) => c.is.test(n)) || existsSync(has(dir, c.package))) && !says(dir, c.says)) return `${c.how}. No file here does, so no key is given to it. See https://withruntime.com/docs/${s.guide}`;
+  if (c && (named(dir).some((n) => c.is.test(n)) || existsSync(has(dir, c.package))) && !says(dir, c.says)) return `${c.how}. No file here does, so it is not given a key. See https://withruntime.com/docs/${s.guide}`;
   if (!s.least) return undefined;
   const { package: name, from } = s.least;
   const version = str(json(has(dir, name))["version"]);
   const [major = 0, minor = 0] = (version ?? "").split(".").map(Number);
   if (major > from[0] || (major === from[0] && minor >= from[1])) return undefined;
-  return `${version ? `${name} ${version} calls` : `${name} is not installed here, and before ${from.join(".")} it calls`} its own maker whatever address it is given. Run npm install ${name}@latest, then this again.`;
+  return `${version ? `${name} ${version} calls` : `${name} is not installed here, and before ${from.join(".")} it calls`} its own provider, whatever URL it is given. Run npm install ${name}@latest, then run this again.`;
 }
 
 export const lines = (sdks: Sdk[], api: string): string =>
@@ -142,17 +140,15 @@ const ran = (command: string[], env: NodeJS.ProcessEnv, cwd: string) =>
     child.on("exit", (code, signal) => end(code ?? 128 + (SIGNALS[signal ?? ""] ?? 1)));
   });
 
-// Harm: a sandbox's links end with the key that made them, so this key lasts past the command, as what it left running does.
 async function keyOf(t: Transport, api: string, env: NodeJS.ProcessEnv): Promise<string> {
   const file = switchFile(api, env), saved = read(file).trim();
   const org = async (by: Transport) => str(obj(await by.request("GET", "/v2/me"))["orgId"]);
   if (saved) {
-    // Harm: a key kept from another organization's login would run this one's code there, on its bill.
     const [its, now] = await Promise.all([org(new Transport({ baseUrl: api, apiKey: saved })).catch((e: { status?: unknown }) => { if (e.status !== 401) throw e; }), org(t)]);
     if (its && its === now) return saved;
   }
   const secret = str(obj(await t.request("POST", "/v2/keys", { body: { name: "switch", actions: ACTIONS } }))["secret"]);
-  if (!secret) throw new Error("no key was made for this program");
+  if (!secret) throw new Error("no key was created for this program");
   save(file, secret);
   return secret;
 }
@@ -162,7 +158,7 @@ export async function switched(t: Transport, api: string, argv: string[], dir = 
   const command = argv[0] === "--" ? argv.slice(1) : argv, found = used(dir);
   if (!command.length) {
     if (!found.length) {
-      say(`This folder names no SDK that runs on Runtime Cloud unchanged: ${SDKS.map((s) => s.name).join(", ")}. For another cloud's: https://withruntime.com/docs/sdks`);
+      say(`This folder uses no SDK that runs on Runtime Cloud unchanged (${SDKS.map((s) => s.name).join(", ")}). For other clouds: https://withruntime.com/docs/sdks`);
       return 2;
     }
     const uncoded = found.filter((s) => s.coded).map((s) => tooOld(s, dir)).find(Boolean);
@@ -170,7 +166,7 @@ export async function switched(t: Transport, api: string, argv: string[], dir = 
       say(`runtime: ${uncoded}`);
       return 2;
     }
-    say(`This project uses ${found.map((s) => s.name).join(" and ")}, and runs on Runtime Cloud as it is. Try it, with the command you start it by:\n\n  npx withruntime switch -- <command>\n\nTo keep it there, set these where it runs:\n`);
+    say(`This project uses ${found.map((s) => s.name).join(" and ")}, and runs on Runtime Cloud unchanged. Try it with the command you start it with:\n\n  npx withruntime switch -- <command>\n\nTo switch for good, set these where it runs:\n`);
     process.stdout.write(`${lines(found, api)}\n`);
     return 0;
   }
@@ -180,8 +176,8 @@ export async function switched(t: Transport, api: string, argv: string[], dir = 
     return 2;
   }
   const own = env["RUNTIME_API_KEY"], key = own ?? (await keyOf(t, api, env));
-  say(`runtime: this command's ${its.map((s) => s.name).join(", ")} calls run on Runtime Cloud.`);
+  say(`runtime: for this command, ${its.map((s) => s.name).join(", ")} calls run on Runtime Cloud.`);
   const code = await ran(command, pointed(env, its, api, key), dir);
-  if (code === 0) say(`To keep it there, set where it runs${own ? "" : ` (RUNTIME_API_KEY is the key in ${switchFile(api, env)})`}:\n${lines(its, api)}`);
+  if (code === 0) say(`To switch for good, set these where it runs${own ? "" : ` (RUNTIME_API_KEY is the key in ${switchFile(api, env)})`}:\n${lines(its, api)}`);
   return code;
 }

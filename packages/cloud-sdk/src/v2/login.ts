@@ -1,14 +1,3 @@
-/* `runtime login` and `logout`: a key for this computer by OAuth 2.0's
-   device flow (RFC 8628), which the API's front serves (engines/front,
-   oauth.rs). The CLI asks for a device code, shows its user code and opens
-   the page that approves it; the person approves there (`keys:create` with
-   that `userCode`), and the CLI collects the key from `/v2/oauth/token` on
-   its first poll after the approval. The key comes back over TLS to the
-   holder of the device code alone and is collected once, so nothing is
-   sealed to this computer. It is saved under the API's origin, read whenever
-   RUNTIME_API_KEY is unset, and only ever sent over https (or to this
-   computer itself). */
-
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -19,7 +8,6 @@ const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 /** RFC 8628 3.5: a `slow_down` adds 5 seconds to every later poll. */
 const SLOW_DOWN_MS = 5000;
 
-// Where a login keeps its key, and which API it may go to, are the client's one home: every client reads it there.
 export { keySafe, savedKey };
 
 /** Where the key a login saved for the API at `baseUrl` is kept ([`keyFileOf`]); this CLI runs where a file system
@@ -33,13 +21,11 @@ export const switchFile = (baseUrl: string, env?: NodeJS.ProcessEnv): string => 
 
 export function save(file: string, key: string): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  // Written whole under a new name, then moved over: never a half-written key, always mode 600.
   const part = `${file}.${process.pid}`;
   try {
     writeFileSync(part, `${key}\n`, { mode: 0o600 });
     renameSync(part, file);
   } catch (e) {
-    // No copy of the key is left behind under the part's name.
     rmSync(part, { force: true });
     throw e;
   }
@@ -57,7 +43,6 @@ function forget(baseUrl: string, env?: NodeJS.ProcessEnv): void {
   try {
     rmSync(begunFile(baseUrl, env), { force: true });
   } catch {
-    // never in the way of the key
   }
 }
 
@@ -108,7 +93,6 @@ export function openBrowser(url: string): void {
     child.on("error", () => undefined);
     child.unref();
   } catch {
-    // no browser: the link is printed
   }
 }
 
@@ -180,7 +164,7 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
   const isTty = o.tty ?? (() => process.stdout.isTTY === true);
   const say = o.say ?? ((line: string) => process.stderr.write(`${line}\n`));
   if (!keySafe(baseUrl)) {
-    say(`runtime login: ${baseUrl} is not https: a key is never sent over plain http but to this computer.`);
+    say(`runtime login: ${baseUrl} is not https: a key is never sent over plain http, except to this computer.`);
     return 1;
   }
   const post = async (path: string, form: Record<string, string>): Promise<{ status: number; body: OAuthAnswer }> => {
@@ -204,7 +188,6 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
   const again = at !== undefined;
   if (!at) {
     try {
-      // The agent it runs in, named to the approval page and the key it makes.
       const agent = agentOf(o.env);
       const { status, body } = await post("/v2/oauth/device", agent ? { agent } : {});
       if (status !== 200 || !body.device_code || !body.user_code || !body.verification_uri) {
@@ -225,7 +208,6 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
     try {
       save(kept, JSON.stringify(at));
     } catch {
-      // A disk that keeps nothing: this login waits as it is, and the key's own save says what is wrong.
     }
   }
   const { link, userCode, until } = at;
@@ -233,15 +215,12 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
   say(`and check that the page shows the code ${userCode}.`);
   o.started?.(link, userCode);
   const page = sitePage(link, baseUrl);
-  if (!page) say(`runtime login: the link is not opened in a browser: it is not a page of ${baseUrl}'s own site.`);
+  if (!page) say(`runtime login: the link was not opened in a browser, because it is not on ${baseUrl}'s own site.`);
   else if (!again) (o.open ?? openBrowser)(page);
 
   let interval = at.interval;
   const gives = now() + (o.waitMs ?? (process.stderr.isTTY ? Infinity : page && !again && seesBrowser(o.env) ? SHELL_MS : 0));
-  // The front gives the key once: a poll whose answer was lost may have
-  // collected it, so a login that ends without it says so.
   let lost = false;
-  // Another login on this computer took this one up and has the key.
   const taken = () => ![undefined, before].includes(savedKey(baseUrl, o.env));
   const saved = () => {
     say(`Logged in. The key is saved in ${file}.`);
@@ -252,14 +231,13 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
     forget(baseUrl, o.env);
     say(`runtime login: ${why}`);
     if (lost)
-      say("An answer from the API was lost while waiting, so a key may have been made for this login: if it was approved, revoke that key with runtime keys delete <id> or at API keys in the console.");
+      say("A response from the API was lost while waiting, so a key may have been created for this login. If it was approved, revoke that key with runtime keys delete <id> or at API keys in the console.");
     return 1;
   };
-  // A login taken up again asks at once: it may have been approved since.
   for (let first = again; now() < until; first = false) {
     if (!first) {
       if (now() + interval > gives) {
-        say(`Not approved yet. Once the person has approved it, run ${o.again ?? "npx withruntime login again: it saves the key"}.`);
+        say(`Not approved yet. Once it is approved, run ${o.again ?? "npx withruntime login again to save the key"}.`);
         return NOT_YET;
       }
       await sleep(interval);
@@ -269,7 +247,6 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
     try {
       r = await post("/v2/oauth/token", { grant_type: DEVICE_GRANT, device_code: at.code });
     } catch {
-      // A lost connection: the device code holds until it expires, so the next poll asks again.
       lost = true;
       continue;
     }
@@ -280,20 +257,17 @@ export async function login(baseUrl: string, o: LoginOptions = {}): Promise<numb
         save(file, key);
       } catch (e) {
         const why = `runtime login: ${UNSAVED} ${file} (${(e as Error).message}).`;
-        // The key exists now and is held nowhere else: shown once to the person at this
-        // terminal, never into a file or a log standard output may be.
         if (isTty()) {
-          say(`${why} It is printed below, once: store it as RUNTIME_API_KEY, or revoke it.`);
+          say(`${why} It is printed below once: save it as RUNTIME_API_KEY, or revoke it.`);
           process.stdout.write(`${key}\n`);
         } else {
-          say(`${why} It is not printed, as standard output is not a terminal: revoke it with runtime keys delete <id> or at API keys in the console.`);
+          say(`${why} It is not printed, because standard output is not a terminal: revoke it with runtime keys delete <id> or at API keys in the console.`);
         }
         return 1;
       }
       return saved();
     }
     if (r.status === 200) {
-      // A 200 whose body did not read: the key went in it.
       lost = true;
       continue;
     }

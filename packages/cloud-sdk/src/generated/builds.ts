@@ -11,11 +11,11 @@ import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
 export type { MachineGetRunQuery as BuildGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type BuildGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -36,31 +36,31 @@ export { MachineFiles as BuildFiles } from "./machines.js";
 export { MachineProcesses as BuildProcesses } from "./machines.js";
 export { MachineNetwork as BuildNetwork } from "./machines.js";
 
-/** One of builds: An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds. */
+/** A resource of `builds`: An image build: a machine that runs Docker's BuildKit and is deleted once the image is built. Created by an image create, and billed like any other machine for the CPU and memory it uses while it builds. */
 export class Build extends Machine {
 
   constructor(client: Builds, info: SandboxInfo) {
     super(client, info);
   }
 
-  /** Makes one and returns it, as `new Runtime().builds.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().builds.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Build> {
     return new Builds(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().builds.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().builds.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Builds(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().builds.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().builds.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Builds(new Transport(options)).runStream(input, options);
   }
 }
 
 
-/** An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds. */
+/** An image build: a machine that runs Docker's BuildKit and is deleted once the image is built. Created by an image create, and billed like any other machine for the CPU and memory it uses while it builds. */
 export class Builds extends Machines {
   constructor(transport: Transport) {
     super(transport, "builds");
@@ -71,9 +71,9 @@ export class Builds extends Machines {
     return new Build(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<Build[]>;
-  /** Creates a build, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a build, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Build>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);

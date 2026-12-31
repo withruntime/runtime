@@ -6,7 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone. */
+/** A project contains machines, storage, addresses and keys. Every organization has a default project, used by calls that don't name one, unless the caller has access to only one other project. */
 public final class Projects {
   final Transport t;
 
@@ -14,21 +14,21 @@ public final class Projects {
     this.t = t;
   }
 
-  /** A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's. */
+  /** Limits for one project, which can only be lower than the organization's plan limits, with the same names and units as on the price card. Both apply. Limits that aren't set are the organization's. */
   public static final class ProjectLimits {
-    /** The most vCPUs everything in it runs at once. At least 0. */
+    /** Maximum total vCPUs running at once. At least 0. */
     public Long runningVcpu;
 
-    /** The most memory everything in it holds at once, in GB (10^9 bytes). At least 0. */
+    /** Maximum total memory in use at once, in GB (10^9 bytes). At least 0. */
     public Long runningMemoryGib;
 
-    /** The most vCPUs any one thing in it has. At least 0. */
+    /** Maximum vCPUs per machine. At least 0. */
     public Long machineVcpu;
 
-    /** The most memory any one thing in it has, in GB (10^9 bytes). At least 0. */
+    /** Maximum memory per machine, in GB (10^9 bytes). At least 0. */
     public Long machineMemoryGib;
 
-    /** The most it starts a second. At least 0. */
+    /** Maximum starts per second. At least 0. */
     public Long newMachinesPerSecond;
 
     public ProjectLimits runningVcpu(Long v) {
@@ -78,7 +78,7 @@ public final class Projects {
     }
   }
 
-  /** A project: where everything you run, its storage, addresses and keys sit. */
+  /** A project, which contains machines, storage, addresses and keys. */
   public static final class Project {
     /** Its ID. */
     public String id;
@@ -89,19 +89,19 @@ public final class Projects {
     /** Its name, unique in the organization. */
     public String name;
 
-    /** Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone. */
+    /** Whether it is the organization's default project, used by calls that don't name a project, unless the caller has access to only one other project. */
     public Boolean default_;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
-    /** `active`; `deleted` once deleted: a delete's answer. */
+    /** `active`, or `deleted` in the delete call's response. */
     public String state;
 
     /** When it was deleted. */
     public String deletedAt;
 
-    /** Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's. */
+    /** Project limits, set lower than the organization's plan limits. Limits that aren't set are the organization's. */
     public ProjectLimits limits;
 
     public Project id(String v) {
@@ -155,41 +155,41 @@ public final class Projects {
     }
 
     private Projects on() {
-      if (on == null) throw new IllegalStateException("This Project came from no call: get it by its id first");
+      if (on == null) throw new IllegalStateException("This Project isn't connected to a client: get it by its id first");
       return on;
     }
 
-    /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+    /** Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404. */
     public Project refresh(ProjectGetQuery query) {
       take(on().get(id, query, null));
       return this;
     }
 
-    /** As {@link #refresh(ProjectGetQuery)}, with the rest left out. */
+    /** As {@link #refresh(ProjectGetQuery)}, without the other options. */
     public Project refresh() {
       take(on().get(id, null, null));
       return this;
     }
 
-    /** Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's. */
+    /** Sets a project's limits, which can be lower than the organization's plan limits and have the same names as on the price card. This replaces all of them: limits you leave out go back to the organization's. A limit above the organization's returns 400 `limit_above_org` with the limit and both values. Both the project's and the organization's limits apply. */
     public Project limits(ProjectLimitsSet input) {
       take(on().limits(id, input, null));
       return this;
     }
 
-    /** Renames a project; what is in it stays as it is. A name another project has returns 409. */
+    /** Renames a project. Returns 409 if another project has the name. */
     public Project update(Rename input) {
       take(on().update(id, input, null));
       return this;
     }
 
-    /** As {@link #update(Rename)}, with the rest left out. */
+    /** As {@link #update(Rename)}, without the other options. */
     public Project update(String name) {
       take(on().update(id, new Rename().name(name), null));
       return this;
     }
 
-    /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+    /** Deletes a project with its grants, keys and invitations. Its name can be used again. Also requires `grants:delete`. Returns 409 for the default project, or if the project still has machines, storage or addresses. Deleting it again returns its ID with state `deleted` and the time it was deleted. */
     public Project delete() {
       return on().delete(id, null);
     }
@@ -239,7 +239,7 @@ public final class Projects {
     /** Its name, unique in the organization. At least 1 character. At most 64 characters. */
     public String name;
 
-    /** Its own limits ([`ProjectLimits`]); none, its organization's. */
+    /** Project limits ([`ProjectLimits`]). Defaults to the organization's. */
     public ProjectLimits limits;
 
     public ProjectCreate name(String v) {
@@ -268,9 +268,9 @@ public final class Projects {
     }
   }
 
-  /** A project's own limits, set. */
+  /** New limits for a project. */
   public static final class ProjectLimitsSet {
-    /** Its limits, the whole set: each one given is set, each one left out is its organization's again. */
+    /** The full set of limits. Limits you leave out go back to the organization's. */
     public ProjectLimits limits;
 
     public ProjectLimitsSet limits(ProjectLimits v) {
@@ -292,7 +292,7 @@ public final class Projects {
     }
   }
 
-  /** A new name; everything else stays as it is. */
+  /** A new name. */
   public static final class Rename {
     /** Its name. At least 1 character. At most 64 characters. */
     public String name;
@@ -316,12 +316,12 @@ public final class Projects {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class ProjectListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public ProjectListQuery cursor(String v) {
@@ -342,12 +342,12 @@ public final class Projects {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class ProjectGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public ProjectGetQuery wait(Double v) {
@@ -373,77 +373,77 @@ public final class Projects {
     return Page.of(t.request("GET", "/v2/projects", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Project.of(this, i));
   }
 
-  /** As {@link #list(ProjectListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(ProjectListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Project> list(ProjectListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(ProjectListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(ProjectListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Project> list() {
     return list(null, null);
   }
 
-  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  /** Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404. */
   public Project get(String id, ProjectGetQuery query, Transport.RequestOptions opts) {
     return Project.of(this, t.request("GET", "/v2/projects/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, ProjectGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, ProjectGetQuery, Transport.RequestOptions)}, without the other options. */
   public Project get(String id, ProjectGetQuery query) {
     return get(id, query, null);
   }
 
-  /** As {@link #get(String, ProjectGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, ProjectGetQuery, Transport.RequestOptions)}, without the other options. */
   public Project get(String id) {
     return get(id, null, null);
   }
 
-  /** Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a project, optionally with its own limits. Returns 409 if another project has the name, and 400 `limit_above_org` for a limit above the organization's. A retry with the same Idempotency-Key returns the same one. */
   public Project create(ProjectCreate input, Transport.RequestOptions opts) {
     return Project.of(this, t.request("POST", "/v2/projects", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(ProjectCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(ProjectCreate, Transport.RequestOptions)}, without the other options. */
   public Project create(ProjectCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(ProjectCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(ProjectCreate, Transport.RequestOptions)}, without the other options. */
   public Project create(String name) {
     return create(new ProjectCreate().name(name), null);
   }
 
-  /** Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's. */
+  /** Sets a project's limits, which can be lower than the organization's plan limits and have the same names as on the price card. This replaces all of them: limits you leave out go back to the organization's. A limit above the organization's returns 400 `limit_above_org` with the limit and both values. Both the project's and the organization's limits apply. */
   public Project limits(String id, ProjectLimitsSet input, Transport.RequestOptions opts) {
     return Project.of(this, t.request("POST", "/v2/projects/" + Transport.path(id) + ":limits", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #limits(String, ProjectLimitsSet, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #limits(String, ProjectLimitsSet, Transport.RequestOptions)}, without the other options. */
   public Project limits(String id, ProjectLimitsSet input) {
     return limits(id, input, null);
   }
 
-  /** Renames a project; what is in it stays as it is. A name another project has returns 409. */
+  /** Renames a project. Returns 409 if another project has the name. */
   public Project update(String id, Rename input, Transport.RequestOptions opts) {
     return Project.of(this, t.request("POST", "/v2/projects/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #update(String, Rename, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, Rename, Transport.RequestOptions)}, without the other options. */
   public Project update(String id, Rename input) {
     return update(id, input, null);
   }
 
-  /** As {@link #update(String, Rename, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, Rename, Transport.RequestOptions)}, without the other options. */
   public Project update(String id, String name) {
     return update(id, new Rename().name(name), null);
   }
 
-  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Deletes a project with its grants, keys and invitations. Its name can be used again. Also requires `grants:delete`. Returns 409 for the default project, or if the project still has machines, storage or addresses. Deleting it again returns its ID with state `deleted` and the time it was deleted. */
   public Project delete(String id, Transport.RequestOptions opts) {
     return Project.of(this, t.request("DELETE", "/v2/projects/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Project delete(String id) {
     return delete(id, null);
   }

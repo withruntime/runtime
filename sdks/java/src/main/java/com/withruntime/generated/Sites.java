@@ -4,52 +4,52 @@
 package com.withruntime.generated;
 
 
-/** A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it sleeps, and the next visit is answered. */
+/** A site that serves the static files in /site on port 8080 at its URL, as Netlify and Vercel serve a build's output. It pauses after 60 seconds without a visit and resumes on the next one. */
 public final class Sites extends Machines {
   public Sites(Transport t) {
     super(t, "/v2/sites");
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class SiteGetRunQuery extends Machines.GetRunQuery<SiteGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class SiteGetQuery extends Machines.GetQuery<SiteGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class SiteListQuery extends Machines.ListQuery<SiteListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class SiteReadQuery extends Machines.ReadQuery<SiteReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class SiteWriteQuery extends Machines.WriteQuery<SiteWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class SiteProcessOutputQuery extends Machines.ProcessOutputQuery<SiteProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class SiteStatQuery extends Machines.StatQuery<SiteStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class SiteListFilesQuery extends Machines.ListFilesQuery<SiteListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class SiteWatchFilesQuery extends Machines.WatchFilesQuery<SiteWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class SiteDownloadFolderQuery extends Machines.DownloadFolderQuery<SiteDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class SiteUploadFolderQuery extends Machines.UploadFolderQuery<SiteUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class SiteWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<SiteWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class SiteMetricsQuery extends Machines.MetricsQuery<SiteMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class SiteScreenshotQuery extends Machines.ScreenshotQuery<SiteScreenshotQuery> {}
 
 }

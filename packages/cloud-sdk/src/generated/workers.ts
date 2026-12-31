@@ -11,11 +11,11 @@ import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
 export type { MachineGetRunQuery as WorkerGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type WorkerGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -36,30 +36,30 @@ export { MachineFiles as WorkerFiles } from "./machines.js";
 export { MachineProcesses as WorkerProcesses } from "./machines.js";
 export { MachineNetwork as WorkerNetwork } from "./machines.js";
 
-/** One of workers: A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A resource of `workers`: A background worker that runs the code in /app without a public URL, such as a queue consumer or a bot. It starts the Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku do. To deploy new code, send it as `files` in an update, which restarts the worker; if you write code another way, restart it with `restart: true` in an update. It is always restarted when it exits, and doesn't pause when idle unless you set `idlePauseSeconds`. */
 export class Worker extends Machine {
 
   constructor(client: Workers, info: SandboxInfo) {
     super(client, info);
   }
 
-  /** Makes one and returns it, as `new Runtime().workers.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().workers.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Worker> {
     return new Workers(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().workers.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().workers.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Workers(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().workers.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().workers.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Workers(new Transport(options)).runStream(input, options);
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Worker {
   waitForPort(...args: any[]): Promise<any>;
   waitPort(...args: any[]): Promise<any>;
@@ -102,7 +102,7 @@ export interface Worker {
   openSession(name?: string | { name?: string }): Promise<ShellSession>;
 }
 
-/** A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A background worker that runs the code in /app without a public URL, such as a queue consumer or a bot. It starts the Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku do. To deploy new code, send it as `files` in an update, which restarts the worker; if you write code another way, restart it with `restart: true` in an update. It is always restarted when it exits, and doesn't pause when idle unless you set `idlePauseSeconds`. */
 export class Workers extends Machines {
   constructor(transport: Transport) {
     super(transport, "workers");
@@ -113,9 +113,9 @@ export class Workers extends Machines {
     return new Worker(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<Worker[]>;
-  /** Creates a worker, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a worker, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Worker>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
@@ -132,7 +132,7 @@ export class Workers extends Machines {
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Workers {
   waitForPort(id: string, ...args: any[]): Promise<any>;
   waitPort(id: string, ...args: any[]): Promise<any>;

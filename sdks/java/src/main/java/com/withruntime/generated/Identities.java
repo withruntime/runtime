@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import com.withruntime.generated.Projects.Rename;
 
-/** An agent or CI pipeline: who a key acts as besides a person, holding grants of its own. */
+/** An agent or CI pipeline that a key can act as, with its own grants. */
 public final class Identities {
   final Transport t;
 
@@ -15,7 +15,7 @@ public final class Identities {
     this.t = t;
   }
 
-  /** An agent or CI pipeline: who a key acts as, besides a person. */
+  /** An agent or CI pipeline that a key can act as. */
   public static final class Identity {
     /** Its ID, a key's `agentId`. */
     public String id;
@@ -29,10 +29,10 @@ public final class Identities {
     /** Its name, unique in the organization for its kind. */
     public String name;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
-    /** `active`; `deleted` once deleted: a delete's answer. */
+    /** `active`, or `deleted` in the delete call's response. */
     public String state;
 
     /** When it was deleted. */
@@ -84,35 +84,35 @@ public final class Identities {
     }
 
     private Identities on() {
-      if (on == null) throw new IllegalStateException("This Identity came from no call: get it by its id first");
+      if (on == null) throw new IllegalStateException("This Identity isn't connected to a client: get it by its id first");
       return on;
     }
 
-    /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+    /** Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404. */
     public Identity refresh(IdentityGetQuery query) {
       take(on().get(id, query, null));
       return this;
     }
 
-    /** As {@link #refresh(IdentityGetQuery)}, with the rest left out. */
+    /** As {@link #refresh(IdentityGetQuery)}, without the other options. */
     public Identity refresh() {
       take(on().get(id, null, null));
       return this;
     }
 
-    /** Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409. */
+    /** Renames an agent or CI pipeline, keeping its keys and grants. Returns 409 if another one of the same kind has the name. */
     public Identity update(Rename input) {
       take(on().update(id, input, null));
       return this;
     }
 
-    /** As {@link #update(Rename)}, with the rest left out. */
+    /** As {@link #update(Rename)}, without the other options. */
     public Identity update(String name) {
       take(on().update(id, new Rename().name(name), null));
       return this;
     }
 
-    /** Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+    /** Deletes an agent or CI pipeline with its grants and keys, which stop working immediately. Its name can be used again. Also requires `grants:delete`. Resources it created are kept. Deleting it again returns its ID with state `deleted` and the time it was deleted. */
     public Identity delete() {
       return on().delete(id, null);
     }
@@ -155,12 +155,12 @@ public final class Identities {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class IdentityListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public IdentityListQuery cursor(String v) {
@@ -181,12 +181,12 @@ public final class Identities {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class IdentityGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public IdentityGetQuery wait(Double v) {
@@ -212,52 +212,52 @@ public final class Identities {
     return Page.of(t.request("GET", "/v2/identities", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Identity.of(this, i));
   }
 
-  /** As {@link #list(IdentityListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(IdentityListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Identity> list(IdentityListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(IdentityListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(IdentityListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Identity> list() {
     return list(null, null);
   }
 
-  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  /** Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404. */
   public Identity get(String id, IdentityGetQuery query, Transport.RequestOptions opts) {
     return Identity.of(this, t.request("GET", "/v2/identities/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, IdentityGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, IdentityGetQuery, Transport.RequestOptions)}, without the other options. */
   public Identity get(String id, IdentityGetQuery query) {
     return get(id, query, null);
   }
 
-  /** As {@link #get(String, IdentityGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, IdentityGetQuery, Transport.RequestOptions)}, without the other options. */
   public Identity get(String id) {
     return get(id, null, null);
   }
 
-  /** Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409. */
+  /** Renames an agent or CI pipeline, keeping its keys and grants. Returns 409 if another one of the same kind has the name. */
   public Identity update(String id, Rename input, Transport.RequestOptions opts) {
     return Identity.of(this, t.request("POST", "/v2/identities/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #update(String, Rename, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, Rename, Transport.RequestOptions)}, without the other options. */
   public Identity update(String id, Rename input) {
     return update(id, input, null);
   }
 
-  /** As {@link #update(String, Rename, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, Rename, Transport.RequestOptions)}, without the other options. */
   public Identity update(String id, String name) {
     return update(id, new Rename().name(name), null);
   }
 
-  /** Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Deletes an agent or CI pipeline with its grants and keys, which stop working immediately. Its name can be used again. Also requires `grants:delete`. Resources it created are kept. Deleting it again returns its ID with state `deleted` and the time it was deleted. */
   public Identity delete(String id, Transport.RequestOptions opts) {
     return Identity.of(this, t.request("DELETE", "/v2/identities/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Identity delete(String id) {
     return delete(id, null);
   }

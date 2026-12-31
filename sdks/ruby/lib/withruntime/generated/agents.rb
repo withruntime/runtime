@@ -7,8 +7,8 @@ require_relative "sandboxes"
 
 module Withruntime
   # A tool's policy in an agent's sessions.
-  # - +name+: The tool's name, as its harness names it (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of one of its MCP servers.
-  # - +policy+: `allow` (it runs), `ask` (it waits for an answer to its ask), or `deny` (it never runs); `allow` when omitted. Default: "allow".
+  # - +name+: Tool name as used by the harness (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of an MCP server.
+  # - +policy+: `allow` (default), `ask` (wait for approval) or `deny`. Default: "allow".
   AgentTool = Struct.new(:name, :policy, keyword_init: true) do
     include Told
 
@@ -29,8 +29,8 @@ module Withruntime
     end
   end
 
-  # An MCP server an agent's sessions connect to. Its credentials are a secret whose hosts name its URL's host.
-  # - +name+: Its name, unique in the agent: its tools are `mcp:<name>`.
+  # An MCP server for an agent's sessions. For credentials, use a secret whose hosts include the server's host.
+  # - +name+: Name, unique in the agent. Its tools are referred to as `mcp:<name>`.
   # - +url+: Its URL (Streamable HTTP).
   McpServer = Struct.new(:name, :url, keyword_init: true) do
     include Told
@@ -52,22 +52,22 @@ module Withruntime
     end
   end
 
-  # An agent's settings: what each of its sessions is made with.
-  # - +harness+: The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted. Default: "claude-code".
-  # - +image+: The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`.
-  # - +model+: The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted.
-  # - +accounts+: The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit. At least 1 item. At most 16 items.
-  # - +instructions+: The instructions each session starts with: its system prompt.
-  # - +tools+: Each tool's policy, by name; a tool none names is allowed. At most 128 items.
-  # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
-  # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
-  # - +vcpu+: Each session's vCPUs. At least 1. At most 32. Default: 2.
-  # - +memory_gb+: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4.
-  # - +disk_gb+: Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
-  # - +network+: Where each session may connect out; the open internet behind its walls when omitted.
-  # - +idle_pause_seconds+: Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300.
-  # - +max_cost+: The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
-  # - +max_concurrent+: The most sessions open at once; a start past it is refused 429. At least 1. At most 10000.
+  # An agent's settings, used for each of its sessions.
+  # - +harness+: The harness: `claude-code` (default), `codex`, or `custom` (runs the `start` command of `image`). Default: "claude-code".
+  # - +image+: The image for each session: a name (latest version), `name:version` or ID. Defaults to the harness's image. Required for `custom`.
+  # - +model+: Model name as used by the provider (`claude-opus-5-5`). Defaults to the harness's default.
+  # - +accounts+: Model accounts for sessions, as 1 to 16 names of secrets with an API key or subscription token. A session uses the one with the most remaining quota, and switches to the next when the provider rejects it for its limit. At least 1 item. At most 16 items.
+  # - +instructions+: System prompt.
+  # - +tools+: Tool policies. Tools that aren't listed are allowed. At most 128 items.
+  # - +mcp_servers+: MCP servers for each session. At most 32 items.
+  # - +secrets+: Names of other secrets for each session, at most 64. Only those whose scope allows it are used. `[]` for none. At most 64 items.
+  # - +vcpu+: vCPUs per session. At least 1. At most 32. Default: 2.
+  # - +memory_gb+: Memory per session in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. At least 0. Default: 4.
+  # - +disk_gb+: Disk per session in GB (10^9 bytes), up to 8 GB per GB of memory. At least 1. Default: 16.
+  # - +network+: Outbound network rules for each session. Defaults to every public host.
+  # - +idle_pause_seconds+: Idle seconds before a session pauses, 60 to 86400, or 0 to never pause. Defaults to 300. A paused session uses no CPU and resumes when it gets a message. At least 0. At most 86400. Default: 300.
+  # - +max_cost+: Maximum compute cost per session in US dollars (`"1.00"`). A session pauses when it reaches it. Model usage is billed by the model provider.
+  # - +max_concurrent+: Maximum number of open sessions. Starting another returns 429. At least 1. At most 10000.
   AgentSettings = Struct.new(:harness, :image, :model, :accounts, :instructions, :tools, :mcp_servers, :secrets, :vcpu, :memory_gb, :disk_gb, :network, :idle_pause_seconds, :max_cost, :max_concurrent, keyword_init: true) do
     include Told
 
@@ -114,30 +114,30 @@ module Withruntime
     end
   end
 
-  # An agent: a stored, versioned definition its sessions are made from.
-  # - +harness+: The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted. Default: "claude-code".
-  # - +image+: The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`.
-  # - +model+: The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted.
-  # - +accounts+: The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit. At least 1 item. At most 16 items.
-  # - +instructions+: The instructions each session starts with: its system prompt.
-  # - +tools+: Each tool's policy, by name; a tool none names is allowed. At most 128 items.
-  # - +mcp_servers+: The MCP servers each session connects to. At most 32 items.
-  # - +secrets+: The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
-  # - +vcpu+: Each session's vCPUs. At least 1. At most 32. Default: 2.
-  # - +memory_gb+: Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4.
-  # - +disk_gb+: Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
-  # - +network+: Where each session may connect out; the open internet behind its walls when omitted.
-  # - +idle_pause_seconds+: Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300.
-  # - +max_cost+: The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
-  # - +max_concurrent+: The most sessions open at once; a start past it is refused 429. At least 1. At most 10000.
+  # An agent: a stored, versioned definition for sessions.
+  # - +harness+: The harness: `claude-code` (default), `codex`, or `custom` (runs the `start` command of `image`). Default: "claude-code".
+  # - +image+: The image for each session: a name (latest version), `name:version` or ID. Defaults to the harness's image. Required for `custom`.
+  # - +model+: Model name as used by the provider (`claude-opus-5-5`). Defaults to the harness's default.
+  # - +accounts+: Model accounts for sessions, as 1 to 16 names of secrets with an API key or subscription token. A session uses the one with the most remaining quota, and switches to the next when the provider rejects it for its limit. At least 1 item. At most 16 items.
+  # - +instructions+: System prompt.
+  # - +tools+: Tool policies. Tools that aren't listed are allowed. At most 128 items.
+  # - +mcp_servers+: MCP servers for each session. At most 32 items.
+  # - +secrets+: Names of other secrets for each session, at most 64. Only those whose scope allows it are used. `[]` for none. At most 64 items.
+  # - +vcpu+: vCPUs per session. At least 1. At most 32. Default: 2.
+  # - +memory_gb+: Memory per session in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. At least 0. Default: 4.
+  # - +disk_gb+: Disk per session in GB (10^9 bytes), up to 8 GB per GB of memory. At least 1. Default: 16.
+  # - +network+: Outbound network rules for each session. Defaults to every public host.
+  # - +idle_pause_seconds+: Idle seconds before a session pauses, 60 to 86400, or 0 to never pause. Defaults to 300. A paused session uses no CPU and resumes when it gets a message. At least 0. At most 86400. Default: 300.
+  # - +max_cost+: Maximum compute cost per session in US dollars (`"1.00"`). A session pauses when it reaches it. Model usage is billed by the model provider.
+  # - +max_concurrent+: Maximum number of open sessions. Starting another returns 429. At least 1. At most 10000.
   # - +id+: Its ID.
   # - +object+: Always `agent`.
   # - +name+: Its name, unique in its project.
-  # - +version+: Its version, from 1: each update makes the next. A session keeps the version it was started on.
-  # - +state+: `active`, or `deleted` in a delete's answer.
+  # - +version+: Version number, starting at 1 and increased by each update. A session keeps the version it was started with.
+  # - +state+: `active`, or `deleted` in the delete call's response.
   # - +labels+: Its labels.
   # - +created_at+: When it was created.
-  # - +updated_at+: When its current version was made.
+  # - +updated_at+: When its current version was created.
   # - +deleted_at+: When it was deleted.
   AgentInfo = Struct.new(:harness, :image, :model, :accounts, :instructions, :tools, :mcp_servers, :secrets, :vcpu, :memory_gb, :disk_gb, :network, :idle_pause_seconds, :max_cost, :max_concurrent, :id, :object, :name, :version, :state, :labels, :created_at, :updated_at, :deleted_at, keyword_init: true) do
     include Told
@@ -204,11 +204,11 @@ module Withruntime
   end
 
 
-  # One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
+  # A resource of +agents+: A stored, versioned definition of an agent: its harness (Claude Code, Codex or your own image), model, model accounts, instructions, tools and size. Each start creates a session: a sandbox that runs the harness, billed like any sandbox. Model usage is billed by the model provider. An update creates a new version; a session stays on the version it started with.
   class Agent
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -216,82 +216,82 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
 
-    # The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted.
+    # The harness: `claude-code` (default), `codex`, or `custom` (runs the `start` command of `image`).
     def harness
       @info.harness
     end
 
-    # The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`.
+    # The image for each session: a name (latest version), `name:version` or ID. Defaults to the harness's image. Required for `custom`.
     def image
       @info.image
     end
 
-    # The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted.
+    # Model name as used by the provider (`claude-opus-5-5`). Defaults to the harness's default.
     def model
       @info.model
     end
 
-    # The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit.
+    # Model accounts for sessions, as 1 to 16 names of secrets with an API key or subscription token. A session uses the one with the most remaining quota, and switches to the next when the provider rejects it for its limit.
     def accounts
       @info.accounts
     end
 
-    # The instructions each session starts with: its system prompt.
+    # System prompt.
     def instructions
       @info.instructions
     end
 
-    # Each tool's policy, by name; a tool none names is allowed.
+    # Tool policies. Tools that aren't listed are allowed.
     def tools
       @info.tools
     end
 
-    # The MCP servers each session connects to.
+    # MCP servers for each session.
     def mcp_servers
       @info.mcp_servers
     end
 
-    # The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none.
+    # Names of other secrets for each session, at most 64. Only those whose scope allows it are used. `[]` for none.
     def secrets
       @info.secrets
     end
 
-    # Each session's vCPUs.
+    # vCPUs per session.
     def vcpu
       @info.vcpu
     end
 
-    # Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells.
+    # Memory per session in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card.
     def memory_gb
       @info.memory_gb
     end
 
-    # Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory.
+    # Disk per session in GB (10^9 bytes), up to 8 GB per GB of memory.
     def disk_gb
       @info.disk_gb
     end
 
-    # Where each session may connect out; the open internet behind its walls when omitted.
+    # Outbound network rules for each session. Defaults to every public host.
     def network
       @info.network
     end
 
-    # Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it.
+    # Idle seconds before a session pauses, 60 to 86400, or 0 to never pause. Defaults to 300. A paused session uses no CPU and resumes when it gets a message.
     def idle_pause_seconds
       @info.idle_pause_seconds
     end
 
-    # The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
+    # Maximum compute cost per session in US dollars (`"1.00"`). A session pauses when it reaches it. Model usage is billed by the model provider.
     def max_cost
       @info.max_cost
     end
 
-    # The most sessions open at once; a start past it is refused 429.
+    # Maximum number of open sessions. Starting another returns 429.
     def max_concurrent
       @info.max_concurrent
     end
@@ -306,12 +306,12 @@ module Withruntime
       @info.name
     end
 
-    # Its version, from 1: each update makes the next. A session keeps the version it was started on.
+    # Version number, starting at 1 and increased by each update. A session keeps the version it was started with.
     def version
       @info.version
     end
 
-    # `active`, or `deleted` in a delete's answer.
+    # `active`, or `deleted` in the delete call's response.
     def state
       @info.state
     end
@@ -326,7 +326,7 @@ module Withruntime
       @info.created_at
     end
 
-    # When its current version was made.
+    # When its current version was created.
     def updated_at
       @info.updated_at
     end
@@ -340,38 +340,38 @@ module Withruntime
       "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
-    # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+    # Deprecated: agents are not offered. Always returns 404.
     #
-    # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+    # @deprecated Agents are not offered. Always returns 404.
     def refresh(wait: nil, if_state: nil, **given)
       @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # Deprecated: agents are not offered. Always returns 409 `not_supported`.
     #
-    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # @deprecated Agents are not offered. Always returns 409 `not_supported`.
     def update(idempotency_key: nil, **given)
       @info = @c.update(@info.id, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # Deprecated: agents are not offered. Always returns 409 `not_supported`.
     #
-    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # @deprecated Agents are not offered. Always returns 409 `not_supported`.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # Deprecated: agents are not offered. Always returns 409 `not_supported`.
     #
-    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # @deprecated Agents are not offered. Always returns 409 `not_supported`.
     def start(idempotency_key: nil, **given)
       @c.start(@info.id, idempotency_key: idempotency_key, **given)
     end
   end
 
-  # A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
+  # A stored, versioned definition of an agent: its harness (Claude Code, Codex or your own image), model, model accounts, instructions, tools and size. Each start creates a session: a sandbox that runs the harness, billed like any sandbox. Model usage is billed by the model provider. An update creates a new version; a session stays on the version it started with.
   class Agents
     include Told
 
@@ -381,19 +381,19 @@ module Withruntime
       @transport = transport
     end
 
-    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # Deprecated: agents are not offered. Always returns 409 `not_supported`.
     #
-    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # @deprecated Agents are not offered. Always returns 409 `not_supported`.
     def create(idempotency_key: nil, **given)
-      Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
+      Withruntime.deprecated("Agents are not offered. Always returns 409 `not_supported`.")
       Agent.new(self, AgentInfo.from(@transport.request("POST", "/v2/agents", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+    # Deprecated: agents are not offered. Always returns 404.
     #
-    # @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+    # @deprecated Agents are not offered. Always returns 404.
     def get(id, wait: nil, if_state: nil, **given)
-      Withruntime.deprecated("Agents are not offered. Returns 404: there is no such agent or session.")
+      Withruntime.deprecated("Agents are not offered. Always returns 404.")
       Agent.new(self, AgentInfo.from(@transport.request("GET", "/v2/agents/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
@@ -405,27 +405,27 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/agents", query: Withruntime.fields({ "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(label: label, cursor: c, limit: limit, **given) }) { |i| AgentInfo.from(i) }
     end
 
-    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # Deprecated: agents are not offered. Always returns 409 `not_supported`.
     #
-    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # @deprecated Agents are not offered. Always returns 409 `not_supported`.
     def update(id, idempotency_key: nil, **given)
-      Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
+      Withruntime.deprecated("Agents are not offered. Always returns 409 `not_supported`.")
       AgentInfo.from(@transport.request("POST", "/v2/agents/#{Withruntime.quoted(id)}:update", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # Deprecated: agents are not offered. Always returns 409 `not_supported`.
     #
-    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # @deprecated Agents are not offered. Always returns 409 `not_supported`.
     def delete(id, idempotency_key: nil)
-      Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
+      Withruntime.deprecated("Agents are not offered. Always returns 409 `not_supported`.")
       AgentInfo.from(@transport.request("DELETE", "/v2/agents/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # Deprecated: agents are not offered. Always returns 409 `not_supported`.
     #
-    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # @deprecated Agents are not offered. Always returns 409 `not_supported`.
     def start(id, idempotency_key: nil, **given)
-      Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
+      Withruntime.deprecated("Agents are not offered. Always returns 409 `not_supported`.")
       SandboxInfo.from(@transport.request("POST", "/v2/agents/#{Withruntime.quoted(id)}:start", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end

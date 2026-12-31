@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The organization's single sign-on: its people sign in through your own identity provider (SAML), and your directory keeps them current (SCIM). Your owners set it, and nobody at Runtime can. */
+/** The organization's single sign-on: members sign in through your identity provider (SAML), and your directory keeps them up to date (SCIM). Only your owners can configure it; nobody at Runtime can. */
 public final class SsoClient {
   final Transport t;
 
@@ -15,15 +15,15 @@ public final class SsoClient {
     this.t = t;
   }
 
-  /** An identity provider's SAML side. */
+  /** SAML settings of an identity provider. */
   public static final class SsoSaml {
-    /** Its entity ID (issuer). */
+    /** Entity ID (issuer). */
     public String entityId;
 
-    /** Where it signs a person in. */
+    /** Sign-in URL. */
     public String ssoUrl;
 
-    /** Its signing certificates, DER in base64: one, or two while they change. */
+    /** Signing certificates, as DER in base64: one, or two during rotation. */
     public List<String> certificates;
 
     public SsoSaml entityId(String v) {
@@ -59,15 +59,15 @@ public final class SsoClient {
     }
   }
 
-  /** A directory token as the connection holds it. */
+  /** A directory token, without its secret. */
   public static final class SsoToken {
     /** Its last characters. */
     public String hint;
 
-    /** Whether your directory has called with it. */
+    /** Whether your directory has used it. */
     public Boolean used;
 
-    /** When it was made. */
+    /** When it was created. */
     public String at;
 
     public SsoToken hint(String v) {
@@ -103,36 +103,36 @@ public final class SsoClient {
     }
   }
 
-  /** An organization's single sign-on. */
+  /** An organization's single sign-on settings. */
   public static final class Sso {
-    /** The connection's ID, the same before anything is set. */
+    /** Connection ID, which exists before anything is configured. */
     public String id;
 
-    /** Where the provider sends a sign-in: its ACS URL. */
+    /** ACS URL to enter at your identity provider. */
     public String acsUrl;
 
-    /** Our entity ID, the provider's audience. */
+    /** Our entity ID, used as the audience at your identity provider. */
     public String spEntityId;
 
-    /** Where your directory sends its people. */
+    /** SCIM URL for your directory. */
     public String scimUrl;
 
-    /** The TXT value that proves a domain yours, at `_runtime-challenge.&lt;domain&gt;`. */
+    /** Value of the TXT record that verifies your domain, at `_runtime-challenge.&lt;domain&gt;`. */
     public String proof;
 
-    /** The email domain whose people it signs in. */
+    /** Email domain that uses this connection. */
     public String domain;
 
-    /** Whether members sign in only through it. Owners always have another way. */
+    /** Whether members can only sign in through it. Owners always have another way. */
     public Boolean require;
 
-    /** The role it gives a person it signs in first. */
+    /** Role for people who sign in for the first time. */
     public String role;
 
-    /** The identity provider. */
+    /** Its SAML settings. */
     public SsoSaml saml;
 
-    /** Its directory's tokens, never their secrets. */
+    /** Directory tokens, without their secrets. */
     public List<SsoToken> tokens;
 
     public Sso id(String v) {
@@ -217,18 +217,18 @@ public final class SsoClient {
     }
   }
 
-  /** A single sign-on connection, whole. */
+  /** A complete single sign-on connection. */
   public static final class SsoSet {
-    /** The email domain whose people it signs in. At most 253 characters. */
+    /** Email domain that uses this connection. At most 253 characters. */
     public String domain;
 
-    /** Whether members sign in only through it. Owners always have another way. Default: false. */
+    /** Whether members can only sign in through it. Owners always have another way. Default: false. */
     public Boolean require;
 
-    /** The role it gives a person it signs in first. Default: "developer". */
+    /** Role for people who sign in for the first time. Default: "developer". */
     public String role;
 
-    /** The identity provider. */
+    /** Its SAML settings. */
     public SsoSaml saml;
 
     public SsoSet domain(String v) {
@@ -271,15 +271,15 @@ public final class SsoClient {
     }
   }
 
-  /** A new directory token, answered once. */
+  /** A new directory token. */
   public static final class SsoTokenMade {
-    /** The token, shown this once. */
+    /** The token, shown only once. */
     public String token;
 
     /** Its last characters. */
     public String hint;
 
-    /** Where your directory sends its people. */
+    /** SCIM URL for your directory. */
     public String scimUrl;
 
     public SsoTokenMade token(String v) {
@@ -315,32 +315,32 @@ public final class SsoClient {
     }
   }
 
-  /** Gets the single sign-on: what to enter at your identity provider, the TXT value that proves your domain, and the connection, once set. */
+  /** Returns the single sign-on settings: the values to enter at your identity provider, the TXT record value that verifies your domain, and the connection, once configured. */
   public Sso get(Transport.RequestOptions opts) {
     return Sso.of(t.request("GET", "/v2/sso", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(Transport.RequestOptions)}, without the other options. */
   public Sso get() {
     return get(null);
   }
 
-  /** Sets the organization's single sign-on, only once its domain is proved yours: until the TXT record is found it returns 409 `domain_unproved` with the record in `details.record`, and the connection in force stays as it was. Only for one who may do all an owner does. The first connection needs a plan with single sign-on (403 `plan_required`). A domain another organization signs in returns 409. With another provider or domain, each person is linked again at their next sign-in. */
+  /** Configures single sign-on. The domain has to be verified: until the TXT record is found, it returns 409 `domain_unproved` with the record in `details.record`, and the current connection stays unchanged. Requires all permissions of an owner. The first connection requires a plan with single sign-on (403 `plan_required`). Returns 409 if another organization uses the domain. After a change of provider or domain, each person is linked again at their next sign-in. */
   public Sso set(SsoSet input, Transport.RequestOptions opts) {
     return Sso.of(t.request("PUT", "/v2/sso", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #set(SsoSet, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #set(SsoSet, Transport.RequestOptions)}, without the other options. */
   public Sso set(SsoSet input) {
     return set(input, null);
   }
 
-  /** Makes a token for your directory (SCIM), shown this once. The one before works until the new one is first used. Only for one who may do all an owner does; with no connection it returns 409. */
+  /** Creates a token for your directory (SCIM), shown only once. The previous token works until the new one is first used. Requires all permissions of an owner. Returns 409 if there is no connection. */
   public SsoTokenMade token(Transport.RequestOptions opts) {
     return SsoTokenMade.of(t.request("POST", "/v2/sso:token", null, null, new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #token(Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #token(Transport.RequestOptions)}, without the other options. */
   public SsoTokenMade token() {
     return token(null);
   }

@@ -11,18 +11,18 @@ import type { JobRunOutput } from "./jobRuns.js";
 
 /** A page of runs: a cron job's, or every cron job's. */
 export interface JobRunPage {
-  /** Each run. */
+  /** The runs. */
   items: JobRunInfo[];
-  /** The cursor of the page after it; none on the last. */
+  /** Cursor for the next page. Not set on the last page. */
   next?: string;
 }
 
 export type { MachineGetRunQuery as CronJobGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type CronJobGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -38,45 +38,45 @@ export type { MachineUploadFolderQuery as CronJobUploadFolderQuery } from "./mac
 export type { MachineWriteFolderUploadQuery as CronJobWriteFolderUploadQuery } from "./machines.js";
 export type { MachineMetricsQuery as CronJobMetricsQuery } from "./machines.js";
 export type { MachineScreenshotQuery as CronJobScreenshotQuery } from "./machines.js";
-/** What listRuns takes in its query. */
+/** The query parameters of listRuns. */
 export type CronJobListRunsQuery = {
-  /** Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`. */
+  /** Filter by state: `running`, `succeeded` (exit code 0) or `failed`. */
   state?: "running" | "succeeded" | "failed" | (string & {});
-  /** `newest` first, or `oldest` first. Default: "oldest". */
+  /** Sort order: `newest` or `oldest` first. Default: "oldest". */
   order?: "oldest" | "newest" | (string & {});
-  /** Where the page starts: a page's `next`. */
+  /** Cursor for the page: the `next` of the previous one. */
   cursor?: string;
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What listAllRuns takes in its query. */
+/** The query parameters of listAllRuns. */
 export type CronJobListAllRunsQuery = {
-  /** Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`. */
+  /** Filter by state: `running`, `succeeded` (exit code 0) or `failed`. */
   state?: "running" | "succeeded" | "failed" | (string & {});
-  /** `newest` first, or `oldest` first. Default: "oldest". */
+  /** Sort order: `newest` or `oldest` first. Default: "oldest". */
   order?: "oldest" | "newest" | (string & {});
-  /** Where the page starts: a page's `next`. */
+  /** Cursor for the page: the `next` of the previous one. */
   cursor?: string;
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What getJobRunOutput takes in its query. */
+/** The query parameters of getJobRunOutput. */
 export type CronJobGetJobRunOutputQuery = {
-  /** Output after this byte. At least 0. Default: 0. */
+  /** Return output after this byte offset. At least 0. Default: 0. */
   cursor?: number;
-  /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+  /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
   tail?: number;
-  /** Only lines this bad or worse. */
+  /** Only lines with at least this log level. */
   level?: "error" | "warn" | "info" | "debug" | (string & {});
-  /** Only lines that hold this text, in capitals or not. */
+  /** Only lines that contain this text (case-insensitive). */
   search?: string;
-  /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
+  /** Maximum number of bytes. At least 1. At most 262144. Default: 65536. */
   maxBytes?: number;
 };
 
-/** A command run on a schedule; each run boots fresh. A cron job never runs itself, so an exec or a file call on it is refused (its `trigger` makes a run now): at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (ours as it is then, when it names none), runs its `run` command to its end and is deleted. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds. */
+/** A command that runs on a schedule, each time on a fresh machine. At each time in `schedule` (or once), a new machine boots from its image (by default, the current Runtime image), runs the `run` command and is deleted. The cron job itself isn't a running machine, so exec and file calls on it fail; use `trigger` to start a run immediately. Each run's exit code and the last 256 KiB of its output are kept for 7 days. Pause it to stop scheduled runs, and resume it to continue. Each run is billed like a sandbox, for the CPU and memory it uses. */
 export class CronJobs extends Machines {
   constructor(transport: Transport) {
     super(transport, "cron-jobs");
@@ -87,7 +87,7 @@ export class CronJobs extends Machines {
     return cronJob(this, new Machine(this as never, it as never));
   }
 
-  /** Creates a cron job, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a cron job, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<SandboxInfo & CronJobCalls> {
     if (typeof input === "string") return named(this, "create", arguments);
     return this.transport.request<SandboxInfo>("POST", `/v2/cron-jobs`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }).then((it) => cronJob(this, it));
@@ -101,33 +101,33 @@ export class CronJobs extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => cronJob(this, info as SandboxInfo), { id });
   }
 
-  /** Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more. */
+  /** Runs a cron job now, in addition to its schedule, and returns the run. A paused cron job stays paused. Returns 409 if a run is already in progress. A retry with the same Idempotency-Key doesn't start another run. */
   trigger(id: string, options?: RequestOptions): Promise<JobRunInfo & RunCalls> {
     return running(this.transport, id, this.transport.request<JobRunInfo>("POST", `/v2/cron-jobs/${encodeURIComponent(id)}:trigger`, { options, idempotent: true }));
   }
 
-  /** Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size. */
+  /** Lists a cron job's runs, with time, attempt, exit code and output size. Oldest first unless `order` is `newest`. Runs are kept for 7 days after they end. */
   listRuns(id: string, query: CronJobListRunsQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunPage> {
     return this.transport.request<JobRunPage>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`. */
+  /** Lists runs of all cron jobs in the project, including deleted ones, with the cron job in `job`. Oldest first unless `order` is `newest`. Runs are kept for 7 days after they end. */
   listAllRuns(query: CronJobListAllRunsQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunPage> {
     return this.transport.request<JobRunPage>("GET", `/v2/cron-jobs/runs`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code. */
+  /** Returns one run of a cron job: its state, time, attempt and, once finished, exit code. */
   getJobRun(id: string, run: string, options?: RequestOptions): Promise<JobRunInfo> {
     return this.transport.request<JobRunInfo>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}`, { options, idempotent: true });
   }
 
-  /** Returns a run's output (the newest run's, by `latest` in place of its ID) after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  /** Returns a run's output after a cursor, with stdout and stderr interleaved, and the cursor to continue from. Use `latest` as the ID for the most recent run. The last 256 KiB are kept; truncated is true if the cursor is older than that. */
   getJobRunOutput(id: string, run: string, query: CronJobGetJobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
     return this.transport.request<JobRunOutput>("GET", `/v2/cron-jobs/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}/output`, { query: { ...query }, options, idempotent: true });
   }
 }
 
-/** What it answers of a cron job does what a cron job does. */
+/** Cron jobs returned by these calls have the methods of a cron job. */
 export interface CronJobs {
   list(...asked: Parameters<Machines["list"]>): Paginated<Listed<SandboxInfo, Machine & CronJobCalls>>;
   update(...asked: Parameters<Machines["update"]>): Promise<Listed<SandboxInfo, Machine & CronJobCalls>>;
@@ -135,7 +135,7 @@ export interface CronJobs {
   resume(...asked: Parameters<Machines["resume"]>): Promise<Listed<SandboxInfo, Machine & CronJobCalls>>;
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface CronJobs {
   attachVolume(id: string, ...args: any[]): Promise<any>;
   mountVolume(id: string, ...args: any[]): Promise<any>;

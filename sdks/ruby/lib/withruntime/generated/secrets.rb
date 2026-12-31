@@ -5,10 +5,10 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # Which of what you run may use a secret.
-  # - +projects+: What runs in these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items.
-  # - +labels_any+: What you run with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`.
-  # - +none+: `true`: none. Runtime alone uses the secret: nothing you run has it in its requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`.
+  # Which machines can use a secret.
+  # - +projects+: Only machines in these projects, by ID (at most 100). With `labelsAny`, they must also match one of its label sets. Set this, `labelsAny` or both, or `none`. At most 100 items.
+  # - +labels_any+: Only machines that have all labels of at least one of these sets, in every project unless `projects` is set. Set this, `projects` or both, or `none`.
+  # - +none+: If `true`, no machine gets the secret in its requests or environment; only Runtime uses it, for example as a registry login for image imports (`pullSecret`). Can't be combined with `projects` or `labelsAny`.
   SecretScope = Struct.new(:projects, :labels_any, :none, keyword_init: true) do
     include Told
 
@@ -31,9 +31,9 @@ module Withruntime
     end
   end
 
-  # Which requests to a secret's hosts may carry it.
-  # - +methods+: Only these methods (`POST`); every method when omitted.
-  # - +paths+: Only these paths: exact (`/v1/chat/completions`), or a prefix ending in `/*`.
+  # Which requests to a secret's hosts can use it.
+  # - +methods+: Allowed HTTP methods (`POST`). Defaults to all.
+  # - +paths+: Allowed paths: exact (`/v1/chat/completions`), or a prefix ending in `/*`.
   SecretRule = Struct.new(:methods, :paths, keyword_init: true) do
     include Told
 
@@ -54,8 +54,8 @@ module Withruntime
     end
   end
 
-  # What a git push carrying a secret may update.
-  # - +push+: The branches a push may update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` then a branch name, `*` only at the end, and `{label.<key>}` for a label of what pushes, right below a fixed first segment (`refs/heads/task/{label.task}`). A tag, a delete or any other ref is refused, and so is every API write that moves a ref. Opening or editing a pull request, reviewing it, and commenting on a pull request or an issue go under any rule that allows the path. Any other API write goes only when a rule names its exact path, with no `*`. A secret with no rules makes no API write.
+  # What a git push with this secret can update.
+  # - +push+: Branches a push can update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` followed by a branch name. `*` is allowed only at the end, and `{label.<key>}`, directly below a fixed first segment, is replaced by a label of the machine that pushes (`refs/heads/task/{label.task}`). Tags, deletes, other refs and API writes that move a ref are rejected. Opening, editing and reviewing pull requests, and commenting on pull requests or issues, is allowed by any rule that allows the path. Other API writes need a rule with the exact path, without `*`. A secret with no rules can't make API writes.
   SecretGit = Struct.new(:push, keyword_init: true) do
     include Told
 
@@ -74,9 +74,9 @@ module Withruntime
     end
   end
 
-  # The GraphQL mutations a request carrying a secret may make.
-  # - +path+: The GraphQL endpoint's path; `/graphql` when omitted.
-  # - +mutations+: Only these mutations, by name (at most 64); a request making any other is refused.
+  # The GraphQL mutations that requests with this secret can make.
+  # - +path+: Path of the GraphQL endpoint. Defaults to `/graphql`.
+  # - +mutations+: Allowed mutations, by name (at most 64). A request with any other is rejected.
   SecretGraphql = Struct.new(:path, :mutations, keyword_init: true) do
     include Told
 
@@ -97,8 +97,8 @@ module Withruntime
     end
   end
 
-  # What API calls carrying a secret may do.
-  # - +graphql+: Its GraphQL mutations.
+  # What API calls with this secret can do.
+  # - +graphql+: GraphQL limits.
   SecretApi = Struct.new(:graphql, keyword_init: true) do
     include Told
 
@@ -117,10 +117,10 @@ module Withruntime
     end
   end
 
-  # How a secret may be used, beyond its hosts: a request carries it only when every policy it holds allows it.
-  # - +rules+: Only requests one of these rules allows carry it; every request to its hosts when omitted. A set with its value and without rules removes them; one without its value keeps them, or narrows them to these.
-  # - +git+: Its git pushes' branches. Only a set with the value changes it; one that leaves it out removes it.
-  # - +api+: Its API calls' limits. Only a set with the value changes it; one that leaves it out removes it.
+  # Limits on how a secret can be used, in addition to its hosts. The secret is added to a request only if every policy allows it.
+  # - +rules+: Add the secret only to requests that match one of these rules. Defaults to every request to its hosts. Setting the secret with its value but without rules removes them; without its value, the current rules are kept or narrowed to these.
+  # - +git+: Branch limits for git pushes. Can only be changed together with the value; omitting it then removes it.
+  # - +api+: Limits for API calls. Can only be changed together with the value; omitting it then removes it.
   SecretPolicies = Struct.new(:rules, :git, :api, keyword_init: true) do
     include Told
 
@@ -143,14 +143,14 @@ module Withruntime
     end
   end
 
-  # A secret's settings: what it keeps beside its sealed value.
-  # - +visible+: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
-  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
-  # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
-  # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
-  # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
-  # - +scope+: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
-  # - +policies+: How it may be used. Hidden secrets only.
+  # A secret's settings, without its value.
+  # - +visible+: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
+  # - +hosts+: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+  # - +header+: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
+  # - +format+: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+  # - +env_name+: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
+  # - +scope+: Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026).
+  # - +policies+: Limits on how it can be used. Hidden secrets only.
   SecretSettings = Struct.new(:visible, :hosts, :header, :format, :env_name, :scope, :policies, keyword_init: true) do
     include Told
 
@@ -182,19 +182,19 @@ module Withruntime
   end
 
   # A secret, without its value.
-  # - +visible+: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
-  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
-  # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
-  # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
-  # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
-  # - +scope+: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
-  # - +policies+: How it may be used. Hidden secrets only.
+  # - +visible+: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
+  # - +hosts+: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+  # - +header+: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
+  # - +format+: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+  # - +env_name+: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
+  # - +scope+: Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026).
+  # - +policies+: Limits on how it can be used. Hidden secrets only.
   # - +name+: Its name.
   # - +object+: Always `secret`.
-  # - +state+: `active` while requests carry it; `deleted` once deleted: a delete's answer.
-  # - +placeholder+: What it reaches holds in the value's place; none when visible.
-  # - +version+: Raised by each change.
-  # - +value_bytes+: Its value's length in bytes.
+  # - +state+: `active`, or `deleted` in the delete call's response.
+  # - +placeholder+: Placeholder that machines see instead of the value. Not set when visible.
+  # - +version+: Version number, increased by each change.
+  # - +value_bytes+: Length of the value in bytes.
   # - +updated_at+: When it was last changed.
   # - +deleted_at+: When it was deleted.
   SecretInfo = Struct.new(:visible, :hosts, :header, :format, :env_name, :scope, :policies, :name, :object, :state, :placeholder, :version, :value_bytes, :updated_at, :deleted_at, keyword_init: true) do
@@ -243,16 +243,16 @@ module Withruntime
     end
   end
 
-  # A secret to store or replace, or, without its value, to change.
-  # - +visible+: What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
-  # - +hosts+: The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
-  # - +header+: The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
-  # - +format+: The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
-  # - +env_name+: The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
-  # - +scope+: What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
-  # - +policies+: How it may be used. Hidden secrets only.
-  # - +value+: Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole. Without it, the set changes only the hosts, `policies.rules` and scope it names: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope; any other field is refused 400.
-  # - +expected_version+: Replaced only from this version; 409 otherwise.
+  # A secret to store or replace, or, without its value, to update.
+  # - +visible+: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
+  # - +hosts+: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+  # - +header+: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
+  # - +format+: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+  # - +env_name+: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
+  # - +scope+: Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026).
+  # - +policies+: Limits on how it can be used. Hidden secrets only.
+  # - +value+: The value, which is never returned. Hidden secrets: 1 to 8192 printable ASCII characters on one line, because they go into an HTTP header. Visible secrets: 1 byte to 64 KiB of UTF-8 text without NUL, newlines allowed (a PEM file, an SSH key, service account JSON). With a value, the whole secret is replaced. Without it, you can only change hosts, `policies.rules` and scope; hosts, rules and a visible secret's scope can only be narrowed, because widening them requires the value. Other fields return 400.
+  # - +expected_version+: Replace it only if this is the current version, else 409.
   SecretSet = Struct.new(:visible, :hosts, :header, :format, :env_name, :scope, :policies, :value, :expected_version, keyword_init: true) do
     include Told
 
@@ -292,11 +292,11 @@ module Withruntime
   end
 
 
-  # One of secrets: A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>.
+  # A resource of +secrets+: A secret value for your machines, encrypted at rest and never returned. Hidden (default): code sees a placeholder, and the egress proxy replaces it with the value, only in HTTPS requests to the secret's hosts. Visible: machines get the value itself, in an environment variable and in /run/secrets/<envName>.
   class Secret
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -304,42 +304,42 @@ module Withruntime
       @info = info
     end
 
-    # Its name.
+    # The resource's name.
     def name
       @info.name
     end
 
-    # What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
+    # Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
     def visible
       @info.visible
     end
 
-    # The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+    # Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
     def hosts
       @info.hosts
     end
 
-    # The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
+    # Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
     def header
       @info.header
     end
 
-    # The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
+    # Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
     def format
       @info.format
     end
 
-    # The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
+    # Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
     def env_name
       @info.env_name
     end
 
-    # What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
+    # Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026).
     def scope
       @info.scope
     end
 
-    # How it may be used. Hidden secrets only.
+    # Limits on how it can be used. Hidden secrets only.
     def policies
       @info.policies
     end
@@ -349,22 +349,22 @@ module Withruntime
       @info.object
     end
 
-    # `active` while requests carry it; `deleted` once deleted: a delete's answer.
+    # `active`, or `deleted` in the delete call's response.
     def state
       @info.state
     end
 
-    # What it reaches holds in the value's place; none when visible.
+    # Placeholder that machines see instead of the value. Not set when visible.
     def placeholder
       @info.placeholder
     end
 
-    # Raised by each change.
+    # Version number, increased by each change.
     def version
       @info.version
     end
 
-    # Its value's length in bytes.
+    # Length of the value in bytes.
     def value_bytes
       @info.value_bytes
     end
@@ -389,19 +389,19 @@ module Withruntime
       self
     end
 
-    # Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404).
+    # Creates a secret, replaces its value, or changes its settings. A new value keeps the placeholder and increases the version; within a second, new requests from all its machines use it, and a visible secret's file contains it. Running processes keep their environment; new commands get the new value. Reusing a deleted secret's name, or making a visible secret hidden, creates a new secret with a new placeholder. Without a value, you can change the hosts, rules (`policies.rules`) and scope. Hosts and rules can only be narrowed this way (409 otherwise): send the value to widen them. A visible secret's scope can also only be narrowed, and its file is removed within a second from machines no longer in scope. Returns 404 without a value if the secret doesn't exist.
     def set(visible: nil, hosts: nil, header: nil, format: nil, env_name: nil, scope: nil, policies: nil, value: nil, expected_version: nil, idempotency_key: nil, **given)
       @info = @c.set(@info.name, visible: visible, hosts: hosts, header: header, format: format, env_name: env_name, scope: scope, policies: policies, value: value, expected_version: expected_version, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404.
+    # Deletes a secret and its value. It is no longer added to requests, including on open connections, and a visible secret's file is removed from all machines within a second. A retry with the same Idempotency-Key returns the same deleted secret; otherwise, deleting it again returns 404.
     def delete(idempotency_key: nil)
       @c.delete(@info.name, idempotency_key: idempotency_key)
     end
   end
 
-  # A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>.
+  # A secret value for your machines, encrypted at rest and never returned. Hidden (default): code sees a placeholder, and the egress proxy replaces it with the value, only in HTTPS requests to the secret's hosts. Visible: machines get the value itself, in an environment variable and in /run/secrets/<envName>.
   class Secrets
     include Told
 
@@ -421,12 +421,12 @@ module Withruntime
       Secret.new(self, SecretInfo.from(@transport.request("GET", "/v2/secrets/#{Withruntime.quoted(name)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404).
+    # Creates a secret, replaces its value, or changes its settings. A new value keeps the placeholder and increases the version; within a second, new requests from all its machines use it, and a visible secret's file contains it. Running processes keep their environment; new commands get the new value. Reusing a deleted secret's name, or making a visible secret hidden, creates a new secret with a new placeholder. Without a value, you can change the hosts, rules (`policies.rules`) and scope. Hosts and rules can only be narrowed this way (409 otherwise): send the value to widen them. A visible secret's scope can also only be narrowed, and its file is removed within a second from machines no longer in scope. Returns 404 without a value if the secret doesn't exist.
     def set(name, visible: nil, hosts: nil, header: nil, format: nil, env_name: nil, scope: nil, policies: nil, value: nil, expected_version: nil, idempotency_key: nil, **given)
       SecretInfo.from(@transport.request("PUT", "/v2/secrets/#{Withruntime.quoted(name)}", body: Withruntime.fields({ "visible" => visible, "hosts" => hosts, "header" => header, "format" => format, "envName" => env_name, "scope" => scope, "policies" => policies, "value" => value, "expectedVersion" => expected_version }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404.
+    # Deletes a secret and its value. It is no longer added to requests, including on open connections, and a visible secret's file is removed from all machines within a second. A retry with the same Idempotency-Key returns the same deleted secret; otherwise, deleting it again returns 404.
     def delete(name, idempotency_key: nil)
       SecretInfo.from(@transport.request("DELETE", "/v2/secrets/#{Withruntime.quoted(name)}", idempotency_key: idempotency_key, idempotent: true))
     end

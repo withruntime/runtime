@@ -12,20 +12,20 @@ module Withruntime
   WorkflowsMachineProcesses = MachineProcesses
   WorkflowsMachineNetwork = MachineNetwork
 
-  # One of workflows: A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A resource of +workflows+: A PostgreSQL 18 database (runtime/postgres) that stores durable workflows. A workflow is a plain function: the result of each step is saved in this database before the next one starts, so a run that continues after a crash or lost connection skips completed steps. The client in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python) installs the engine, a few SQL functions, when it first connects. Workers on its private networks connect by name without a password, and any worker can take over the runs of one that is gone. It doesn't pause when idle unless you set `idlePauseSeconds`.
   class WorkflowsMachine < Machine
-    # Returns how to connect to a workflow engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a workflow engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A PostgreSQL 18 database (runtime/postgres) that stores durable workflows. A workflow is a plain function: the result of each step is saved in this database before the next one starts, so a run that continues after a crash or lost connection skips completed steps. The client in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python) installs the engine, a few SQL functions, when it first connects. Workers on its private networks connect by name without a password, and any worker can take over the runs of one that is gone. It doesn't pause when idle unless you set `idlePauseSeconds`.
   class Workflows < Machines
     AT = "workflows"
     ONE = WorkflowsMachine
 
-    # Returns how to connect to a workflow engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a workflow engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(id, **given)
       Connection.from(@transport.request("GET", "/v2/workflows/#{Withruntime.quoted(id)}/connection", query: Withruntime.fields({  }, given), idempotent: true))
     end

@@ -10,75 +10,75 @@ import (
 	"strconv"
 )
 
-// VolumeAttach Where a new volume goes.
+// VolumeAttach Where to attach a new volume.
 type VolumeAttach struct {
-	// To What it is attached to, by ID or name: anything you run in its project.
+	// To The machine to attach it to, by ID or name, in the same project.
 	To string `json:"to"`
-	// Path Where that mounts it, such as `/data`.
+	// Path Mount path, such as `/data`.
 	Path string `json:"path"`
 }
 
 // VolumeSettings A volume's settings.
 type VolumeSettings struct {
-	// SnapshotSchedule Its snapshots on a timer; off when omitted.
+	// SnapshotSchedule Automatic snapshot schedule. Off by default.
 	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
 }
 
-// VolumeCreate A volume to create: an empty disk, formatted ext4 at its first mount.
+// VolumeCreate A volume to create: an empty disk, formatted as ext4 on first mount.
 type VolumeCreate struct {
 	VolumeSettings
-	// Name Its name in its project. Two volumes may share a name: then give its ID.
+	// Name A name. Names don't have to be unique; if two volumes share one, use the ID.
 	Name *string `json:"name,omitzero"`
-	// Labels Labels to find it by.
+	// Labels Labels to filter by.
 	Labels map[string]string `json:"labels,omitzero"`
-	// SizeMib Its size in MiB, 64 to 409600 (400 GiB); 10240 (10 GiB) when omitted. An update can grow it, never shrink it. It bills its size while attached to something running, and only the bytes it holds at rest. Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. Default: 10240.
+	// SizeMib Size in MiB, 64 to 409600 (400 GiB). Defaults to 10240 (10 GiB). It can be grown later, but not shrunk. Billed for its full size while attached to a running machine, and otherwise only for the bytes stored. Can't be combined with `from`, which uses the snapshot's size. At least 64. At most 409600. Default: 10240.
 	SizeMib *int64 `json:"sizeMiB,omitzero"`
-	// From A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite.
+	// From Volume snapshot (`ready`) to restore, by name or ID. The new volume has the snapshot's content and size. A restore always creates a new volume and never overwrites one.
 	From *string `json:"from,omitzero"`
-	// DeleteAfterSeconds Seconds until Runtime deletes it and what it holds, with no undo; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000.
+	// DeleteAfterSeconds Delete the volume and its data permanently after this many seconds. If it is attached then, it is deleted once what it is attached to ends. 0 or omitted: kept until you delete it. At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
-	// DeleteProtection Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
+	// DeleteProtection Block deletes (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
-	// Attach What to attach it to once it is made, as an update's `attachedTo` does.
+	// Attach Attach it once created, as `attachedTo` in an update.
 	Attach *VolumeAttach `json:"attach,omitzero"`
-	// Scratch Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so.
+	// Scratch Use a scratch volume, for caches you can rebuild: writes are as fast as on a CI runner's own disk, but aren't copied off-site while attached, and if the server crashes the volume goes back to its last snapshot. Can only be set at create. Defaults to false, also when restoring a scratch volume's snapshot.
 	Scratch *bool `json:"scratch,omitzero"`
 }
 
-// VolumeSnapshot A volume's snapshot to keep.
+// VolumeSnapshot A volume snapshot to take.
 type VolumeSnapshot struct {
-	// Name Its name: a call may name it by it, or by its ID where two share one.
+	// Name A name. If two snapshots share one, use the ID.
 	Name *string `json:"name,omitzero"`
-	// Labels Labels to find it by.
+	// Labels Labels to filter by.
 	Labels map[string]string `json:"labels,omitzero"`
 }
 
-// VolumeUpdate A change to a volume: each field left out stays as it is.
+// VolumeUpdate Changes to a volume. Omitted fields keep their value.
 type VolumeUpdate struct {
 	StoredUpdate
-	// SizeMib A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600.
+	// SizeMib New, larger size in MiB, up to 409600 (400 GiB). The volume must be detached and can't shrink. Its data is kept, and the file system grows on the next mount. At least 64. At most 409600.
 	SizeMib *int64 `json:"sizeMiB,omitzero"`
-	// SnapshotSchedule Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off.
+	// SnapshotSchedule New automatic snapshot schedule. Set `everySeconds` to 0 to turn it off.
 	SnapshotSchedule *SnapshotSchedule `json:"snapshotSchedule,omitzero"`
-	// AttachedTo What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. That runs on, or starts again from its disk with the volume mounted where a file under `path` is open. A cron job's runs each attach it.
+	// AttachedTo The machine to attach it to at `path`, by ID or name, in the same project. The machine keeps its other volumes and keeps running, or reboots from its disk if a file under `path` is open. For a cron job, each run attaches it.
 	AttachedTo *string `json:"attachedTo,omitzero"`
-	// Path Where `attachedTo` mounts it, such as `/data`.
+	// Path Mount path in `attachedTo`, such as `/data`.
 	Path *string `json:"path,omitzero"`
-	// DetachFrom What to detach it from, by ID or name; empty (`""`) for whatever has it. That runs on, or starts again from its disk without it where a file of the volume is open; a paused one is woken to let go of it, then pauses again. Refused where something else has it.
+	// DetachFrom The machine to detach it from, by ID or name, or `""` for whichever has it. The machine keeps running, or reboots from its disk if a file on the volume is open; a paused one is resumed briefly to release it. Fails if the volume is attached to a different machine.
 	DetachFrom *string `json:"detachFrom,omitzero"`
 }
 
 // VolumeListQuery is what List takes in its query.
 type VolumeListQuery struct {
-	// Name Only those of this name.
+	// Name Filter by name.
 	Name *string
-	// State Only those in these states, comma-separated.
+	// State Filter by state, comma-separated.
 	State *string
-	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
+	// Label Filter by label: key:value, or only the key for any value. Repeat it to require several labels.
 	Label []string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -104,9 +104,9 @@ func (q VolumeListQuery) values() url.Values {
 
 // VolumeGetQuery is what Get takes in its query.
 type VolumeGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -121,12 +121,12 @@ func (q VolumeGetQuery) values() url.Values {
 	return v
 }
 
-// Volumes A disk that outlives what it is attached to.
+// Volumes A persistent disk that is independent of the machine it is attached to.
 type Volumes struct {
 	t *Transport
 }
 
-// Create Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Creates a volume, empty or from a snapshot. A volume is a persistent disk that is kept when its machine is deleted. A retry with the same Idempotency-Key returns the same volume.
 func (c *Volumes) Create(ctx context.Context, in VolumeCreate, opts *RequestOptions) (*Volume, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -144,7 +144,7 @@ func (c *Volumes) List(ctx context.Context, q VolumeListQuery, opts *RequestOpti
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Volumes) ListAll(ctx context.Context, q VolumeListQuery, opts *RequestOptions) iter.Seq2[Stored, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Stored], error) {
 		q.Cursor = cursor
@@ -161,7 +161,7 @@ func (c *Volumes) Get(ctx context.Context, id string, q VolumeGetQuery, opts *Re
 	return newVolume(c, out), nil
 }
 
-// Delete Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted.
+// Delete Deletes a volume and its data. Returns 409 if it is attached: detach it first (`detachFrom` in an update) or delete the machine. Its snapshots are kept until you delete them.
 func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "DELETE", "/v2/volumes/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -170,7 +170,7 @@ func (c *Volumes) Delete(ctx context.Context, id string, opts *RequestOptions) (
 	return out, nil
 }
 
-// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot.
 func (c *Volumes) Snapshot(ctx context.Context, id string, in VolumeSnapshot, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -179,7 +179,7 @@ func (c *Volumes) Snapshot(ctx context.Context, id string, in VolumeSnapshot, op
 	return out, nil
 }
 
-// Update Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
+// Update Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots.
 func (c *Volumes) Update(ctx context.Context, id string, in VolumeUpdate, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/volumes/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -188,10 +188,10 @@ func (c *Volumes) Update(ctx context.Context, id string, in VolumeUpdate, opts *
 	return out, nil
 }
 
-// Volume is one of volumes: A disk that outlives what it is attached to.
+// Volume is a resource of volumes: A persistent disk that is independent of the machine it is attached to.
 type Volume struct {
 	c *Volumes
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *Stored
 }
 
@@ -216,12 +216,12 @@ func (s *Volume) Refresh(ctx context.Context, q *VolumeGetQuery, opts *RequestOp
 	return nil
 }
 
-// Delete Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted.
+// Delete Deletes a volume and its data. Returns 409 if it is attached: detach it first (`detachFrom` in an update) or delete the machine. Its snapshots are kept until you delete them.
 func (s *Volume) Delete(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Snapshot Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot.
 func (s *Volume) Snapshot(ctx context.Context, in *VolumeSnapshot, opts *RequestOptions) (*Stored, error) {
 	var b VolumeSnapshot
 	if in != nil {
@@ -230,7 +230,7 @@ func (s *Volume) Snapshot(ctx context.Context, in *VolumeSnapshot, opts *Request
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept.
+// Update Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots.
 func (s *Volume) Update(ctx context.Context, in *VolumeUpdate, opts *RequestOptions) error {
 	var b VolumeUpdate
 	if in != nil {

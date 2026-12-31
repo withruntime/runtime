@@ -31,154 +31,154 @@ import type { Forked } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { CodeEvent } from "./sandboxes.js";
 
-/** What getRun takes in its query. */
+/** The query parameters of getRun. */
 export type AgentSessionGetRunQuery = {
-  /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait for it to finish, 0 to 60. It returns after at most 50 seconds. At least 0. At most 60. */
   wait?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type AgentSessionGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type AgentSessionListQuery = {
-  /** Only those in these states, comma-separated. */
+  /** Filter by state, comma-separated. */
   state?: string;
-  /** Only the one of this name. */
+  /** Filter by name. */
   name?: string;
-  /** Only those made since. */
+  /** Filter by creation time: only those created since. */
   createdAfter?: string;
-  /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+  /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
   label?: string[];
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What read takes in its query. */
+/** The query parameters of read. */
 export type AgentSessionReadQuery = {
   /** The file's path. */
   path: string;
 };
 
-/** What write takes in its query. */
+/** The query parameters of write. */
 export type AgentSessionWriteQuery = {
   /** The file's path. */
   path: string;
-  /** Its mode, in octal (`644`). */
+  /** File mode in octal (`644`). */
   mode?: string;
-  /** Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+  /** Write at this byte offset, keeping the rest of the file, which is created if missing. If it fails, part of the range may have been written: send it again. To upload in parallel, write parts in any order to a new path, then rename the file with its size and sha256 to move it into place once complete. At least 0. */
   offset?: number;
-  /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset. */
+  /** SHA-256 of the content, in hex. A mismatch returns 409 `checksum_mismatch`. Can't be used with offset. */
   sha256?: string;
 };
 
-/** What processOutput takes in its query. */
+/** The query parameters of processOutput. */
 export type AgentSessionProcessOutputQuery = {
-  /** Output after this byte. At least 0. Default: 0. */
+  /** Return output after this byte offset. At least 0. Default: 0. */
   cursor?: number;
-  /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+  /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
   tail?: number;
-  /** Only what was written from this time on: a time, or how long ago (`10m`). */
+  /** Only output since this time: a timestamp, or how long ago (`10m`). */
   since?: string;
-  /** Only what was written before it. */
+  /** Only output before this time. */
   until?: string;
-  /** Only lines this bad or worse. */
+  /** Only lines with at least this log level. */
   level?: "error" | "warn" | "info" | "debug" | (string & {});
-  /** Only lines that hold this text, in capitals or not. */
+  /** Only lines that contain this text (case-insensitive). */
   search?: string;
-  /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
+  /** Seconds to wait for new output or for the process to exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
-  /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
+  /** Maximum number of bytes. At least 4096. At most 196608. Default: 65536. */
   maxBytes?: number;
-  /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does.
+  /** Stream NDJSON events from the cursor until the process exits, like `Accept: application/x-ndjson`.
    *
    * @deprecated true is refused: processOutput answers what is written so far: to follow it, use followProcess.
    */
   follow?: boolean;
 };
 
-/** What stat takes in its query. */
+/** The query parameters of stat. */
 export type AgentSessionStatQuery = {
   /** The file's path. */
   path: string;
-  /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
+  /** Also return the file's SHA-256, computed from its content, for example to verify an uploaded file. Default: false. */
   sha256?: boolean;
 };
 
-/** What listFiles takes in its query. */
+/** The query parameters of listFiles. */
 export type AgentSessionListFilesQuery = {
-  /** The directory; a relative one is as in a command. Default: ".". */
+  /** The directory. Relative paths are resolved from the working directory. Default: ".". */
   path?: string;
-  /** How deep to list. At least 1. At most 10. Default: 1. */
+  /** Maximum depth. At least 1. At most 10. Default: 1. */
   depth?: number;
-  /** At most this many entries. At least 1. At most 2000. Default: 2000. */
+  /** Maximum number of entries. At least 1. At most 2000. Default: 2000. */
   limit?: number;
-  /** List entries whose names start with a dot. Default: true. */
+  /** Include entries whose names start with a dot. Default: true. */
   hidden?: boolean;
-  /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
+  /** Only entries whose path, relative to the directory, matches this glob: `*` within a name, `**` across directories, `?` for one character, `{a,b}` for alternatives (`**\/*.py`). At most 512 characters, 32 wildcards and 64 alternatives. Unless depth is set, it searches as deep as the glob goes (10 levels for `**`), and up to 50,000 entries instead of 2,000. At most 512 characters. */
   glob?: string;
 };
 
-/** What watchFiles takes in its query. */
+/** The query parameters of watchFiles. */
 export type AgentSessionWatchFilesQuery = {
-  /** The folder; a relative one is as in a command. */
+  /** The directory. Relative paths are resolved from the working directory. */
   path: string;
-  /** Watch every folder under it too, those made later among them. Default: false. */
+  /** Also watch all subdirectories, including new ones. Default: false. */
   recursive?: boolean;
 };
 
-/** What downloadFolder takes in its query. */
+/** The query parameters of downloadFolder. */
 export type AgentSessionDownloadFolderQuery = {
-  /** The folder, such as `/workspace/app`; a relative one is as in a command. */
+  /** The directory, such as `/workspace/app`. Relative paths are resolved from the working directory. */
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+  /** User that creates the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
   user?: string;
-  /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
+  /** Paths to exclude, relative to the directory and comma-separated (`node_modules,.cache`). No wildcards, at most 32. */
   exclude?: string;
 };
 
-/** What uploadFolder takes in its query. */
+/** The query parameters of uploadFolder. */
 export type AgentSessionUploadFolderQuery = {
-  /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
+  /** The directory, such as `/workspace/app`, created if missing. Relative paths are resolved from the working directory. */
   path: string;
-  /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+  /** User that extracts the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
   user?: string;
 };
 
-/** What writeFolderUpload takes in its query. */
+/** The query parameters of writeFolderUpload. */
 export type AgentSessionWriteFolderUploadQuery = {
-  /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
+  /** Byte offset of the part in the archive, no higher than the number of bytes received so far. Bytes that were already received are skipped, so a retry never extracts them twice. At least 0. Default: 0. */
   offset?: number;
 };
 
-/** What metrics takes in its query. */
+/** The query parameters of metrics. */
 export type AgentSessionMetricsQuery = {
-  /** The window: the last `15m` or `1h`. Default: "1h". */
+  /** Time range: the last `15m` or `1h`. Default: "1h". */
   range?: "15m" | "1h" | (string & {});
 };
 
-/** What screenshot takes in its query. */
+/** The query parameters of screenshot. */
 export type AgentSessionScreenshotQuery = {
-  /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
+  /** `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png". */
   format?: "png" | "jpeg" | "pdf" | (string & {});
-  /** A jpeg's quality. At least 1. At most 100. Default: 80. */
+  /** JPEG quality. At least 1. At most 100. Default: 80. */
   quality?: number;
-  /** A browser's alone: the page it opens first. At most 8192 characters. */
+  /** Browsers only: open this URL first. At most 8192 characters. */
   url?: string;
-  /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
+  /** Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum. */
   fullPage?: boolean;
-  /** That part: `x,y,width,height`. At most 40 characters. */
+  /** Capture only this area: `x,y,width,height`. At most 40 characters. */
   region?: string;
 };
 
-/** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
+/** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is created, paused or resumed. */
 export class AgentSessions {
   static {
     told(this);
@@ -189,22 +189,22 @@ export class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   create(options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   run(options?: RequestOptions): Promise<Run> {
     return this.transport.request<Run>("POST", `/v2/agent-sessions:run`, { options, idempotent: true, hides: {"machine":{"url":true}} });
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. */
   runStream(options?: RequestOptions): EventStream<RunEvent, Run> {
     return new EventStream<RunEvent, Run>(
       (o) => this.transport.request<unknown>("POST", `/v2/agent-sessions:run`, { options: o, idempotent: true, events: true, hides: {"machine":{"url":true}} }),
@@ -222,8 +222,8 @@ export class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   get(id: string, query: AgentSessionGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}`, { query: { ...query }, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
@@ -238,48 +238,48 @@ export class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/agent-sessions/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   pause(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   resume(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   exec(id: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:exec`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   read(id: string, query: AgentSessionReadQuery & RequestOptions, options?: RequestOptions): Promise<void> {
     return this.transport.request<void>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/files`, { query: { ...query }, options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   write(id: string, query: AgentSessionWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
     return this.transport.request<FileWritten>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/files`, { query: { ...query }, options, idempotent: true });
@@ -295,24 +295,24 @@ export class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   writeProcess(id: string, process: string, options?: RequestOptions): Promise<ProcessWritten> {
     return this.transport.request<ProcessWritten>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   signalProcess(id: string, process: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   resizeProcess(id: string, process: string, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:resize`, { options, idempotent: true });
@@ -327,8 +327,8 @@ export class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   remove(id: string, options?: RequestOptions): Promise<FileRemoved> {
     return this.transport.request<FileRemoved>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:remove`, { options, idempotent: true });
@@ -350,90 +350,90 @@ export class AgentSessions {
     return this.transport.request<FileList>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  /** Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported. */
   watchFiles(id: string, query: AgentSessionWatchFilesQuery & RequestOptions, options?: RequestOptions): EventStream<FileEvent, void> {
     return new EventStream<FileEvent, void>(
       (o) => this.transport.request<unknown>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/watch`, { query: { ...query }, options: o, idempotent: true, events: true }),
-      {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."},
+      {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since then are not reported, so watch the folder again, then list it."},
       options,
     );
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   downloadFolder(id: string, query: AgentSessionDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<void> {
     return this.transport.request<void>("GET", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   uploadFolder(id: string, query: AgentSessionUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   beginFolderUpload(id: string, options?: RequestOptions): Promise<FolderUpload> {
     return this.transport.request<FolderUpload>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   writeFolderUpload(id: string, upload: string, query: AgentSessionWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
     return this.transport.request<FolderUploadReceived>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { query: { ...query }, options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   abortFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
     return this.transport.request<FolderUploadAborted>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:abort`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   mkdir(id: string, options?: RequestOptions): Promise<FileMade> {
     return this.transport.request<FileMade>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:mkdir`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   rename(id: string, options?: RequestOptions): Promise<FileRenamed> {
     return this.transport.request<FileRenamed>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:rename`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   link(id: string, options?: RequestOptions): Promise<FileLink> {
     return this.transport.request<FileLink>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:link`, { options, idempotent: true, hides: {"url":true} });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.transport.request<FileLinksRevoked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
@@ -456,48 +456,48 @@ export class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   setNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.transport.request<SandboxNetwork>("PUT", `/v2/agent-sessions/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   fork(id: string, options?: RequestOptions): Promise<Forked> {
     return this.transport.request<Forked>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:fork`, { options, idempotent: true, hides: {"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   restore(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:restore`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   snapshot(id: string, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:snapshot`, { options, idempotent: true, hides: {"undo":true} }));
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   update(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:update`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   screenshot(id: string, query: AgentSessionScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<void> {
     if (typeof id !== "string" || typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
@@ -505,22 +505,22 @@ export class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   act(id: string, options?: RequestOptions): Promise<Acted> {
     return this.transport.request<Acted>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:act`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   runCode(id: string, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:runCode`, { options, idempotent: true });
   }
 
-  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  /** Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice. */
   runCodeStream(id: string, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
     return new EventStream<CodeEvent, CodeRun>(
       (o) => this.transport.request<unknown>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}:runCode`, { options: o, idempotent: true, events: true }),

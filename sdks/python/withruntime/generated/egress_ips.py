@@ -20,7 +20,7 @@ class EgressIpSettings:
 
     #: 4 or 6.
     family: int
-    #: Its monthly price when it was reserved, in US dollars (`"5.00"`); it does not change.
+    #: Its monthly price, fixed when it was reserved, in US dollars (`"5.00"`).
     rate: str
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -47,11 +47,11 @@ class EgressIpSettings:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class EgressIp:
-    """A static egress IP, no longer offered: `GET /v2/egress-ips` always answers an empty page."""
+    """A static egress IP, no longer offered: `GET /v2/egress-ips` always returns an empty page."""
 
     #: 4 or 6.
     family: int
-    #: Its monthly price when it was reserved, in US dollars (`"5.00"`); it does not change.
+    #: Its monthly price, fixed when it was reserved, in US dollars (`"5.00"`).
     rate: str
     #: Its ID.
     id: str
@@ -59,9 +59,9 @@ class EgressIp:
     object: Literal["ip", "unknown"]
     #: The address.
     address: str
-    #: Its state: `ready` once what you run sends from it.
+    #: `ready` once your machines use it for outbound traffic.
     state: Literal["making", "ready", "deleted", "unknown"]
-    #: Turned off: what you run sends from the shared addresses.
+    #: Whether it is disabled, so your machines use the shared addresses.
     disabled: bool
     #: When it was reserved.
     created_at: str
@@ -113,11 +113,11 @@ class EgressIps:
         self._transport = transport
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[EgressIp]:
-        """Deprecated: always answers an empty page, as static egress IPs are no longer offered.
+        """Deprecated: always returns an empty page, because static egress IPs are no longer offered.
 
-        Deprecated: Always answers an empty page, as static egress IPs are no longer offered.
+        Deprecated: Always returns an empty page, because static egress IPs are no longer offered.
         """
-        deprecated("Always answers an empty page, as static egress IPs are no longer offered.")
+        deprecated("Always returns an empty page, because static egress IPs are no longer offered.")
         return page(self._transport.request("GET", f"/v2/egress-ips", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: EgressIp.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
 
@@ -129,11 +129,11 @@ class AsyncEgressIps:
         self._transport = transport
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[EgressIp]:
-        """Deprecated: always answers an empty page, as static egress IPs are no longer offered.
+        """Deprecated: always returns an empty page, because static egress IPs are no longer offered.
 
-        Deprecated: Always answers an empty page, as static egress IPs are no longer offered.
+        Deprecated: Always returns an empty page, because static egress IPs are no longer offered.
         """
-        deprecated("Always answers an empty page, as static egress IPs are no longer offered.")
+        deprecated("Always returns an empty page, because static egress IPs are no longer offered.")
         return async_page(self._transport.request("GET", f"/v2/egress-ips", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: EgressIp.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
 

@@ -1,7 +1,3 @@
-/* `up --copy-of NAME`: this folder's project, begun as a copy of the machine that runs it already, with its packages, its builds and its data: a copy for each
-   agent and each branch, each its own. A fork wakes with its source's programs running, on its source's data and with its source's keys; so the copy is born on
-   a network of its own, beside a copy of the database, and reaches nothing else until each of those programs has ended and what its owner gave the source by
-   hand is taken out of it. Then this folder is deployed to it, as to any other. */
 import { randomBytes } from "node:crypto";
 import { type Transport, callRoute, type routesOf } from "../generated/runtime.js";
 import { choiceOf, labelOf } from "./keys.js";
@@ -23,23 +19,20 @@ const BLANK = "web: cd \"$(mktemp -d)\" && exec python3 -m http.server $PORT\n";
 /** The machine `source` of `product` copied to `name`, cut short or not begun: `made` what holds that name already. */
 export async function copied(t: Transport, routes: ReturnType<typeof routesOf>, { product, source, name, made, labels, folder, files, read, say }: { product: string; source: string; name: string; made: Thing | undefined; labels: { folder: string; product: string; keys: string }; folder: string; files: string[]; read: (file: string) => string; say: (line: string) => void }): Promise<Thing> {
   const ask = (route: string, args: Thing) => callRoute(t, routes[route]!, args) as Promise<Thing>, get = (route: string, id: unknown) => ask(route, { id }).catch((e: { status?: number }) => { if (e.status !== 404) throw e; return undefined; });
-  if (product !== "webServices" && product !== "containers") throw new Error(`this folder runs as a ${product === "workers" ? "worker, whose copy would do its work a second time" : "site, which is built anew in a moment"}: run up with no --copy-of.`);
-  if (source === name) throw new Error(`a copy of ${source} needs a name of its own: --name ${source}-copy`);
+  if (product !== "webServices" && product !== "containers") throw new Error(`this folder runs as a ${product === "workers" ? "worker, and a copy would do its work twice" : "site, which is quick to build again"}: run up without --copy-of.`);
+  if (source === name) throw new Error(`a copy of ${source} needs its own name: --name ${source}-copy`);
   const theirs = await get(`${product}.get`, source), marks = (theirs?.["labels"] as Thing | undefined) ?? {};
   if (!theirs) throw new Error(`nothing named ${source} runs here as this folder does. List what does: npx withruntime ${product} list`);
-  if (marks[labels.folder] === undefined) throw new Error(`${source} was not made by up, which copies only what it made.`);
+  if (marks[labels.folder] === undefined) throw new Error(`${source} was not created by up, which can copy only what it created.`);
   const begun = copyOf(made?.["labels"]), db = await get("postgres.get", `${name}-db`), own = copyOf(db?.["labels"]);
-  if (made && !begun) throw new Error(`${name} is there already, and is no copy: run up with no --copy-of, or give the copy another name.`);
-  if (db && own?.of !== source) throw new Error(`${name}-db is there already, and is no copy of ${source}'s: give the copy another name.`);
+  if (made && !begun) throw new Error(`${name} already exists and is not a copy: run up without --copy-of, or give the copy another name.`);
+  if (db && own?.of !== source) throw new Error(`${name}-db already exists and is not a copy of ${source}'s: give the copy another name.`);
   const network = begun?.network ?? own?.network ?? String((await ask("networks.create", { name: `${name}-${randomBytes(3).toString("hex")}`, members: [] }))["id"]);
   const one = async (route: string, args: Thing) => ((await ask(route, args))["sandboxes"] as Thing[])[0]!, copy: Copy = { of: source, network, closed: true };
-  // Its database first, so what the copy is told is there when it is told.
   const its = await get("postgres.get", `${source}-db`), kept = (its?.["labels"] as Thing | undefined)?.[labels.folder] === marks[labels.folder] ? its : undefined;
   if (kept) copy.database = String((db ?? (await one("postgres.fork", { id: kept["id"], name: `${name}-db`, networks: [network], idlePauseSeconds: 300, labels: { [labels.folder]: folder, [COPY]: JSON.stringify(copy) } })))["id"]);
-  // The keys its source holds itself by its owner's word, the copy does too; any other is hidden, as in each new app, and a stored secret named by hand is not carried.
   const keys = labelOf({ ...choiceOf(marks[labels.keys]), hides: true, named: [] });
   let is = made ?? (await one(`${product}.fork`, { id: theirs["id"], name, networks: [network], network: NOWHERE, secrets: [], idlePauseSeconds: 300, labels: { [labels.folder]: folder, [COPY]: JSON.stringify(copy), [labels.keys]: keys } }).catch(async (e: { status?: number }) => {
-    // Refused, so there is no copy: what was made for it now goes too.
     if (e.status !== undefined && e.status >= 400 && e.status < 500) {
       if (copy.database && !db) await ask("postgres.delete", { id: copy.database }).catch(() => ({}));
       if (!own) await ask("networks.delete", { id: network }).catch(() => ({}));
@@ -47,13 +40,12 @@ export async function copied(t: Transport, routes: ReturnType<typeof routesOf>, 
     throw e;
   }));
   const id = is["id"], user = product === "containers" ? { user: "root" } : {};
-  if (!made) say(`${name}: a copy of ${source} as it is now, its packages${kept ? ", its database" : ""} and its files, on a network of its own. It sleeps while nobody uses it. What it costs: https://withruntime.com/pricing`);
-  // What nothing sets is given anew by the deploy after this: its own address, its own database. A secret that seals the copied data stays.
+  if (!made) say(`${name}: a copy of ${source} as it is now, with its packages${kept ? ", its database" : ""} and its files, on its own network. It sleeps while nobody uses it. What it costs: https://withruntime.com/pricing`);
   const there = String((await ask(`${product}.exec`, { id, ...user, cwd: "/", cmd: ["bash", "-c", `sed -nE 's/^(export )?(\\w+)=.*/-\\2/p' /etc/environment /etc/default/locale 2> /dev/null; env -0 | while IFS= read -r -d "" v; do echo "\${v%%=*}"; done`] }))["stdout"]).split("\n");
   const machines = new Set(there.filter((l) => l.startsWith("-")).map((l) => l.slice(1))), names = there.filter((l) => /^[A-Za-z_]\w*$/.test(l) && !machines.has(l) && !MACHINES.test(l));
   const needs = needsOf(files, read), seals = new Set(needs.secrets), made_ = new Set([...Object.keys(needs.addresses), ...Object.keys(needs.database)]);
   const out = names.filter((k) => !seals.has(k)), byHand = out.filter((k) => !made_.has(k));
-  const late = () => new Error(`${name} is a copy whose programs did not end, so it reaches nothing yet: run this again.`);
+  const late = () => new Error(`${name} is a copy whose programs have not stopped, so it has no network access yet: run this again.`);
   if (product === "webServices") {
     const now = await ask("webServices.update", { id, removeEnv: out, files: { Procfile: BLANK } }), state = (now["ready"] as Thing | undefined)?.["state"];
     if (state !== undefined && state !== "ready") throw late();
@@ -61,8 +53,7 @@ export async function copied(t: Transport, routes: ReturnType<typeof routesOf>, 
   else if (out.length) await ask(`${product}.update`, { id, removeEnv: out });
   await ask(`${product}.exec`, { id, ...user, cwd: "/", cmd: ["bash", "-c", ENDS[product]] }).catch(() => ({}));
   if (product === "containers" && Number((await ask("containers.exec", { id, user: "root", cwd: "/", cmd: ["bash", "-c", '[ -z "$(docker ps -q)" ]'] }))["exitCode"]) !== 0) throw late();
-  if (byHand.length) say(`Not carried from ${source}, as you gave ${byHand.length > 1 ? "them" : "it"} by hand and the copy is its own: ${byHand.join(", ")}. To give the copy one: --env ${byHand[0]}=...`);
-  // Only now does it reach what its source may.
+  if (byHand.length) say(`Not copied from ${source}, because you set ${byHand.length > 1 ? "them" : "it"} by hand: ${byHand.join(", ")}. To set one on the copy: --env ${byHand[0]}=...`);
   const { allowOutbound, denyOutbound } = (theirs["network"] as Thing | undefined) ?? {};
   await ask(`${product}.setNetwork`, { id, ...(allowOutbound !== undefined && { allowOutbound }), ...(denyOutbound !== undefined && { denyOutbound }) });
   const { closed: _, ...open } = copy;
@@ -75,7 +66,7 @@ export async function ended(t: Transport, routes: ReturnType<typeof routesOf>, a
   if (!copy) return answer;
   const ask = (route: string, id: string) => (callRoute(t, routes[route]!, { id }) as Promise<Thing>).catch(() => undefined);
   const its = copy.database === undefined ? undefined : await ask("postgres.get", copy.database), own = copyOf(its?.["labels"]);
-  if (its && own?.network === copy.network && own.of === copy.of && (await ask("postgres.delete", copy.database!))) process.stderr.write(`${String(its["name"] ?? copy.database)}, the copy's own database, is deleted with it.\n`);
+  if (its && own?.network === copy.network && own.of === copy.of && (await ask("postgres.delete", copy.database!))) process.stderr.write(`${String(its["name"] ?? copy.database)}, the copy's database, is deleted with it.\n`);
   await ask("networks.delete", copy.network);
   return answer;
 }

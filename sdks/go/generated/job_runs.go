@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-// JobRunInfo One run of a job: a fresh copy of it made at one of its times, deleted when its command ended.
+// JobRunInfo One run of a job: a fresh machine, deleted when its command exits.
 type JobRunInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
@@ -18,45 +18,45 @@ type JobRunInfo struct {
 	Object string `json:"object"`
 	// Job Its job's ID.
 	Job string `json:"job"`
-	// State Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
+	// State `starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start.
 	State string `json:"state"`
-	// At The time it is for: its schedule's, or when it was asked for.
+	// At The scheduled time, or when it was started manually.
 	At string `json:"at"`
-	// Attempt Its attempt at that time, from 1.
+	// Attempt Attempt number for that time, starting at 1.
 	Attempt int64 `json:"attempt"`
-	// Index Which of its job's `copies` it is, from 0; none for a job of one.
+	// Index Index among the job's parallel `copies`, starting at 0. Not set for a job with one.
 	Index *int64 `json:"index,omitzero"`
-	// Manual Someone asked for it (`run`), rather than its schedule.
+	// Manual Whether it was started manually (`run`) rather than by the schedule.
 	Manual bool `json:"manual"`
-	// CreatedAt When it was made.
+	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
-	// StartedAt When its command started, as its server said it; none until then, nor when its end was the first word of it.
+	// StartedAt When its command started. Not set before that, or if only the end was reported.
 	StartedAt *string `json:"startedAt,omitzero"`
-	// LateMs How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
+	// LateMs Start delay in milliseconds: `startedAt` minus `at`.
 	LateMs *int64 `json:"lateMs,omitzero"`
-	// EndedAt When its command ended.
+	// EndedAt When its command exited.
 	EndedAt *string `json:"endedAt,omitzero"`
-	// ExitCode Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
+	// ExitCode Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first.
 	ExitCode *int64 `json:"exitCode,omitzero"`
-	// Succeeded It ended with exit code 0.
+	// Succeeded Whether it exited with code 0.
 	Succeeded bool `json:"succeeded"`
-	// OutputBytes How many bytes its command wrote, stdout and stderr together.
+	// OutputBytes Bytes written to stdout and stderr.
 	OutputBytes *int64 `json:"outputBytes,omitzero"`
-	// LastLines The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
+	// LastLines The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory.
 	LastLines *string `json:"lastLines,omitzero"`
 }
 
-// JobRunOutput A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept.
+// JobRunOutput A run's output after a cursor, stdout and stderr interleaved in order. The last 256 KiB are kept.
 type JobRunOutput struct {
-	// Chunks The output, in the order it was written.
+	// Chunks The output, in order.
 	Chunks []OutputChunk `json:"chunks"`
-	// NextCursor The cursor to read on from.
+	// NextCursor Cursor for the next read.
 	NextCursor int64 `json:"nextCursor"`
-	// Truncated Output before what is kept was dropped, past the cursor.
+	// Truncated Whether output after the cursor was dropped because only the last 256 KiB are kept.
 	Truncated bool `json:"truncated"`
-	// Complete The run ended and nothing is left past the next cursor.
+	// Complete Whether the run has ended and there is no more output.
 	Complete bool `json:"complete"`
-	// Run The run it is of, by ID: a cursor is that run's alone.
+	// Run The run's ID. A cursor is only valid for the same run.
 	Run *string `json:"run,omitzero"`
 }
 
@@ -64,11 +64,11 @@ type JobRunOutput struct {
 type JobRunListQuery struct {
 	// Job Its job, by ID.
 	Job string
-	// Order `newest` first, or `oldest` first. Default: "oldest".
+	// Order Sort order: `newest` or `oldest` first. Default: "oldest".
 	Order *string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -89,9 +89,9 @@ func (q JobRunListQuery) values() url.Values {
 
 // JobRunGetQuery is what Get takes in its query.
 type JobRunGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -108,15 +108,15 @@ func (q JobRunGetQuery) values() url.Values {
 
 // JobRunOutputQuery is what Output takes in its query.
 type JobRunOutputQuery struct {
-	// Cursor Output after this byte. At least 0. Default: 0.
+	// Cursor Return output after this byte offset. At least 0. Default: 0.
 	Cursor *int64
-	// Tail Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0.
+	// Tail Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0.
 	Tail *int64
-	// Level Only lines this bad or worse.
+	// Level Only lines with at least this log level.
 	Level *string
-	// Search Only lines that hold this text, in capitals or not.
+	// Search Only lines that contain this text (case-insensitive).
 	Search *string
-	// MaxBytes At most this many bytes. At least 1. At most 262144. Default: 65536.
+	// MaxBytes Maximum number of bytes. At least 1. At most 262144. Default: 65536.
 	MaxBytes *int64
 }
 
@@ -156,7 +156,7 @@ func (c *JobRuns) List(ctx context.Context, q JobRunListQuery, opts *RequestOpti
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *JobRuns) ListAll(ctx context.Context, q JobRunListQuery, opts *RequestOptions) iter.Seq2[JobRunInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[JobRunInfo], error) {
 		q.Cursor = cursor
@@ -175,7 +175,7 @@ func (c *JobRuns) Get(ctx context.Context, id string, q JobRunGetQuery, opts *Re
 	return newJobRun(c, out), nil
 }
 
-// Output Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+// Output Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *JobRuns) Output(ctx context.Context, id string, q JobRunOutputQuery, opts *RequestOptions) (*JobRunOutput, error) {
@@ -186,10 +186,10 @@ func (c *JobRuns) Output(ctx context.Context, id string, q JobRunOutputQuery, op
 	return out, nil
 }
 
-// JobRun is one of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+// JobRun is a resource of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
 type JobRun struct {
 	c *JobRuns
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *JobRunInfo
 }
 
@@ -216,7 +216,7 @@ func (s *JobRun) Refresh(ctx context.Context, q *JobRunGetQuery, opts *RequestOp
 	return nil
 }
 
-// Output Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+// Output Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *JobRun) Output(ctx context.Context, q *JobRunOutputQuery, opts *RequestOptions) (*JobRunOutput, error) {

@@ -7,13 +7,13 @@ import com.withruntime.generated.Postgres.Connection;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. Every connection signs in as `admin` with its made password, an app's on its private network too. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A ClickHouse analytics database, with every insert on disk before it is acknowledged. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), with a public HTTPS endpoint. Every connection signs in as `admin` with the generated password, including apps on its private network. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 public final class AnalyticsDatabases extends Machines {
   public AnalyticsDatabases(Transport t) {
     super(t, "/v2/analytics-databases");
   }
 
-  /** One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. Every connection signs in as `admin` with its made password, an app's on its private network too. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+  /** A resource of analyticsDatabases: A ClickHouse analytics database, with every insert on disk before it is acknowledged. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), with a public HTTPS endpoint. Every connection signs in as `admin` with the generated password, including apps on its private network. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
   public static final class AnalyticsDatabase extends Sandbox {
     private final transient AnalyticsDatabases own;
 
@@ -22,7 +22,7 @@ public final class AnalyticsDatabases extends Machines {
       this.own = own;
     }
 
-    /** Returns how to connect to an analytics database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+    /** Returns how to connect to an analytics database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
     public Connection connection() {
       return own.connection(id, null);
     }
@@ -65,54 +65,54 @@ public final class AnalyticsDatabases extends Machines {
     return (AnalyticsDatabase) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class AnalyticsDatabaseGetRunQuery extends Machines.GetRunQuery<AnalyticsDatabaseGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class AnalyticsDatabaseGetQuery extends Machines.GetQuery<AnalyticsDatabaseGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class AnalyticsDatabaseListQuery extends Machines.ListQuery<AnalyticsDatabaseListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class AnalyticsDatabaseReadQuery extends Machines.ReadQuery<AnalyticsDatabaseReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class AnalyticsDatabaseWriteQuery extends Machines.WriteQuery<AnalyticsDatabaseWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class AnalyticsDatabaseProcessOutputQuery extends Machines.ProcessOutputQuery<AnalyticsDatabaseProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class AnalyticsDatabaseStatQuery extends Machines.StatQuery<AnalyticsDatabaseStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class AnalyticsDatabaseListFilesQuery extends Machines.ListFilesQuery<AnalyticsDatabaseListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class AnalyticsDatabaseWatchFilesQuery extends Machines.WatchFilesQuery<AnalyticsDatabaseWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class AnalyticsDatabaseDownloadFolderQuery extends Machines.DownloadFolderQuery<AnalyticsDatabaseDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class AnalyticsDatabaseUploadFolderQuery extends Machines.UploadFolderQuery<AnalyticsDatabaseUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class AnalyticsDatabaseWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<AnalyticsDatabaseWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class AnalyticsDatabaseMetricsQuery extends Machines.MetricsQuery<AnalyticsDatabaseMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class AnalyticsDatabaseScreenshotQuery extends Machines.ScreenshotQuery<AnalyticsDatabaseScreenshotQuery> {}
 
-  /** Returns how to connect to an analytics database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to an analytics database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   public Connection connection(String id, Transport.RequestOptions opts) {
     return Connection.of(t.request("GET", "/v2/analytics-databases/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #connection(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #connection(String, Transport.RequestOptions)}, without the other options. */
   public Connection connection(String id) {
     return connection(id, null);
   }

@@ -10,62 +10,62 @@ import (
 	"strconv"
 )
 
-// DomainCreate A custom domain to add, or to point at something else you run or another port.
+// DomainCreate A custom domain to add, or to point to a different machine or port.
 type DomainCreate struct {
 	// Hostname The hostname, at most 253 characters.
 	Hostname string `json:"hostname"`
-	// SandboxID What to serve.
+	// SandboxID The machine to serve, by ID.
 	SandboxID string `json:"sandboxId"`
-	// Port The port to serve, 1 to 65535; the one its `url` opens when omitted.
+	// Port Port to serve, 1 to 65535. Defaults to the port that `url` opens.
 	Port *int64 `json:"port,omitzero"`
-	// RedirectTo Where to send visitors on to, path kept: `shop.example.com`. Empty ends it.
+	// RedirectTo Redirect visitors to this hostname, keeping the path: `shop.example.com`. An empty string removes the redirect.
 	RedirectTo *string `json:"redirectTo,omitzero"`
-	// RedirectStatus 301, 302, 307 or 308. Default: 308.
+	// RedirectStatus Redirect status code: 301, 302, 307 or 308. Default: 308.
 	RedirectStatus *int64 `json:"redirectStatus,omitzero"`
 }
 
 // DomainCertificate A domain's certificate.
 type DomainCertificate struct {
-	// Status `ready` once it is issued; one is asked for when the name is proved.
+	// Status `ready` once issued. It is requested when the domain is verified.
 	Status string `json:"status"`
 }
 
-// DomainSettings A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts.
+// DomainSettings A custom domain's settings: the port it serves, and its ownership verification.
 type DomainSettings struct {
-	// Port The port it serves. At least 1. At most 65535.
+	// Port The port it serves on that machine. At least 1. At most 65535.
 	Port int64 `json:"port"`
-	// Token The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`.
+	// Token Verification token: set a TXT record at `_runtime-challenge.<hostname>` to `runtime-verify=<token>`.
 	Token string `json:"token"`
-	// VerifiedAt When the TXT record last held the token.
+	// VerifiedAt When the TXT record was last verified.
 	VerifiedAt *string `json:"verifiedAt,omitzero"`
-	// CheckedAt When the TXT record was last looked up.
+	// CheckedAt When the TXT record was last checked.
 	CheckedAt *string `json:"checkedAt,omitzero"`
-	// CheckError What the last lookup found wrong.
+	// CheckError Problem found by the last check.
 	CheckError *string `json:"checkError,omitzero"`
-	// RedirectTo The hostname it sends visitors on to.
+	// RedirectTo Hostname it redirects to.
 	RedirectTo *string `json:"redirectTo,omitzero"`
-	// RedirectStatus By which status.
+	// RedirectStatus Redirect status code.
 	RedirectStatus *int64 `json:"redirectStatus,omitzero"`
 }
 
-// DomainInfo A custom domain: your own hostname serving a port of anything you run.
+// DomainInfo A custom domain: your own hostname for a port of one of your machines.
 type DomainInfo struct {
 	DomainSettings
 	// ID Its ID.
 	ID string `json:"id"`
 	// Object Always `domain`.
 	Object string `json:"object"`
-	// Hostname The hostname, lower case.
+	// Hostname The hostname, in lower case.
 	Hostname string `json:"hostname"`
-	// SandboxID What it serves.
+	// SandboxID The machine it serves, by ID.
 	SandboxID string `json:"sandboxId"`
-	// State `ready` once every host routes it.
+	// State `ready` once it is routed everywhere.
 	State string `json:"state"`
-	// Disabled Turned off by Runtime.
+	// Disabled Whether Runtime has disabled it.
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
-	// Records The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs.
+	// Records DNS records to set, each with `type`, `name` and `value`: a TXT record that verifies ownership, and a CNAME that points the domain to Runtime.
 	Records []map[string]string `json:"records,omitzero"`
 	// Certificate Its certificate.
 	Certificate *DomainCertificate `json:"certificate,omitzero"`
@@ -75,11 +75,11 @@ type DomainInfo struct {
 
 // DomainListQuery is what List takes in its query.
 type DomainListQuery struct {
-	// SandboxID Only those of what has this ID or name.
+	// SandboxID Only those of the machine with this ID or name.
 	SandboxID *string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -99,9 +99,9 @@ func (q DomainListQuery) values() url.Values {
 
 // DomainGetQuery is what Get takes in its query.
 type DomainGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -116,12 +116,12 @@ func (q DomainGetQuery) values() url.Values {
 	return v
 }
 
-// Domains Your own hostname serving a port of anything you run, with HTTPS.
+// Domains Your own hostname for a port of one of your machines, with HTTPS.
 type Domains struct {
 	t *Transport
 }
 
-// Create Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there.
+// Create Adds a hostname for a port of one of your machines, checks its TXT record, and returns the DNS records to set. Call it again with a different machine or port to change where it points.
 func (c *Domains) Create(ctx context.Context, in DomainCreate, opts *RequestOptions) (*Domain, error) {
 	out := new(DomainInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/domains", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -130,7 +130,7 @@ func (c *Domains) Create(ctx context.Context, in DomainCreate, opts *RequestOpti
 	return newDomain(c, out), nil
 }
 
-// List Lists the org's custom domains, or those of one thing you run, oldest first. A key held to a project is answered that project's.
+// List Lists the organization's custom domains, or those of one machine, oldest first. A key limited to a project only sees that project's.
 func (c *Domains) List(ctx context.Context, q DomainListQuery, opts *RequestOptions) (*Page[DomainInfo], error) {
 	out := new(Page[DomainInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/domains", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -139,7 +139,7 @@ func (c *Domains) List(ctx context.Context, q DomainListQuery, opts *RequestOpti
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Domains) ListAll(ctx context.Context, q DomainListQuery, opts *RequestOptions) iter.Seq2[DomainInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[DomainInfo], error) {
 		q.Cursor = cursor
@@ -156,7 +156,7 @@ func (c *Domains) Get(ctx context.Context, hostname string, q DomainGetQuery, op
 	return newDomain(c, out), nil
 }
 
-// Verify Checks the TXT record now; the name is served once it matches.
+// Verify Checks the TXT record now. The domain is served once it matches.
 func (c *Domains) Verify(ctx context.Context, hostname string, opts *RequestOptions) (*DomainInfo, error) {
 	out := new(DomainInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/domains/"+url.PathEscape(hostname)+":verify", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -165,7 +165,7 @@ func (c *Domains) Verify(ctx context.Context, hostname string, opts *RequestOpti
 	return out, nil
 }
 
-// Delete Stops serving the hostname. Remove its DNS records too.
+// Delete Removes a domain. Remove its DNS records too.
 func (c *Domains) Delete(ctx context.Context, hostname string, opts *RequestOptions) (*DomainInfo, error) {
 	out := new(DomainInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/domains/"+url.PathEscape(hostname), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -174,10 +174,10 @@ func (c *Domains) Delete(ctx context.Context, hostname string, opts *RequestOpti
 	return out, nil
 }
 
-// Domain is one of domains: Your own hostname serving a port of anything you run, with HTTPS.
+// Domain is a resource of domains: Your own hostname for a port of one of your machines, with HTTPS.
 type Domain struct {
 	c *Domains
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *DomainInfo
 }
 
@@ -205,7 +205,7 @@ func (s *Domain) Refresh(ctx context.Context, q *DomainGetQuery, opts *RequestOp
 	return nil
 }
 
-// Verify Checks the TXT record now; the name is served once it matches.
+// Verify Checks the TXT record now. The domain is served once it matches.
 func (s *Domain) Verify(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Verify(ctx, s.Info.Hostname, opts)
 	if err != nil {
@@ -215,7 +215,7 @@ func (s *Domain) Verify(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Delete Stops serving the hostname. Remove its DNS records too.
+// Delete Removes a domain. Remove its DNS records too.
 func (s *Domain) Delete(ctx context.Context, opts *RequestOptions) (*DomainInfo, error) {
 	return s.c.Delete(ctx, s.Info.Hostname, opts)
 }

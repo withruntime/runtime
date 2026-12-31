@@ -5,10 +5,10 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A session to make.
-  # - +machine_id+: What it reaches (anything you run), by its ID.
-  # - +expires_in_seconds+: Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400.
-  # - +name+: Its name: your own handle for it, such as the user it is for. At least 1 character. At most 64 characters.
+  # A session to create.
+  # - +machine_id+: ID of the machine it can access.
+  # - +expires_in_seconds+: Lifetime in seconds, 60 to 86400 (default 3600). It never outlives the key that creates it. At least 60. At most 86400.
+  # - +name+: Your own name for it, such as the user it is for. At least 1 character. At most 64 characters.
   SessionCreate = Struct.new(:machine_id, :expires_in_seconds, :name, keyword_init: true) do
     include Told
 
@@ -31,17 +31,17 @@ module Withruntime
     end
   end
 
-  # A session: a token for one thing you run, for a frontend.
-  # - +id+: Its ID.
+  # A session: a token that gives your frontend access to one machine.
+  # - +id+: Session ID.
   # - +object+: Always `session`.
-  # - +machine_id+: What it reaches, alone.
-  # - +name+: Its name, as its maker gave it.
-  # - +account_id+: The person it acts as or for.
-  # - +agent_id+: The agent or CI pipeline it acts as.
-  # - +state+: `active` while it works; `deleted` once ended: a delete's answer.
-  # - +created_at+: When it was made.
-  # - +expires_at+: When it stops working: its own end, or the end of the key that made it, the sooner.
-  # - +deleted_at+: When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`.
+  # - +machine_id+: ID of the only machine it can access.
+  # - +name+: Name you gave it.
+  # - +account_id+: The person it acts as, or on behalf of.
+  # - +agent_id+: The ID of the agent or CI pipeline it acts as.
+  # - +state+: `active`, or `deleted` once ended (in the delete call's response).
+  # - +created_at+: When it was created.
+  # - +expires_at+: When it expires: at its own expiry or when the key that created it expires, whichever is sooner.
+  # - +deleted_at+: When it was deleted, or when the key that created it was revoked. Not set for a session that expired at `expiresAt`.
   Session = Struct.new(:id, :object, :machine_id, :name, :account_id, :agent_id, :state, :created_at, :expires_at, :deleted_at, keyword_init: true) do
     include Told
 
@@ -78,18 +78,18 @@ module Withruntime
     end
   end
 
-  # A session just made, with its token: shown this once, never again.
-  # - +id+: Its ID.
+  # A new session with its token, which is shown only once.
+  # - +id+: Session ID.
   # - +object+: Always `session`.
-  # - +machine_id+: What it reaches, alone.
-  # - +name+: Its name, as its maker gave it.
-  # - +account_id+: The person it acts as or for.
-  # - +agent_id+: The agent or CI pipeline it acts as.
-  # - +state+: `active` while it works; `deleted` once ended: a delete's answer.
-  # - +created_at+: When it was made.
-  # - +expires_at+: When it stops working: its own end, or the end of the key that made it, the sooner.
-  # - +deleted_at+: When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`.
-  # - +token+: The token, to send as `Authorization: Bearer <token>` from the frontend.
+  # - +machine_id+: ID of the only machine it can access.
+  # - +name+: Name you gave it.
+  # - +account_id+: The person it acts as, or on behalf of.
+  # - +agent_id+: The ID of the agent or CI pipeline it acts as.
+  # - +state+: `active`, or `deleted` once ended (in the delete call's response).
+  # - +created_at+: When it was created.
+  # - +expires_at+: When it expires: at its own expiry or when the key that created it expires, whichever is sooner.
+  # - +deleted_at+: When it was deleted, or when the key that created it was revoked. Not set for a session that expired at `expiresAt`.
+  # - +token+: The token. Send it from the frontend as `Authorization: Bearer <token>`.
   SessionCreated = Struct.new(:id, :object, :machine_id, :name, :account_id, :agent_id, :state, :created_at, :expires_at, :deleted_at, :token, keyword_init: true) do
     include Told
 
@@ -132,7 +132,7 @@ module Withruntime
     end
   end
 
-  # A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key.
+  # A short-lived token for a frontend to access one machine directly. It can read the machine, run commands and processes, read and write files and sign preview links, and nothing else. It acts as the key that created it and stops working with that key.
   class Sessions
     include Told
 
@@ -142,13 +142,13 @@ module Withruntime
       @transport = transport
     end
 
-    # Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`.
+    # Creates a session for one machine and returns its token once. The token can read the machine, run commands and processes, read and write files and sign preview links, and nothing else. It acts as the caller and expires after `expiresInSeconds` (default an hour, at most a day), or when the caller's key expires or is revoked. The API supports CORS for sessions, so a web page can use the token directly. A retry with the same Idempotency-Key and body returns 409 `conflict` with the existing session in `details.made`, without its token; with a different body, it returns 409 `idempotency_key_reused`.
     def create(machine_id: nil, expires_in_seconds: nil, name: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, machine_id: machine_id)
       SessionCreated.from(@transport.request("POST", "/v2/sessions", body: Withruntime.fields({ "machineId" => machine_id, "expiresInSeconds" => expires_in_seconds, "name" => name }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Ends a session now: its next call is refused. Its maker ends its own; an owner or an admin, any of the organization's. Ended already, it returns 404.
+    # Ends a session immediately. You can end your own sessions, and owners and admins any in the organization. Returns 404 if it has already ended.
     def delete(id, idempotency_key: nil)
       Session.from(@transport.request("DELETE", "/v2/sessions/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

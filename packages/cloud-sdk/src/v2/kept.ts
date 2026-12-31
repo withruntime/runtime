@@ -86,7 +86,7 @@ def gather(c, new, f):
     if all_: print("Kept what it wrote: " + ", ".join(all_[:5]) + (f" and {len(all_) - 5} more" if len(all_) > 5 else ""))
     for p in said:
         its_ = os.path.relpath(p, home)
-        print(f"Kept as it was written there, not as your folder has it: {its_}" + (f"\n  To lose that one and take your folder's: {there} --cmd \"cd '{os.getcwd()}' && docker compose exec -T {app} rm -f '{p}'{{,-wal,-shm,-journal}}; docker compose cp -a '{its_}' {app}:'{p}' && docker compose restart\"" if os.path.isfile(its_) else ""))
+        print(f"Kept the version changed on the server, not the one in your folder: {its_}" + (f"\n  To discard it and use your folder's version: {there} --cmd \"cd '{os.getcwd()}' && docker compose exec -T {app} rm -f '{p}'{{,-wal,-shm,-journal}}; docker compose cp -a '{its_}' {app}:'{p}' && docker compose restart\"" if os.path.isfile(its_) else ""))
 def replaces():
     """Whether Compose would replace it: None when it is as its file and its image are, else as Compose itself says."""
     is_, image = c["Config"]["Labels"], ask("/images/" + urllib.parse.quote(c["Config"]["Image"], safe="") + "/json")
@@ -104,7 +104,7 @@ for app in [app, *(["front"] if ours else [])]:
     for f in glob.glob(glob.escape(at) + ".*"):
         if f.endswith(".new") or c and f == f"{at}.{c['Id']}": os.remove(f)  # half made, or its container still here: made again
         elif c and c["State"]["Status"] == "created": put(f)
-        elif c: os.rename(f, f"{at}-{f[len(at) + 1:]}"), print(f"What an earlier version wrote is not in this one, which began without it: {at}-{f[len(at) + 1:]}")
+        elif c: os.rename(f, f"{at}-{f[len(at) + 1:]}"), print(f"Data written by an earlier version is not in this one, which started without it: {at}-{f[len(at) + 1:]}")
     if does:
         new = ""
         try:

@@ -11,149 +11,149 @@ import type { StoredUpdate } from "./snapshots.js";
 
 /** A file of an image build's context, sent inline. */
 export interface ImageFile {
-  /** Its path in the build context, which `COPY` and `ADD` read. */
+  /** Path in the build context, for `COPY` and `ADD`. */
   path: string;
-  /** Its content: UTF-8 text, or base64 when `encoding` says so. */
+  /** File content: UTF-8 text, or base64 if `encoding` is `base64`. */
   content: string;
   /** `utf8` (the default) or `base64`. */
   encoding?: "utf8" | "base64" | (string & {});
-  /** Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511. */
+  /** Permission bits as a decimal number, 0 to 511 (octal 0777): 493 is 0755, 420 is 0644. At least 0. At most 511. */
   mode?: number;
 }
 
-/** An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`. */
+/** An image defined by packages, files and commands, converted to a Dockerfile: `FROM` the base, then `env`, one `RUN` each for apt, pip and npm packages, the files, and the commands in `workdir`. */
 export interface ImageRecipe {
-  /** The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`. What you make from the image runs as its base's `USER`, and as `root` when that names none, Runtime's own included: name `user: "runtime"` at its create to run as the sandbox's usual user. */
+  /** Base image: `runtime` (the default) or an OCI image such as `python:3.12-slim`. Machines created from the result run as the base's `USER`, or as `root` if it has none, which includes `runtime`: pass `user: "runtime"` at create to run as the usual sandbox user. */
   base?: string;
-  /** Debian packages, each `name` or `name=version`. At most 500 items. */
+  /** Debian packages, as `name` or `name=version`. At most 500 items. */
   apt?: string[];
-  /** Python packages, each as pip takes one: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items. */
+  /** Python packages, in pip's format: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items. */
   pip?: string[];
-  /** npm packages, installed globally: `typescript`, `@scope/tool@1`. At most 500 items. */
+  /** npm packages to install globally: `typescript`, `@scope/tool@1`. At most 500 items. */
   npm?: string[];
-  /** Shell commands, each run by `/bin/sh` in `workdir` after the packages and files. At most 500 items. */
+  /** Shell commands, run with `/bin/sh` in `workdir` after packages and files are added. At most 500 items. */
   commands?: string[];
-  /** Environment set before the packages; `$NAME` names its base's. */
+  /** Environment variables, set before packages are installed. `$NAME` refers to the base image's variables. */
   env?: Record<string, string>;
-  /** Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items. */
+  /** Files to add to the image, with absolute paths. At most 1 MiB in total. At most 256 items. */
   files?: ImageFile[];
-  /** Where its commands run and everything you run from it starts: `/workspace` by default. */
+  /** Working directory for `commands` and for machines created from the image. Defaults to `/workspace`. */
   workdir?: string;
 }
 
-/** What an image's build runs on: a server of its own, deleted once the build ends. */
+/** The build machine for an image, deleted when the build ends. */
 export interface ImageBuild {
-  /** Its vCPUs; a build server's default when omitted. At least 1. At most 8. */
+  /** Number of vCPUs. Has a default. At least 1. At most 8. */
   vcpu?: number;
-  /** Its memory in GB; a build server's default when omitted. At least 1. At most 16. */
+  /** Memory in GB. Has a default. At least 1. At most 16. */
   memoryGB?: number;
-  /** Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32. */
+  /** Disk size in GB, which has to fit the base image, earlier stages and context. Has a default, at least the image's size. At least 4. At most 32. */
   diskGB?: number;
-  /** Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800. */
+  /** Build timeout in seconds. At least 60. At most 3600. Default: 1800. */
   timeoutSeconds?: number;
 }
 
-/** An image to build, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. Give exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. */
+/** An image to create, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. Give exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. */
 export interface ImageCreate {
-  /** Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version. */
+  /** A name of 1 to 128 letters, digits, `.`, `_` and `-`, with an optional tag (`app:v1`). Each build with the same name creates its next version. */
   name?: string;
-  /** Labels to find it by. */
+  /** Labels to filter by. */
   labels?: Record<string, string>;
-  /** An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it. */
+  /** An OCI image to import: `python:3.12-slim`, `ghcr.io/org/app:1`. Pin a digest with `repo@sha256:<64 hex digits>`. For a private image, set `pullSecret`. */
   image?: string;
-  /** The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission. */
+  /** Name of the secret with the registry login for a private `image`. Create it as a hidden secret with header `Authorization`, format `Basic {value}`, the base64 of `username:token` as its value, the registry's token service as its host (`auth.docker.io` for Docker Hub, otherwise the registry's own host) and scope `{"none": true}`, so none of your machines get it. It is used for this import only. The API key needs the `secrets:use` permission. */
   pullSecret?: string;
-  /** A private `image`'s registry login, for this pull alone, stored nowhere. */
+  /** Registry login for a private `image`. Used for this pull only and never stored. */
   registryAuth?: RegistryAuth;
-  /** A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`. */
+  /** Dockerfile content. Supports multi-stage builds, `ARG`, `COPY --from` and heredocs. `COPY` reads from `files`. */
   dockerfile?: string;
-  /** Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`. */
+  /** Packages, files and commands, converted to a Dockerfile. Can't be combined with `files` or `context`. */
   recipe?: ImageRecipe;
-  /** The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items. */
+  /** Inline build context for the Dockerfile, at most 1 MiB in total. For a larger one, use `context`. At most 256 items. */
   files?: ImageFile[];
-  /** A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`. */
+  /** Build context: a folder that contains a Dockerfile. Either `upload`, or the https URL of a public Git repository ending in `.git`, optionally with `#` and a branch, tag or commit, and `:` and a subfolder (`https://github.com/owner/name.git#main:web`). For `upload`, `PUT` the folder as a tar, gzipped or not, to `uploadTo` from the response within 10 minutes. The Dockerfile's `FROM` must be a registry image, not `runtime`. `.dockerignore` applies to uploads but not to repositories. Requires `builds:write`. */
   context?: string;
-  /** A public repository, set up as its `devcontainer.json`, its GitHub Actions job or its package files say: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. */
+  /** Public repository to set up as a dev environment, from its `devcontainer.json`, GitHub Actions job or package files: `owner/name`, optionally with `#` and a branch, tag or commit, and `:` and the file. */
   devcontainer?: string;
-  /** The Dockerfile's path in `context`; `Dockerfile` when omitted. */
+  /** Path of the Dockerfile in `context`. Defaults to `Dockerfile`. */
   dockerfilePath?: string;
-  /** The stage to build instead of the last. */
+  /** Build stage to target. Defaults to the last. */
   target?: string;
-  /** The Dockerfile's `ARG` values. */
+  /** Values for the Dockerfile's `ARG`s. */
   buildArgs?: Record<string, string>;
-  /** Environment everything you run from it starts with, over the Dockerfile's `ENV`. */
+  /** Environment variables for machines created from the image. Overrides the Dockerfile's `ENV`. */
   env?: Record<string, string>;
-  /** What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`. */
+  /** Start command for machines created from the image. Overrides the Dockerfile's `ENTRYPOINT` and `CMD`. */
   start?: MachineStart | string;
-  /** What its build runs on. */
+  /** Size and timeout of the build machine. */
   build?: ImageBuild;
-  /** Seconds until Runtime deletes this version, with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Delete this version permanently after this many seconds. 0 or omitted: kept until you delete it. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
+  /** Block deletes of this version (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
 }
 
 /** One line of an image's build log. */
 export interface ImageLogLine {
-  /** Its number, from 1. */
+  /** Line number, starting at 1. */
   seq: number;
   /** When it was written. */
   at: string;
-  /** `build` (the build's output) or `system` (Runtime's). */
+  /** `build` (build output) or `system` (messages from Runtime). */
   stream: "build" | "system" | (string & {});
-  /** The line, without its newline. */
+  /** The line, without the newline. */
   text: string;
 }
 
-/** An image's build log after a line. */
+/** Part of an image's build log. */
 export interface ImageLogs {
   /** The lines after `after`, in order. */
   lines: ImageLogLine[];
-  /** The last line's number: send it as `after` to read on. */
+  /** Number of the last line. Pass it as `after` to get the next lines. */
   nextAfter: number;
   /** The image's state. */
   state: "making" | "ready" | "failed" | "deleted" | (string & {});
-  /** Whether lines before these were dropped. */
+  /** Whether earlier lines were dropped. */
   truncated: boolean;
-  /** Whether the build has ended: no line comes after these. */
+  /** Whether the build has ended and there are no more lines. */
   done: boolean;
 }
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type ImageGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type ImageListQuery = {
-  /** Only those of this name. */
+  /** Filter by name. */
   name?: string;
-  /** Only those in these states, comma-separated. */
+  /** Filter by state, comma-separated. */
   state?: string;
-  /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+  /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
   label?: string[];
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What logs takes in its query. */
+/** The query parameters of logs. */
 export type ImageLogsQuery = {
-  /** Lines after this one. At least 0. Default: 0. */
+  /** Return lines after this one. At least 0. Default: 0. */
   after?: number;
-  /** At most this many lines. At least 1. At most 1000. Default: 1000. */
+  /** Maximum number of lines. At least 1. At most 1000. Default: 1000. */
   limit?: number;
 };
 
-/** One of images: What anything you run boots: a root filesystem, its environment and its start. */
+/** A resource of `images`: An image that machines boot from: a root filesystem, environment and start command. */
 export class Image {
   static {
     told(this);
   }
   readonly #c: Images;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: Stored;
 
   constructor(client: Images, info: Stored) {
@@ -161,7 +161,7 @@ export class Image {
     this.info = info;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
@@ -171,12 +171,12 @@ export class Image {
     return this.info.object;
   }
 
-  /** Its name in its project. */
+  /** Its name. */
   get name(): string | undefined {
     return this.info.name;
   }
 
-  /** Where it is. */
+  /** Current state. */
   get state(): "making" | "ready" | "failed" | "deleted" | (string & {}) {
     return this.info.state;
   }
@@ -186,42 +186,42 @@ export class Image {
     return this.info.labels;
   }
 
-  /** What it was made to hold, in bytes. */
+  /** Capacity in bytes. */
   get sizeBytes(): number {
     return this.info.sizeBytes;
   }
 
-  /** What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`. */
+  /** Bytes stored now. 0 until first measured, a few minutes after it is `ready`. */
   get storedBytes(): number {
     return this.info.storedBytes;
   }
 
-  /** What it was made from (what a snapshot was taken of, an image's base), if anything. */
+  /** The ID of its source, if any: the machine or volume a snapshot was taken of, or an image's base. */
   get parentId(): string | undefined {
     return this.info.parentId;
   }
 
-  /** What it is attached to now, if any. */
+  /** The ID of what it is attached to, if anything. */
   get attachedTo(): string | undefined {
     return this.info.attachedTo;
   }
 
-  /** A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet. */
+  /** Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet. */
   get moving(): "attaching" | "detaching" | (string & {}) | undefined {
     return this.info.moving;
   }
 
-  /** When it was made. */
+  /** When it was created. */
   get createdAt(): string | undefined {
     return this.info.createdAt;
   }
 
-  /** An image's version of its name: each build or keep of a name is its next. */
+  /** An image's version number. Each build or save under the same name adds one. */
   get version(): number | undefined {
     return this.info.version;
   }
 
-  /** Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it. */
+  /** URL to `PUT` the build context to, as a tar, for an image created with `context: "upload"`. Set while the build waits for it. */
   get uploadTo(): string | undefined {
     return this.info.uploadTo;
   }
@@ -231,22 +231,22 @@ export class Image {
     return this.info.tags;
   }
 
-  /** An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after. */
+  /** An image's `ENTRYPOINT`, from its config. */
   get entrypoint(): string[] | undefined {
     return this.info.entrypoint;
   }
 
-  /** An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given. */
+  /** An image's `CMD`, from its config. */
   get cmd(): string[] | undefined {
     return this.info.cmd;
   }
 
-  /** Why an image's build failed. */
+  /** Why the image build failed. */
   get error(): string | undefined {
     return this.info.error;
   }
 
-  /** The setup command of its repository that failed, on an image that is there all the same. */
+  /** The repository setup command that failed. The image was still created. */
   get setupError(): string | undefined {
     return this.info.setupError;
   }
@@ -256,76 +256,76 @@ export class Image {
     return this.info.deletedAt;
   }
 
-  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
   get undo(): string | undefined {
     return this.info.undo;
   }
 
-  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
   get undoUntil(): string | undefined {
     return this.info.undoUntil;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted. */
+  /** When it will be deleted permanently (`deleteAfterSeconds`). Not set: kept until you delete it. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is. */
+  /** Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }
 
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
+  /** Whether deletes are blocked (409 `delete_protected`) until an update turns this off. */
   get deleteProtection(): boolean | undefined {
     return this.info.deleteProtection;
   }
 
-  /** A volume's snapshot schedule; none: off. */
+  /** A volume's automatic snapshot schedule. Not set when off. */
   get snapshotSchedule(): SnapshotSchedule | undefined {
     return this.info.snapshotSchedule;
   }
 
-  /** Makes one and returns it, as `new Runtime().images.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().images.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: ImageCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Image> {
     return new Images(new Transport(options)).create(input, options);
   }
 
-  /** Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`). */
+  /** Returns an image by ID, name (latest version) or tag (`name:tag`). */
   async refresh(query: ImageGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Waits until it is ready, its fields brought up to date. One that failed throws, saying why; so does one still being made after `timeout` seconds, which goes on. */
+  /** Waits until it is ready and updates its fields. Throws an error with the reason if it fails, or if it isn't ready after `timeout` seconds; creation then continues in the background. */
   wait(options?: { timeout?: number }): Promise<this> {
     return untilMade(this, options);
   }
 
-  /** Deletes an image version, for good. Everything already started from it keeps running. */
+  /** Permanently deletes an image version. Machines created from it keep running. */
   delete(options?: RequestOptions): Promise<Stored> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
+  /** Returns an image's build log after a given line. During the build it is updated every 2 seconds; afterwards, the last 256 KiB are kept. */
   logs(query: ImageLogsQuery & RequestOptions = {}, options?: RequestOptions): Promise<ImageLogs> {
     return this.#c.logs(this.id, query, options);
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). */
   async update(input: StoredUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
 
-/** What anything you run boots: a root filesystem, its environment and its start. */
+/** An image that machines boot from: a root filesystem, environment and start command. */
 export class Images {
   static {
     told(this);
@@ -335,7 +335,7 @@ export class Images {
     this.transport = transport;
   }
 
-  /** Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`). */
+  /** Returns an image by ID, name (latest version) or tag (`name:tag`). */
   get(id: string): Got<Image, keyof Stored>;
   get(id: string, query?: ImageGetQuery & RequestOptions, options?: RequestOptions): Promise<Image>;
   get(id: string, query: ImageGetQuery & RequestOptions = {}, options?: RequestOptions): any {
@@ -348,30 +348,30 @@ export class Images {
     return new Paginated<Listed<Stored, Image>>((cursor) => this.transport.request<Page<Listed<Stored, Image>>>("GET", `/v2/images`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"undo":true}} }), (it) => new Image(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Deletes an image version, for good. Everything already started from it keeps running. */
+  /** Permanently deletes an image version. Machines created from it keep running. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("DELETE", `/v2/images/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true} });
   }
 
-  /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Builds an image from an OCI image or a Dockerfile on a separate machine, and returns immediately in state `making`. The state becomes `ready` once built, or `failed` with `error`. Pausing or deleting the build machine cancels the build. Each build with the same name creates the next version. A retry with the same Idempotency-Key returns the same image. */
   async create(input: ImageCreate = {}, options?: RequestOptions): Promise<Image> {
     const folder = await imageOf<Image>(this, input, options);
     if (folder) return folder;
     return new Image(this, await this.transport.request<Stored>("POST", `/v2/images`, { body: input, options, idempotent: true, hides: {"undo":true} }));
   }
 
-  /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
+  /** Returns an image's build log after a given line. During the build it is updated every 2 seconds; afterwards, the last 256 KiB are kept. */
   logs(id: string, query: ImageLogsQuery & RequestOptions = {}, options?: RequestOptions): Promise<ImageLogs> {
     return this.transport.request<ImageLogs>("GET", `/v2/images/${encodeURIComponent(id)}/logs`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). */
   update(id: string, input: StoredUpdate = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/images/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true} });
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Image {
   readonly deletionProtection: Image["deleteProtection"];
   readonly terminationProtection: Image["deleteProtection"];

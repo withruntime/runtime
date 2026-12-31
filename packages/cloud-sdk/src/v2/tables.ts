@@ -13,7 +13,6 @@ export const TABLELESS = /relation "[^"\n]+" does not exist|UndefinedTable|no su
 export const FROM_SQL = ["psql", "-X", "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", "-", "-U", "postgres", "postgres"];
 /** The files' text as that reads it. One that begins and ends its own would leave a part where a later one fails: those lines alone are left empty. */
 const linesOf = (text: string, all = text) => {
-  // A dump names the roles of the server it is of, which are not here; the rows it copies are nobody's lines to change.
   const made = new Set(["postgres", "public", "current_user", "session_user", ...[...all.matchAll(/^\s*CREATE (?:ROLE|USER)\s+(?:IF NOT EXISTS\s+)?"?(\w+)/gim)].map(([, r]) => r!.toLowerCase())]);
   let rows = false;
   return text.replace(/^\uFEFF/, "").split("\n").map((l) => {
@@ -45,7 +44,6 @@ export function tablesOf(files: string[], read: (file: string) => string): Table
   const text = [is, ...files.filter((f) => f.startsWith(`${at}prisma.config.`))].map(read).join("\n").replace(/^\s*\/\/.*$/gm, ""), has = (path: string) => files.some((f) => f.startsWith(`${at}${path}`));
   const names = [...new Set([...text.matchAll(/\benv(?:\.|\??\.?\[\s*["']|\(\s*["'])([A-Z][A-Z0-9_]*)/g)].map(([, k]) => k!))].filter((k) => /UR[LI]|DSN|HOST|CONN/.test(k));
   const its = read(`${at}package.json`), scripts = its.replaceAll("\\n", "\n"), out = /\bout:\s*["'`](?:\.\/)?([\w./-]+?)\/?["'`]/.exec(text)?.[1] ?? "drizzle";
-  // Payload writes its migrations beside its settings, and in production makes no table by itself.
   if (/payload\.config/.test(file)) {
     const written = files.some((f) => f.startsWith(at) && /^(src\/)?migrations\/[^/]+\.[cm]?[jt]s$/.test(f.slice(at.length))), run = written ? "npx --no-install payload migrate" : 'sh -c "npx --no-install payload migrate:create && npx --no-install payload migrate"';
     return { at, file, run, again: `-- ${run}`, names, once: !written };

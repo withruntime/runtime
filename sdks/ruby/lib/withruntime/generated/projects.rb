@@ -5,12 +5,12 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's.
-  # - +running_vcpu+: The most vCPUs everything in it runs at once. At least 0.
-  # - +running_memory_gib+: The most memory everything in it holds at once, in GB (10^9 bytes). At least 0.
-  # - +machine_vcpu+: The most vCPUs any one thing in it has. At least 0.
-  # - +machine_memory_gib+: The most memory any one thing in it has, in GB (10^9 bytes). At least 0.
-  # - +new_machines_per_second+: The most it starts a second. At least 0.
+  # Limits for one project, which can only be lower than the organization's plan limits, with the same names and units as on the price card. Both apply. Limits that aren't set are the organization's.
+  # - +running_vcpu+: Maximum total vCPUs running at once. At least 0.
+  # - +running_memory_gib+: Maximum total memory in use at once, in GB (10^9 bytes). At least 0.
+  # - +machine_vcpu+: Maximum vCPUs per machine. At least 0.
+  # - +machine_memory_gib+: Maximum memory per machine, in GB (10^9 bytes). At least 0.
+  # - +new_machines_per_second+: Maximum starts per second. At least 0.
   ProjectLimits = Struct.new(:running_vcpu, :running_memory_gib, :machine_vcpu, :machine_memory_gib, :new_machines_per_second, keyword_init: true) do
     include Told
 
@@ -37,15 +37,15 @@ module Withruntime
     end
   end
 
-  # A project: where everything you run, its storage, addresses and keys sit.
+  # A project, which contains machines, storage, addresses and keys.
   # - +id+: Its ID.
   # - +object+: Always `project`.
   # - +name+: Its name, unique in the organization.
-  # - +default+: Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone.
-  # - +created_at+: When it was made.
-  # - +state+: `active`; `deleted` once deleted: a delete's answer.
+  # - +default+: Whether it is the organization's default project, used by calls that don't name a project, unless the caller has access to only one other project.
+  # - +created_at+: When it was created.
+  # - +state+: `active`, or `deleted` in the delete call's response.
   # - +deleted_at+: When it was deleted.
-  # - +limits+: Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's.
+  # - +limits+: Project limits, set lower than the organization's plan limits. Limits that aren't set are the organization's.
   ProjectInfo = Struct.new(:id, :object, :name, :default, :created_at, :state, :deleted_at, :limits, keyword_init: true) do
     include Told
 
@@ -80,7 +80,7 @@ module Withruntime
 
   # A new project.
   # - +name+: Its name, unique in the organization. At least 1 character. At most 64 characters.
-  # - +limits+: Its own limits ([`ProjectLimits`]); none, its organization's.
+  # - +limits+: Project limits ([`ProjectLimits`]). Defaults to the organization's.
   ProjectCreate = Struct.new(:name, :limits, keyword_init: true) do
     include Told
 
@@ -101,8 +101,8 @@ module Withruntime
     end
   end
 
-  # A project's own limits, set.
-  # - +limits+: Its limits, the whole set: each one given is set, each one left out is its organization's again.
+  # New limits for a project.
+  # - +limits+: The full set of limits. Limits you leave out go back to the organization's.
   ProjectLimitsSet = Struct.new(:limits, keyword_init: true) do
     include Told
 
@@ -121,7 +121,7 @@ module Withruntime
     end
   end
 
-  # A new name; everything else stays as it is.
+  # A new name.
   # - +name+: Its name. At least 1 character. At most 64 characters.
   Rename = Struct.new(:name, keyword_init: true) do
     include Told
@@ -142,11 +142,11 @@ module Withruntime
   end
 
 
-  # One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone.
+  # A resource of +projects+: A project contains machines, storage, addresses and keys. Every organization has a default project, used by calls that don't name one, unless the caller has access to only one other project.
   class Project
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -154,7 +154,7 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -169,17 +169,17 @@ module Withruntime
       @info.name
     end
 
-    # Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone.
+    # Whether it is the organization's default project, used by calls that don't name a project, unless the caller has access to only one other project.
     def default
       @info.default
     end
 
-    # When it was made.
+    # When it was created.
     def created_at
       @info.created_at
     end
 
-    # `active`; `deleted` once deleted: a delete's answer.
+    # `active`, or `deleted` in the delete call's response.
     def state
       @info.state
     end
@@ -193,31 +193,31 @@ module Withruntime
       "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
-    # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+    # Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
     def refresh(wait: nil, if_state: nil, **given)
       @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's.
+    # Sets a project's limits, which can be lower than the organization's plan limits and have the same names as on the price card. This replaces all of them: limits you leave out go back to the organization's. A limit above the organization's returns 400 `limit_above_org` with the limit and both values. Both the project's and the organization's limits apply.
     def limits(limits = nil, idempotency_key: nil, **given)
       @info = @c.limits(@info.id, limits: limits, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Renames a project; what is in it stays as it is. A name another project has returns 409.
+    # Renames a project. Returns 409 if another project has the name.
     def update(name = nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, name: name, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Deletes a project with its grants, keys and invitations. Its name can be used again. Also requires `grants:delete`. Returns 409 for the default project, or if the project still has machines, storage or addresses. Deleting it again returns its ID with state `deleted` and the time it was deleted.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
   end
 
-  # A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone.
+  # A project contains machines, storage, addresses and keys. Every organization has a default project, used by calls that don't name one, unless the caller has access to only one other project.
   class Projects
     include Told
 
@@ -232,30 +232,30 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/projects", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| ProjectInfo.from(i) }
     end
 
-    # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+    # Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
     def get(id, wait: nil, if_state: nil, **given)
       Project.new(self, ProjectInfo.from(@transport.request("GET", "/v2/projects/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one.
+    # Creates a project, optionally with its own limits. Returns 409 if another project has the name, and 400 `limit_above_org` for a limit above the organization's. A retry with the same Idempotency-Key returns the same one.
     def create(name: nil, limits: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, name: name)
       Project.new(self, ProjectInfo.from(@transport.request("POST", "/v2/projects", body: Withruntime.fields({ "name" => name, "limits" => limits }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's.
+    # Sets a project's limits, which can be lower than the organization's plan limits and have the same names as on the price card. This replaces all of them: limits you leave out go back to the organization's. A limit above the organization's returns 400 `limit_above_org` with the limit and both values. Both the project's and the organization's limits apply.
     def limits(id, limits: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, limits: limits)
       ProjectInfo.from(@transport.request("POST", "/v2/projects/#{Withruntime.quoted(id)}:limits", body: Withruntime.fields({ "limits" => limits }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Renames a project; what is in it stays as it is. A name another project has returns 409.
+    # Renames a project. Returns 409 if another project has the name.
     def update(id, name: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, name: name)
       ProjectInfo.from(@transport.request("POST", "/v2/projects/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Deletes a project with its grants, keys and invitations. Its name can be used again. Also requires `grants:delete`. Returns 409 for the default project, or if the project still has machines, storage or addresses. Deleting it again returns its ID with state `deleted` and the time it was deleted.
     def delete(id, idempotency_key: nil)
       ProjectInfo.from(@transport.request("DELETE", "/v2/projects/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

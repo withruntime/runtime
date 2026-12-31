@@ -8,7 +8,7 @@ AI agents: each is isolated, with its own kernel, memory and disk.
 
 - Install: `npm install withruntime` (TypeScript SDK, CLI and MCP server) or
   `pip install withruntime` (Python SDK). Go, Java and Ruby SDKs are in `sdks/`.
-- Connect once: `npx withruntime login` opens a browser approval; with no
+- Connect once: `npx withruntime login` opens a browser approval; without a
   browser, `npx withruntime login --no-browser` prints a link and a code for
   the person to approve. Until they do, a command exits with
   `connection_pending`; run it again once approved.
@@ -18,12 +18,12 @@ AI agents: each is isolated, with its own kernel, memory and disk.
 - MCP: the server is `https://api.withruntime.com/mcp` (Streamable HTTP,
   OAuth sign-in, or `Authorization: Bearer $RUNTIME_API_KEY`).
 - A project on E2B, Daytona, Vercel Sandbox, Blaxel, Modal, Morph or
-  Cloudflare's Sandbox SDK moves by changing its import to Runtime's drop-in
+  Cloudflare's Sandbox SDK can switch by changing the import to Runtime's drop-in
   (`withruntime/e2b` in TypeScript, `withruntime.e2b` in Python, and so on);
-  code calling Fly's Machines API points at `npx withruntime fly-api`. Each
-  rival's steps are its Switch guide, such as
-  https://withruntime.com/docs/switch-from-e2b; https://withruntime.com/docs/llms.txt
-  lists them all.
+  code that calls Fly's Machines API can use `npx withruntime fly-api`. For the
+  steps, read the switch guide for that provider, such as
+  https://withruntime.com/docs/switch-from-e2b. All of them are listed in
+  https://withruntime.com/docs/llms.txt.
 
 ## Read before writing code
 

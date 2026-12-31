@@ -1,13 +1,7 @@
-// sdks/release.sh surface: TypeScript. For every export of the published package (OLD), the built one (NEW) must
-// stand in its place: a type-only file assigns each new export to its old type, and tsc checks it. Private brands
-// (#fields) are dropped by Pub, so two builds of one class compare by what a caller sees.
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-// The TypeScript of the package checked (release.sh runs this in its folder, beside its own tsc), never one found
-// beside this file: the release's work tree installs only the package, so `typescript` is not found from
-// sdks/surface, and every npm release would be refused as a break.
 const ts = createRequire(join(process.cwd(), "package.json"))("typescript");
 
 const [oldEntry, newEntry, out] = process.argv.slice(2);

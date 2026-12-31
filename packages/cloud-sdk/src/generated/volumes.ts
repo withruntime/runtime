@@ -7,89 +7,89 @@ import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { StoredUpdate } from "./snapshots.js";
 
-/** Where a new volume goes. */
+/** Where to attach a new volume. */
 export interface VolumeAttach {
-  /** What it is attached to, by ID or name: anything you run in its project. */
+  /** The machine to attach it to, by ID or name, in the same project. */
   to: string;
-  /** Where that mounts it, such as `/data`. */
+  /** Mount path, such as `/data`. */
   path: string;
 }
 
 /** A volume's settings. */
 export interface VolumeSettings {
-  /** Its snapshots on a timer; off when omitted. */
+  /** Automatic snapshot schedule. Off by default. */
   snapshotSchedule?: SnapshotSchedule;
 }
 
-/** A volume to create: an empty disk, formatted ext4 at its first mount. Give at most one of `sizeMiB` and `from`. */
+/** A volume to create: an empty disk, formatted as ext4 on first mount. Give at most one of `sizeMiB` and `from`. */
 export interface VolumeCreate extends VolumeSettings {
-  /** Its name in its project. Two volumes may share a name: then give its ID. */
+  /** A name. Names don't have to be unique; if two volumes share one, use the ID. */
   name?: string;
-  /** Labels to find it by. */
+  /** Labels to filter by. */
   labels?: Record<string, string>;
-  /** Its size in MiB, 64 to 409600 (400 GiB); 10240 (10 GiB) when omitted. An update can grow it, never shrink it. It bills its size while attached to something running, and only the bytes it holds at rest. Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. Default: 10240. */
+  /** Size in MiB, 64 to 409600 (400 GiB). Defaults to 10240 (10 GiB). It can be grown later, but not shrunk. Billed for its full size while attached to a running machine, and otherwise only for the bytes stored. Can't be combined with `from`, which uses the snapshot's size. At least 64. At most 409600. Default: 10240. */
   sizeMiB?: number;
-  /** A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
+  /** Volume snapshot (`ready`) to restore, by name or ID. The new volume has the snapshot's content and size. A restore always creates a new volume and never overwrites one. */
   from?: string;
-  /** Seconds until Runtime deletes it and what it holds, with no undo; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Delete the volume and its data permanently after this many seconds. If it is attached then, it is deleted once what it is attached to ends. 0 or omitted: kept until you delete it. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
+  /** Block deletes (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
-  /** What to attach it to once it is made, as an update's `attachedTo` does. */
+  /** Attach it once created, as `attachedTo` in an update. */
   attach?: VolumeAttach;
-  /** Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so. */
+  /** Use a scratch volume, for caches you can rebuild: writes are as fast as on a CI runner's own disk, but aren't copied off-site while attached, and if the server crashes the volume goes back to its last snapshot. Can only be set at create. Defaults to false, also when restoring a scratch volume's snapshot. */
   scratch?: boolean;
 }
 
-/** A volume's snapshot to keep. */
+/** A volume snapshot to take. */
 export interface VolumeSnapshot {
-  /** Its name: a call may name it by it, or by its ID where two share one. */
+  /** A name. If two snapshots share one, use the ID. */
   name?: string;
-  /** Labels to find it by. */
+  /** Labels to filter by. */
   labels?: Record<string, string>;
 }
 
-/** A change to a volume: each field left out stays as it is. */
+/** Changes to a volume. Omitted fields keep their value. */
 export interface VolumeUpdate extends StoredUpdate {
-  /** A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600. */
+  /** New, larger size in MiB, up to 409600 (400 GiB). The volume must be detached and can't shrink. Its data is kept, and the file system grows on the next mount. At least 64. At most 409600. */
   sizeMiB?: number;
-  /** Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off. */
+  /** New automatic snapshot schedule. Set `everySeconds` to 0 to turn it off. */
   snapshotSchedule?: SnapshotSchedule;
-  /** What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. That runs on, or starts again from its disk with the volume mounted where a file under `path` is open. A cron job's runs each attach it. */
+  /** The machine to attach it to at `path`, by ID or name, in the same project. The machine keeps its other volumes and keeps running, or reboots from its disk if a file under `path` is open. For a cron job, each run attaches it. */
   attachedTo?: string;
-  /** Where `attachedTo` mounts it, such as `/data`. */
+  /** Mount path in `attachedTo`, such as `/data`. */
   path?: string;
-  /** What to detach it from, by ID or name; empty (`""`) for whatever has it. That runs on, or starts again from its disk without it where a file of the volume is open; a paused one is woken to let go of it, then pauses again. Refused where something else has it. */
+  /** The machine to detach it from, by ID or name, or `""` for whichever has it. The machine keeps running, or reboots from its disk if a file on the volume is open; a paused one is resumed briefly to release it. Fails if the volume is attached to a different machine. */
   detachFrom?: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type VolumeListQuery = {
-  /** Only those of this name. */
+  /** Filter by name. */
   name?: string;
-  /** Only those in these states, comma-separated. */
+  /** Filter by state, comma-separated. */
   state?: string;
-  /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+  /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
   label?: string[];
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type VolumeGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** One of volumes: A disk that outlives what it is attached to. */
+/** A resource of `volumes`: A persistent disk that is independent of the machine it is attached to. */
 export class Volume {
   static {
     told(this);
   }
   readonly #c: Volumes;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: Stored;
 
   constructor(client: Volumes, info: Stored) {
@@ -102,7 +102,7 @@ export class Volume {
     return this.#c.transport;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
@@ -112,12 +112,12 @@ export class Volume {
     return this.info.object;
   }
 
-  /** Its name in its project. */
+  /** Its name. */
   get name(): string | undefined {
     return this.info.name;
   }
 
-  /** Where it is. */
+  /** Current state. */
   get state(): "making" | "ready" | "failed" | "deleted" | (string & {}) {
     return this.info.state;
   }
@@ -127,42 +127,42 @@ export class Volume {
     return this.info.labels;
   }
 
-  /** What it was made to hold, in bytes. */
+  /** Capacity in bytes. */
   get sizeBytes(): number {
     return this.info.sizeBytes;
   }
 
-  /** What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`. */
+  /** Bytes stored now. 0 until first measured, a few minutes after it is `ready`. */
   get storedBytes(): number {
     return this.info.storedBytes;
   }
 
-  /** What it was made from (what a snapshot was taken of, an image's base), if anything. */
+  /** The ID of its source, if any: the machine or volume a snapshot was taken of, or an image's base. */
   get parentId(): string | undefined {
     return this.info.parentId;
   }
 
-  /** What it is attached to now, if any. */
+  /** The ID of what it is attached to, if anything. */
   get attachedTo(): string | undefined {
     return this.info.attachedTo;
   }
 
-  /** A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet. */
+  /** Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet. */
   get moving(): "attaching" | "detaching" | (string & {}) | undefined {
     return this.info.moving;
   }
 
-  /** When it was made. */
+  /** When it was created. */
   get createdAt(): string | undefined {
     return this.info.createdAt;
   }
 
-  /** An image's version of its name: each build or keep of a name is its next. */
+  /** An image's version number. Each build or save under the same name adds one. */
   get version(): number | undefined {
     return this.info.version;
   }
 
-  /** Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it. */
+  /** URL to `PUT` the build context to, as a tar, for an image created with `context: "upload"`. Set while the build waits for it. */
   get uploadTo(): string | undefined {
     return this.info.uploadTo;
   }
@@ -172,22 +172,22 @@ export class Volume {
     return this.info.tags;
   }
 
-  /** An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after. */
+  /** An image's `ENTRYPOINT`, from its config. */
   get entrypoint(): string[] | undefined {
     return this.info.entrypoint;
   }
 
-  /** An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given. */
+  /** An image's `CMD`, from its config. */
   get cmd(): string[] | undefined {
     return this.info.cmd;
   }
 
-  /** Why an image's build failed. */
+  /** Why the image build failed. */
   get error(): string | undefined {
     return this.info.error;
   }
 
-  /** The setup command of its repository that failed, on an image that is there all the same. */
+  /** The repository setup command that failed. The image was still created. */
   get setupError(): string | undefined {
     return this.info.setupError;
   }
@@ -197,37 +197,37 @@ export class Volume {
     return this.info.deletedAt;
   }
 
-  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
   get undo(): string | undefined {
     return this.info.undo;
   }
 
-  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
   get undoUntil(): string | undefined {
     return this.info.undoUntil;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted. */
+  /** When it will be deleted permanently (`deleteAfterSeconds`). Not set: kept until you delete it. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is. */
+  /** Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }
 
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
+  /** Whether deletes are blocked (409 `delete_protected`) until an update turns this off. */
   get deleteProtection(): boolean | undefined {
     return this.info.deleteProtection;
   }
 
-  /** A volume's snapshot schedule; none: off. */
+  /** A volume's automatic snapshot schedule. Not set when off. */
   get snapshotSchedule(): SnapshotSchedule | undefined {
     return this.info.snapshotSchedule;
   }
 
-  /** Makes one and returns it, as `new Runtime().volumes.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().volumes.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: VolumeCreate = {}, options: ClientOptions & RequestOptions = {}): Promise<Volume> {
     return new Volumes(new Transport(options)).create(input, options);
   }
@@ -238,34 +238,34 @@ export class Volume {
     return this;
   }
 
-  /** Waits until it is ready, its fields brought up to date. One that failed throws, saying why; so does one still being made after `timeout` seconds, which goes on. */
+  /** Waits until it is ready and updates its fields. Throws an error with the reason if it fails, or if it isn't ready after `timeout` seconds; creation then continues in the background. */
   wait(options?: { timeout?: number }): Promise<this> {
     return untilMade(this, options);
   }
 
-  /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and its data. Returns 409 if it is attached: detach it first (`detachFrom` in an update) or delete the machine. Its snapshots are kept until you delete them. */
   delete(options?: RequestOptions): Promise<Stored> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot. */
   snapshot(input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
+  /** Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots. */
   async update(input: VolumeUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Volume {
   attach(...args: any[]): Promise<any>;
   mount(...args: any[]): Promise<any>;
@@ -275,7 +275,7 @@ export interface Volume {
   expand(...args: any[]): Promise<any>;
 }
 
-/** A disk that outlives what it is attached to. */
+/** A persistent disk that is independent of the machine it is attached to. */
 export class Volumes {
   static {
     told(this);
@@ -285,7 +285,7 @@ export class Volumes {
     this.transport = transport;
   }
 
-  /** Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a volume, empty or from a snapshot. A volume is a persistent disk that is kept when its machine is deleted. A retry with the same Idempotency-Key returns the same volume. */
   async create(input: VolumeCreate = {}, options?: RequestOptions): Promise<Volume> {
     if (typeof input === "string") return named(this, "create", arguments);
     return new Volume(this, await this.transport.request<Stored>("POST", `/v2/volumes`, { body: input, options, idempotent: true, hides: {"undo":true} }));
@@ -304,24 +304,24 @@ export class Volumes {
     return arguments.length > 1 ? read() : new One(read, (info) => new Volume(this, info as never), { id: id });
   }
 
-  /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and its data. Returns 409 if it is attached: detach it first (`detachFrom` in an update) or delete the machine. Its snapshots are kept until you delete them. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("DELETE", `/v2/volumes/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true} });
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot. */
   snapshot(id: string, input: VolumeSnapshot = {}, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     if (typeof input === "string") return named(this, "snapshot", arguments, id);
     return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true, hides: {"undo":true} }));
   }
 
-  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
+  /** Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots. */
   update(id: string, input: VolumeUpdate = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/volumes/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true} });
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Volume {
   readonly deletionProtection: Volume["deleteProtection"];
   readonly terminationProtection: Volume["deleteProtection"];
@@ -333,7 +333,7 @@ export interface Volume {
   readonly resourceType: Volume["object"];
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Volume {
   writeFiles(...args: any[]): Promise<any>;
   writeMany(...args: any[]): Promise<any>;
@@ -361,7 +361,7 @@ export interface Volume {
   removeFile(...args: any[]): Promise<any>;
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Volumes {
   writeFiles(id: string, ...args: any[]): Promise<any>;
   writeMany(id: string, ...args: any[]): Promise<any>;
@@ -388,6 +388,6 @@ export interface Volumes {
   removeFile(id: string, ...args: any[]): Promise<any>;
 }
 
-/** Its files, by a machine's own calls of them. */
+/** The volume's files, with the same methods as a machine's files. */
 export interface Volume { readonly files: import("./machines.js").MachineFiles }
 export interface Volumes { readonly files: Record<string, (id: string, ...args: any[]) => Promise<any>> }

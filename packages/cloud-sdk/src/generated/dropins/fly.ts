@@ -43,9 +43,9 @@ export class RunCodeResult {
     this.result = ((((a["results"] ?? []) as Record<string, unknown>[]).find((x) => x["main"])?.["text"] as string | undefined) ?? "");
     this.error = (a["error"] == null ? null : ((o: Record<string, unknown>) => ({ name: ((o["name"] as string | undefined) ?? ""), value: ((o["value"] as string | undefined) ?? ""), traceback: ((o["traceback"] as string | undefined) ?? "") }))(a["error"] as Record<string, unknown>));
   }
-  /** @deprecated Not served on Runtime: a code run answers its error, not an exit code. */
+  /** @deprecated Not supported on Runtime: running code returns an error, not an exit code. */
   get exitCode(): never {
-    throw new Refused("fly", "RunCodeResult.exitCode", "a code run answers its error, not an exit code");
+    throw new Refused("fly", "RunCodeResult.exitCode", "running code returns an error, not an exit code");
   }
 }
 
@@ -67,9 +67,9 @@ export class Sprite {
     const ran = p.ran({  });
     return await ran.then((r) => { if (r.exitCode !== 0) throw new ExecError(r); return new ExecResult(r); });
   }
-  /** @deprecated Not served on Runtime: a command's output as it is written is the core's sandboxes.processOutput (withruntime); exec answers it whole. */
+  /** @deprecated Not supported on Runtime: to stream a command's output, use sandboxes.processOutput from withruntime; exec returns the output when the command ends. */
   spawn(..._: unknown[]): never {
-    throw new Refused("fly", "Sprite.spawn", "a command's output as it is written is the core's sandboxes.processOutput (withruntime); exec answers it whole");
+    throw new Refused("fly", "Sprite.spawn", "to stream a command's output, use sandboxes.processOutput from withruntime; exec returns the output when the command ends");
   }
   async runCode(code: string, language?: string): Promise<RunCodeResult> {
     const answer = await this.#k.sandboxes.runCode(this.id, {
@@ -78,32 +78,32 @@ export class Sprite {
     });
     return new RunCodeResult(answer);
   }
-  /** @deprecated Not served on Runtime: a Runtime label is a key and a value, not a word: sandboxes.update's labels. */
+  /** @deprecated Not supported on Runtime: Runtime labels are key-value pairs; set them with sandboxes.update. */
   update(..._: unknown[]): never {
-    throw new Refused("fly", "Sprite.update", "a Runtime label is a key and a value, not a word: sandboxes.update's labels");
+    throw new Refused("fly", "Sprite.update", "Runtime labels are key-value pairs; set them with sandboxes.update");
   }
-  /** @deprecated Not served on Runtime: a sandbox's state is the core's sandboxes.get (withruntime). */
+  /** @deprecated Not supported on Runtime: to get a sandbox's state, use sandboxes.get from withruntime. */
   check(..._: unknown[]): never {
-    throw new Refused("fly", "Sprite.check", "a sandbox's state is the core's sandboxes.get (withruntime)");
+    throw new Refused("fly", "Sprite.check", "to get a sandbox's state, use sandboxes.get from withruntime");
   }
-  /** @deprecated Not served on Runtime: a sandbox is not restarted: end its process with the core's sandboxes.signalProcess (withruntime; sandboxes.listProcesses names each) and run it again with exec; a pause keeps its memory and processes as they were. */
+  /** @deprecated Not supported on Runtime: sandboxes don't restart; end the process with sandboxes.signalProcess from withruntime (sandboxes.listProcesses lists them) and start it again with exec, or pause the sandbox to keep its memory and processes. */
   restart(..._: unknown[]): never {
-    throw new Refused("fly", "Sprite.restart", "a sandbox is not restarted: end its process with the core's sandboxes.signalProcess (withruntime; sandboxes.listProcesses names each) and run it again with exec; a pause keeps its memory and processes as they were");
+    throw new Refused("fly", "Sprite.restart", "sandboxes don't restart; end the process with sandboxes.signalProcess from withruntime (sandboxes.listProcesses lists them) and start it again with exec, or pause the sandbox to keep its memory and processes");
   }
   async delete(): Promise<void> {
     await this.#k.sandboxes.delete(this.id);
   }
-  /** @deprecated Not served on Runtime: a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id. */
+  /** @deprecated Not supported on Runtime: to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID. */
   createSession(..._: unknown[]): never {
-    throw new Refused("fly", "Sprite.createSession", "a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id");
+    throw new Refused("fly", "Sprite.createSession", "to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID");
   }
-  /** @deprecated Not served on Runtime: a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id. */
+  /** @deprecated Not supported on Runtime: to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID. */
   listSessions(..._: unknown[]): never {
-    throw new Refused("fly", "Sprite.listSessions", "a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id");
+    throw new Refused("fly", "Sprite.listSessions", "to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID");
   }
-  /** @deprecated Not served on Runtime: a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id. */
+  /** @deprecated Not supported on Runtime: to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID. */
   attachSession(..._: unknown[]): never {
-    throw new Refused("fly", "Sprite.attachSession", "a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id");
+    throw new Refused("fly", "Sprite.attachSession", "to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID");
   }
 }
 

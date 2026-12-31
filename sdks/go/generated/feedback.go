@@ -7,50 +7,50 @@ import (
 	"context"
 )
 
-// FeedbackCreate A report to send.
+// FeedbackCreate Feedback to send.
 type FeedbackCreate struct {
-	// Kind `bug`, `missing_feature`, `competitor_gap` (something another provider does better), `migration_blocker` (what stops a move to Runtime), `docs`, `pricing`, `praise` or `other`.
+	// Kind `bug`, `missing_feature`, `competitor_gap` (another provider does something better), `migration_blocker` (something stops you from moving to Runtime), `docs`, `pricing`, `praise` or `other`.
 	Kind string `json:"kind"`
-	// Summary One line. At least 1 character. At most 200 characters.
+	// Summary One-line summary. At least 1 character. At most 200 characters.
 	Summary string `json:"summary"`
 	// Detail What happened, what you expected, how to reproduce. At most 8000 characters.
 	Detail *string `json:"detail,omitzero"`
-	// Competitor The other provider, for a gap or a migration (E2B, Daytona, Modal). At most 80 characters.
+	// Competitor For a gap or migration: the other provider (E2B, Daytona, Modal). At most 80 characters.
 	Competitor *string `json:"competitor,omitzero"`
-	// ResourceID The resource it is about. At most 64 characters.
+	// ResourceID ID of the resource it is about. At most 64 characters.
 	ResourceID *string `json:"resourceId,omitzero"`
 	// RequestID The requestId of the error you are reporting. At most 64 characters.
 	RequestID *string `json:"requestId,omitzero"`
-	// Page The page it is about, for a report from the site. At most 300 characters.
+	// Page For feedback from the website: the page it is about. At most 300 characters.
 	Page *string `json:"page,omitzero"`
-	// Rating A page's rating: 1 helpful, -1 not. At least -1. At most 1.
+	// Rating Page rating: 1 helpful, -1 not helpful. At least -1. At most 1.
 	Rating *int64 `json:"rating,omitzero"`
-	// ContactEmail An address to reply to, for a report from someone not signed in. At most 254 characters.
+	// ContactEmail Email address for a reply, if you aren't signed in. At most 254 characters.
 	ContactEmail *string `json:"contactEmail,omitzero"`
-	// Context Anything else useful, at most 16 entries of text. At most 16.
+	// Context Anything else that helps, as up to 16 text entries. At most 16.
 	Context map[string]string `json:"context,omitzero"`
 }
 
-// Feedback A report as it was received.
+// Feedback Feedback that was received.
 type Feedback struct {
-	// ID Its ID.
+	// ID Feedback ID.
 	ID string `json:"id"`
 	// Object Always `feedback`.
 	Object string `json:"object"`
-	// Kind What it is about.
+	// Kind The type of feedback.
 	Kind string `json:"kind"`
-	// Summary Its one line.
+	// Summary The one-line summary.
 	Summary string `json:"summary"`
 	// CreatedAt When it was received.
 	CreatedAt string `json:"createdAt"`
 }
 
-// FeedbackClient A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read.
+// FeedbackClient Feedback for the Runtime team: a bug, missing feature, gap compared to another provider, migration blocker, unclear docs, pricing or praise. We read all of it.
 type FeedbackClient struct {
 	t *Transport
 }
 
-// Create Sends a report to Runtime's team. Quote the requestId of an error you hit; never send credentials, private files or user data.
+// Create Sends feedback to the Runtime team. For an error, include its requestId. Don't send credentials, private files or user data.
 func (c *FeedbackClient) Create(ctx context.Context, in FeedbackCreate, opts *RequestOptions) (*Feedback, error) {
 	out := new(Feedback)
 	if err := c.t.Do(ctx, "POST", "/v2/feedback", nil, in, Call{}, opts, out); err != nil {

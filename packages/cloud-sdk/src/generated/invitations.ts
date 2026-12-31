@@ -6,53 +6,53 @@ import { Paginated, told } from "./runtime.js";
 
 /** An invitation to join the organization. */
 export interface Invitation {
-  /** Its ID. */
+  /** Invitation ID. */
   id: string;
   /** Always `invitation`. */
   object: "invitation" | (string & {});
-  /** The address it was sent to: the only one its link signs in. */
+  /** Email address it was sent to, the only one that can accept it. */
   email: string;
-  /** The built-in role it gives; none when it gives one of the organization's own. */
+  /** Built-in role it grants. Not set for a custom role. */
   role?: "owner" | "admin" | "developer" | "billing" | "viewer" | (string & {});
-  /** The organization's own role it gives, by its ID. */
+  /** ID of the custom role it grants. */
   roleId?: string;
-  /** The one project its role is held to; none: the whole organization. */
+  /** Limits the role to one project. Not set: the whole organization. */
   projectId?: string;
-  /** Who sent it, by their account's ID. */
+  /** Account ID of who sent it. */
   invitedBy?: string;
   /** When it was sent. */
   createdAt: string;
-  /** When its link stops working. */
+  /** When its link expires. */
   expiresAt: string;
-  /** `pending`; `deleted`: a cancel's answer. */
+  /** `pending`, or `deleted` in the response to a cancellation. */
   state: "pending" | "accepted" | "deleted" | (string & {});
-  /** Its link, shown once, in a create's answer: the address it was sent to signs in through it to join. */
+  /** The link to join with, shown only once, in the create response. It only works for the address it was sent to. */
   link?: string;
-  /** Whether it was emailed: false when the address asked for no email from Runtime, or the mail did not go. Its link then is the way to send it. A create's answer. */
+  /** Whether it was emailed. False if the address has unsubscribed from Runtime emails or sending failed; in that case, share the link yourself. Only in a create response. */
   emailed?: boolean;
 }
 
-/** People to invite, each into the same role. Give exactly one of `role` and `roleId`. */
+/** People to invite, all with the same role. Give exactly one of `role` and `roleId`. */
 export interface InvitationCreate {
-  /** Their addresses, 1 to 50. One already invited is sent again: a new link and 7 more days, and the links sent before open the same invitation. At least 1 item. At most 50 items. */
+  /** Email addresses, 1 to 50. If someone is already invited, they get a new link valid for 7 more days; earlier links keep working for the same invitation. At least 1 item. At most 50 items. */
   emails: string[];
-  /** The built-in role they join in. */
+  /** Built-in role for them. */
   role?: "owner" | "admin" | "developer" | "billing" | "viewer" | (string & {});
-  /** One of the organization's own roles, by its ID, in place of a built-in one: an organization whose plan has custom roles. */
+  /** ID of the custom role, instead of a built-in one. Requires a plan with custom roles. */
   roleId?: string;
-  /** The one project their role is held to; none: the whole organization. One project: an organization whose plan has custom roles. */
+  /** Limits the role to one project. Not set: the whole organization. Requires a plan with custom roles. */
   projectId?: string;
 }
 
-/** What one create sent. */
+/** Result of a create. */
 export interface InvitationsSent {
-  /** Each invitation, with its link and whether it was emailed, in the order the addresses came. */
+  /** The invitations, with their links and whether they were emailed, in the order of the addresses. */
   items: Invitation[];
 }
 
-/** An invitation cancelled. */
+/** A cancelled invitation. */
 export interface InvitationCancelled {
-  /** Its ID. */
+  /** Invitation ID. */
   id: string;
   /** Always `invitation`. */
   object: "invitation" | (string & {});
@@ -60,33 +60,33 @@ export interface InvitationCancelled {
   state: "pending" | "accepted" | "deleted" | (string & {});
   /** When it was cancelled. */
   deletedAt: string;
-  /** The address it was sent to. */
+  /** Email address it was sent to. */
   email?: string;
 }
 
-/** An invitation's link, by its token. */
+/** An invitation link, identified by its token. */
 export interface InvitationToken {
-  /** The token its link carries (`invite=`). At least 1 character. At most 200 characters. */
+  /** The token in the link (`invite=`). At least 1 character. At most 200 characters. */
   token: string;
 }
 
-/** What an invitation's link says before anyone signs in. */
+/** What an invitation link shows before sign-in. */
 export interface InvitationShown {
-  /** The organization it joins. */
+  /** The organization's name. */
   orgId: string;
   /**  */
   orgName: string;
-  /** The address it was sent to: the only one that joins by it. */
+  /** Email address it was sent to, the only one that can accept it. */
   email: string;
-  /** The built-in role it gives; none when it gives one of the organization's own. */
+  /** Built-in role it grants. Not set for a custom role. */
   role?: "owner" | "admin" | "developer" | "billing" | "viewer" | (string & {});
-  /** The name of the organization's own role it gives. */
+  /** Name of the custom role it grants. */
   roleName?: string;
-  /** The name of the one project its role is held to. */
+  /** Name of the project the role is limited to. */
   projectName?: string;
-  /** Who sent it: their address. */
+  /** Email address of who sent it. */
   invitedBy?: string;
-  /** When its link stops working. */
+  /** When the link expires. */
   expiresAt: string;
 }
 
@@ -96,17 +96,17 @@ export interface InvitationAccepted {
   orgId: string;
   /**  */
   orgName: string;
-  /** The built-in role they hold there; none when it is one of the organization's own. */
+  /** Built-in role they have. Not set for a custom role. */
   role?: "owner" | "admin" | "developer" | "billing" | "viewer" | (string & {});
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type InvitationListQuery = {
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days. */
+/** An email invitation to join the organization with a role. The link is valid for 7 days and only works for the invited address, with any sign-in method. */
 export class Invitations {
   static {
     told(this);
@@ -116,27 +116,27 @@ export class Invitations {
     this.transport = transport;
   }
 
-  /** Lists the invitations still pending, newest first. A link is shown only in its create's answer. */
+  /** Lists pending invitations, newest first. Links are only shown in the create response. */
   list(query: InvitationListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Invitation> {
     return new Paginated<Invitation>((cursor) => this.transport.request<Page<Invitation>>("GET", `/v2/invitations`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"link":true}} }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again, in this call's role: a new link and 7 more days; the links before open the same invitation. One already a member returns 409 `already_member`; with single sign-on required, one off the organization's domain 400 `sso_domain`. Each is one audit log entry, `invitations:create`. */
+  /** Invites people by email, all with the same role, and returns each invitation with its link, shown only once. You can't grant more than your own permissions: an admin can't invite an owner (403). Custom roles and roles for one project require a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and can send up to 50 invitations a day (429 `invitations_per_day`). If someone is already invited, they get a new link, 7 more days and the role from this call; earlier links keep working for the same invitation. Returns 409 `already_member` for existing members and, if single sign-on is required, 400 `sso_domain` for addresses outside the organization's domain. Each invitation creates one `invitations:create` audit log entry. */
   create(input: InvitationCreate, options?: RequestOptions): Promise<InvitationsSent> {
     return this.transport.request<InvitationsSent>("POST", `/v2/invitations`, { body: input, options, idempotent: true, hides: {"items":{"link":true}} });
   }
 
-  /** Cancels a pending invitation: every link sent for it opens nothing from now. One audit log entry, `invitations:delete`. */
+  /** Cancels a pending invitation. All its links stop working immediately. Creates one `invitations:delete` audit log entry. */
   delete(id: string, options?: RequestOptions): Promise<InvitationCancelled> {
     return this.transport.request<InvitationCancelled>("DELETE", `/v2/invitations/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
-  /** Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One sent again is shown as it is now, by any of its links. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404. */
+  /** Returns the details of an invitation link without signing in: the organization, invited address, role, sender and expiry. If the invitation was sent again, every link shows its current details. Returns 404 if it was accepted or cancelled, has expired, or its sender is no longer allowed to grant the role. */
   show(input: InvitationToken, options?: RequestOptions): Promise<InvitationShown> {
     return this.transport.request<InvitationShown>("POST", `/v2/invitations:show`, { body: input, options, idempotent: true });
   }
 
-  /** Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`. */
+  /** Accepts an invitation and joins the organization with its role. Requires being signed in to the console with the invited address; another address returns 403 `other_address`, and API keys can't make this call. Returns 404 if the invitation was accepted or cancelled, has expired, or its sender is no longer allowed to grant the role. Creates one `invitations:accept` audit log entry. */
   accept(input: InvitationToken, options?: RequestOptions): Promise<InvitationAccepted> {
     return this.transport.request<InvitationAccepted>("POST", `/v2/invitations:accept`, { body: input, options });
   }

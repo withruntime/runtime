@@ -5,9 +5,9 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A webhook to make.
-  # - +url+: The https URL to send each event to.
-  # - +events+: The events to send it, at most 32; `["*"]` (every one) when omitted.
+  # A webhook to create.
+  # - +url+: HTTPS URL to send events to.
+  # - +events+: Events to send, at most 32. Defaults to `["*"]` (all).
   WebhookCreate = Struct.new(:url, :events, keyword_init: true) do
     include Told
 
@@ -28,14 +28,14 @@ module Withruntime
     end
   end
 
-  # A webhook: a signed POST to your URL for each event it names.
-  # - +id+: Its ID.
+  # A webhook: a signed POST request to your URL for each selected event.
+  # - +id+: Webhook ID.
   # - +object+: Always `webhook`.
-  # - +url+: The https URL each event is sent to; in a list, its origin alone (`https://host/…`).
-  # - +events+: The events it is sent (`sandbox.created`); `*` for every one.
-  # - +state+: `active` while it is sent to; `deleted` once deleted: a delete's answer.
-  # - +created_at+: When it was made.
-  # - +secret+: Its signing secret (`whsec_...`): returned when it is made, and never again.
+  # - +url+: The HTTPS URL events are sent to. Lists only show its origin (`https://host/…`).
+  # - +events+: Events to send (`sandbox.created`), or `*` for all.
+  # - +state+: `active`, or `deleted` in the delete call's response.
+  # - +created_at+: When it was created.
+  # - +secret+: Signing secret (`whsec_...`), returned only when the webhook is created.
   # - +deleted_at+: When it was deleted.
   Webhook = Struct.new(:id, :object, :url, :events, :state, :created_at, :secret, :deleted_at, keyword_init: true) do
     include Told
@@ -73,7 +73,7 @@ module Withruntime
     end
   end
 
-  # A signed POST to your URL for each event it names.
+  # A signed POST request to your URL for each selected event.
   class Webhooks
     include Told
 
@@ -83,18 +83,18 @@ module Withruntime
       @transport = transport
     end
 
-    # Makes a webhook, returning its signing secret this once.
+    # Creates a webhook and returns its signing secret once.
     def create(url: nil, events: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, url: url)
       Webhook.from(@transport.request("POST", "/v2/webhooks", body: Withruntime.fields({ "url" => url, "events" => events }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists the org's, oldest first.
+    # Lists the organization's, oldest first.
     def list(cursor: nil, limit: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/webhooks", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Webhook.from(i) }
     end
 
-    # Deletes it: nothing more is sent to it.
+    # Deletes it. No more events are sent to it.
     def delete(id, idempotency_key: nil)
       Webhook.from(@transport.request("DELETE", "/v2/webhooks/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

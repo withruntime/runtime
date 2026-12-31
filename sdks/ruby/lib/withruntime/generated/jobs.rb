@@ -6,9 +6,9 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
-  # Which of its org's secrets each run gets, and under which variables.
-  # - +only+: The secrets each run gets in their own variables, by name: each one stored, its scope admitting this job, or it is refused; [] none. At most 64 items.
-  # - +env+: Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
+  # The secrets each run gets, and their environment variables.
+  # - +only+: Names of the secrets each run gets, each in its own variable. A secret that doesn't exist, or whose scope excludes this job, is rejected. `[]` for none. At most 64 items.
+  # - +env+: Extra variables, each set to the value of a visible secret whose scope allows the run, whether or not it is listed in `only`: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
   JobSecrets = Struct.new(:only, :env, keyword_init: true) do
     include Told
 
@@ -29,10 +29,10 @@ module Withruntime
     end
   end
 
-  # When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two.
-  # - +at+: The one time it runs.
-  # - +cron+: A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
-  # - +timezone+: The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; when omitted, UTC at a create, and the one it has at an update.
+  # When a job runs: once at `at`, or repeatedly on `cron` in `timezone`. Set one of the two.
+  # - +at+: Run once at this time.
+  # - +cron+: A five-field cron expression (minute, hour, day of month, month, day of week), or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
+  # - +timezone+: IANA time zone for the cron expression (`America/Denver`), with daylight saving time applied. Defaults to UTC on create; an update keeps the current one.
   JobSchedule = Struct.new(:at, :cron, :timezone, keyword_init: true) do
     include Told
 
@@ -55,19 +55,19 @@ module Withruntime
     end
   end
 
-  # A job's settings: what each of its runs is made with.
+  # A job's settings, used for each run.
   # - +schedule+: When it runs.
-  # - +run+: The command each run runs; the run ends when it ends.
-  # - +retry+: How a failed run is run again; never when omitted.
-  # - +secrets+: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
-  # - +vcpu+: Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
-  # - +memory_gb+: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
-  # - +disk_gb+: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-  # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
-  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
-  # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
-  # - +copies+: How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16.
+  # - +run+: The command to run. The run ends when it exits.
+  # - +retry+: How to retry failed runs. No retries by default.
+  # - +secrets+: The secrets each run gets. Defaults to every secret whose scope allows it.
+  # - +vcpu+: vCPUs per run, 1 to 32. Defaults to 2. At least 1. At most 32.
+  # - +memory_gb+: Memory per run in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. A smaller value is raised to the minimum; a larger one is rejected with the nearest valid size. Defaults to 4, or 2 GB per vCPU if you set `vcpu`. At least 0.
+  # - +disk_gb+: Disk per run in GB (10^9 bytes), up to 8 GB per GB of memory. Each run starts from a fresh copy of the image, and a value below the image's size is raised to it. Defaults to the largest of 4 GB per GB of memory, 8 GB and the image's size. At least 1.
+  # - +image+: The image for each run: a name (latest version), `name:version` or ID. Defaults to Runtime's image.
+  # - +user+: The user to run as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user in the image, by name or uid (`postgres`, `1001`, `1000:0`). Defaults to the image's user, else `runtime`.
+  # - +volumes+: Volumes to mount in each run, at most one, from the job's project. A run waits while the volume is attached elsewhere. At most 1 item.
+  # - +max_cost+: Maximum cost per run in US dollars (`"0.50"`). A run pauses when it reaches it.
+  # - +copies+: Number of parallel runs at each scheduled time. Defaults to 1. Each is a separate machine, billed as one, with its index from 0 in `RUNTIME_TASK_INDEX` and the total in `RUNTIME_TASK_COUNT`. Failed runs are retried individually. Can't be combined with `volumes`. At least 1. At most 16.
   JobSettings = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :copies, keyword_init: true) do
     include Told
 
@@ -108,21 +108,21 @@ module Withruntime
     end
   end
 
-  # A job to create: its run is required.
-  # - +retry+: How a failed run is run again; never when omitted.
-  # - +secrets+: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
-  # - +vcpu+: Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
-  # - +memory_gb+: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
-  # - +disk_gb+: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-  # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
-  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
-  # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
-  # - +copies+: How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16.
-  # - +schedule+: When it runs; once, now, when omitted.
-  # - +run+: The command each run runs; the run ends when it ends.
+  # A job to create. `run` is required.
+  # - +retry+: How to retry failed runs. No retries by default.
+  # - +secrets+: The secrets each run gets. Defaults to every secret whose scope allows it.
+  # - +vcpu+: vCPUs per run, 1 to 32. Defaults to 2. At least 1. At most 32.
+  # - +memory_gb+: Memory per run in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. A smaller value is raised to the minimum; a larger one is rejected with the nearest valid size. Defaults to 4, or 2 GB per vCPU if you set `vcpu`. At least 0.
+  # - +disk_gb+: Disk per run in GB (10^9 bytes), up to 8 GB per GB of memory. Each run starts from a fresh copy of the image, and a value below the image's size is raised to it. Defaults to the largest of 4 GB per GB of memory, 8 GB and the image's size. At least 1.
+  # - +image+: The image for each run: a name (latest version), `name:version` or ID. Defaults to Runtime's image.
+  # - +user+: The user to run as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user in the image, by name or uid (`postgres`, `1001`, `1000:0`). Defaults to the image's user, else `runtime`.
+  # - +volumes+: Volumes to mount in each run, at most one, from the job's project. A run waits while the volume is attached elsewhere. At most 1 item.
+  # - +max_cost+: Maximum cost per run in US dollars (`"0.50"`). A run pauses when it reaches it.
+  # - +copies+: Number of parallel runs at each scheduled time. Defaults to 1. Each is a separate machine, billed as one, with its index from 0 in `RUNTIME_TASK_INDEX` and the total in `RUNTIME_TASK_COUNT`. Failed runs are retried individually. Can't be combined with `volumes`. At least 1. At most 16.
+  # - +schedule+: When it runs. Defaults to once, now.
+  # - +run+: The command to run. The run ends when it exits.
   # - +name+: Its name, unique in its project.
-  # - +labels+: Labels to find it by; each run carries them.
+  # - +labels+: Labels to filter by, also set on each run.
   JobCreate = Struct.new(:retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :copies, :schedule, :run, :name, :labels, keyword_init: true) do
     include Told
 
@@ -169,26 +169,26 @@ module Withruntime
 
   # A job.
   # - +schedule+: When it runs.
-  # - +run+: The command each run runs; the run ends when it ends.
-  # - +retry+: How a failed run is run again; never when omitted.
-  # - +secrets+: Which of its org's secrets each run gets; every one whose scope admits it when omitted.
-  # - +vcpu+: Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
-  # - +memory_gb+: Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
-  # - +disk_gb+: Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
-  # - +image+: The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
-  # - +user+: Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
-  # - +volumes+: Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
-  # - +max_cost+: The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
-  # - +copies+: How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16.
+  # - +run+: The command to run. The run ends when it exits.
+  # - +retry+: How to retry failed runs. No retries by default.
+  # - +secrets+: The secrets each run gets. Defaults to every secret whose scope allows it.
+  # - +vcpu+: vCPUs per run, 1 to 32. Defaults to 2. At least 1. At most 32.
+  # - +memory_gb+: Memory per run in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. A smaller value is raised to the minimum; a larger one is rejected with the nearest valid size. Defaults to 4, or 2 GB per vCPU if you set `vcpu`. At least 0.
+  # - +disk_gb+: Disk per run in GB (10^9 bytes), up to 8 GB per GB of memory. Each run starts from a fresh copy of the image, and a value below the image's size is raised to it. Defaults to the largest of 4 GB per GB of memory, 8 GB and the image's size. At least 1.
+  # - +image+: The image for each run: a name (latest version), `name:version` or ID. Defaults to Runtime's image.
+  # - +user+: The user to run as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user in the image, by name or uid (`postgres`, `1001`, `1000:0`). Defaults to the image's user, else `runtime`.
+  # - +volumes+: Volumes to mount in each run, at most one, from the job's project. A run waits while the volume is attached elsewhere. At most 1 item.
+  # - +max_cost+: Maximum cost per run in US dollars (`"0.50"`). A run pauses when it reaches it.
+  # - +copies+: Number of parallel runs at each scheduled time. Defaults to 1. Each is a separate machine, billed as one, with its index from 0 in `RUNTIME_TASK_INDEX` and the total in `RUNTIME_TASK_COUNT`. Failed runs are retried individually. Can't be combined with `volumes`. At least 1. At most 16.
   # - +id+: Its ID.
   # - +object+: Always `job`.
   # - +name+: Its name, unique in its project.
-  # - +state+: Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`).
+  # - +state+: `scheduled` (active), `paused` (no scheduled runs), `finished` (a one-time job has run) or `error` (the last run couldn't be started; see `lastError`). A job in `error` still runs at its next scheduled time, and goes back to `scheduled` after a successful start, a resume or a schedule change.
   # - +labels+: Its labels.
-  # - +next_run_at+: When its next run is made, or its next retry; none when paused or finished.
-  # - +last_error+: Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
+  # - +next_run_at+: When the next run or retry starts. Not set when paused or finished.
+  # - +last_error+: Why the last scheduled run couldn't be started. That run is skipped and the schedule continues; cleared when a run starts.
   # - +created_at+: When it was created.
-  # - +revision+: Its revision, changed by every change to it.
+  # - +revision+: Revision number, changed by every update.
   # - +deleted_at+: When it was deleted.
   JobInfo = Struct.new(:schedule, :run, :retry, :secrets, :vcpu, :memory_gb, :disk_gb, :image, :user, :volumes, :max_cost, :copies, :id, :object, :name, :state, :labels, :next_run_at, :last_error, :created_at, :revision, :deleted_at, keyword_init: true) do
     include Told
@@ -251,11 +251,11 @@ module Withruntime
   end
 
 
-  # One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept.
+  # A resource of +jobs+: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed like a sandbox; its exit code and its last 256 KiB of output are kept.
   class Job
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -263,7 +263,7 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -273,52 +273,52 @@ module Withruntime
       @info.schedule
     end
 
-    # How a failed run is run again; never when omitted.
+    # How to retry failed runs. No retries by default.
     def retry
       @info.retry
     end
 
-    # Which of its org's secrets each run gets; every one whose scope admits it when omitted.
+    # The secrets each run gets. Defaults to every secret whose scope allows it.
     def secrets
       @info.secrets
     end
 
-    # Each run's vCPUs, 1 to 32; a job's default (2) when omitted.
+    # vCPUs per run, 1 to 32. Defaults to 2.
     def vcpu
       @info.vcpu
     end
 
-    # Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4).
+    # Memory per run in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. A smaller value is raised to the minimum; a larger one is rejected with the nearest valid size. Defaults to 4, or 2 GB per vCPU if you set `vcpu`.
     def memory_gb
       @info.memory_gb
     end
 
-    # Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger.
+    # Disk per run in GB (10^9 bytes), up to 8 GB per GB of memory. Each run starts from a fresh copy of the image, and a value below the image's size is raised to it. Defaults to the largest of 4 GB per GB of memory, 8 GB and the image's size.
     def disk_gb
       @info.disk_gb
     end
 
-    # The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+    # The image for each run: a name (latest version), `name:version` or ID. Defaults to Runtime's image.
     def image
       @info.image
     end
 
-    # Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+    # The user to run as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user in the image, by name or uid (`postgres`, `1001`, `1000:0`). Defaults to the image's user, else `runtime`.
     def user
       @info.user
     end
 
-    # Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it.
+    # Volumes to mount in each run, at most one, from the job's project. A run waits while the volume is attached elsewhere.
     def volumes
       @info.volumes
     end
 
-    # The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
+    # Maximum cost per run in US dollars (`"0.50"`). A run pauses when it reaches it.
     def max_cost
       @info.max_cost
     end
 
-    # How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`.
+    # Number of parallel runs at each scheduled time. Defaults to 1. Each is a separate machine, billed as one, with its index from 0 in `RUNTIME_TASK_INDEX` and the total in `RUNTIME_TASK_COUNT`. Failed runs are retried individually. Can't be combined with `volumes`.
     def copies
       @info.copies
     end
@@ -333,7 +333,7 @@ module Withruntime
       @info.name
     end
 
-    # Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`).
+    # `scheduled` (active), `paused` (no scheduled runs), `finished` (a one-time job has run) or `error` (the last run couldn't be started; see `lastError`). A job in `error` still runs at its next scheduled time, and goes back to `scheduled` after a successful start, a resume or a schedule change.
     def state
       @info.state
     end
@@ -343,12 +343,12 @@ module Withruntime
       @info.labels
     end
 
-    # When its next run is made, or its next retry; none when paused or finished.
+    # When the next run or retry starts. Not set when paused or finished.
     def next_run_at
       @info.next_run_at
     end
 
-    # Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
+    # Why the last scheduled run couldn't be started. That run is skipped and the schedule continues; cleared when a run starts.
     def last_error
       @info.last_error
     end
@@ -358,7 +358,7 @@ module Withruntime
       @info.created_at
     end
 
-    # Its revision, changed by every change to it.
+    # Revision number, changed by every update.
     def revision
       @info.revision
     end
@@ -380,14 +380,14 @@ module Withruntime
       self
     end
 
-    # Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+    # Deletes a job: no more runs start, and a run in progress is ended. Its runs' records stay readable for 7 days.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+    # Pauses a job: no run starts until it is resumed. A run in progress finishes.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def pause(idempotency_key: nil, **given)
@@ -395,7 +395,7 @@ module Withruntime
       self
     end
 
-    # Resumes a paused job: its next run is made at its schedule's next time from now.
+    # Resumes a paused job: its next run starts at its schedule's next time.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def resume(idempotency_key: nil, **given)
@@ -403,7 +403,7 @@ module Withruntime
       self
     end
 
-    # Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+    # Changes a job's settings: those given are replaced, the rest are kept. Later runs use them; a run in progress is not changed. A new schedule's first run is at its next time.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def update(schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, copies: nil, idempotency_key: nil, **given)
@@ -411,7 +411,7 @@ module Withruntime
       self
     end
 
-    # Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+    # Starts a run now, outside its schedule; a paused job stays paused. Returns 409 while a run is in progress. Retrying with the same Idempotency-Key starts no other run.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def run(idempotency_key: nil, **given)
@@ -420,7 +420,7 @@ module Withruntime
     end
   end
 
-  # Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept.
+  # Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed like a sandbox; its exit code and its last 256 KiB of output are kept.
   class Jobs
     include Told
 
@@ -430,7 +430,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
+    # Creates a job. Its first run starts at its schedule's first time. Retrying with the same Idempotency-Key returns the same job.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def create(retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, copies: nil, schedule: nil, run: nil, name: nil, labels: nil, idempotency_key: nil, **given)
@@ -455,7 +455,7 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/jobs", query: Withruntime.fields({ "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(label: label, cursor: c, limit: limit, **given) }) { |i| JobInfo.from(i) }
     end
 
-    # Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+    # Deletes a job: no more runs start, and a run in progress is ended. Its runs' records stay readable for 7 days.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def delete(id, idempotency_key: nil)
@@ -463,7 +463,7 @@ module Withruntime
       JobInfo.from(@transport.request("DELETE", "/v2/jobs/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+    # Pauses a job: no run starts until it is resumed. A run in progress finishes.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def pause(id, idempotency_key: nil, **given)
@@ -471,7 +471,7 @@ module Withruntime
       JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:pause", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Resumes a paused job: its next run is made at its schedule's next time from now.
+    # Resumes a paused job: its next run starts at its schedule's next time.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def resume(id, idempotency_key: nil, **given)
@@ -479,7 +479,7 @@ module Withruntime
       JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:resume", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+    # Changes a job's settings: those given are replaced, the rest are kept. Later runs use them; a run in progress is not changed. A new schedule's first run is at its next time.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def update(id, schedule: nil, run: nil, retry: nil, secrets: nil, vcpu: nil, memory_gb: nil, disk_gb: nil, image: nil, user: nil, volumes: nil, max_cost: nil, copies: nil, idempotency_key: nil, **given)
@@ -487,7 +487,7 @@ module Withruntime
       JobInfo.from(@transport.request("POST", "/v2/jobs/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "schedule" => schedule, "run" => run, "retry" => binding.local_variable_get(:retry), "secrets" => secrets, "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "image" => image, "user" => user, "volumes" => volumes, "maxCost" => max_cost, "copies" => copies }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+    # Starts a run now, outside its schedule; a paused job stays paused. Returns 409 while a run is in progress. Retrying with the same Idempotency-Key starts no other run.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def run(id, idempotency_key: nil, **given)

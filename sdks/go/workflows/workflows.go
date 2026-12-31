@@ -1,12 +1,12 @@
-// Package workflows is Runtime's durable workflows (`wfengine`) in Go: a workflow is a plain function of a *Step;
-// each step's result is kept in the customer's workflows machine (its engine, workflows.sql, installed by the first
-// Open) before the run goes on, so a run replayed after any crash skips every step already kept. The same engine and
-// rules as the TypeScript and Python clients, so workers of all three share one database. Its one dependency is pgx,
-// the Go driver for Postgres; a program that never imports this package never builds it.
+// Package workflows is a client for Runtime's durable workflows. A workflow is a function that receives a *Step. The
+// result of each step is saved in a Postgres database before the workflow continues, so if a worker crashes, another one
+// continues the run without repeating completed steps. The TypeScript, Python and Ruby clients use the same engine, so
+// workers in all of these languages can share one database. The engine (workflows.sql) is installed by the first Open.
+// The package depends on pgx, the Postgres driver for Go; programs that don't import it don't build it.
 //
-//	wf, err := workflows.Open(ctx, "my-workflows")       // the machine's name, or a postgresql:// URL
+//	wf, err := workflows.Open(ctx, "my-workflows")       // the engine's name, or a postgresql:// URL
 //	order := workflows.Register(wf, "order", func(s *workflows.Step, id string) (string, error) {
-//		paid, err := workflows.Run(s, "charge", func() (string, error) { return charge(id) }) // kept once done
+//		paid, err := workflows.Run(s, "charge", func() (string, error) { return charge(id) }) // saved, so it runs once
 //		if err != nil {
 //			return "", err
 //		}
@@ -15,9 +15,9 @@
 //		}
 //		return workflows.Run(s, "ship", func() (string, error) { return ship(id, paid) })
 //	})
-//	err = order.Start(ctx, "order-42", "42")              // once per id: starting it again is the same run
-//	res, err := order.Result(ctx, "order-42", time.Minute) // its result, waited for
-//	err = wf.Serve(ctx, 64)                               // a worker: every run due of its workflows, 64 at once
+//	err = order.Start(ctx, "order-42", "42")              // starting the same ID again has no effect
+//	res, err := order.Result(ctx, "order-42", time.Minute) // waits for the result
+//	err = wf.Serve(ctx, 64)                               // runs a worker with up to 64 runs at a time
 package workflows
 
 import (
@@ -54,26 +54,26 @@ const (
 	forever = 253402300799
 )
 
-// ErrStopped is returned by a step when this replay stopped: its run's lease went to another claim (that one goes
-// on), or the run was set down to sleep or wait. A workflow returns it as it is.
+// ErrStopped is returned by a step when this worker should stop working on the run: another worker has taken it over,
+// or the run was suspended to sleep or wait. Return it from your workflow unchanged.
 var ErrStopped = errors.New("workflows: this replay stopped")
 
-// FatalError is a step's error never tried again.
+// FatalError is an error that isn't retried. Return it from a step when retrying can't help, such as a declined card.
 type FatalError struct{ Message string }
 
 func (e *FatalError) Error() string { return e.Message }
 
-// StepError is a step's error as it was kept, made again on each replay without running the step again.
+// StepError is the saved error of a failed step. It is returned on every replay, without running the step again.
 type StepError struct{ Name, Message string }
 
 func (e *StepError) Error() string { return e.Message }
 
-// Failed is a run its workflow's error ended; Rerun takes it on again once its code is fixed.
+// Failed means the run failed because its workflow returned an error. Use Rerun to continue it after you fix the code.
 type Failed struct{ Run, Name, Message string }
 
 func (e *Failed) Error() string { return fmt.Sprintf("workflow run %s failed: %s", e.Run, e.Message) }
 
-// ErrPending is returned by Result when the run has not ended in the time waited.
+// ErrPending is returned by Result when the run didn't end within the time you waited.
 var ErrPending = errors.New("workflows: the run has not ended")
 
 type failure struct {
@@ -112,7 +112,7 @@ func retryable(err error) bool {
 	return pgconn.SafeToRetry(err) || errors.As(err, &ne) || errors.As(err, &ce) || errors.Is(err, context.DeadlineExceeded) || pgconn.Timeout(err)
 }
 
-// Client is the workflows of one workflows machine: its client and, with Serve, a worker.
+// Client is a client for a workflow engine. Call Serve to also run a worker.
 type Client struct {
 	pool *pgxpool.Pool
 	mu   sync.Mutex
@@ -124,8 +124,8 @@ type Client struct {
 	stop  context.CancelFunc
 }
 
-// Open connects to a workflows machine by its name (on one of this machine's private networks, reached with no
-// password) or a postgresql:// URL (default RUNTIME_WORKFLOWS_URL), and installs the engine if it is not there.
+// Open connects to a workflow engine by its name on a private network that this machine is also on (no password
+// needed), or by a postgresql:// URL. The default is RUNTIME_WORKFLOWS_URL. It installs the engine if needed.
 func Open(ctx context.Context, url string) (*Client, error) {
 	if url == "" {
 		url = os.Getenv("RUNTIME_WORKFLOWS_URL")
@@ -161,7 +161,7 @@ func Open(ctx context.Context, url string) (*Client, error) {
 	return c, nil
 }
 
-// Close closes every connection.
+// Close closes all connections.
 func (c *Client) Close() {
 	c.stop()
 	c.pool.Close()
@@ -233,14 +233,15 @@ func jsonOf(v any) (string, error) {
 	return string(b), err
 }
 
-// Workflow is a workflow registered with its client: started by id and waited for.
+// Workflow is a registered workflow. Start runs by ID and wait for their results.
 type Workflow[A, R any] struct {
 	c    *Client
 	Name string
 }
 
-// Register adds workflow `name`, `fn` of its steps and the argument it was started with, which and whose result JSON
-// keeps. A run started by another language with several arguments hands fn the first.
+// Register defines the workflow `name`. fn receives the steps and the argument the run was started with. Arguments and
+// results are stored as JSON. If a run was started from another language with several arguments, fn receives the
+// first.
 func Register[A, R any](c *Client, name string, fn func(*Step, A) (R, error)) *Workflow[A, R] {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -257,12 +258,12 @@ func Register[A, R any](c *Client, name string, fn func(*Step, A) (R, error)) *W
 	return &Workflow[A, R]{c, name}
 }
 
-// Start starts run id, once: starting it again is the same run.
+// Start starts the run id. Starting the same ID again has no effect.
 func (w *Workflow[A, R]) Start(ctx context.Context, id string, arg A) error {
 	return w.c.Start(ctx, id, w.Name, arg)
 }
 
-// Status is run id as it stands: ok false if it was never started.
+// Status returns the status of the run id. ok is false if it was never started.
 func (w *Workflow[A, R]) Status(ctx context.Context, id string) (done bool, result R, failed *Failed, ok bool, err error) {
 	done, raw, failed, ok, err := w.c.Status(ctx, id)
 	if raw != nil {
@@ -271,7 +272,8 @@ func (w *Workflow[A, R]) Status(ctx context.Context, id string) (done bool, resu
 	return done, result, failed, ok, err
 }
 
-// Result is run id's result, waited for at most `wait`: a *Failed if it failed, ErrPending if it has not ended.
+// Result waits up to `wait` for the result of the run id. It returns a *Failed if the run failed, or ErrPending if it
+// hasn't ended.
 func (w *Workflow[A, R]) Result(ctx context.Context, id string, wait time.Duration) (R, error) {
 	var r R
 	raw, err := w.c.Result(ctx, id, wait)
@@ -281,12 +283,12 @@ func (w *Workflow[A, R]) Result(ctx context.Context, id string, wait time.Durati
 	return r, err
 }
 
-// Schedule starts a run at each time cron names (see Client.Schedule): when the first will be.
+// Schedule starts a run on a cron schedule (see Client.Schedule). It returns the time of the first run.
 func (w *Workflow[A, R]) Schedule(ctx context.Context, id, cron, timezone string, arg A) (time.Time, error) {
 	return w.c.Schedule(ctx, id, w.Name, cron, timezone, arg)
 }
 
-// Start starts run id of the workflow named `name` with args, once: starting it again is the same run.
+// Start starts the run id of the workflow `name` with args. Starting the same ID again has no effect.
 func (c *Client) Start(ctx context.Context, id, name string, args ...any) error {
 	if args == nil {
 		args = []any{}
@@ -301,7 +303,7 @@ func (c *Client) Start(ctx context.Context, id, name string, args ...any) error 
 	})
 }
 
-// Status is run id as it stands: ok false if it was never started.
+// Status returns the status of the run id. ok is false if it was never started.
 func (c *Client) Status(ctx context.Context, id string) (done bool, result json.RawMessage, failed *Failed, ok bool, err error) {
 	var res, fail []byte
 	err = c.row(ctx, false, "select done, result, error from wf.runs where id = $1", []any{id}, &done, &res, &fail)
@@ -319,16 +321,15 @@ func (c *Client) Status(ctx context.Context, id string) (done bool, result json.
 	return done, res, failed, true, nil
 }
 
-// Rerun takes a failed run on again, its kept steps skipped: true when it was a failed run.
+// Rerun continues a failed run, without repeating its completed steps. It returns false if the run hadn't failed.
 func (c *Client) Rerun(ctx context.Context, id string) (bool, error) {
 	var ok bool
 	err := c.row(ctx, false, "select wf.rerun($1)", []any{id}, &ok)
 	return ok, err
 }
 
-// Send sends event `name` with `payload` to run id (its WaitForEvent(name) takes it), kept once by `key` (empty: a
-// new one; a send tried again with its key is the same event), and wakes the run if it waits: false when no such run
-// is going.
+// Send sends the event `name` to the run id, where WaitForEvent(name) receives it. Sending it again with the same
+// `key` has no effect; an empty key means a new event. It returns false if the run doesn't exist or has ended.
 func (c *Client) Send(ctx context.Context, id, name string, payload any, key string) (bool, error) {
 	if key == "" {
 		key = newID(16)
@@ -342,10 +343,10 @@ func (c *Client) Send(ctx context.Context, id, name string, payload any, key str
 	return ok, err
 }
 
-// Schedule makes schedule id: a run of the workflow named `name` started with args at each time five-field cron names
-// (minute hour day-of-month month day-of-week) in timezone (empty: UTC), as run `<id>@<its time in epoch seconds>`,
-// once whichever workers serve it; times missed while none ran are skipped. Set again, it is replaced. When the first
-// will be; a cron that names no time is refused.
+// Schedule creates or replaces the schedule id, which starts a run of the workflow `name` with args at each time in
+// cron (five fields: minute, hour, day of month, month, day of week) in timezone (empty: UTC). The run's ID is
+// `<id>@<time in epoch seconds>`, and each run starts once, however many workers there are. Times that pass while no
+// worker runs are skipped. It returns the time of the first run, or an error if cron never matches.
 func (c *Client) Schedule(ctx context.Context, id, name, cron, timezone string, args ...any) (time.Time, error) {
 	if timezone == "" {
 		timezone = "UTC"
@@ -362,15 +363,16 @@ func (c *Client) Schedule(ctx context.Context, id, name, cron, timezone string, 
 	return next, err
 }
 
-// Unschedule ends schedule id, its runs already started kept: true when there was one.
+// Unschedule deletes the schedule id. Runs that have already started continue. It returns whether the schedule
+// existed.
 func (c *Client) Unschedule(ctx context.Context, id string) (bool, error) {
 	var ok bool
 	err := c.row(ctx, false, "select wf.unschedule($1)", []any{id}, &ok)
 	return ok, err
 }
 
-// RunInfo is a run as Runs lists it. State is queued, running, waiting (set down: asleep or awaiting an event),
-// completed or failed.
+// RunInfo is a run returned by Runs. State is queued, running, waiting (sleeping or waiting for an event), completed
+// or failed.
 type RunInfo struct {
 	ID, Workflow, State string
 	Created, Due        time.Time
@@ -379,14 +381,14 @@ type RunInfo struct {
 	Error               *Failed
 }
 
-// RunsQuery picks runs to list: in State, of Workflow (empty: every one), after run After (the last one of the page
-// before), Limit (0: 50) of them.
+// RunsQuery filters the runs to list, by State and Workflow. After is the last run of the previous page, and Limit is
+// the page size (0: 50).
 type RunsQuery struct {
 	State, Workflow, After string
 	Limit                  int
 }
 
-// Runs lists runs as they stand, newest first (Temporal's list of executions).
+// Runs lists runs, newest first.
 func (c *Client) Runs(ctx context.Context, q RunsQuery) ([]RunInfo, error) {
 	if q.Limit == 0 {
 		q.Limit = 50
@@ -426,7 +428,7 @@ func (c *Client) Runs(ctx context.Context, q RunsQuery) ([]RunInfo, error) {
 	return out, err
 }
 
-// Results is each run's result once ended, waited for at most `wait`: a run's JSON, or a *Failed.
+// Results waits up to `wait` for several runs. For each run that ended, it returns the result as JSON, or a *Failed.
 func (c *Client) Results(ctx context.Context, ids []string, wait time.Duration) (map[string]any, error) {
 	out := map[string]any{}
 	until := time.Now().Add(wait)
@@ -459,7 +461,8 @@ func (c *Client) Results(ctx context.Context, ids []string, wait time.Duration) 
 	return out, ctx.Err()
 }
 
-// Result is run id's result, waited for at most `wait`: a *Failed if it failed, ErrPending if it has not ended.
+// Result waits up to `wait` for the result of the run id. It returns a *Failed if the run failed, or ErrPending if it
+// hasn't ended.
 func (c *Client) Result(ctx context.Context, id string, wait time.Duration) (json.RawMessage, error) {
 	out, err := c.Results(ctx, []string{id}, wait)
 	switch r := out[id].(type) {
@@ -474,7 +477,7 @@ func (c *Client) Result(ctx context.Context, id string, wait time.Duration) (jso
 	return nil, ErrPending
 }
 
-// Step is what a workflow's function is handed: its steps, kept.
+// Step is the object passed to a workflow's function. Its steps are saved, so they run only once.
 type Step struct {
 	ctx     context.Context
 	c       *Client
@@ -513,7 +516,7 @@ func (s *Step) keep(k int, res any, fail bool, name *string, kind string) (keptS
 	return out, err
 }
 
-// Option sets how a step is tried again.
+// Option sets how a step is retried.
 type Option func(*options)
 
 type options struct {
@@ -521,15 +524,16 @@ type options struct {
 	delay   time.Duration
 }
 
-// Retries sets how often a failing step is tried again (4).
+// Retries sets how many times a failing step is retried (default 4).
 func Retries(n int) Option { return func(o *options) { o.retries = n } }
 
-// Delay sets the wait before a step's first retry (1 s), doubling each time.
+// Delay sets the wait before a step's first retry (default 1 s). It doubles for each further retry.
 func Delay(d time.Duration) Option { return func(o *options) { o.delay = d } }
 
-// Run is fn's result, kept: run once, tried again after a delay, doubling, while it fails (a *FatalError is not tried
-// again); its last error kept and returned to the workflow, and returned again by every replay, never run again. A step
-// is known by its place in the workflow, as in Temporal and DBOS: the name labels it.
+// Run runs fn once and saves its result. If it fails, it is retried after a delay that doubles each time. A
+// *FatalError isn't retried. If all attempts fail, the last error is saved and returned to the workflow. When the
+// workflow is replayed, the saved result or error is returned and fn doesn't run again. Steps are matched by their
+// order in the workflow, as in Temporal and DBOS; the name is a label.
 func Run[T any](s *Step, name string, fn func() (T, error), opts ...Option) (T, error) {
 	var zero T
 	o := options{retries: 4, delay: time.Second}
@@ -590,8 +594,8 @@ func Run[T any](s *Step, name string, fn func() (T, error), opts ...Option) (T, 
 
 func epoch(t time.Time) float64 { return float64(t.UnixNano()) / 1e9 }
 
-// Sleep is a durable sleep: past 5 s, the run is set down and any worker takes it on when it is due (ErrStopped
-// returned meanwhile).
+// Sleep is a durable sleep. After 5 seconds the run is suspended (Sleep returns ErrStopped), and any worker can
+// continue it when the time is up.
 func (s *Step) Sleep(d time.Duration) error {
 	k := s.k
 	s.k++
@@ -630,12 +634,12 @@ func (s *Step) Sleep(d time.Duration) error {
 	return nil
 }
 
-// SleepUntil sleeps durably until at.
+// SleepUntil sleeps durably until the given time.
 func (s *Step) SleepUntil(at time.Time) error { return s.Sleep(time.Until(at)) }
 
-// WaitForEvent is event `name` sent to this run (Client.Send), oldest first, each taken once: its payload and true, or
-// false once `timeout` passes (0: it waits for ever). Meanwhile the run is set down (ErrStopped returned), and the
-// event wakes it at once.
+// WaitForEvent waits for the event `name`, sent with Client.Send, and returns its payload and true. Events are
+// received in order, each one once. It returns false after `timeout` (0: it waits forever). The run is suspended while
+// it waits (WaitForEvent returns ErrStopped), and continues as soon as the event arrives.
 func WaitForEvent[T any](s *Step, name string, timeout time.Duration) (T, bool, error) {
 	var zero T
 	// Two steps: its deadline (null: none), kept so every replay waits to the same one, then the event or the timeout.
@@ -717,7 +721,8 @@ func newID(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// Serve is a worker: it runs every run due of the workflows registered, `slots` (0: 64) at once, until ctx ends.
+// Serve runs a worker: it executes all registered workflows that are due, up to `slots` (0: 64) at a time, until ctx
+// ends.
 func (c *Client) Serve(ctx context.Context, slots int) error {
 	if slots <= 0 {
 		slots = 64

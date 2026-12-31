@@ -16,23 +16,23 @@ from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages
 @told
 @dataclass(init=False, repr=False, eq=False)
 class Message:
-    """One entry of a session's conversation, in the order the harness wrote it."""
+    """One entry in a session's conversation, in order."""
 
-    #: Its place in the conversation, from 1: the cursor that reads on after it.
+    #: Sequence number, starting at 1. Use it as the cursor to read what follows.
     seq: int
     #: `message`, `reply`, `tool_call`, `tool_result`, `ask`, `answer`, `state` or `error`.
     type: Literal["message", "reply", "tool_call", "tool_result", "ask", "answer", "state", "error", "unknown"]
     #: When it was written.
     at: str
-    #: Who it is from: `user`, the agent, a tool's name, or the session or key that sent it.
+    #: The sender: `user`, the agent, a tool's name, or the session or key that sent it.
     from_: Optional[str] = None
-    #: Its text: what was said, a tool's input or result as JSON, or an error's message.
+    #: Content: the message text, a tool's input or result as JSON, or an error message.
     text: Optional[str] = None
-    #: A tool call's or an ask's ID, which its result or answer names.
+    #: ID of a tool call or ask, which its result or answer refers to.
     ref: Optional[str] = None
-    #: An ask's choices.
+    #: Choices for an ask.
     choices: Optional[List[str]] = None
-    #: A `state` message's new state.
+    #: New state, for a `state` entry.
     state: Optional[Literal["working", "waiting", "idle", "ended", "unknown"]] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -77,17 +77,17 @@ class Message:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class SessionMessages:
-    """A session's messages after a cursor, and where its conversation is."""
+    """A session's messages after a cursor, and its conversation state."""
 
     #: The messages, oldest first.
     messages: List["Message"]
-    #: The cursor to read on from: the last message's `seq`, or the one sent.
+    #: Cursor for the next read: the last message's `seq`, or the cursor you sent.
     next_cursor: int
     #: The conversation's state: `working`, `waiting`, `idle` or `ended`.
     state: Literal["working", "waiting", "idle", "ended", "unknown"]
-    #: What it waits on, while `waiting`: an ask's ID, or a tool's name.
+    #: What it is waiting for, while `waiting`: an ask's ID or a tool's name.
     waiting_on: Optional[str] = None
-    #: The model account its turns use now, by secret name.
+    #: Name of the secret with the model account in use.
     account: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -136,11 +136,11 @@ class Messages:
         return SessionMessages.from_dict(self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/messages", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "limit": limit}, given), idempotent=True))
 
     def send(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Message:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """Deprecated: agents are not offered. Always returns 409 `not_supported`.
 
-        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        Deprecated: Agents are not offered. Always returns 409 `not_supported`.
         """
-        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
+        deprecated("Agents are not offered. Always returns 409 `not_supported`.")
         return Message.from_dict(self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/messages", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
 
@@ -160,11 +160,11 @@ class AsyncMessages:
         return SessionMessages.from_dict(await self._transport.request("GET", f"/v2/agent-sessions/{quoted(id)}/messages", query=compact({"cursor": cursor, "waitSeconds": wait_seconds, "limit": limit}, given), idempotent=True))
 
     async def send(self, id: str, *, idempotency_key: Optional[str] = None, **given: NoReturn) -> Message:
-        """Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        """Deprecated: agents are not offered. Always returns 409 `not_supported`.
 
-        Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+        Deprecated: Agents are not offered. Always returns 409 `not_supported`.
         """
-        deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
+        deprecated("Agents are not offered. Always returns 409 `not_supported`.")
         return Message.from_dict(await self._transport.request("POST", f"/v2/agent-sessions/{quoted(id)}/messages", query=compact({}, given), idempotency_key=idempotency_key, idempotent=True))
 
 

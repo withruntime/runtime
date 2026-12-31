@@ -8,8 +8,8 @@ require_relative "sandboxes"
 
 module Withruntime
   # A page of runs: a cron job's, or every cron job's.
-  # - +items+: Each run.
-  # - +next+: The cursor of the page after it; none on the last.
+  # - +items+: The runs.
+  # - +next+: Cursor for the next page. Not set on the last page.
   JobRunPage = Struct.new(:items, :next, keyword_init: true) do
     include Told
     include Listed
@@ -31,11 +31,11 @@ module Withruntime
     end
   end
 
-  # A command run on a schedule; each run boots fresh. A cron job never runs itself, so an exec or a file call on it is refused (its `trigger` makes a run now): at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (ours as it is then, when it names none), runs its `run` command to its end and is deleted. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds.
+  # A command that runs on a schedule, each time on a fresh machine. At each time in `schedule` (or once), a new machine boots from its image (by default, the current Runtime image), runs the `run` command and is deleted. The cron job itself isn't a running machine, so exec and file calls on it fail; use `trigger` to start a run immediately. Each run's exit code and the last 256 KiB of its output are kept for 7 days. Pause it to stop scheduled runs, and resume it to continue. Each run is billed like a sandbox, for the CPU and memory it uses.
   class CronJobs < Machines
     AT = "cron-jobs"
 
-    # Creates a cron job, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one.
+    # Creates a cron job, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one.
     def create(vcpu: nil, memory_gb: nil, disk_gb: nil, cpu: nil, image: nil, secrets: nil, start: nil, user: nil, doors: nil, schedule: nil, health_check: nil, copies: nil, max_copies: nil, make_password: nil, networks: nil, volumes: nil, run: nil, port: nil, public: nil, name: nil, labels: nil, count: nil, get_or_create: nil, max_cost: nil, idle_pause_seconds: nil, from: nil, pull_secret: nil, registry_auth: nil, snapshot: nil, network: nil, env: nil, auto_wake: nil, delete_after_seconds: nil, delete_paused_after_seconds: nil, timeout_seconds: nil, files: nil, git: nil, devcontainer: nil, packages: nil, setup: nil, delete_protection: nil, restore_history_days: nil, idempotency_key: nil, **given)
       SandboxInfo.from(@transport.request("POST", "/v2/cron-jobs", body: Withruntime.fields({ "vcpu" => vcpu, "memoryGB" => memory_gb, "diskGB" => disk_gb, "cpu" => cpu, "image" => image, "secrets" => secrets, "start" => start, "user" => user, "doors" => doors, "schedule" => schedule, "healthCheck" => health_check, "copies" => copies, "maxCopies" => max_copies, "makePassword" => make_password, "networks" => networks, "volumes" => volumes, "run" => run, "port" => port, "public" => public, "name" => name, "labels" => labels, "count" => count, "getOrCreate" => get_or_create, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "from" => from, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "snapshot" => snapshot, "network" => network, "env" => env, "autoWake" => auto_wake, "deleteAfterSeconds" => delete_after_seconds, "deletePausedAfterSeconds" => delete_paused_after_seconds, "timeoutSeconds" => timeout_seconds, "files" => files, "git" => git, "devcontainer" => devcontainer, "packages" => packages, "setup" => setup, "deleteProtection" => delete_protection, "restoreHistoryDays" => restore_history_days }, given), idempotency_key: idempotency_key, idempotent: true))
     end
@@ -45,27 +45,27 @@ module Withruntime
       SandboxInfo.from(@transport.request("GET", "/v2/cron-jobs/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true))
     end
 
-    # Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+    # Runs a cron job now, in addition to its schedule, and returns the run. A paused cron job stays paused. Returns 409 if a run is already in progress. A retry with the same Idempotency-Key doesn't start another run.
     def trigger(id, idempotency_key: nil, **given)
       JobRunInfo.from(@transport.request("POST", "/v2/cron-jobs/#{Withruntime.quoted(id)}:trigger", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size.
+    # Lists a cron job's runs, with time, attempt, exit code and output size. Oldest first unless `order` is `newest`. Runs are kept for 7 days after they end.
     def list_runs(id, state: nil, order: nil, cursor: nil, limit: nil, **given)
       JobRunPage.from(@transport.request("GET", "/v2/cron-jobs/#{Withruntime.quoted(id)}/runs", query: Withruntime.fields({ "state" => state, "order" => order, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
     end
 
-    # Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`.
+    # Lists runs of all cron jobs in the project, including deleted ones, with the cron job in `job`. Oldest first unless `order` is `newest`. Runs are kept for 7 days after they end.
     def list_all_runs(state: nil, order: nil, cursor: nil, limit: nil, **given)
       JobRunPage.from(@transport.request("GET", "/v2/cron-jobs/runs", query: Withruntime.fields({ "state" => state, "order" => order, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
     end
 
-    # Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code.
+    # Returns one run of a cron job: its state, time, attempt and, once finished, exit code.
     def get_job_run(id, run, **given)
       JobRunInfo.from(@transport.request("GET", "/v2/cron-jobs/#{Withruntime.quoted(id)}/runs/#{Withruntime.quoted(run)}", query: Withruntime.fields({  }, given), idempotent: true))
     end
 
-    # Returns a run's output (the newest run's, by `latest` in place of its ID) after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+    # Returns a run's output after a cursor, with stdout and stderr interleaved, and the cursor to continue from. Use `latest` as the ID for the most recent run. The last 256 KiB are kept; truncated is true if the cursor is older than that.
     def get_job_run_output(id, run, cursor: nil, tail: nil, level: nil, search: nil, max_bytes: nil, **given)
       JobRunOutput.from(@transport.request("GET", "/v2/cron-jobs/#{Withruntime.quoted(id)}/runs/#{Withruntime.quoted(run)}/output", query: Withruntime.fields({ "cursor" => cursor, "tail" => tail, "level" => level, "search" => search, "maxBytes" => max_bytes }, given), idempotent: true))
     end

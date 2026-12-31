@@ -12,20 +12,20 @@ module Withruntime
   StreamMachineProcesses = MachineProcesses
   StreamMachineNetwork = MachineNetwork
 
-  # One of streams: Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A resource of +streams+: Apache Kafka, with every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka) on port 9092, as a single broker that is also its controller. Apps on its private networks connect by name without a password, and keep working when the stream is renamed or copied. Clients on the internet connect to its public endpoint with TLS and the generated password (SASL_SSL, PLAIN, user `runtime`), which the broker advertises to them. It doesn't pause when idle unless you set `idlePauseSeconds`.
   class StreamMachine < Machine
-    # Returns how to connect to a stream from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a stream from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # Apache Kafka, with every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka) on port 9092, as a single broker that is also its controller. Apps on its private networks connect by name without a password, and keep working when the stream is renamed or copied. Clients on the internet connect to its public endpoint with TLS and the generated password (SASL_SSL, PLAIN, user `runtime`), which the broker advertises to them. It doesn't pause when idle unless you set `idlePauseSeconds`.
   class Streams < Machines
     AT = "streams"
     ONE = StreamMachine
 
-    # Returns how to connect to a stream from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a stream from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(id, **given)
       Connection.from(@transport.request("GET", "/v2/streams/#{Withruntime.quoted(id)}/connection", query: Withruntime.fields({  }, given), idempotent: true))
     end

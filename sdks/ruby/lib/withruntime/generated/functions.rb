@@ -6,9 +6,9 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
-  # A call of a function that nobody waits for.
-  # - +data+: What the function is given, any JSON: its request's body.
-  # - +timeout_seconds+: Seconds it may take, 300 when omitted, at most 3600; past them it is `failed`. At least 1. At most 3600.
+  # An asynchronous function call.
+  # - +data+: Input for the function: any JSON, sent as the request body.
+  # - +timeout_seconds+: Timeout in seconds (default 300, at most 3600). After that, the invocation is `failed`. At least 1. At most 3600.
   Invocation = Struct.new(:data, :timeout_seconds, keyword_init: true) do
     include Told
 
@@ -29,18 +29,18 @@ module Withruntime
     end
   end
 
-  # A call of a function that nobody waited for, and its answer once there is one.
-  # - +id+: Its ID, to read its answer by.
+  # An asynchronous function call, with its response once it has one.
+  # - +id+: ID, used to read the result.
   # - +object+: Always `invocation`.
-  # - +status+: `running`; `succeeded`, answered with a status under 400; or `failed`, as its status or `error` says.
-  # - +created_at+: When it was asked.
+  # - +status+: `running`, `succeeded` (responded with a status below 400) or `failed` (see `status` or `error`).
+  # - +created_at+: When it was called.
   # - +ended_at+: When it ended.
-  # - +status_code+: The HTTP status the function answered.
-  # - +content_type+: The type of what it answered.
-  # - +body+: What it answered, as text.
-  # - +body_base64+: What it answered, as base64, where that is no text.
-  # - +result+: What it answered, read as JSON, where that is some.
-  # - +error+: Why it failed with no answer of its own.
+  # - +status_code+: HTTP status of the function's response.
+  # - +content_type+: Content type of the response.
+  # - +body+: Response body, as text.
+  # - +body_base64+: Response body in base64, if it isn't text.
+  # - +result+: Response body parsed as JSON, if it is JSON.
+  # - +error+: Why it failed, if the function didn't respond.
   Invoked = Struct.new(:id, :object, :status, :created_at, :ended_at, :status_code, :content_type, :body, :body_base64, :result, :error, keyword_init: true) do
     include Told
 
@@ -93,20 +93,20 @@ module Withruntime
       @id = id
     end
 
-    # Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is.
+    # Calls the function asynchronously and returns immediately with an `id` to read the result with. The function stays awake until it has responded or timed out. The last 200 results are kept for as long as the function exists.
     def create(data: nil, timeout_seconds: nil, idempotency_key: nil, **given)
       @c.create_invocation(@id, data: data, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
     end
 
-    # Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends.
+    # Returns the state of an asynchronous call and, once it has finished, the function's response. With `waitSeconds`, it waits for the call to finish.
     def get(invocation, wait_seconds: nil, **given)
       @c.get_invocation(@id, invocation, wait_seconds: wait_seconds, **given)
     end
   end
 
-  # One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
+  # A resource of +functions+: A function that handles HTTP requests with the handler in /app/index.ts (`export default { fetch(request) }`, as on Cloudflare Workers and Vercel), on port 8080 at its URL. It pauses after 60 seconds without a request and resumes on the next one, with its memory intact.
   class FunctionMachine < Machine
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :invocations
 
     def initialize(client, info)
@@ -115,17 +115,17 @@ module Withruntime
     end
   end
 
-  # A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off.
+  # A function that handles HTTP requests with the handler in /app/index.ts (`export default { fetch(request) }`, as on Cloudflare Workers and Vercel), on port 8080 at its URL. It pauses after 60 seconds without a request and resumes on the next one, with its memory intact.
   class Functions < Machines
     AT = "functions"
     ONE = FunctionMachine
 
-    # Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is.
+    # Calls the function asynchronously and returns immediately with an `id` to read the result with. The function stays awake until it has responded or timed out. The last 200 results are kept for as long as the function exists.
     def create_invocation(id, data: nil, timeout_seconds: nil, idempotency_key: nil, **given)
       Invoked.from(@transport.request("POST", "/v2/functions/#{Withruntime.quoted(id)}/invocations", body: Withruntime.fields({ "data" => data, "timeoutSeconds" => timeout_seconds }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends.
+    # Returns the state of an asynchronous call and, once it has finished, the function's response. With `waitSeconds`, it waits for the call to finish.
     def get_invocation(id, invocation, wait_seconds: nil, **given)
       Invoked.from(@transport.request("GET", "/v2/functions/#{Withruntime.quoted(id)}/invocations/#{Withruntime.quoted(invocation)}", query: Withruntime.fields({ "waitSeconds" => wait_seconds }, given), idempotent: true))
     end

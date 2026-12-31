@@ -62,6 +62,10 @@ const goVersions = reader("https://github.com/withruntime/go.git/info/refs?servi
   [...String(b).matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)$/gm)].map((m) => m[1]),
 );
 
+const javaTags = reader("https://github.com/withruntime/runtime.git/info/refs?service=git-upload-pack", "text", (b) =>
+  [...String(b).matchAll(/refs\/tags\/java-v(\d+\.\d+\.\d+)$/gm)].map((m) => m[1]),
+);
+
 const MCP_NAME = "com.withruntime/runtime";
 
 async function mcpVersions(fetcher: Fetch): Promise<string[] | { unread: string }> {
@@ -126,6 +130,7 @@ export const REGISTRIES: Record<Target, Registry> = {
       "text",
       (b) => [...String(b).matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]),
     ),
+    taken: javaTags,
   },
   rubygems: {
     pkg: "ruby",

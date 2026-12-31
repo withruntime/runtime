@@ -9,37 +9,37 @@ import (
 	"strconv"
 )
 
-// Message One entry of a session's conversation, in the order the harness wrote it.
+// Message One entry in a session's conversation, in order.
 type Message struct {
-	// Seq Its place in the conversation, from 1: the cursor that reads on after it.
+	// Seq Sequence number, starting at 1. Use it as the cursor to read what follows.
 	Seq int64 `json:"seq"`
 	// Type `message`, `reply`, `tool_call`, `tool_result`, `ask`, `answer`, `state` or `error`.
 	Type string `json:"type"`
 	// At When it was written.
 	At string `json:"at"`
-	// From Who it is from: `user`, the agent, a tool's name, or the session or key that sent it.
+	// From The sender: `user`, the agent, a tool's name, or the session or key that sent it.
 	From *string `json:"from,omitzero"`
-	// Text Its text: what was said, a tool's input or result as JSON, or an error's message.
+	// Text Content: the message text, a tool's input or result as JSON, or an error message.
 	Text *string `json:"text,omitzero"`
-	// Ref A tool call's or an ask's ID, which its result or answer names.
+	// Ref ID of a tool call or ask, which its result or answer refers to.
 	Ref *string `json:"ref,omitzero"`
-	// Choices An ask's choices.
+	// Choices Choices for an ask.
 	Choices []string `json:"choices,omitzero"`
-	// State A `state` message's new state.
+	// State New state, for a `state` entry.
 	State *string `json:"state,omitzero"`
 }
 
-// SessionMessages A session's messages after a cursor, and where its conversation is.
+// SessionMessages A session's messages after a cursor, and its conversation state.
 type SessionMessages struct {
 	// Messages The messages, oldest first.
 	Messages []Message `json:"messages"`
-	// NextCursor The cursor to read on from: the last message's `seq`, or the one sent.
+	// NextCursor Cursor for the next read: the last message's `seq`, or the cursor you sent.
 	NextCursor int64 `json:"nextCursor"`
 	// State The conversation's state: `working`, `waiting`, `idle` or `ended`.
 	State string `json:"state"`
-	// WaitingOn What it waits on, while `waiting`: an ask's ID, or a tool's name.
+	// WaitingOn What it is waiting for, while `waiting`: an ask's ID or a tool's name.
 	WaitingOn *string `json:"waitingOn,omitzero"`
-	// Account The model account its turns use now, by secret name.
+	// Account Name of the secret with the model account in use.
 	Account *string `json:"account,omitzero"`
 }
 
@@ -47,7 +47,7 @@ type SessionMessages struct {
 type MessageReadQuery struct {
 	// Cursor Messages after this `seq`. At least 0. Default: 0.
 	Cursor *int64
-	// WaitSeconds Seconds to wait, at most 60, for a message past the cursor; it answers at once when there is one. At least 0. At most 60.
+	// WaitSeconds Seconds to wait, at most 60, for a message after the cursor; returns at once when there is one. At least 0. At most 60.
 	WaitSeconds *float64
 	// Limit At most this many messages. At least 1. At most 1000. Default: 200.
 	Limit *int64
@@ -83,9 +83,9 @@ func (c *Messages) Read(ctx context.Context, id string, q MessageReadQuery, opts
 	return out, nil
 }
 
-// Send Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Send Deprecated: agents are not offered. Always returns 409 `not_supported`.
 //
-// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Deprecated: Agents are not offered. Always returns 409 `not_supported`.
 func (c *Messages) Send(ctx context.Context, id string, opts *RequestOptions) (*Message, error) {
 	out := new(Message)
 	if err := c.t.Do(ctx, "POST", "/v2/agent-sessions/"+url.PathEscape(id)+"/messages", nil, nil, Call{Idempotent: true}, opts, out); err != nil {

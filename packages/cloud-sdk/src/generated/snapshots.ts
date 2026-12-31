@@ -6,45 +6,45 @@ import { One, Paginated, told, NO_UNDO, untilMade } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 
-/** A change to a snapshot, an image version or a volume: each field left out stays as it is. */
+/** Changes to a snapshot, image version or volume. Omitted fields keep their value. */
 export interface StoredUpdate {
-  /** Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
+  /** Delete it permanently this many seconds from now. Send it again to restart the timer; 0 removes it (kept until you delete it). At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
+  /** If true, block deletes (409 `delete_protected`) until you set it to false. Not allowed while it has a `deleteAt`, unless you also send `deleteAfterSeconds` 0. */
   deleteProtection?: boolean;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type SnapshotListQuery = {
-  /** Only those of this name. */
+  /** Filter by name. */
   name?: string;
-  /** Only those in these states, comma-separated. */
+  /** Filter by state, comma-separated. */
   state?: string;
-  /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+  /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
   label?: string[];
-  /** Only those taken of what has this ID; a deleted one's snapshots too. */
+  /** Filter by the ID of the machine the snapshot was taken of, including deleted machines. */
   sandbox?: string;
-  /** Only those taken of this volume, by its name or ID; a deleted one's, by its ID. */
+  /** Filter by the name or ID of the volume the snapshot was taken of. Use the ID for a deleted volume. */
   volume?: string;
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type SnapshotGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** One of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
+/** A resource of `snapshots`: A saved copy of a machine's memory and disk, to create new machines from, or of a volume's disk, to restore as a new volume. */
 export class Snapshot {
   static {
     told(this);
   }
   readonly #c: Snapshots;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: Stored;
 
   constructor(client: Snapshots, info: Stored) {
@@ -52,7 +52,7 @@ export class Snapshot {
     this.info = info;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
@@ -62,12 +62,12 @@ export class Snapshot {
     return this.info.object;
   }
 
-  /** Its name in its project. */
+  /** Its name. */
   get name(): string | undefined {
     return this.info.name;
   }
 
-  /** Where it is. */
+  /** Current state. */
   get state(): "making" | "ready" | "failed" | "deleted" | (string & {}) {
     return this.info.state;
   }
@@ -77,42 +77,42 @@ export class Snapshot {
     return this.info.labels;
   }
 
-  /** What it was made to hold, in bytes. */
+  /** Capacity in bytes. */
   get sizeBytes(): number {
     return this.info.sizeBytes;
   }
 
-  /** What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`. */
+  /** Bytes stored now. 0 until first measured, a few minutes after it is `ready`. */
   get storedBytes(): number {
     return this.info.storedBytes;
   }
 
-  /** What it was made from (what a snapshot was taken of, an image's base), if anything. */
+  /** The ID of its source, if any: the machine or volume a snapshot was taken of, or an image's base. */
   get parentId(): string | undefined {
     return this.info.parentId;
   }
 
-  /** What it is attached to now, if any. */
+  /** The ID of what it is attached to, if anything. */
   get attachedTo(): string | undefined {
     return this.info.attachedTo;
   }
 
-  /** A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet. */
+  /** Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet. */
   get moving(): "attaching" | "detaching" | (string & {}) | undefined {
     return this.info.moving;
   }
 
-  /** When it was made. */
+  /** When it was created. */
   get createdAt(): string | undefined {
     return this.info.createdAt;
   }
 
-  /** An image's version of its name: each build or keep of a name is its next. */
+  /** An image's version number. Each build or save under the same name adds one. */
   get version(): number | undefined {
     return this.info.version;
   }
 
-  /** Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it. */
+  /** URL to `PUT` the build context to, as a tar, for an image created with `context: "upload"`. Set while the build waits for it. */
   get uploadTo(): string | undefined {
     return this.info.uploadTo;
   }
@@ -122,22 +122,22 @@ export class Snapshot {
     return this.info.tags;
   }
 
-  /** An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after. */
+  /** An image's `ENTRYPOINT`, from its config. */
   get entrypoint(): string[] | undefined {
     return this.info.entrypoint;
   }
 
-  /** An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given. */
+  /** An image's `CMD`, from its config. */
   get cmd(): string[] | undefined {
     return this.info.cmd;
   }
 
-  /** Why an image's build failed. */
+  /** Why the image build failed. */
   get error(): string | undefined {
     return this.info.error;
   }
 
-  /** The setup command of its repository that failed, on an image that is there all the same. */
+  /** The repository setup command that failed. The image was still created. */
   get setupError(): string | undefined {
     return this.info.setupError;
   }
@@ -147,32 +147,32 @@ export class Snapshot {
     return this.info.deletedAt;
   }
 
-  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
   get undo(): string | undefined {
     return this.info.undo;
   }
 
-  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
   get undoUntil(): string | undefined {
     return this.info.undoUntil;
   }
 
-  /** When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted. */
+  /** When it will be deleted permanently (`deleteAfterSeconds`). Not set: kept until you delete it. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
 
-  /** Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is. */
+  /** Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached. */
   get deleteWaitsFor(): string | undefined {
     return this.info.deleteWaitsFor;
   }
 
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
+  /** Whether deletes are blocked (409 `delete_protected`) until an update turns this off. */
   get deleteProtection(): boolean | undefined {
     return this.info.deleteProtection;
   }
 
-  /** A volume's snapshot schedule; none: off. */
+  /** A volume's automatic snapshot schedule. Not set when off. */
   get snapshotSchedule(): SnapshotSchedule | undefined {
     return this.info.snapshotSchedule;
   }
@@ -183,30 +183,30 @@ export class Snapshot {
     return this;
   }
 
-  /** Waits until it is ready, its fields brought up to date. One that failed throws, saying why; so does one still being made after `timeout` seconds, which goes on. */
+  /** Waits until it is ready and updates its fields. Throws an error with the reason if it fails, or if it isn't ready after `timeout` seconds; creation then continues in the background. */
   wait(options?: { timeout?: number }): Promise<this> {
     return untilMade(this, options);
   }
 
-  /** Deletes a snapshot, its memory and its disk. */
+  /** Deletes a snapshot with its memory and disk. */
   delete(options?: RequestOptions): Promise<Stored> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). */
   async update(input: StoredUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
 
-/** The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume. */
+/** A saved copy of a machine's memory and disk, to create new machines from, or of a volume's disk, to restore as a new volume. */
 export class Snapshots {
   static {
     told(this);
@@ -229,18 +229,18 @@ export class Snapshots {
     return arguments.length > 1 ? read() : new One(read, (info) => new Snapshot(this, info as never), { id: id });
   }
 
-  /** Deletes a snapshot, its memory and its disk. */
+  /** Deletes a snapshot with its memory and disk. */
   delete(id: string, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("DELETE", `/v2/snapshots/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true} });
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). */
   update(id: string, input: StoredUpdate = {}, options?: RequestOptions): Promise<Stored> {
     return this.transport.request<Stored>("POST", `/v2/snapshots/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true} });
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Snapshot {
   readonly deletionProtection: Snapshot["deleteProtection"];
   readonly terminationProtection: Snapshot["deleteProtection"];

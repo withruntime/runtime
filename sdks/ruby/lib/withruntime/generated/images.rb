@@ -8,10 +8,10 @@ require_relative "snapshots"
 
 module Withruntime
   # A file of an image build's context, sent inline.
-  # - +path+: Its path in the build context, which `COPY` and `ADD` read.
-  # - +content+: Its content: UTF-8 text, or base64 when `encoding` says so.
+  # - +path+: Path in the build context, for `COPY` and `ADD`.
+  # - +content+: File content: UTF-8 text, or base64 if `encoding` is `base64`.
   # - +encoding+: `utf8` (the default) or `base64`.
-  # - +mode+: Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511.
+  # - +mode+: Permission bits as a decimal number, 0 to 511 (octal 0777): 493 is 0755, 420 is 0644. At least 0. At most 511.
   ImageFile = Struct.new(:path, :content, :encoding, :mode, keyword_init: true) do
     include Told
 
@@ -36,15 +36,15 @@ module Withruntime
     end
   end
 
-  # An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`.
-  # - +base+: The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`. What you make from the image runs as its base's `USER`, and as `root` when that names none, Runtime's own included: name `user: "runtime"` at its create to run as the sandbox's usual user.
-  # - +apt+: Debian packages, each `name` or `name=version`. At most 500 items.
-  # - +pip+: Python packages, each as pip takes one: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items.
-  # - +npm+: npm packages, installed globally: `typescript`, `@scope/tool@1`. At most 500 items.
-  # - +commands+: Shell commands, each run by `/bin/sh` in `workdir` after the packages and files. At most 500 items.
-  # - +env+: Environment set before the packages; `$NAME` names its base's.
-  # - +files+: Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items.
-  # - +workdir+: Where its commands run and everything you run from it starts: `/workspace` by default.
+  # An image defined by packages, files and commands, converted to a Dockerfile: `FROM` the base, then `env`, one `RUN` each for apt, pip and npm packages, the files, and the commands in `workdir`.
+  # - +base+: Base image: `runtime` (the default) or an OCI image such as `python:3.12-slim`. Machines created from the result run as the base's `USER`, or as `root` if it has none, which includes `runtime`: pass `user: "runtime"` at create to run as the usual sandbox user.
+  # - +apt+: Debian packages, as `name` or `name=version`. At most 500 items.
+  # - +pip+: Python packages, in pip's format: `pandas`, `numpy==2.1`, `uvicorn[standard]>=0.30`. At most 500 items.
+  # - +npm+: npm packages to install globally: `typescript`, `@scope/tool@1`. At most 500 items.
+  # - +commands+: Shell commands, run with `/bin/sh` in `workdir` after packages and files are added. At most 500 items.
+  # - +env+: Environment variables, set before packages are installed. `$NAME` refers to the base image's variables.
+  # - +files+: Files to add to the image, with absolute paths. At most 1 MiB in total. At most 256 items.
+  # - +workdir+: Working directory for `commands` and for machines created from the image. Defaults to `/workspace`.
   ImageRecipe = Struct.new(:base, :apt, :pip, :npm, :commands, :env, :files, :workdir, keyword_init: true) do
     include Told
 
@@ -77,11 +77,11 @@ module Withruntime
     end
   end
 
-  # What an image's build runs on: a server of its own, deleted once the build ends.
-  # - +vcpu+: Its vCPUs; a build server's default when omitted. At least 1. At most 8.
-  # - +memory_gb+: Its memory in GB; a build server's default when omitted. At least 1. At most 16.
-  # - +disk_gb+: Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32.
-  # - +timeout_seconds+: Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800.
+  # The build machine for an image, deleted when the build ends.
+  # - +vcpu+: Number of vCPUs. Has a default. At least 1. At most 8.
+  # - +memory_gb+: Memory in GB. Has a default. At least 1. At most 16.
+  # - +disk_gb+: Disk size in GB, which has to fit the base image, earlier stages and context. Has a default, at least the image's size. At least 4. At most 32.
+  # - +timeout_seconds+: Build timeout in seconds. At least 60. At most 3600. Default: 1800.
   ImageBuild = Struct.new(:vcpu, :memory_gb, :disk_gb, :timeout_seconds, keyword_init: true) do
     include Told
 
@@ -106,25 +106,25 @@ module Withruntime
     end
   end
 
-  # An image to build, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`.
-  # - +name+: Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version.
-  # - +labels+: Labels to find it by.
-  # - +image+: An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo@sha256:<64 hex digits>`, pins it.
-  # - +pull_secret+: The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission.
-  # - +registry_auth+: A private `image`'s registry login, for this pull alone, stored nowhere.
-  # - +dockerfile+: A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`.
-  # - +recipe+: Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`.
-  # - +files+: The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items.
-  # - +context+: A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`.
-  # - +devcontainer+: A public repository, set up as its `devcontainer.json`, its GitHub Actions job or its package files say: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file.
-  # - +dockerfile_path+: The Dockerfile's path in `context`; `Dockerfile` when omitted.
-  # - +target+: The stage to build instead of the last.
-  # - +build_args+: The Dockerfile's `ARG` values.
-  # - +env+: Environment everything you run from it starts with, over the Dockerfile's `ENV`.
-  # - +start+: What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`.
-  # - +build+: What its build runs on.
-  # - +delete_after_seconds+: Seconds until Runtime deletes this version, with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000.
-  # - +delete_protection+: Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`.
+  # An image to create, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`.
+  # - +name+: A name of 1 to 128 letters, digits, `.`, `_` and `-`, with an optional tag (`app:v1`). Each build with the same name creates its next version.
+  # - +labels+: Labels to filter by.
+  # - +image+: An OCI image to import: `python:3.12-slim`, `ghcr.io/org/app:1`. Pin a digest with `repo@sha256:<64 hex digits>`. For a private image, set `pullSecret`.
+  # - +pull_secret+: Name of the secret with the registry login for a private `image`. Create it as a hidden secret with header `Authorization`, format `Basic {value}`, the base64 of `username:token` as its value, the registry's token service as its host (`auth.docker.io` for Docker Hub, otherwise the registry's own host) and scope `{"none": true}`, so none of your machines get it. It is used for this import only. The API key needs the `secrets:use` permission.
+  # - +registry_auth+: Registry login for a private `image`. Used for this pull only and never stored.
+  # - +dockerfile+: Dockerfile content. Supports multi-stage builds, `ARG`, `COPY --from` and heredocs. `COPY` reads from `files`.
+  # - +recipe+: Packages, files and commands, converted to a Dockerfile. Can't be combined with `files` or `context`.
+  # - +files+: Inline build context for the Dockerfile, at most 1 MiB in total. For a larger one, use `context`. At most 256 items.
+  # - +context+: Build context: a folder that contains a Dockerfile. Either `upload`, or the https URL of a public Git repository ending in `.git`, optionally with `#` and a branch, tag or commit, and `:` and a subfolder (`https://github.com/owner/name.git#main:web`). For `upload`, `PUT` the folder as a tar, gzipped or not, to `uploadTo` from the response within 10 minutes. The Dockerfile's `FROM` must be a registry image, not `runtime`. `.dockerignore` applies to uploads but not to repositories. Requires `builds:write`.
+  # - +devcontainer+: Public repository to set up as a dev environment, from its `devcontainer.json`, GitHub Actions job or package files: `owner/name`, optionally with `#` and a branch, tag or commit, and `:` and the file.
+  # - +dockerfile_path+: Path of the Dockerfile in `context`. Defaults to `Dockerfile`.
+  # - +target+: Build stage to target. Defaults to the last.
+  # - +build_args+: Values for the Dockerfile's `ARG`s.
+  # - +env+: Environment variables for machines created from the image. Overrides the Dockerfile's `ENV`.
+  # - +start+: Start command for machines created from the image. Overrides the Dockerfile's `ENTRYPOINT` and `CMD`.
+  # - +build+: Size and timeout of the build machine.
+  # - +delete_after_seconds+: Delete this version permanently after this many seconds. 0 or omitted: kept until you delete it. At least 0. At most 315360000.
+  # - +delete_protection+: Block deletes of this version (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`.
   ImageCreate = Struct.new(:name, :labels, :image, :pull_secret, :registry_auth, :dockerfile, :recipe, :files, :context, :devcontainer, :dockerfile_path, :target, :build_args, :env, :start, :build, :delete_after_seconds, :delete_protection, keyword_init: true) do
     include Told
 
@@ -178,10 +178,10 @@ module Withruntime
   end
 
   # One line of an image's build log.
-  # - +seq+: Its number, from 1.
+  # - +seq+: Line number, starting at 1.
   # - +at+: When it was written.
-  # - +stream+: `build` (the build's output) or `system` (Runtime's).
-  # - +text+: The line, without its newline.
+  # - +stream+: `build` (build output) or `system` (messages from Runtime).
+  # - +text+: The line, without the newline.
   ImageLogLine = Struct.new(:seq, :at, :stream, :text, keyword_init: true) do
     include Told
 
@@ -206,12 +206,12 @@ module Withruntime
     end
   end
 
-  # An image's build log after a line.
+  # Part of an image's build log.
   # - +lines+: The lines after `after`, in order.
-  # - +next_after+: The last line's number: send it as `after` to read on.
+  # - +next_after+: Number of the last line. Pass it as `after` to get the next lines.
   # - +state+: The image's state.
-  # - +truncated+: Whether lines before these were dropped.
-  # - +done+: Whether the build has ended: no line comes after these.
+  # - +truncated+: Whether earlier lines were dropped.
+  # - +done+: Whether the build has ended and there are no more lines.
   ImageLogs = Struct.new(:lines, :next_after, :state, :truncated, :done, keyword_init: true) do
     include Told
 
@@ -239,11 +239,11 @@ module Withruntime
   end
 
 
-  # One of images: What anything you run boots: a root filesystem, its environment and its start.
+  # A resource of +images+: An image that machines boot from: a root filesystem, environment and start command.
   class Image
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -251,7 +251,7 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -261,12 +261,12 @@ module Withruntime
       @info.object
     end
 
-    # Its name in its project.
+    # Its name.
     def name
       @info.name
     end
 
-    # Where it is.
+    # Current state.
     def state
       @info.state
     end
@@ -276,42 +276,42 @@ module Withruntime
       @info.labels
     end
 
-    # What it was made to hold, in bytes.
+    # Capacity in bytes.
     def size_bytes
       @info.size_bytes
     end
 
-    # What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`.
+    # Bytes stored now. 0 until first measured, a few minutes after it is `ready`.
     def stored_bytes
       @info.stored_bytes
     end
 
-    # What it was made from (what a snapshot was taken of, an image's base), if anything.
+    # The ID of its source, if any: the machine or volume a snapshot was taken of, or an image's base.
     def parent_id
       @info.parent_id
     end
 
-    # What it is attached to now, if any.
+    # The ID of what it is attached to, if anything.
     def attached_to
       @info.attached_to
     end
 
-    # A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet.
+    # Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet.
     def moving
       @info.moving
     end
 
-    # When it was made.
+    # When it was created.
     def created_at
       @info.created_at
     end
 
-    # An image's version of its name: each build or keep of a name is its next.
+    # An image's version number. Each build or save under the same name adds one.
     def version
       @info.version
     end
 
-    # Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it.
+    # URL to `PUT` the build context to, as a tar, for an image created with `context: "upload"`. Set while the build waits for it.
     def upload_to
       @info.upload_to
     end
@@ -321,22 +321,22 @@ module Withruntime
       @info.tags
     end
 
-    # An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after.
+    # An image's `ENTRYPOINT`, from its config.
     def entrypoint
       @info.entrypoint
     end
 
-    # An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given.
+    # An image's `CMD`, from its config.
     def cmd
       @info.cmd
     end
 
-    # Why an image's build failed.
+    # Why the image build failed.
     def error
       @info.error
     end
 
-    # The setup command of its repository that failed, on an image that is there all the same.
+    # The repository setup command that failed. The image was still created.
     def setup_error
       @info.setup_error
     end
@@ -346,32 +346,32 @@ module Withruntime
       @info.deleted_at
     end
 
-    # Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final.
+    # Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final.
     def undo
       @info.undo
     end
 
-    # Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended.
+    # When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it.
     def undo_until
       @info.undo_until
     end
 
-    # When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted.
+    # When it will be deleted permanently (`deleteAfterSeconds`). Not set: kept until you delete it.
     def delete_at
       @info.delete_at
     end
 
-    # Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is.
+    # Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached.
     def delete_waits_for
       @info.delete_waits_for
     end
 
-    # Whether its delete is refused (409 `delete_protected`) until an update turns this off.
+    # Whether deletes are blocked (409 `delete_protected`) until an update turns this off.
     def delete_protection
       @info.delete_protection
     end
 
-    # A volume's snapshot schedule; none: off.
+    # A volume's automatic snapshot schedule. Not set when off.
     def snapshot_schedule
       @info.snapshot_schedule
     end
@@ -380,30 +380,30 @@ module Withruntime
       "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
-    # Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`).
+    # Returns an image by ID, name (latest version) or tag (`name:tag`).
     def refresh(wait: nil, if_state: nil, **given)
       @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Deletes an image version, for good. Everything already started from it keeps running.
+    # Permanently deletes an image version. Machines created from it keep running.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
 
-    # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
+    # Returns an image's build log after a given line. During the build it is updated every 2 seconds; afterwards, the last 256 KiB are kept.
     def logs(after: nil, limit: nil, **given)
       @c.logs(@info.id, after: after, limit: limit, **given)
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
+    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`).
     def update(delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, idempotency_key: idempotency_key, **given)
       self
     end
   end
 
-  # What anything you run boots: a root filesystem, its environment and its start.
+  # An image that machines boot from: a root filesystem, environment and start command.
   class Images
     include Told
 
@@ -413,7 +413,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`).
+    # Returns an image by ID, name (latest version) or tag (`name:tag`).
     def get(id, wait: nil, if_state: nil, **given)
       Image.new(self, Stored.from(@transport.request("GET", "/v2/images/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
@@ -423,22 +423,22 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/images", query: Withruntime.fields({ "name" => name, "state" => state, "label" => label, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(name: name, state: state, label: label, cursor: c, limit: limit, **given) }) { |i| Stored.from(i) }
     end
 
-    # Deletes an image version, for good. Everything already started from it keeps running.
+    # Permanently deletes an image version. Machines created from it keep running.
     def delete(id, idempotency_key: nil)
       Stored.from(@transport.request("DELETE", "/v2/images/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one.
+    # Builds an image from an OCI image or a Dockerfile on a separate machine, and returns immediately in state `making`. The state becomes `ready` once built, or `failed` with `error`. Pausing or deleting the build machine cancels the build. Each build with the same name creates the next version. A retry with the same Idempotency-Key returns the same image.
     def create(name: nil, labels: nil, image: nil, pull_secret: nil, registry_auth: nil, dockerfile: nil, recipe: nil, files: nil, context: nil, devcontainer: nil, dockerfile_path: nil, target: nil, build_args: nil, env: nil, start: nil, build: nil, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       Image.new(self, Stored.from(@transport.request("POST", "/v2/images", body: Withruntime.fields({ "name" => name, "labels" => labels, "image" => image, "pullSecret" => pull_secret, "registryAuth" => registry_auth, "dockerfile" => dockerfile, "recipe" => recipe, "files" => files, "context" => context, "devcontainer" => devcontainer, "dockerfilePath" => dockerfile_path, "target" => target, "buildArgs" => build_args, "env" => env, "start" => start, "build" => build, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB.
+    # Returns an image's build log after a given line. During the build it is updated every 2 seconds; afterwards, the last 256 KiB are kept.
     def logs(id, after: nil, limit: nil, **given)
       ImageLogs.from(@transport.request("GET", "/v2/images/#{Withruntime.quoted(id)}/logs", query: Withruntime.fields({ "after" => after, "limit" => limit }, given), idempotent: true))
     end
 
-    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
+    # Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`).
     def update(id, delete_after_seconds: nil, delete_protection: nil, idempotency_key: nil, **given)
       Stored.from(@transport.request("POST", "/v2/images/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection }, given), idempotency_key: idempotency_key, idempotent: true))
     end

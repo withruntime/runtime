@@ -1,18 +1,18 @@
-# Durable workflows (`wfengine`), the customer's side in Ruby: a workflow is a block of a `step`; each `step.run`'s
-# result is kept in the customer's workflows machine (its engine, workflows.sql beside this file, installed by the
-# first connect) before the run goes on, so a run replayed after any crash skips every step already kept. The same
-# engine and rules as the TypeScript, Python and Go clients, so workers of each share one database. Its one dependency
-# is the pg gem, which the SDK does not install: add `gem "pg"` to use it.
+# A client for Runtime's durable workflows. A workflow is a block that receives a `step`. The result of each `step.run`
+# is saved in a Postgres database before the workflow continues, so if a worker crashes, another one continues the run
+# without repeating completed steps. The TypeScript, Python and Go clients use the same engine, so workers in all of these
+# languages can share one database. The engine (workflows.sql) is installed on the first connection. Requires the pg gem,
+# which the SDK doesn't install: add `gem "pg"`.
 #
-#   wf = Withruntime::WorkflowEngine.new("my-workflows")   # the machine's name, or a postgresql:// URL
+#   wf = Withruntime::WorkflowEngine.new("my-workflows")   # the engine's name, or a postgresql:// URL
 #   wf.workflow("order") do |step, id|
-#     paid = step.run("charge") { charge(id) }         # kept once done
-#     step.sleep(3600)                                 # durable: past 5 s, set down, taken on when due
+#     paid = step.run("charge") { charge(id) }         # saved, so it runs once
+#     step.sleep(3600)                                 # durable: the run is suspended meanwhile
 #     step.run("ship") { ship(id, paid) }
 #   end
-#   wf.start("order-42", "order", "42")                 # once per id: starting it again is the same run
-#   wf.result("order-42", 60)                           # its result, waited for
-#   wf.serve                                            # a worker: every run due of its workflows, 64 at once
+#   wf.start("order-42", "order", "42")                 # starting the same ID again has no effect
+#   wf.result("order-42", 60)                           # waits for the result
+#   wf.serve                                            # runs a worker with up to 64 runs at a time
 begin
   require "pg"
 rescue LoadError => e
@@ -23,7 +23,7 @@ require "securerandom"
 require "socket"
 
 module Withruntime
-  # Beside Withruntime::Workflows, which makes and lists the workflows machines themselves.
+  # A client for a workflow engine. To create or list the engines themselves, use Withruntime::Workflows.
   class WorkflowEngine
     # How long a run's claim lasts unrenewed: a worker gone for good, its runs are taken on after it.
     LEASE = 30.0
@@ -33,7 +33,7 @@ module Withruntime
     FOREVER = 253_402_300_799
     ENGINE = File.read(File.join(__dir__, "workflows.sql"))
 
-    # A run its workflow's error ended; `rerun` takes it on again once its code is fixed.
+    # The run failed because its workflow raised an error. Use `rerun` to continue it after you fix the code.
     class Failed < StandardError
       attr_reader :run, :error
 
@@ -44,10 +44,10 @@ module Withruntime
       end
     end
 
-    # A step's error never tried again.
+    # Raise this from a step when retrying can't help, such as a declined card. The step fails immediately.
     class FatalError < StandardError; end
 
-    # A step's error made again from what was kept when its class can't be: `name` the class it was raised as.
+    # The saved error of a failed step, when its original class can't be created. `name` is that class.
     class StepError < StandardError
       attr_reader :name
 
@@ -57,15 +57,15 @@ module Withruntime
       end
     end
 
-    # This replay stopped: its run's lease went to another claim (that one goes on), or it was set down.
+    # This worker should stop working on the run: another worker has taken it over, or the run was suspended.
     class Stopped < StandardError; end
 
     def self.described(e)
       e.is_a?(StepError) ? { "name" => e.name, "message" => e.message } : { "name" => e.class.name, "message" => e.message }
     end
 
-    # A kept error made again as its own class with its message, so a replay's `rescue` takes the path the first run
-    # took; a StepError when its class is not found or is not made from a message alone.
+    # Creates a saved error again with its original class and message, so `rescue` works the same on a replay. Returns
+    # a StepError if the class isn't found or can't be created from a message.
     def self.failure(error)
       cls = Object.const_get(error["name"].to_s)
       return cls.new(error["message"].to_s) if cls.is_a?(Class) && cls <= StandardError
@@ -74,7 +74,7 @@ module Withruntime
       StepError.new(error)
     end
 
-    # What a workflow's block is handed: its steps, kept.
+    # The object passed to a workflow's block. Its steps are saved, so they run only once.
     class Step
       attr_reader :id
       attr_accessor :stopped
@@ -89,7 +89,7 @@ module Withruntime
         @stopped = nil
       end
 
-      # Step `k`'s result, or with `fail` its error, kept: what was kept.
+      # Saves the result or the error of step `k`.
       def keep(k, res, fail, name, kind)
         raise @stopped if @stopped
         kept = @wf.q("select wf.step($1, $2, $3, $4, $5, $6, $7, $8)", [@id, @who, k, JSON.generate(res), LEASE, fail, name, kind], keep: true)[0][0]
@@ -97,10 +97,11 @@ module Withruntime
         JSON.parse(kept)
       end
 
-      # The block's result, kept: run once, tried again `retries` times after `delay` seconds, doubling, while it
-      # raises (a FatalError is not tried again); its last error kept and raised into the workflow, and raised again by
-      # every replay, never run again. A step is known by its place in the workflow, as in Temporal and DBOS: the name
-      # labels it.
+      # Runs the block once and saves its result. If it raises, it is retried up to `retries` times, first after
+      # `delay` seconds, then doubling. A FatalError isn't retried. If all attempts fail, the last error is saved and
+      # raised in the workflow. When the workflow is replayed, the saved result or error is returned and the block
+      # doesn't run again. Steps are matched by their order in the workflow, as in Temporal and DBOS; the name is a
+      # label.
       def run(name = nil, retries: 4, delay: 1.0)
         k = @k
         @k += 1
@@ -128,7 +129,7 @@ module Withruntime
         kept["result"]
       end
 
-      # A durable sleep: past 5 s, the run is set down and any worker takes it on when it is due.
+      # A durable sleep. After 5 seconds the run is suspended, and any worker can continue it when the time is up.
       def sleep(seconds)
         k = @k
         @k += 1
@@ -143,8 +144,9 @@ module Withruntime
 
       def sleep_until(at) = sleep(at.to_f - Time.now.to_f)
 
-      # Event `name` sent to this run (`WorkflowEngine#send_event`), oldest first, each taken once: its payload, or nil once
-      # `timeout` seconds pass (nil: it waits for ever). Meanwhile the run is set down, and the event wakes it at once.
+      # Waits for the event `name`, sent with `WorkflowEngine#send_event`, and returns its payload. Events are received
+      # in order, each one once. Returns nil after `timeout` seconds (nil: waits forever). The run is suspended while
+      # it waits, and continues as soon as the event arrives.
       def wait_for_event(name, timeout: nil)
         # Two steps: its deadline (nil: none), kept so every replay waits to the same one, then the event or timeout.
         d = @k
@@ -164,7 +166,7 @@ module Withruntime
       end
     end
 
-    # `url`: the workflows machine's name, on one of this machine's private networks, or a postgresql:// URL (default
+    # `url`: the engine's name on a private network that this machine is also on, or a postgresql:// URL (default
     # RUNTIME_WORKFLOWS_URL).
     def initialize(url = ENV["RUNTIME_WORKFLOWS_URL"], connections: 16)
       raise ArgumentError, "Withruntime::WorkflowEngine.new(url): the workflows machine's name, or set RUNTIME_WORKFLOWS_URL" if url.nil? || url.empty?
@@ -179,7 +181,7 @@ module Withruntime
       q("select pg_advisory_xact_lock(7233);\n#{ENGINE}")
     end
 
-    # A cut link fails a call in 3 s (unacknowledged bytes), never hangs it on TCP's own minutes of retrying.
+    # Connects to the database. A broken connection makes a call fail after 3 seconds.
     def connect
       c = PG.connect(@url, connect_timeout: 3, tcp_user_timeout: 3000, keepalives_idle: 2, keepalives_interval: 1, keepalives_count: 2)
       c.set_notice_processor { |_| } # the engine's install says "already exists" of each table: not the customer's to read
@@ -192,9 +194,8 @@ module Withruntime
       code.match?(/\A(08|53|57|58)/) || %w[40001 40P01].include?(code)
     end
 
-    # One call, tried again while the database is unreached: for as long as a lease lasts, or with `keep`, until it
-    # answers (what a worker that lives must not drop: a step's result, a run's end). Rows as arrays, JSON parsed by
-    # the caller, booleans as true and false.
+    # Runs a query, and retries while the database can't be reached: for as long as a run's lease lasts or, with
+    # `keep`, until it succeeds. Returns the rows as arrays.
     def q(sql, params = nil, keep: false)
       deadline = keep ? Float::INFINITY : Time.now.to_f + LEASE
       loop do
@@ -218,44 +219,44 @@ module Withruntime
       end
     end
 
-    # A workflow named `name`: the block of its steps and the arguments it was started with, which and whose result
-    # JSON keeps.
+    # Defines the workflow `name`. The block receives the steps and the arguments the run was started with. Arguments
+    # and results are stored as JSON.
     def workflow(name, &fn)
       @fns[name] = fn
       name
     end
 
-    # Starts run `run` of workflow `name`, once: starting it again is the same run.
+    # Starts the run `run` of the workflow `name`. Starting the same ID again has no effect.
     def start(run, name, *args) = q("select wf.start($1, $2, $3)", [run, name, JSON.generate(args)])
 
-    # A failed run taken on again, its kept steps skipped: true when it was a failed run.
+    # Continues a failed run, without repeating its completed steps. Returns false if the run hadn't failed.
     def rerun(run) = q("select wf.rerun($1)", [run])[0][0] == true
 
-    # Run `run` as it stands: nil if never started.
+    # The status of the run `run`. Nil if it was never started.
     def status(run)
       row = q("select done, result, error from wf.runs where id = $1", [run])[0]
       row && { done: row[0], result: row[1] && JSON.parse(row[1]), error: row[2] && JSON.parse(row[2]) }
     end
 
-    # Event `name` with `payload` sent to `run` (its `step.wait_for_event(name)` takes it), kept once by `key` (a send
-    # tried again is the same event), and the run woken if it waits: false when no such run is going.
+    # Sends the event `name` to the run `run`, where `step.wait_for_event(name)` receives it. Sending it again with the
+    # same `key` has no effect. Returns false if the run doesn't exist or has ended.
     def send_event(run, name, payload = nil, key: SecureRandom.hex(16))
       q("select wf.send($1, $2, $3, $4)", [run, name, JSON.generate(payload), key], keep: true)[0][0] == true
     end
 
-    # Schedule `id`: a run of workflow `name` started with `args` at each time five-field `cron` names (minute hour
-    # day-of-month month day-of-week) in `timezone`, as run `<id>@<its time in epoch seconds>`, once whichever workers
-    # serve it; times missed while none ran are skipped. Set again, it is replaced. When the first will be (a Time); a
-    # cron that names no time is refused.
+    # Creates or replaces the schedule `id`, which starts a run of the workflow `name` with `args` at each time in
+    # `cron` (five fields: minute, hour, day of month, month, day of week) in `timezone`. The run's ID is `<id>@<time
+    # in epoch seconds>`, and each run starts once, however many workers there are. Times that pass while no worker
+    # runs are skipped. Returns the time of the first run. Raises an error if `cron` never matches.
     def schedule(id, name, cron, *args, timezone: "UTC")
       Time.at(q("select extract(epoch from wf.schedule($1, $2, $3, $4, $5))", [id, name, cron, JSON.generate(args), timezone])[0][0].to_f)
     end
 
-    # Schedule `id` ended, its runs already started kept: true when there was one.
+    # Deletes the schedule `id`. Runs that have already started continue. Returns whether it existed.
     def unschedule(id) = q("select wf.unschedule($1)", [id])[0][0] == true
 
-    # Runs as they stand, newest first (Temporal's list of executions): in `state` (queued, running, waiting,
-    # completed, failed), of `workflow`, listed after run `after` (the last one of the page before), `limit` of them.
+    # Lists runs, newest first. Filter by `state` (queued, running, waiting, completed, failed) and `workflow`. `after`
+    # is the last run of the previous page, and `limit` is the page size.
     def runs(state: nil, workflow: nil, limit: 50, after: nil)
       q("select id, name, state, extract(epoch from created), extract(epoch from due), steps, result, error from wf.list($1, $2, $3, $4)",
         [state, workflow, limit, after]).map do |r|
@@ -264,7 +265,8 @@ module Withruntime
       end
     end
 
-    # Each run's result once ended, waited for `seconds` at most: {run => result}, a failed run's a Failed.
+    # Waits up to `seconds` for several runs. Returns {run => result} for the ones that ended; a failed run's result is
+    # a Failed.
     def results(runs, seconds)
       out = {}
       deadline = Time.now.to_f + seconds
@@ -284,8 +286,7 @@ module Withruntime
       out
     end
 
-    # Notifications on `ch` heard so far by the one listener of runs started and ended, kept, opened first if it is not:
-    # `results` and `serve` read through the pool and wait on it, a thread of its own hearing each.
+    # Counts the notifications received on `ch`. One background thread listens for runs that start or end.
     def listening(ch)
       @lock.synchronize do
         unless @listener
@@ -303,17 +304,17 @@ module Withruntime
       end
     end
 
-    # Every connection closed, the listener's by its thread within 1 s.
+    # Closes all connections. The listening thread stops within 1 second.
     def close = (@lock.synchronize { @listener = nil }; @idle.size.times { @idle.pop.close })
 
-    # The run's result, waited for `seconds` at most (nil if it has not ended); Failed raised if it failed.
+    # Waits up to `seconds` for the run's result. Returns nil if it hasn't ended. Raises Failed if it failed.
     def result(run, seconds = 60)
       res = results([run], seconds)[run]
       raise res if res.is_a?(Failed)
       res
     end
 
-    # A worker: runs every run due of its workflows, `slots` at once, for ever.
+    # Runs a worker: executes all of its workflows that are due, up to `slots` at a time, forever.
     def serve(slots: 64)
       host = Socket.gethostname
       active = {}

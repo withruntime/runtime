@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-// RoleInfo One of the organization's own roles: the actions a grant of it allows.
+// RoleInfo A custom role: a set of allowed actions.
 type RoleInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
@@ -18,29 +18,29 @@ type RoleInfo struct {
 	Object string `json:"object"`
 	// Name Its name, unique in the organization.
 	Name string `json:"name"`
-	// Actions The actions it holds, each `product:action`, `product:*` or `*`.
+	// Actions Allowed actions, as `product:action`, `product:*` or `*`.
 	Actions []string `json:"actions"`
-	// CreatedAt When it was made.
+	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
-	// State `active`; `deleted` once deleted: a delete's answer.
+	// State `active`, or `deleted` in the delete call's response.
 	State string `json:"state"`
 	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
-// RoleActionsChange A change to a role's actions: the actions to add and the actions to remove, in one step. Each is `product:action`, `product:*` or `*`.
+// RoleActionsChange Actions to add to and remove from a role in one step, as `product:action`, `product:*` or `*`.
 type RoleActionsChange struct {
-	// Add The actions to add. One the role already holds as written is left as it is. At most 100 items.
+	// Add Actions to add. Actions the role already has are ignored. At most 100 items.
 	Add []string `json:"add,omitzero"`
-	// Remove The actions to remove, each as the role holds it. One the role does not hold is ignored. At most 100 items.
+	// Remove Actions to remove, written as they are in the role. Actions the role doesn't have are ignored. At most 100 items.
 	Remove []string `json:"remove,omitzero"`
 }
 
 // RoleListQuery is what List takes in its query.
 type RoleListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -57,9 +57,9 @@ func (q RoleListQuery) values() url.Values {
 
 // RoleGetQuery is what Get takes in its query.
 type RoleGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -74,12 +74,12 @@ func (q RoleGetQuery) values() url.Values {
 	return v
 }
 
-// Roles One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here.
+// Roles A custom role: a set of allowed actions. Built-in roles (owner, admin, developer, viewer, billing) aren't listed here.
 type Roles struct {
 	t *Transport
 }
 
-// List Lists the organization's own roles, by name.
+// List Lists the organization's custom roles, by name.
 func (c *Roles) List(ctx context.Context, q RoleListQuery, opts *RequestOptions) (*Page[RoleInfo], error) {
 	out := new(Page[RoleInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/roles", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -88,7 +88,7 @@ func (c *Roles) List(ctx context.Context, q RoleListQuery, opts *RequestOptions)
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Roles) ListAll(ctx context.Context, q RoleListQuery, opts *RequestOptions) iter.Seq2[RoleInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[RoleInfo], error) {
 		q.Cursor = cursor
@@ -96,7 +96,7 @@ func (c *Roles) ListAll(ctx context.Context, q RoleListQuery, opts *RequestOptio
 	})
 }
 
-// Get Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+// Get Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
 func (c *Roles) Get(ctx context.Context, id string, q RoleGetQuery, opts *RequestOptions) (*Role, error) {
 	out := new(RoleInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/roles/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -105,7 +105,7 @@ func (c *Roles) Get(ctx context.Context, id string, q RoleGetQuery, opts *Reques
 	return newRole(c, out), nil
 }
 
-// Actions Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call. Only an owner or an admin may, and only add actions they may perform themselves across the whole organization, else 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, one that removes an action the role still holds through a wildcard such as `images:*`, or one that leaves a role no deny grant gives running commands in a sandbox or reading its files (`sandboxes:exec`, `sandboxes:read`) without `secrets:read`, since the sandbox holds its visible secrets' values. It is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed.
+// Actions Adds and removes actions of a role in place, and returns the role. Keys and grants with the role get the change from their next call. Requires an owner or admin, who can only add actions they are allowed to perform in the whole organization (otherwise 403). Unknown actions return 400. Returns 409 for a role managed by Runtime (its name starts with `runtime.`), and for a removal that would leave the role without actions, affects a role used by a deny grant (delete that grant instead; adding is allowed), removes an action the role still has through a wildcard such as `images:*`, or leaves `sandboxes:exec` or `sandboxes:read` without `secrets:read` in a role no deny grant uses, because sandboxes contain the values of visible secrets. Safe to retry. Each change creates one `roles:actions` audit log entry that lists the added and removed actions.
 func (c *Roles) Actions(ctx context.Context, id string, in RoleActionsChange, opts *RequestOptions) (*RoleInfo, error) {
 	out := new(RoleInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/roles/"+url.PathEscape(id)+":actions", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -114,7 +114,7 @@ func (c *Roles) Actions(ctx context.Context, id string, in RoleActionsChange, op
 	return out, nil
 }
 
-// Update Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409, as does renaming a role Runtime manages (its name starts with `runtime.`) or to such a name.
+// Update Renames a role, keeping its actions and grants. Returns 409 if a built-in or other role has the name, or for names that start with `runtime.`, which are roles managed by Runtime.
 func (c *Roles) Update(ctx context.Context, id string, in Rename, opts *RequestOptions) (*RoleInfo, error) {
 	out := new(RoleInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/roles/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -123,7 +123,7 @@ func (c *Roles) Update(ctx context.Context, id string, in Rename, opts *RequestO
 	return out, nil
 }
 
-// Delete Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Deletes a role with the grants and invitations that use it. Its name can be used again. Also requires `grants:delete`. Returns 409 if a deny grant uses the role: delete that grant first. Deleting it again returns its ID with state `deleted` and the time it was deleted.
 func (c *Roles) Delete(ctx context.Context, id string, opts *RequestOptions) (*RoleInfo, error) {
 	out := new(RoleInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/roles/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -132,10 +132,10 @@ func (c *Roles) Delete(ctx context.Context, id string, opts *RequestOptions) (*R
 	return out, nil
 }
 
-// Role is one of roles: One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here.
+// Role is a resource of roles: A custom role: a set of allowed actions. Built-in roles (owner, admin, developer, viewer, billing) aren't listed here.
 type Role struct {
 	c *Roles
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *RoleInfo
 }
 
@@ -146,7 +146,7 @@ func newRole(c *Roles, info *RoleInfo) *Role {
 // ID is its id.
 func (s *Role) ID() string { return s.Info.ID }
 
-// Refresh Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+// Refresh Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
 func (s *Role) Refresh(ctx context.Context, q *RoleGetQuery, opts *RequestOptions) error {
 	var qb RoleGetQuery
 	if q != nil {
@@ -160,7 +160,7 @@ func (s *Role) Refresh(ctx context.Context, q *RoleGetQuery, opts *RequestOption
 	return nil
 }
 
-// Actions Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call. Only an owner or an admin may, and only add actions they may perform themselves across the whole organization, else 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, one that removes an action the role still holds through a wildcard such as `images:*`, or one that leaves a role no deny grant gives running commands in a sandbox or reading its files (`sandboxes:exec`, `sandboxes:read`) without `secrets:read`, since the sandbox holds its visible secrets' values. It is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed.
+// Actions Adds and removes actions of a role in place, and returns the role. Keys and grants with the role get the change from their next call. Requires an owner or admin, who can only add actions they are allowed to perform in the whole organization (otherwise 403). Unknown actions return 400. Returns 409 for a role managed by Runtime (its name starts with `runtime.`), and for a removal that would leave the role without actions, affects a role used by a deny grant (delete that grant instead; adding is allowed), removes an action the role still has through a wildcard such as `images:*`, or leaves `sandboxes:exec` or `sandboxes:read` without `secrets:read` in a role no deny grant uses, because sandboxes contain the values of visible secrets. Safe to retry. Each change creates one `roles:actions` audit log entry that lists the added and removed actions.
 func (s *Role) Actions(ctx context.Context, in *RoleActionsChange, opts *RequestOptions) error {
 	var b RoleActionsChange
 	if in != nil {
@@ -174,7 +174,7 @@ func (s *Role) Actions(ctx context.Context, in *RoleActionsChange, opts *Request
 	return nil
 }
 
-// Update Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409, as does renaming a role Runtime manages (its name starts with `runtime.`) or to such a name.
+// Update Renames a role, keeping its actions and grants. Returns 409 if a built-in or other role has the name, or for names that start with `runtime.`, which are roles managed by Runtime.
 func (s *Role) Update(ctx context.Context, name string, in *Rename, opts *RequestOptions) error {
 	var b Rename
 	if in != nil {
@@ -189,7 +189,7 @@ func (s *Role) Update(ctx context.Context, name string, in *Rename, opts *Reques
 	return nil
 }
 
-// Delete Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Deletes a role with the grants and invitations that use it. Its name can be used again. Also requires `grants:delete`. Returns 409 if a deny grant uses the role: delete that grant first. Deleting it again returns its ID with state `deleted` and the time it was deleted.
 func (s *Role) Delete(ctx context.Context, opts *RequestOptions) (*RoleInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

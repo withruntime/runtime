@@ -5,13 +5,13 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A preview of what its path names to create, or its visibility and sites to change.
-  # - +port+: The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535.
-  # - +visibility+: `private` (default): a token is needed. `public`: anyone with the address.
-  # - +embed_origins+: The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
-  # - +host+: The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is.
-  # - +password+: Asked of whoever opens it, 8 to 128 characters. A browser shows a box for it; a program sends it as Basic auth under any user name. The preview is then `private`, and its `url` alone is what to share. Omitted, kept as it is; empty takes it off, as making it `public` does. A change ends every link and every browser let in before.
-  # - +ttl_seconds+: How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
+  # A preview to create or update.
+  # - +port+: Port to share, or 0 for every port, including servers that listen only on `localhost`. With 0, replace `{port}` in `url` with the port number. A port that has its own preview keeps that preview's visibility. At least 0. At most 65535.
+  # - +visibility+: `private` (default) requires a token; `public` is open to anyone with the URL.
+  # - +embed_origins+: Origins allowed to embed it in an iframe; an empty list allows any site. If omitted, an existing preview keeps its value. At most 16 items.
+  # - +host+: The Host header your server receives. `public` (default): the public hostname. `localhost`: `localhost` and the port, for servers that reject other hosts (Django, Nuxt, Storybook, Jupyter, development servers). With `localhost`, the server treats every visitor as local, and links it builds from the Host header point to `localhost`. If omitted, an existing preview keeps its value.
+  # - +password+: Protect the preview with a password of 8 to 128 characters. Browsers show a login prompt; other clients send it with Basic auth and any user name. The preview is then `private`, and you share only its `url`. If omitted, the current password is kept; an empty string removes it, as does making it `public`. Changing it invalidates all existing links and sessions.
+  # - +ttl_seconds+: Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400.
   PreviewCreate = Struct.new(:port, :visibility, :embed_origins, :host, :password, :ttl_seconds, keyword_init: true) do
     include Told
 
@@ -46,18 +46,18 @@ module Withruntime
 
   # A preview.
   # - +id+: Its ID.
-  # - +name+: Its hostname, `<port>-<sandbox hex>.<domain>`: its own calls (`/v2/previews/{name}`) take it or its ID.
+  # - +name+: Hostname, `<port>-<sandbox hex>.<domain>`. `/v2/previews/{name}` accepts it or the ID.
   # - +object+: Always `preview`.
-  # - +sandbox_id+: What it shares a port of.
-  # - +port+: The port it shares; 0 for every port.
+  # - +sandbox_id+: The ID of the machine whose port it shares.
+  # - +port+: Shared port, or 0 for every port.
   # - +visibility+: `private` or `public`.
-  # - +url+: Its address, `{port}` standing for the port in one of every port. A private one also needs the token.
-  # - +state+: Where it is: `ready` once every serving host routes it.
-  # - +token+: A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser.
-  # - +token_expires_at+: When this answer's token stops working.
-  # - +embed_origins+: The sites that may show it in an iframe; none for any site.
-  # - +host+: `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
-  # - +has_password+: true: whoever opens it is asked for its password.
+  # - +url+: The URL. When every port is shared, replace `{port}` with the port number. A private preview also needs the token.
+  # - +state+: Current state: `ready` once every edge server routes it.
+  # - +token+: Access token for a private preview, if your API key can create one. Send it in the `x-runtime-preview-token` header, or open the URL with `?runtime_preview_token=<token>` in a browser.
+  # - +token_expires_at+: When `token` expires.
+  # - +embed_origins+: Origins allowed to embed it in an iframe. Not set: any site.
+  # - +host+: `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname.
+  # - +has_password+: Whether it is protected by a password.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted.
   PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :host, :has_password, :created_at, :deleted_at, keyword_init: true) do
@@ -111,11 +111,11 @@ module Withruntime
   end
 
 
-  # One of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public.
+  # A resource of +previews+: An HTTPS URL for a port of one of your machines: private with a signed token, or public.
   class Preview
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -123,12 +123,12 @@ module Withruntime
       @info = info
     end
 
-    # Its name.
+    # The resource's name.
     def name
       @info.name
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -138,12 +138,12 @@ module Withruntime
       @info.object
     end
 
-    # What it shares a port of.
+    # The ID of the machine whose port it shares.
     def sandbox_id
       @info.sandbox_id
     end
 
-    # The port it shares; 0 for every port.
+    # Shared port, or 0 for every port.
     def port
       @info.port
     end
@@ -153,37 +153,37 @@ module Withruntime
       @info.visibility
     end
 
-    # Its address, `{port}` standing for the port in one of every port. A private one also needs the token.
+    # The URL. When every port is shared, replace `{port}` with the port number. A private preview also needs the token.
     def url
       @info.url || (@c.connection(@info.id).connection_string if @c.respond_to?(:connection))
     end
 
-    # Where it is: `ready` once every serving host routes it.
+    # Current state: `ready` once every edge server routes it.
     def state
       @info.state
     end
 
-    # A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser.
+    # Access token for a private preview, if your API key can create one. Send it in the `x-runtime-preview-token` header, or open the URL with `?runtime_preview_token=<token>` in a browser.
     def token
       @info.token
     end
 
-    # When this answer's token stops working.
+    # When `token` expires.
     def token_expires_at
       @info.token_expires_at
     end
 
-    # The sites that may show it in an iframe; none for any site.
+    # Origins allowed to embed it in an iframe. Not set: any site.
     def embed_origins
       @info.embed_origins
     end
 
-    # `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
+    # `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname.
     def host
       @info.host
     end
 
-    # true: whoever opens it is asked for its password.
+    # Whether it is protected by a password.
     def has_password
       @info.has_password
     end
@@ -208,13 +208,13 @@ module Withruntime
       self
     end
 
-    # Returns a private preview with a new token; tokens signed before keep their own expiry.
+    # Returns a private preview with a new token; earlier tokens keep their own expiry.
     def sign(ttl_seconds: nil, idempotency_key: nil, **given)
       @info = @c.sign(@info.name, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Refuses every token signed for a preview so far, and returns a new one.
+    # Revokes all existing tokens of a preview and returns a new one.
     def rotate(idempotency_key: nil, **given)
       @info = @c.rotate(@info.name, idempotency_key: idempotency_key, **given)
       self
@@ -226,7 +226,7 @@ module Withruntime
     end
   end
 
-  # A port of anything you run at a public HTTPS address: private with a signed token, or public.
+  # An HTTPS URL for a port of one of your machines: private with a signed token, or public.
   class Previews
     include Told
 
@@ -236,13 +236,13 @@ module Withruntime
       @transport = transport
     end
 
-    # Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
+    # Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites.
     def create(id, port: nil, visibility: nil, embed_origins: nil, host: nil, password: nil, ttl_seconds: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, port: port)
       Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{Withruntime.quoted(id)}/previews", body: Withruntime.fields({ "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "host" => host, "password" => password, "ttlSeconds" => ttl_seconds }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Lists the previews of one thing you run, lowest port first.
+    # Lists a machine's previews, by port.
     def list(sandbox_id: nil, cursor: nil, limit: nil, **given)
       Withruntime.needs(given, sandbox_id: sandbox_id)
       Withruntime.page(@transport.request("GET", "/v2/previews", query: Withruntime.fields({ "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(sandbox_id: sandbox_id, cursor: c, limit: limit, **given) }) { |i| PreviewInfo.from(i) }
@@ -253,12 +253,12 @@ module Withruntime
       Preview.new(self, PreviewInfo.from(@transport.request("GET", "/v2/previews/#{Withruntime.quoted(name)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Returns a private preview with a new token; tokens signed before keep their own expiry.
+    # Returns a private preview with a new token; earlier tokens keep their own expiry.
     def sign(name, ttl_seconds: nil, idempotency_key: nil, **given)
       PreviewInfo.from(@transport.request("POST", "/v2/previews/#{Withruntime.quoted(name)}:sign", query: Withruntime.fields({ "ttlSeconds" => ttl_seconds }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Refuses every token signed for a preview so far, and returns a new one.
+    # Revokes all existing tokens of a preview and returns a new one.
     def rotate(name, idempotency_key: nil, **given)
       PreviewInfo.from(@transport.request("POST", "/v2/previews/#{Withruntime.quoted(name)}:rotate", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end

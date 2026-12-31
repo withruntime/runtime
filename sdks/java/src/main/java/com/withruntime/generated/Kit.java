@@ -3,7 +3,7 @@
 
 package com.withruntime.generated;
 
-/** Every product's client over one transport. */
+/** The Runtime client, with every product. */
 public final class Kit {
   public final Transport transport;
   public final Sandboxes sandboxes;
@@ -60,7 +60,7 @@ public final class Kit {
   public final Undo undo;
   public final FeedbackClient feedback;
 
-  /** Reads RUNTIME_API_KEY, RUNTIME_PROJECT and RUNTIME_API_URL. */
+  /** Uses RUNTIME_API_KEY, RUNTIME_PROJECT and RUNTIME_API_URL. */
   public Kit() {
     this(new Transport());
   }

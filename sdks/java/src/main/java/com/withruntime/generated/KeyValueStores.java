@@ -7,13 +7,13 @@ import com.withruntime.generated.Postgres.Connection;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, with every write on disk before it is acknowledged. Apps on its private networks connect without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 public final class KeyValueStores extends Machines {
   public KeyValueStores(Transport t) {
     super(t, "/v2/key-value-stores");
   }
 
-  /** One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+  /** A resource of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, with every write on disk before it is acknowledged. Apps on its private networks connect without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
   public static final class KeyValueStore extends Sandbox {
     private final transient KeyValueStores own;
 
@@ -22,7 +22,7 @@ public final class KeyValueStores extends Machines {
       this.own = own;
     }
 
-    /** Returns how to connect to a key-value store from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+    /** Returns how to connect to a key-value store from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
     public Connection connection() {
       return own.connection(id, null);
     }
@@ -65,54 +65,54 @@ public final class KeyValueStores extends Machines {
     return (KeyValueStore) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class KeyValueStoreGetRunQuery extends Machines.GetRunQuery<KeyValueStoreGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class KeyValueStoreGetQuery extends Machines.GetQuery<KeyValueStoreGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class KeyValueStoreListQuery extends Machines.ListQuery<KeyValueStoreListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class KeyValueStoreReadQuery extends Machines.ReadQuery<KeyValueStoreReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class KeyValueStoreWriteQuery extends Machines.WriteQuery<KeyValueStoreWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class KeyValueStoreProcessOutputQuery extends Machines.ProcessOutputQuery<KeyValueStoreProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class KeyValueStoreStatQuery extends Machines.StatQuery<KeyValueStoreStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class KeyValueStoreListFilesQuery extends Machines.ListFilesQuery<KeyValueStoreListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class KeyValueStoreWatchFilesQuery extends Machines.WatchFilesQuery<KeyValueStoreWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class KeyValueStoreDownloadFolderQuery extends Machines.DownloadFolderQuery<KeyValueStoreDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class KeyValueStoreUploadFolderQuery extends Machines.UploadFolderQuery<KeyValueStoreUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class KeyValueStoreWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<KeyValueStoreWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class KeyValueStoreMetricsQuery extends Machines.MetricsQuery<KeyValueStoreMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class KeyValueStoreScreenshotQuery extends Machines.ScreenshotQuery<KeyValueStoreScreenshotQuery> {}
 
-  /** Returns how to connect to a key-value store from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a key-value store from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   public Connection connection(String id, Transport.RequestOptions opts) {
     return Connection.of(t.request("GET", "/v2/key-value-stores/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #connection(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #connection(String, Transport.RequestOptions)}, without the other options. */
   public Connection connection(String id) {
     return connection(id, null);
   }

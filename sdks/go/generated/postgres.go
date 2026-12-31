@@ -11,85 +11,85 @@ import (
 	"strconv"
 )
 
-// Query A statement to run.
+// Query A SQL statement to run.
 type Query struct {
-	// Sql The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it may be several statements (in Postgres, all or none); the last one's rows are answered. At least 1 character. At most 1048576 characters.
+	// Sql The SQL, with placeholders `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it can contain several statements (all or nothing in Postgres); the rows of the last one are returned. At least 1 character. At most 1048576 characters.
 	Sql string `json:"sql"`
-	// Params Its values, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex.
+	// Params Parameter values, in order, always bound and never parsed as SQL: a list for an array, an object or list for `json` or `jsonb`, bytes as `\x` and hex.
 	Params []any `json:"params,omitzero"`
-	// TimeoutSeconds Seconds it may take, 45 when omitted. At least 1. At most 50.
+	// TimeoutSeconds Timeout in seconds (default 45). At least 1. At most 50.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
-	// Database The database to run it in, when not its own.
+	// Database Database to run it in. Defaults to the machine's own database.
 	Database *string `json:"database,omitzero"`
 }
 
-// QueryColumn A column of a query's rows.
+// QueryColumn A column in a query's result.
 type QueryColumn struct {
-	// Name Its key in each result: its name, with `_2` and so on after one already used.
+	// Name Key of the column in each row: its name, with `_2` and so on for duplicates.
 	Name string `json:"name"`
-	// Type Its type in the database's own word (`int4`, `varchar`, `timestamptz`); its number where it is one of your own.
+	// Type Database type (`int4`, `varchar`, `timestamptz`), or the type's numeric ID for a type you defined.
 	Type string `json:"type"`
 }
 
-// QueryResult What a query answered.
+// QueryResult Result of a query.
 type QueryResult struct {
-	// Rows Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; decimals, and a whole number past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as the database writes it.
+	// Rows Rows, as objects keyed by column. Integers, `float8`, booleans, `json` and arrays are JSON values. Decimals and integers above 2^53 are strings, so no digits are lost. Times are in ISO 8601, and everything else is formatted as the database prints it.
 	Rows []any `json:"rows"`
-	// RowCount How many rows it answered or changed; left out when `truncated`.
+	// RowCount Number of rows returned or changed. Not set when `truncated`.
 	RowCount *int64 `json:"rowCount,omitzero"`
-	// Columns Its columns, in order.
+	// Columns Columns, in order.
 	Columns []QueryColumn `json:"columns"`
-	// Truncated Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole.
+	// Truncated Whether rows beyond 1 MiB were left out. A `select` stops there; other statements run to completion.
 	Truncated bool `json:"truncated"`
 }
 
-// Statement One statement of a transaction.
+// Statement One statement in a transaction.
 type Statement struct {
-	// Sql The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters.
+	// Sql The SQL, with placeholders `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters.
 	Sql string `json:"sql"`
-	// Params Its values, in order, as `query` takes them.
+	// Params Parameter values, in order, as in `query`.
 	Params []any `json:"params,omitzero"`
 }
 
-// Transaction Statements that all take effect, or none.
+// Transaction Statements that are committed together, or not at all.
 type Transaction struct {
-	// Statements Each as its SQL alone, or with its `params`. No BEGIN and no COMMIT: they are the call's own. At least 1 item. At most 100 items.
+	// Statements The statements, each as a SQL string or with `params`. Leave out BEGIN and COMMIT, which are added for you. At least 1 item. At most 100 items.
 	Statements []Statement `json:"statements"`
-	// TimeoutSeconds Seconds they may take in all, 45 when omitted. At least 1. At most 50.
+	// TimeoutSeconds Timeout for the whole transaction in seconds (default 45). At least 1. At most 50.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
-	// Database The database to run them in, when not its own.
+	// Database Database to run them in. Defaults to the machine's own database.
 	Database *string `json:"database,omitzero"`
 }
 
-// TransactionResult What each statement of a transaction answered, once all are kept.
+// TransactionResult Results of a transaction's statements, once it is committed.
 type TransactionResult struct {
-	// Results Each one's, in order; past 1 MiB of rows in all, `truncated`.
+	// Results One result per statement, in order. `truncated` if all rows together exceed 1 MiB.
 	Results []QueryResult `json:"results"`
 }
 
-// Loaded What a CSV brought.
+// Loaded Result of a CSV import.
 type Loaded struct {
-	// Table The table it went to.
+	// Table The table it was loaded into.
 	Table string `json:"table"`
-	// Rows How many rows it brought.
+	// Rows Number of rows imported.
 	Rows int64 `json:"rows"`
 }
 
-// Connection How its clients connect from the internet. On its private network: by its name, with no password.
+// Connection How clients connect from the internet. On its private network, connect by its name, without a password.
 type Connection struct {
 	// ID Its ID.
 	ID string `json:"id"`
-	// ConnectionString What its clients connect with, password included; none with its door closed, nor for MySQL.
+	// ConnectionString Connection string, password included. Not set if it isn't exposed to the internet, or for MySQL.
 	ConnectionString *string `json:"connectionString,omitzero"`
-	// Address Its door's, `host:port`; none with that closed.
+	// Address Public `host:port`. Not set if it isn't exposed to the internet.
 	Address *string `json:"address,omitzero"`
-	// Host That host.
+	// Host Host of `address`.
 	Host *string `json:"host,omitzero"`
-	// Port That port.
+	// Port Port of `address`.
 	Port *int64 `json:"port,omitzero"`
-	// User Who signs in.
+	// User User name.
 	User *string `json:"user,omitzero"`
-	// Database Its first database.
+	// Database Default database.
 	Database *string `json:"database,omitzero"`
 	// Password Its password.
 	Password *string `json:"password,omitzero"`
@@ -97,7 +97,7 @@ type Connection struct {
 
 // PostgresGetRunQuery is what GetRun takes in its query.
 type PostgresGetRunQuery struct {
-	// Wait Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait for it to finish, 0 to 60. It returns after at most 50 seconds. At least 0. At most 60.
 	Wait *float64
 }
 
@@ -111,9 +111,9 @@ func (q PostgresGetRunQuery) values() url.Values {
 
 // PostgresGetQuery is what Get takes in its query.
 type PostgresGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -130,17 +130,17 @@ func (q PostgresGetQuery) values() url.Values {
 
 // PostgresListQuery is what List takes in its query.
 type PostgresListQuery struct {
-	// State Only those in these states, comma-separated.
+	// State Filter by state, comma-separated.
 	State *string
-	// Name Only the one of this name.
+	// Name Filter by name.
 	Name *string
-	// CreatedAfter Only those made since.
+	// CreatedAfter Filter by creation time: only those created since.
 	CreatedAfter *string
-	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
+	// Label Filter by label: key:value, or only the key for any value. Repeat it to require several labels.
 	Label []string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -183,11 +183,11 @@ func (q PostgresReadQuery) values() url.Values {
 type PostgresWriteQuery struct {
 	// Path The file's path.
 	Path string
-	// Mode Its mode, in octal (`644`).
+	// Mode File mode in octal (`644`).
 	Mode *string
-	// Offset Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
+	// Offset Write at this byte offset, keeping the rest of the file, which is created if missing. If it fails, part of the range may have been written: send it again. To upload in parallel, write parts in any order to a new path, then rename the file with its size and sha256 to move it into place once complete. At least 0.
 	Offset *int64
-	// Sha256 The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset.
+	// Sha256 SHA-256 of the content, in hex. A mismatch returns 409 `checksum_mismatch`. Can't be used with offset.
 	Sha256 *string
 }
 
@@ -208,23 +208,23 @@ func (q PostgresWriteQuery) values() url.Values {
 
 // PostgresProcessOutputQuery is what ProcessOutput takes in its query.
 type PostgresProcessOutputQuery struct {
-	// Cursor Output after this byte. At least 0. Default: 0.
+	// Cursor Return output after this byte offset. At least 0. Default: 0.
 	Cursor *int64
-	// Tail Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0.
+	// Tail Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0.
 	Tail *int64
-	// Since Only what was written from this time on: a time, or how long ago (`10m`).
+	// Since Only output since this time: a timestamp, or how long ago (`10m`).
 	Since *string
-	// Until Only what was written before it.
+	// Until Only output before this time.
 	Until *string
-	// Level Only lines this bad or worse.
+	// Level Only lines with at least this log level.
 	Level *string
-	// Search Only lines that hold this text, in capitals or not.
+	// Search Only lines that contain this text (case-insensitive).
 	Search *string
-	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
+	// WaitSeconds Seconds to wait for new output or for the process to exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
-	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
+	// MaxBytes Maximum number of bytes. At least 4096. At most 196608. Default: 65536.
 	MaxBytes *int64
-	// Follow Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does.
+	// Follow Stream NDJSON events from the cursor until the process exits, like `Accept: application/x-ndjson`.
 	Follow *bool
 }
 
@@ -264,7 +264,7 @@ func (q PostgresProcessOutputQuery) values() url.Values {
 type PostgresStatQuery struct {
 	// Path The file's path.
 	Path string
-	// Sha256 Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false.
+	// Sha256 Also return the file's SHA-256, computed from its content, for example to verify an uploaded file. Default: false.
 	Sha256 *bool
 }
 
@@ -279,15 +279,15 @@ func (q PostgresStatQuery) values() url.Values {
 
 // PostgresListFilesQuery is what ListFiles takes in its query.
 type PostgresListFilesQuery struct {
-	// Path The directory; a relative one is as in a command. Default: ".".
+	// Path The directory. Relative paths are resolved from the working directory. Default: ".".
 	Path *string
-	// Depth How deep to list. At least 1. At most 10. Default: 1.
+	// Depth Maximum depth. At least 1. At most 10. Default: 1.
 	Depth *int64
-	// Limit At most this many entries. At least 1. At most 2000. Default: 2000.
+	// Limit Maximum number of entries. At least 1. At most 2000. Default: 2000.
 	Limit *int64
-	// Hidden List entries whose names start with a dot. Default: true.
+	// Hidden Include entries whose names start with a dot. Default: true.
 	Hidden *bool
-	// Glob Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters.
+	// Glob Only entries whose path, relative to the directory, matches this glob: `*` within a name, `**` across directories, `?` for one character, `{a,b}` for alternatives (`**/*.py`). At most 512 characters, 32 wildcards and 64 alternatives. Unless depth is set, it searches as deep as the glob goes (10 levels for `**`), and up to 50,000 entries instead of 2,000. At most 512 characters.
 	Glob *string
 }
 
@@ -313,9 +313,9 @@ func (q PostgresListFilesQuery) values() url.Values {
 
 // PostgresWatchFilesQuery is what WatchFiles takes in its query.
 type PostgresWatchFilesQuery struct {
-	// Path The folder; a relative one is as in a command.
+	// Path The directory. Relative paths are resolved from the working directory.
 	Path string
-	// Recursive Watch every folder under it too, those made later among them. Default: false.
+	// Recursive Also watch all subdirectories, including new ones. Default: false.
 	Recursive *bool
 }
 
@@ -330,13 +330,13 @@ func (q PostgresWatchFilesQuery) values() url.Values {
 
 // PostgresDownloadFolderQuery is what DownloadFolder takes in its query.
 type PostgresDownloadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`; a relative one is as in a command.
+	// Path The directory, such as `/workspace/app`. Relative paths are resolved from the working directory.
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
+	// User User that creates the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`.
 	User *string
-	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
+	// Exclude Paths to exclude, relative to the directory and comma-separated (`node_modules,.cache`). No wildcards, at most 32.
 	Exclude *string
 }
 
@@ -357,9 +357,9 @@ func (q PostgresDownloadFolderQuery) values() url.Values {
 
 // PostgresUploadFolderQuery is what UploadFolder takes in its query.
 type PostgresUploadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`, a relative one as in a command: made with its parents.
+	// Path The directory, such as `/workspace/app`, created if missing. Relative paths are resolved from the working directory.
 	Path string
-	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
+	// User User that extracts the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`.
 	User *string
 }
 
@@ -374,7 +374,7 @@ func (q PostgresUploadFolderQuery) values() url.Values {
 
 // PostgresWriteFolderUploadQuery is what WriteFolderUpload takes in its query.
 type PostgresWriteFolderUploadQuery struct {
-	// Offset Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0.
+	// Offset Byte offset of the part in the archive, no higher than the number of bytes received so far. Bytes that were already received are skipped, so a retry never extracts them twice. At least 0. Default: 0.
 	Offset *int64
 }
 
@@ -388,7 +388,7 @@ func (q PostgresWriteFolderUploadQuery) values() url.Values {
 
 // PostgresMetricsQuery is what Metrics takes in its query.
 type PostgresMetricsQuery struct {
-	// Range The window: the last `15m` or `1h`. Default: "1h".
+	// Range Time range: the last `15m` or `1h`. Default: "1h".
 	Range *string
 }
 
@@ -402,15 +402,15 @@ func (q PostgresMetricsQuery) values() url.Values {
 
 // PostgresScreenshotQuery is what Screenshot takes in its query.
 type PostgresScreenshotQuery struct {
-	// Format `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png".
+	// Format `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png".
 	Format *string
-	// Quality A jpeg's quality. At least 1. At most 100. Default: 80.
+	// Quality JPEG quality. At least 1. At most 100. Default: 80.
 	Quality *int64
-	// Url A browser's alone: the page it opens first. At most 8192 characters.
+	// Url Browsers only: open this URL first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
+	// FullPage Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum.
 	FullPage *bool
-	// Region That part: `x,y,width,height`. At most 40 characters.
+	// Region Capture only this area: `x,y,width,height`. At most 40 characters.
 	Region *string
 }
 
@@ -436,7 +436,7 @@ func (q PostgresScreenshotQuery) values() url.Values {
 
 // PostgresDumpQuery is what Dump takes in its query.
 type PostgresDumpQuery struct {
-	// Database The one database to dump; when omitted, the one `query` runs in, and every one of yours on MySQL.
+	// Database Database to dump. Defaults to the one `query` uses or, on MySQL, all your databases.
 	Database *string
 }
 
@@ -450,13 +450,13 @@ func (q PostgresDumpQuery) values() url.Values {
 
 // PostgresLoadQuery is what Load takes in its query.
 type PostgresLoadQuery struct {
-	// Table The table its rows go to, which is there already (`orders`, `sales.orders`).
+	// Table Existing table to load into (`orders`, `sales.orders`).
 	Table string
-	// Header Whether its first line names the table's columns, in any order; true when omitted. false: every line is values, in the table's own order.
+	// Header Whether the first line contains column names, in any order (default true). With false, every line is data, in the table's column order.
 	Header *bool
-	// Delimiter What stands between its values, `,` when omitted; `tab` or `;` for others.
+	// Delimiter Delimiter: `,` (default), `;` or `tab`.
 	Delimiter *string
-	// Database The database the table is in, when not its own.
+	// Database Database of the table. Defaults to the machine's own database.
 	Database *string
 }
 
@@ -475,12 +475,12 @@ func (q PostgresLoadQuery) values() url.Values {
 	return v
 }
 
-// Postgres A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+// Postgres A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. Apps on its private networks connect by name without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
 type Postgres struct {
 	t *Transport
 }
 
-// Create Creates a Postgres database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Creates a Postgres database, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one.
 func (c *Postgres) Create(ctx context.Context, in SandboxCreate, opts *RequestOptions) (*PostgresMachine, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -489,7 +489,7 @@ func (c *Postgres) Create(ctx context.Context, in SandboxCreate, opts *RequestOp
 	return newPostgresMachine(c, out), nil
 }
 
-// Run Makes a Postgres database with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), answered as that call is; then deletes it, unless `keep`. An exit code is an answer; only a call's own error stops the run, named on its step. Every step is checked before anything is made. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+// Run Creates a Postgres database, runs `steps` on it in order (exec, runCode, read, write, screenshot, act), and deletes it, unless `keep` is set. Accepts the same settings as a create. A nonzero exit code doesn't stop the run; an API error does, and is reported with its step. All steps are validated before anything is created. With `preview`, it returns the plan without creating anything. With `Accept: application/x-ndjson`, it streams events: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
 func (c *Postgres) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres:run", nil, in, Call{Idempotent: true, Runs: true}, opts, out); err != nil {
@@ -498,7 +498,7 @@ func (c *Postgres) Run(ctx context.Context, in RunRequest, opts *RequestOptions)
 	return out, nil
 }
 
-// RunStream Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+// RunStream Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run.
 func (c *Postgres) RunStream(in RunRequest, opts *RequestOptions) *EventStream[RunEvent, Run] {
 	return newEventStream[RunEvent, Run](func(ctx context.Context, key string) (*Live, error) {
 		live := new(Live)
@@ -506,7 +506,7 @@ func (c *Postgres) RunStream(in RunRequest, opts *RequestOptions) *EventStream[R
 	}, `{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}`, opts)
 }
 
-// GetRun Returns a Postgres database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step.
+// GetRun Returns a Postgres database's run: the result of each step so far, its error, and `endedAt` once it has finished. Kept for 14 days after the machine is deleted, with the last 256 KiB of output in total. A create's own `run` command is returned as one `exec` step.
 func (c *Postgres) GetRun(ctx context.Context, id string, q PostgresGetRunQuery, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -533,7 +533,7 @@ func (c *Postgres) List(ctx context.Context, q PostgresListQuery, opts *RequestO
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Postgres) ListAll(ctx context.Context, q PostgresListQuery, opts *RequestOptions) iter.Seq2[SandboxInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[SandboxInfo], error) {
 		q.Cursor = cursor
@@ -541,7 +541,7 @@ func (c *Postgres) ListAll(ctx context.Context, q PostgresListQuery, opts *Reque
 	})
 }
 
-// Delete Deletes a Postgres database, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a Postgres database, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted.
 func (c *Postgres) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/postgres/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -550,7 +550,7 @@ func (c *Postgres) Delete(ctx context.Context, id string, opts *RequestOptions) 
 	return out, nil
 }
 
-// Pause Pauses a Postgres database: stopped with its memory and disk kept, until a call to it resumes it.
+// Pause Pauses a Postgres database: stops it, keeping its memory and disk. The next call to it resumes it.
 func (c *Postgres) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -559,7 +559,7 @@ func (c *Postgres) Pause(ctx context.Context, id string, opts *RequestOptions) (
 	return out, nil
 }
 
-// Resume Resumes a Postgres database that is paused where it was, its memory and processes as they were.
+// Resume Resumes a Postgres database that is paused, with its memory and processes intact.
 func (c *Postgres) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -568,10 +568,10 @@ func (c *Postgres) Resume(ctx context.Context, id string, opts *RequestOptions) 
 	return out, nil
 }
 
-// Exec Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`.
+// Exec Runs a command and returns its process and output when it exits, or immediately with wait false. A paused machine is resumed first; with autoWake false, the call returns 409 `sandbox_paused` instead. A retry with the same Idempotency-Key doesn't run the command again: it returns the first run's process. A different command with the same key returns 409 `idempotency_key_reused`. After 20 seconds, the response starts with status 200 and sends spaces until the command exits; an error after that is in the body, with its `status`.
 func (c *Postgres) Exec(ctx context.Context, id string, in ExecRequest, opts *RequestOptions) (*Process, error) {
 	if in.Stream != nil && *in.Stream {
-		return nil, errors.New("Exec answers once it ends: for its output as it comes, use ExecStream")
+		return nil, errors.New("Exec returns when the command ends. For its output as it is written, use ExecStream")
 	}
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":exec", nil, in, Call{Idempotent: true, Runs: true, RunsSeconds: in.TimeoutSeconds}, opts, out); err != nil {
@@ -580,7 +580,7 @@ func (c *Postgres) Exec(ctx context.Context, id string, in ExecRequest, opts *Re
 	return out, nil
 }
 
-// Read Returns a file's bytes.
+// Read Returns a file's content.
 func (c *Postgres) Read(ctx context.Context, id string, q PostgresReadQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -589,7 +589,7 @@ func (c *Postgres) Read(ctx context.Context, id string, q PostgresReadQuery, opt
 	return out, nil
 }
 
-// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place.
 func (c *Postgres) Write(ctx context.Context, id string, data []byte, q PostgresWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
 	if err := c.t.Do(ctx, "PUT", "/v2/postgres/"+url.PathEscape(id)+"/files", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -598,7 +598,7 @@ func (c *Postgres) Write(ctx context.Context, id string, data []byte, q Postgres
 	return out, nil
 }
 
-// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// ProcessOutput Returns a process's output (logs) after a cursor, and the cursor to continue from. Use `start` as the process ID for the machine's start command. The latest 1 MiB is kept; truncated is true if the cursor is older than that.
 func (c *Postgres) ProcessOutput(ctx context.Context, id string, process string, q PostgresProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	if q.Follow != nil && *q.Follow {
 		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
@@ -610,7 +610,7 @@ func (c *Postgres) ProcessOutput(ctx context.Context, id string, process string,
 	return out, nil
 }
 
-// WriteProcess Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
+// WriteProcess Sends input to a process started with stdinOpen or a pty, and returns how much input it has received.
 func (c *Postgres) WriteProcess(ctx context.Context, id string, process string, in ProcessInput, opts *RequestOptions) (*ProcessWritten, error) {
 	out := new(ProcessWritten)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":write", nil, in, Call{}, opts, out); err != nil {
@@ -619,7 +619,7 @@ func (c *Postgres) WriteProcess(ctx context.Context, id string, process string, 
 	return out, nil
 }
 
-// SignalProcess Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
+// SignalProcess Sends a signal to a process and its process group; SIGKILL goes to everything it started. A process that has exited is left alone, so it is safe to retry.
 func (c *Postgres) SignalProcess(ctx context.Context, id string, process string, in ProcessSignal, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":signal", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -628,7 +628,7 @@ func (c *Postgres) SignalProcess(ctx context.Context, id string, process string,
 	return out, nil
 }
 
-// ResizeProcess Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
+// ResizeProcess Resizes the terminal of a process started with a pty (columns and rows; the process gets SIGWINCH), and returns the process. Returns 409 if it has no pty. A process that has exited is left alone, so it is safe to retry.
 func (c *Postgres) ResizeProcess(ctx context.Context, id string, process string, in Terminal, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":resize", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -637,7 +637,7 @@ func (c *Postgres) ResizeProcess(ctx context.Context, id string, process string,
 	return out, nil
 }
 
-// ListProcesses Lists a Postgres database's processes, newest first: those running and those that ended lately.
+// ListProcesses Lists a Postgres database's processes, newest first: running and recently exited ones.
 func (c *Postgres) ListProcesses(ctx context.Context, id string, opts *RequestOptions) (*ProcessList, error) {
 	out := new(ProcessList)
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/processes", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -646,7 +646,7 @@ func (c *Postgres) ListProcesses(ctx context.Context, id string, opts *RequestOp
 	return out, nil
 }
 
-// Remove Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
+// Remove Removes a file, link or directory (use recursive for a directory that isn't empty). If it doesn't exist, the call succeeds with removed false.
 func (c *Postgres) Remove(ctx context.Context, id string, in FileRemove, opts *RequestOptions) (*FileRemoved, error) {
 	out := new(FileRemoved)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/files:remove", nil, in, Call{}, opts, out); err != nil {
@@ -655,7 +655,7 @@ func (c *Postgres) Remove(ctx context.Context, id string, in FileRemove, opts *R
 	return out, nil
 }
 
-// Stat Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
+// Stat Returns information about a path: a file, directory or link, or exists false if there is nothing. With sha256=true, it includes the file's SHA-256.
 func (c *Postgres) Stat(ctx context.Context, id string, q PostgresStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	out := new(FileInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/files/stat", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -664,7 +664,7 @@ func (c *Postgres) Stat(ctx context.Context, id string, q PostgresStatQuery, opt
 	return out, nil
 }
 
-// ListFiles Lists a directory's entries in path order, to a depth.
+// ListFiles Lists a directory's entries by path, down to a given depth.
 func (c *Postgres) ListFiles(ctx context.Context, id string, q PostgresListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	out := new(FileList)
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/files/list", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -673,15 +673,15 @@ func (c *Postgres) ListFiles(ctx context.Context, id string, q PostgresListFiles
 	return out, nil
 }
 
-// WatchFiles Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+// WatchFiles Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported.
 func (c *Postgres) WatchFiles(id string, q PostgresWatchFilesQuery, opts *RequestOptions) *EventStream[FileEvent, struct{}] {
 	return newEventStream[FileEvent, struct{}](func(ctx context.Context, key string) (*Live, error) {
 		live := new(Live)
 		return live, c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/watch", q.values(), nil, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
-	}, `{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}`, opts)
+	}, `{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since then are not reported, so watch the folder again, then list it."}`, opts)
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a Postgres database. A paused one is woken first.
+// DownloadFolder Streams a directory of any size as a tar archive (`application/x-tar`, or `application/gzip` with gzip). Paths in it are relative to the directory (`./a.txt`). If it fails partway, for example at a file it can't read, the archive is truncated so that every tar reader rejects it. At most 4 at a time in a Postgres database. A paused machine is resumed first.
 func (c *Postgres) DownloadFolder(ctx context.Context, id string, q PostgresDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -690,7 +690,7 @@ func (c *Postgres) DownloadFolder(ctx context.Context, id string, q PostgresDown
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+// UploadFolder Extracts a tar archive of any size (plain, gzip, bzip2, xz or zstd) from the request body into a directory as it arrives. The directory is created if missing. If tar fails, the error includes its message: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A paused machine is resumed first.
 func (c *Postgres) UploadFolder(ctx context.Context, id string, data []byte, q PostgresUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/postgres/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -699,7 +699,7 @@ func (c *Postgres) UploadFolder(ctx context.Context, id string, data []byte, q P
 	return out, nil
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
+// BeginFolderUpload Starts uploading a directory in parts, which are extracted as they arrive. Send the parts in order by offset with writeFolderUpload, then call commitFolderUpload. An upload is cancelled after 10 minutes without a call. A paused machine is resumed first.
 func (c *Postgres) BeginFolderUpload(ctx context.Context, id string, in FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
 	out := new(FolderUpload)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/files/archive/uploads", nil, in, Call{}, opts, out); err != nil {
@@ -708,7 +708,7 @@ func (c *Postgres) BeginFolderUpload(ctx context.Context, id string, in FolderUp
 	return out, nil
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
+// WriteFolderUpload Uploads one part of the archive, of any size, at its offset, and returns the total number of bytes received. If earlier bytes are missing, it returns 409 `upload_incomplete` with the number received: send the parts in order. If tar has failed, it returns the same error as the commit.
 func (c *Postgres) WriteFolderUpload(ctx context.Context, id string, upload string, data []byte, q PostgresWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	out := new(FolderUploadReceived)
 	if err := c.t.Do(ctx, "PUT", "/v2/postgres/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -717,7 +717,7 @@ func (c *Postgres) WriteFolderUpload(ctx context.Context, id string, upload stri
 	return out, nil
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Completes a directory upload. Returns the directory once everything is extracted, or tar's error: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A retry returns the same result. An upload is removed 10 minutes after its last part or commit.
 func (c *Postgres) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -726,7 +726,7 @@ func (c *Postgres) CommitFolderUpload(ctx context.Context, id string, upload str
 	return out, nil
 }
 
-// AbortFolderUpload Stops a folder upload's tar; what it unpacked so far stays.
+// AbortFolderUpload Cancels a directory upload. Files that were already extracted are kept.
 func (c *Postgres) AbortFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	out := new(FolderUploadAborted)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":abort", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -735,7 +735,7 @@ func (c *Postgres) AbortFolderUpload(ctx context.Context, id string, upload stri
 	return out, nil
 }
 
-// Mkdir Makes a directory, and its parents unless parents is false. One there already is success, created false.
+// Mkdir Creates a directory, and its parents unless parents is false. If it already exists, the call succeeds with created false.
 func (c *Postgres) Mkdir(ctx context.Context, id string, in FileMkdir, opts *RequestOptions) (*FileMade, error) {
 	out := new(FileMade)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/files:mkdir", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -744,7 +744,7 @@ func (c *Postgres) Mkdir(ctx context.Context, id string, in FileMkdir, opts *Req
 	return out, nil
 }
 
-// Rename Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again.
+// Rename Moves a file, link or directory. Returns 409 if the new path exists, unless overwrite is set. With size or sha256, a file uploaded in parts is only moved if it is complete and matches; otherwise it returns 409 `upload_incomplete` or `checksum_mismatch` and nothing is moved. Safe to retry with sha256.
 func (c *Postgres) Rename(ctx context.Context, id string, in FileRename, opts *RequestOptions) (*FileRenamed, error) {
 	out := new(FileRenamed)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/files:rename", nil, in, Call{}, opts, out); err != nil {
@@ -753,7 +753,7 @@ func (c *Postgres) Rename(ctx context.Context, id string, in FileRename, opts *R
 	return out, nil
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false.
+// Link Creates an expiring URL for one file that works without an API key. GET downloads it (Range requests work; archive: true downloads a directory as .tar.gz), and PUT with the raw body uploads it (up to maxBytes; Content-Length is required). The link has the permissions of the key that created it, so an upload link needs write. It stops working when the key is revoked, with revokeLinks, or when the machine is deleted. A paused machine is resumed when the link is used, unless wake is false.
 func (c *Postgres) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/files:link", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -762,7 +762,7 @@ func (c *Postgres) Link(ctx context.Context, id string, in FileLinkCreate, opts 
 	return out, nil
 }
 
-// RevokeLinks Ends every file link made for a Postgres database so far; links made after work.
+// RevokeLinks Revokes all existing file links of a Postgres database. New links can still be created.
 func (c *Postgres) RevokeLinks(ctx context.Context, id string, opts *RequestOptions) (*FileLinksRevoked, error) {
 	out := new(FileLinksRevoked)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -771,7 +771,7 @@ func (c *Postgres) RevokeLinks(ctx context.Context, id string, opts *RequestOpti
 	return out, nil
 }
 
-// GetNetwork Returns where a Postgres database may connect out.
+// GetNetwork Returns the outbound network rules of a Postgres database.
 func (c *Postgres) GetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -780,7 +780,7 @@ func (c *Postgres) GetNetwork(ctx context.Context, id string, opts *RequestOptio
 	return out, nil
 }
 
-// Metrics Returns a Postgres database's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Returns a Postgres database's CPU, memory, disk and pressure metrics, measured on the host over 0.2 seconds. Reading them doesn't resume a paused machine or prevent an idle pause. A machine that isn't running has no current values.
 func (c *Postgres) Metrics(ctx context.Context, id string, q PostgresMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	out := new(SandboxMetrics)
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/metrics", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -789,7 +789,7 @@ func (c *Postgres) Metrics(ctx context.Context, id string, q PostgresMetricsQuer
 	return out, nil
 }
 
-// SetNetwork Replaces where a Postgres database may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
+// SetNetwork Replaces the outbound network rules of a Postgres database. They apply to new connections immediately. Open connections that are no longer allowed are closed within a second.
 func (c *Postgres) SetNetwork(ctx context.Context, id string, in NetworkRules, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "PUT", "/v2/postgres/"+url.PathEscape(id)+"/network", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -798,7 +798,7 @@ func (c *Postgres) SetNetwork(ctx context.Context, id string, in NetworkRules, o
 	return out, nil
 }
 
-// Fork Clones a Postgres database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+// Fork Clones a Postgres database, with its current memory and disk, into `count` running copies on the same server. A retry with the same Idempotency-Key returns the same copies.
 func (c *Postgres) Fork(ctx context.Context, id string, in ForkRequest, opts *RequestOptions) (*Forked, error) {
 	out := new(Forked)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":fork", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -807,7 +807,7 @@ func (c *Postgres) Fork(ctx context.Context, id string, in ForkRequest, opts *Re
 	return out, nil
 }
 
-// Restore Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
+// Restore Restores a Postgres database's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result.
 func (c *Postgres) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -816,7 +816,7 @@ func (c *Postgres) Restore(ctx context.Context, id string, in RestoreRequest, op
 	return out, nil
 }
 
-// Snapshot Keeps a Postgres database's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Takes a snapshot of a Postgres database's memory and disk, as a backup or to create new ones from. With `image`, saves its disk as the next version of that image, including its memory with `memory`. It keeps running. A retry with the same Idempotency-Key returns the same snapshot.
 func (c *Postgres) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -825,7 +825,7 @@ func (c *Postgres) Snapshot(ctx context.Context, id string, in SnapshotRequest, 
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); omitted fields stay unchanged. Sending a lifetime (`deleteAfterSeconds`) again before it ends restarts it from now; 0 removes it. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one has the changed environment before this returns (a paused one, on resume): each process it starts after the response has it, and running processes keep the one they started with, until `restart: true` restarts its start command. Its vCPUs, memory and disk grow live, without interrupting its commands. One paused or stopped is not resumed for it: it is checked at once like a live resize (more vCPUs than it was created with room for: 409; over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next resume applies them before the call that resumed it runs. A smaller size, or one that failed, returns 409 with the reason, and nothing is changed. With If-Match, applied only if its revision matches, else 412. Retrying with the same Idempotency-Key and body while it is the latest change returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (c *Postgres) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -834,7 +834,7 @@ func (c *Postgres) Update(ctx context.Context, id string, in MachineUpdate, opts
 	return out, nil
 }
 
-// Screenshot Returns what a Postgres database's screen shows now: its X display `:1`. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Screenshot Takes a screenshot of a Postgres database: the X display `:1`. Returns 409 `display_not_running` if no display is running. A paused machine is resumed first.
 func (c *Postgres) Screenshot(ctx context.Context, id string, q PostgresScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -843,7 +843,7 @@ func (c *Postgres) Screenshot(ctx context.Context, id string, q PostgresScreensh
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a Postgres database's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Controls the mouse and keyboard of a Postgres database (the X display `:1`): moves, clicks, drags, scrolls and types, one step after another, and returns the mouse position. It stops at the first step that fails and returns 409 `act_failed` with that step. Returns 409 `display_not_running` if no display is running. A paused machine is resumed first.
 func (c *Postgres) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
@@ -852,7 +852,7 @@ func (c *Postgres) Act(ctx context.Context, id string, in ActRequest, opts *Requ
 	return out, nil
 }
 
-// RunCode Runs a cell of Python, JavaScript, TypeScript or bash in a Postgres database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first.
+// RunCode Runs Python, JavaScript, TypeScript or bash code in a Postgres database, like a notebook cell. Each `context` and `language` has its own kernel, so variables, imports and functions are kept for the next call. Returns the output, values and displayed results (text, HTML, images), and any exception with its traceback, or streams them with `Accept: application/x-ndjson`. Code is interrupted after `timeoutSeconds` or when you disconnect, and its context is kept. Returns 409 `kernel_not_installed` if the image doesn't have python3, Node.js 22 or bash. A paused machine is resumed first.
 func (c *Postgres) RunCode(ctx context.Context, id string, in RunCode, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":runCode", nil, in, Call{}, opts, out); err != nil {
@@ -861,15 +861,15 @@ func (c *Postgres) RunCode(ctx context.Context, id string, in RunCode, opts *Req
 	return out, nil
 }
 
-// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+// RunCodeStream Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice.
 func (c *Postgres) RunCodeStream(id string, in RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
 	return newEventStream[CodeEvent, CodeRun](func(ctx context.Context, key string) (*Live, error) {
 		live := new(Live)
 		return live, c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":runCode", nil, in, Call{Events: true, QuietSeconds: in.TimeoutSeconds}, &RequestOptions{IdempotencyKey: key}, live)
-	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
+	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so the result of the call is unknown. It is not retried, as that would run it twice."}`, opts)
 }
 
-// Query Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission.
+// Query Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `postgres:exec` permission.
 func (c *Postgres) Query(ctx context.Context, id string, in Query, opts *RequestOptions) (*QueryResult, error) {
 	out := new(QueryResult)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+":query", nil, in, Call{}, opts, out); err != nil {
@@ -878,7 +878,7 @@ func (c *Postgres) Query(ctx context.Context, id string, in Query, opts *Request
 	return out, nil
 }
 
-// Transaction Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission.
+// Transaction Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `postgres:exec` permission.
 func (c *Postgres) Transaction(ctx context.Context, id string, in Transaction, opts *RequestOptions) (*TransactionResult, error) {
 	out := new(TransactionResult)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/transaction", nil, in, Call{}, opts, out); err != nil {
@@ -887,7 +887,7 @@ func (c *Postgres) Transaction(ctx context.Context, id string, in Transaction, o
 	return out, nil
 }
 
-// Dump Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
+// Dump Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `postgres:exec` permission.
 func (c *Postgres) Dump(ctx context.Context, id string, q PostgresDumpQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/dump", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -896,7 +896,7 @@ func (c *Postgres) Dump(ctx context.Context, id string, q PostgresDumpQuery, opt
 	return out, nil
 }
 
-// Load Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission.
+// Load Streams a CSV file of any size from the request body into a table, all or nothing, even if the upload is interrupted. If a line is invalid, the error includes its number. Sending the file again adds the rows again. Requires the `postgres:exec` permission.
 func (c *Postgres) Load(ctx context.Context, id string, data []byte, q PostgresLoadQuery, opts *RequestOptions) (*Loaded, error) {
 	out := new(Loaded)
 	if err := c.t.Do(ctx, "POST", "/v2/postgres/"+url.PathEscape(id)+"/load", q.values(), data, Call{}, opts, out); err != nil {
@@ -905,7 +905,7 @@ func (c *Postgres) Load(ctx context.Context, id string, data []byte, q PostgresL
 	return out, nil
 }
 
-// Connection Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+// Connection Returns how to connect to a Postgres database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
 func (c *Postgres) Connection(ctx context.Context, id string, opts *RequestOptions) (*Connection, error) {
 	out := new(Connection)
 	if err := c.t.Do(ctx, "GET", "/v2/postgres/"+url.PathEscape(id)+"/connection", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -914,18 +914,18 @@ func (c *Postgres) Connection(ctx context.Context, id string, opts *RequestOptio
 	return out, nil
 }
 
-// ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
+// ExecStream Runs a command and streams its output, with stdout and stderr in order. After it exits, wait() returns the process with its exit code. If output is written faster than you read it, truncated is true and droppedBytes is the number of bytes missing: write large output to a file and read that instead.
 func (c *Postgres) ExecStream(id string, in ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	in.Wait = Ptr(false)
 	return c.followed(id, func(ctx context.Context) (*Process, error) { return c.Exec(ctx, id, in, opts) }, 0, opts)
 }
 
-// FollowProcess Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+// FollowProcess Streams the output of a running process by its ID, from cursor (default: the beginning, or the last lines with tail). After it exits, wait() returns the process with its exit code. For cursor, use nextCursor from an earlier read, or a chunk's offset to get that chunk again.
 func (c *Postgres) FollowProcess(id string, process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	return c.followed(id, func(ctx context.Context) (*Process, error) {
 		a, err := c.ProcessOutput(ctx, id, process, PostgresProcessOutputQuery{Cursor: Ptr(cursor), MaxBytes: Ptr(int64(4096))}, opts)
 		if err == nil && a.Process == nil {
-			err = errors.New("the answer names no process, so " + process + " can't be followed")
+			err = errors.New("the response has no process, so " + process + " can't be followed")
 		}
 		if err != nil {
 			return nil, err
@@ -955,7 +955,7 @@ type PostgresMachineRun struct {
 	id string
 }
 
-// Get Returns a Postgres database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step.
+// Get Returns a Postgres database's run: the result of each step so far, its error, and `endedAt` once it has finished. Kept for 14 days after the machine is deleted, with the last 256 KiB of output in total. A create's own `run` command is returned as one `exec` step.
 func (g *PostgresMachineRun) Get(ctx context.Context, q *PostgresGetRunQuery, opts *RequestOptions) (*Run, error) {
 	var qb PostgresGetRunQuery
 	if q != nil {
@@ -970,7 +970,7 @@ type PostgresMachineFiles struct {
 	id string
 }
 
-// Read Returns a file's bytes.
+// Read Returns a file's content.
 func (g *PostgresMachineFiles) Read(ctx context.Context, path string, q *PostgresReadQuery, opts *RequestOptions) ([]byte, error) {
 	var qb PostgresReadQuery
 	if q != nil {
@@ -980,7 +980,7 @@ func (g *PostgresMachineFiles) Read(ctx context.Context, path string, q *Postgre
 	return g.c.Read(ctx, g.id, qb, opts)
 }
 
-// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place.
 func (g *PostgresMachineFiles) Write(ctx context.Context, path string, data []byte, q *PostgresWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	var qb PostgresWriteQuery
 	if q != nil {
@@ -990,7 +990,7 @@ func (g *PostgresMachineFiles) Write(ctx context.Context, path string, data []by
 	return g.c.Write(ctx, g.id, data, qb, opts)
 }
 
-// Remove Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
+// Remove Removes a file, link or directory (use recursive for a directory that isn't empty). If it doesn't exist, the call succeeds with removed false.
 func (g *PostgresMachineFiles) Remove(ctx context.Context, path string, in *FileRemove, opts *RequestOptions) (*FileRemoved, error) {
 	var b FileRemove
 	if in != nil {
@@ -1000,7 +1000,7 @@ func (g *PostgresMachineFiles) Remove(ctx context.Context, path string, in *File
 	return g.c.Remove(ctx, g.id, b, opts)
 }
 
-// Stat Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
+// Stat Returns information about a path: a file, directory or link, or exists false if there is nothing. With sha256=true, it includes the file's SHA-256.
 func (g *PostgresMachineFiles) Stat(ctx context.Context, path string, q *PostgresStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	var qb PostgresStatQuery
 	if q != nil {
@@ -1010,7 +1010,7 @@ func (g *PostgresMachineFiles) Stat(ctx context.Context, path string, q *Postgre
 	return g.c.Stat(ctx, g.id, qb, opts)
 }
 
-// List Lists a directory's entries in path order, to a depth.
+// List Lists a directory's entries by path, down to a given depth.
 func (g *PostgresMachineFiles) List(ctx context.Context, q *PostgresListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	var qb PostgresListFilesQuery
 	if q != nil {
@@ -1019,7 +1019,7 @@ func (g *PostgresMachineFiles) List(ctx context.Context, q *PostgresListFilesQue
 	return g.c.ListFiles(ctx, g.id, qb, opts)
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a Postgres database. A paused one is woken first.
+// DownloadFolder Streams a directory of any size as a tar archive (`application/x-tar`, or `application/gzip` with gzip). Paths in it are relative to the directory (`./a.txt`). If it fails partway, for example at a file it can't read, the archive is truncated so that every tar reader rejects it. At most 4 at a time in a Postgres database. A paused machine is resumed first.
 func (g *PostgresMachineFiles) DownloadFolder(ctx context.Context, path string, q *PostgresDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
 	var qb PostgresDownloadFolderQuery
 	if q != nil {
@@ -1029,7 +1029,7 @@ func (g *PostgresMachineFiles) DownloadFolder(ctx context.Context, path string, 
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+// UploadFolder Extracts a tar archive of any size (plain, gzip, bzip2, xz or zstd) from the request body into a directory as it arrives. The directory is created if missing. If tar fails, the error includes its message: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A paused machine is resumed first.
 func (g *PostgresMachineFiles) UploadFolder(ctx context.Context, path string, data []byte, q *PostgresUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb PostgresUploadFolderQuery
 	if q != nil {
@@ -1039,7 +1039,7 @@ func (g *PostgresMachineFiles) UploadFolder(ctx context.Context, path string, da
 	return g.c.UploadFolder(ctx, g.id, data, qb, opts)
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
+// BeginFolderUpload Starts uploading a directory in parts, which are extracted as they arrive. Send the parts in order by offset with writeFolderUpload, then call commitFolderUpload. An upload is cancelled after 10 minutes without a call. A paused machine is resumed first.
 func (g *PostgresMachineFiles) BeginFolderUpload(ctx context.Context, path string, in *FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
 	var b FolderUploadBegin
 	if in != nil {
@@ -1049,7 +1049,7 @@ func (g *PostgresMachineFiles) BeginFolderUpload(ctx context.Context, path strin
 	return g.c.BeginFolderUpload(ctx, g.id, b, opts)
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
+// WriteFolderUpload Uploads one part of the archive, of any size, at its offset, and returns the total number of bytes received. If earlier bytes are missing, it returns 409 `upload_incomplete` with the number received: send the parts in order. If tar has failed, it returns the same error as the commit.
 func (g *PostgresMachineFiles) WriteFolderUpload(ctx context.Context, upload string, data []byte, q *PostgresWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	var qb PostgresWriteFolderUploadQuery
 	if q != nil {
@@ -1058,17 +1058,17 @@ func (g *PostgresMachineFiles) WriteFolderUpload(ctx context.Context, upload str
 	return g.c.WriteFolderUpload(ctx, g.id, upload, data, qb, opts)
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Completes a directory upload. Returns the directory once everything is extracted, or tar's error: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A retry returns the same result. An upload is removed 10 minutes after its last part or commit.
 func (g *PostgresMachineFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
 
-// AbortFolderUpload Stops a folder upload's tar; what it unpacked so far stays.
+// AbortFolderUpload Cancels a directory upload. Files that were already extracted are kept.
 func (g *PostgresMachineFiles) AbortFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	return g.c.AbortFolderUpload(ctx, g.id, upload, opts)
 }
 
-// Mkdir Makes a directory, and its parents unless parents is false. One there already is success, created false.
+// Mkdir Creates a directory, and its parents unless parents is false. If it already exists, the call succeeds with created false.
 func (g *PostgresMachineFiles) Mkdir(ctx context.Context, path string, in *FileMkdir, opts *RequestOptions) (*FileMade, error) {
 	var b FileMkdir
 	if in != nil {
@@ -1078,7 +1078,7 @@ func (g *PostgresMachineFiles) Mkdir(ctx context.Context, path string, in *FileM
 	return g.c.Mkdir(ctx, g.id, b, opts)
 }
 
-// Rename Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again.
+// Rename Moves a file, link or directory. Returns 409 if the new path exists, unless overwrite is set. With size or sha256, a file uploaded in parts is only moved if it is complete and matches; otherwise it returns 409 `upload_incomplete` or `checksum_mismatch` and nothing is moved. Safe to retry with sha256.
 func (g *PostgresMachineFiles) Rename(ctx context.Context, in *FileRename, opts *RequestOptions) (*FileRenamed, error) {
 	var b FileRename
 	if in != nil {
@@ -1087,7 +1087,7 @@ func (g *PostgresMachineFiles) Rename(ctx context.Context, in *FileRename, opts 
 	return g.c.Rename(ctx, g.id, b, opts)
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false.
+// Link Creates an expiring URL for one file that works without an API key. GET downloads it (Range requests work; archive: true downloads a directory as .tar.gz), and PUT with the raw body uploads it (up to maxBytes; Content-Length is required). The link has the permissions of the key that created it, so an upload link needs write. It stops working when the key is revoked, with revokeLinks, or when the machine is deleted. A paused machine is resumed when the link is used, unless wake is false.
 func (g *PostgresMachineFiles) Link(ctx context.Context, path string, in *FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	var b FileLinkCreate
 	if in != nil {
@@ -1097,7 +1097,7 @@ func (g *PostgresMachineFiles) Link(ctx context.Context, path string, in *FileLi
 	return g.c.Link(ctx, g.id, b, opts)
 }
 
-// RevokeLinks Ends every file link made for a Postgres database so far; links made after work.
+// RevokeLinks Revokes all existing file links of a Postgres database. New links can still be created.
 func (g *PostgresMachineFiles) RevokeLinks(ctx context.Context, opts *RequestOptions) (*FileLinksRevoked, error) {
 	return g.c.RevokeLinks(ctx, g.id, opts)
 }
@@ -1108,7 +1108,7 @@ type PostgresMachineProcesses struct {
 	id string
 }
 
-// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// Output Returns a process's output (logs) after a cursor, and the cursor to continue from. Use `start` as the process ID for the machine's start command. The latest 1 MiB is kept; truncated is true if the cursor is older than that.
 func (g *PostgresMachineProcesses) Output(ctx context.Context, process string, q *PostgresProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb PostgresProcessOutputQuery
 	if q != nil {
@@ -1117,7 +1117,7 @@ func (g *PostgresMachineProcesses) Output(ctx context.Context, process string, q
 	return g.c.ProcessOutput(ctx, g.id, process, qb, opts)
 }
 
-// Write Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
+// Write Sends input to a process started with stdinOpen or a pty, and returns how much input it has received.
 func (g *PostgresMachineProcesses) Write(ctx context.Context, process string, in *ProcessInput, opts *RequestOptions) (*ProcessWritten, error) {
 	var b ProcessInput
 	if in != nil {
@@ -1126,7 +1126,7 @@ func (g *PostgresMachineProcesses) Write(ctx context.Context, process string, in
 	return g.c.WriteProcess(ctx, g.id, process, b, opts)
 }
 
-// Signal Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
+// Signal Sends a signal to a process and its process group; SIGKILL goes to everything it started. A process that has exited is left alone, so it is safe to retry.
 func (g *PostgresMachineProcesses) Signal(ctx context.Context, process string, in *ProcessSignal, opts *RequestOptions) (*Process, error) {
 	var b ProcessSignal
 	if in != nil {
@@ -1135,7 +1135,7 @@ func (g *PostgresMachineProcesses) Signal(ctx context.Context, process string, i
 	return g.c.SignalProcess(ctx, g.id, process, b, opts)
 }
 
-// Resize Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
+// Resize Resizes the terminal of a process started with a pty (columns and rows; the process gets SIGWINCH), and returns the process. Returns 409 if it has no pty. A process that has exited is left alone, so it is safe to retry.
 func (g *PostgresMachineProcesses) Resize(ctx context.Context, process string, in *Terminal, opts *RequestOptions) (*Process, error) {
 	var b Terminal
 	if in != nil {
@@ -1144,12 +1144,12 @@ func (g *PostgresMachineProcesses) Resize(ctx context.Context, process string, i
 	return g.c.ResizeProcess(ctx, g.id, process, b, opts)
 }
 
-// List Lists a Postgres database's processes, newest first: those running and those that ended lately.
+// List Lists a Postgres database's processes, newest first: running and recently exited ones.
 func (g *PostgresMachineProcesses) List(ctx context.Context, opts *RequestOptions) (*ProcessList, error) {
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
 
-// Follow Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+// Follow Streams the output of a running process by its ID, from cursor (default: the beginning, or the last lines with tail). After it exits, wait() returns the process with its exit code. For cursor, use nextCursor from an earlier read, or a chunk's offset to get that chunk again.
 func (g *PostgresMachineProcesses) Follow(process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	return g.c.FollowProcess(g.id, process, cursor, opts)
 }
@@ -1160,12 +1160,12 @@ type PostgresMachineNetwork struct {
 	id string
 }
 
-// Get Returns where a Postgres database may connect out.
+// Get Returns the outbound network rules of a Postgres database.
 func (g *PostgresMachineNetwork) Get(ctx context.Context, opts *RequestOptions) (*SandboxNetwork, error) {
 	return g.c.GetNetwork(ctx, g.id, opts)
 }
 
-// Set Replaces where a Postgres database may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
+// Set Replaces the outbound network rules of a Postgres database. They apply to new connections immediately. Open connections that are no longer allowed are closed within a second.
 func (g *PostgresMachineNetwork) Set(ctx context.Context, in *NetworkRules, opts *RequestOptions) (*SandboxNetwork, error) {
 	var b NetworkRules
 	if in != nil {
@@ -1174,10 +1174,10 @@ func (g *PostgresMachineNetwork) Set(ctx context.Context, in *NetworkRules, opts
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// PostgresMachine is one of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+// PostgresMachine is a resource of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. Apps on its private networks connect by name without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
 type PostgresMachine struct {
 	c *Postgres
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info      *SandboxInfo
 	Run       *PostgresMachineRun
 	Files     *PostgresMachineFiles
@@ -1206,12 +1206,12 @@ func (s *PostgresMachine) Refresh(ctx context.Context, q *PostgresGetQuery, opts
 	return nil
 }
 
-// Delete Deletes a Postgres database, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a Postgres database, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted.
 func (s *PostgresMachine) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Pause Pauses a Postgres database: stopped with its memory and disk kept, until a call to it resumes it.
+// Pause Pauses a Postgres database: stops it, keeping its memory and disk. The next call to it resumes it.
 func (s *PostgresMachine) Pause(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Pause(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1221,7 +1221,7 @@ func (s *PostgresMachine) Pause(ctx context.Context, opts *RequestOptions) error
 	return nil
 }
 
-// Resume Resumes a Postgres database that is paused where it was, its memory and processes as they were.
+// Resume Resumes a Postgres database that is paused, with its memory and processes intact.
 func (s *PostgresMachine) Resume(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Resume(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1231,7 +1231,7 @@ func (s *PostgresMachine) Resume(ctx context.Context, opts *RequestOptions) erro
 	return nil
 }
 
-// Exec Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`.
+// Exec Runs a command and returns its process and output when it exits, or immediately with wait false. A paused machine is resumed first; with autoWake false, the call returns 409 `sandbox_paused` instead. A retry with the same Idempotency-Key doesn't run the command again: it returns the first run's process. A different command with the same key returns 409 `idempotency_key_reused`. After 20 seconds, the response starts with status 200 and sends spaces until the command exits; an error after that is in the body, with its `status`.
 func (s *PostgresMachine) Exec(ctx context.Context, cmd string, in *ExecRequest, opts *RequestOptions) (*Process, error) {
 	var b ExecRequest
 	if in != nil {
@@ -1243,7 +1243,7 @@ func (s *PostgresMachine) Exec(ctx context.Context, cmd string, in *ExecRequest,
 	return s.c.Exec(ctx, s.Info.ID, b, opts)
 }
 
-// WatchFiles Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+// WatchFiles Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported.
 func (s *PostgresMachine) WatchFiles(path string, q *PostgresWatchFilesQuery, opts *RequestOptions) *EventStream[FileEvent, struct{}] {
 	var qb PostgresWatchFilesQuery
 	if q != nil {
@@ -1253,7 +1253,7 @@ func (s *PostgresMachine) WatchFiles(path string, q *PostgresWatchFilesQuery, op
 	return s.c.WatchFiles(s.Info.ID, qb, opts)
 }
 
-// Metrics Returns a Postgres database's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Returns a Postgres database's CPU, memory, disk and pressure metrics, measured on the host over 0.2 seconds. Reading them doesn't resume a paused machine or prevent an idle pause. A machine that isn't running has no current values.
 func (s *PostgresMachine) Metrics(ctx context.Context, q *PostgresMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	var qb PostgresMetricsQuery
 	if q != nil {
@@ -1262,7 +1262,7 @@ func (s *PostgresMachine) Metrics(ctx context.Context, q *PostgresMetricsQuery, 
 	return s.c.Metrics(ctx, s.Info.ID, qb, opts)
 }
 
-// Fork Clones a Postgres database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+// Fork Clones a Postgres database, with its current memory and disk, into `count` running copies on the same server. A retry with the same Idempotency-Key returns the same copies.
 func (s *PostgresMachine) Fork(ctx context.Context, in *ForkRequest, opts *RequestOptions) (*Forked, error) {
 	var b ForkRequest
 	if in != nil {
@@ -1271,7 +1271,7 @@ func (s *PostgresMachine) Fork(ctx context.Context, in *ForkRequest, opts *Reque
 	return s.c.Fork(ctx, s.Info.ID, b, opts)
 }
 
-// Restore Restores a Postgres database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
+// Restore Restores a Postgres database's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result.
 func (s *PostgresMachine) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
 	var b RestoreRequest
 	if in != nil {
@@ -1286,7 +1286,7 @@ func (s *PostgresMachine) Restore(ctx context.Context, at string, in *RestoreReq
 	return nil
 }
 
-// Snapshot Keeps a Postgres database's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Takes a snapshot of a Postgres database's memory and disk, as a backup or to create new ones from. With `image`, saves its disk as the next version of that image, including its memory with `memory`. It keeps running. A retry with the same Idempotency-Key returns the same snapshot.
 func (s *PostgresMachine) Snapshot(ctx context.Context, in *SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	var b SnapshotRequest
 	if in != nil {
@@ -1295,7 +1295,7 @@ func (s *PostgresMachine) Snapshot(ctx context.Context, in *SnapshotRequest, opt
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); omitted fields stay unchanged. Sending a lifetime (`deleteAfterSeconds`) again before it ends restarts it from now; 0 removes it. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one has the changed environment before this returns (a paused one, on resume): each process it starts after the response has it, and running processes keep the one they started with, until `restart: true` restarts its start command. Its vCPUs, memory and disk grow live, without interrupting its commands. One paused or stopped is not resumed for it: it is checked at once like a live resize (more vCPUs than it was created with room for: 409; over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next resume applies them before the call that resumed it runs. A smaller size, or one that failed, returns 409 with the reason, and nothing is changed. With If-Match, applied only if its revision matches, else 412. Retrying with the same Idempotency-Key and body while it is the latest change returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (s *PostgresMachine) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
 	var b MachineUpdate
 	if in != nil {
@@ -1309,7 +1309,7 @@ func (s *PostgresMachine) Update(ctx context.Context, in *MachineUpdate, opts *R
 	return nil
 }
 
-// Screenshot Returns what a Postgres database's screen shows now: its X display `:1`. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Screenshot Takes a screenshot of a Postgres database: the X display `:1`. Returns 409 `display_not_running` if no display is running. A paused machine is resumed first.
 func (s *PostgresMachine) Screenshot(ctx context.Context, q *PostgresScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var qb PostgresScreenshotQuery
 	if q != nil {
@@ -1318,7 +1318,7 @@ func (s *PostgresMachine) Screenshot(ctx context.Context, q *PostgresScreenshotQ
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a Postgres database's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Controls the mouse and keyboard of a Postgres database (the X display `:1`): moves, clicks, drags, scrolls and types, one step after another, and returns the mouse position. It stops at the first step that fails and returns 409 `act_failed` with that step. Returns 409 `display_not_running` if no display is running. A paused machine is resumed first.
 func (s *PostgresMachine) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
 	var b ActRequest
 	if in != nil {
@@ -1328,7 +1328,7 @@ func (s *PostgresMachine) Act(ctx context.Context, actions []Action, in *ActRequ
 	return s.c.Act(ctx, s.Info.ID, b, opts)
 }
 
-// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+// RunCodeStream Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice.
 func (s *PostgresMachine) RunCodeStream(code string, in *RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
 	var b RunCode
 	if in != nil {
@@ -1338,7 +1338,7 @@ func (s *PostgresMachine) RunCodeStream(code string, in *RunCode, opts *RequestO
 	return s.c.RunCodeStream(s.Info.ID, b, opts)
 }
 
-// RunCode Runs a cell of Python, JavaScript, TypeScript or bash in a Postgres database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first.
+// RunCode Runs Python, JavaScript, TypeScript or bash code in a Postgres database, like a notebook cell. Each `context` and `language` has its own kernel, so variables, imports and functions are kept for the next call. Returns the output, values and displayed results (text, HTML, images), and any exception with its traceback, or streams them with `Accept: application/x-ndjson`. Code is interrupted after `timeoutSeconds` or when you disconnect, and its context is kept. Returns 409 `kernel_not_installed` if the image doesn't have python3, Node.js 22 or bash. A paused machine is resumed first.
 func (s *PostgresMachine) RunCode(ctx context.Context, code string, in *RunCode, opts *RequestOptions) (*CodeRun, error) {
 	var b RunCode
 	if in != nil {
@@ -1348,7 +1348,7 @@ func (s *PostgresMachine) RunCode(ctx context.Context, code string, in *RunCode,
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
 }
 
-// Query Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission.
+// Query Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `postgres:exec` permission.
 func (s *PostgresMachine) Query(ctx context.Context, sql string, in *Query, opts *RequestOptions) (*QueryResult, error) {
 	var b Query
 	if in != nil {
@@ -1358,7 +1358,7 @@ func (s *PostgresMachine) Query(ctx context.Context, sql string, in *Query, opts
 	return s.c.Query(ctx, s.Info.ID, b, opts)
 }
 
-// Transaction Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission.
+// Transaction Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `postgres:exec` permission.
 func (s *PostgresMachine) Transaction(ctx context.Context, statements []Statement, in *Transaction, opts *RequestOptions) (*TransactionResult, error) {
 	var b Transaction
 	if in != nil {
@@ -1368,7 +1368,7 @@ func (s *PostgresMachine) Transaction(ctx context.Context, statements []Statemen
 	return s.c.Transaction(ctx, s.Info.ID, b, opts)
 }
 
-// Dump Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
+// Dump Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `postgres:exec` permission.
 func (s *PostgresMachine) Dump(ctx context.Context, q *PostgresDumpQuery, opts *RequestOptions) ([]byte, error) {
 	var qb PostgresDumpQuery
 	if q != nil {
@@ -1377,7 +1377,7 @@ func (s *PostgresMachine) Dump(ctx context.Context, q *PostgresDumpQuery, opts *
 	return s.c.Dump(ctx, s.Info.ID, qb, opts)
 }
 
-// Load Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission.
+// Load Streams a CSV file of any size from the request body into a table, all or nothing, even if the upload is interrupted. If a line is invalid, the error includes its number. Sending the file again adds the rows again. Requires the `postgres:exec` permission.
 func (s *PostgresMachine) Load(ctx context.Context, table string, data []byte, q *PostgresLoadQuery, opts *RequestOptions) (*Loaded, error) {
 	var qb PostgresLoadQuery
 	if q != nil {
@@ -1387,12 +1387,12 @@ func (s *PostgresMachine) Load(ctx context.Context, table string, data []byte, q
 	return s.c.Load(ctx, s.Info.ID, data, qb, opts)
 }
 
-// Connection Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+// Connection Returns how to connect to a Postgres database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
 func (s *PostgresMachine) Connection(ctx context.Context, opts *RequestOptions) (*Connection, error) {
 	return s.c.Connection(ctx, s.Info.ID, opts)
 }
 
-// ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
+// ExecStream Runs a command and streams its output, with stdout and stderr in order. After it exits, wait() returns the process with its exit code. If output is written faster than you read it, truncated is true and droppedBytes is the number of bytes missing: write large output to a file and read that instead.
 func (s *PostgresMachine) ExecStream(cmd string, in *ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	var b ExecRequest
 	if in != nil {

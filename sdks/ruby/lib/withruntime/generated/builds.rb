@@ -11,11 +11,11 @@ module Withruntime
   BuildProcesses = MachineProcesses
   BuildNetwork = MachineNetwork
 
-  # One of builds: An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds.
+  # A resource of +builds+: An image build: a machine that runs Docker's BuildKit and is deleted once the image is built. Created by an image create, and billed like any other machine for the CPU and memory it uses while it builds.
   class Build < Machine
   end
 
-  # An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds.
+  # An image build: a machine that runs Docker's BuildKit and is deleted once the image is built. Created by an image create, and billed like any other machine for the CPU and memory it uses while it builds.
   class Builds < Machines
     AT = "builds"
     ONE = Build

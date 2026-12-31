@@ -1,4 +1,4 @@
-"""Runtime Cloud: Runtime() and AsyncRuntime(), a sandbox handle, every verb of the API typed."""
+"""Runtime Cloud's Python SDK: ``Runtime()`` and ``AsyncRuntime()``, with type hints for the whole API."""
 
 from typing import TYPE_CHECKING, Any
 

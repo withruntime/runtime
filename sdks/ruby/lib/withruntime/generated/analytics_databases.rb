@@ -12,20 +12,20 @@ module Withruntime
   AnalyticsDatabaseProcesses = MachineProcesses
   AnalyticsDatabaseNetwork = MachineNetwork
 
-  # One of analyticsDatabases: A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. Every connection signs in as `admin` with its made password, an app's on its private network too. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A resource of +analyticsDatabases+: A ClickHouse analytics database, with every insert on disk before it is acknowledged. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), with a public HTTPS endpoint. Every connection signs in as `admin` with the generated password, including apps on its private network. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class AnalyticsDatabase < Machine
-    # Returns how to connect to an analytics database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to an analytics database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # A ClickHouse analytics database, every insert on disk before it is answered. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), reached from the internet over HTTPS at its own door. Every connection signs in as `admin` with its made password, an app's on its private network too. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A ClickHouse analytics database, with every insert on disk before it is acknowledged. ClickHouse 26.11 (runtime/clickhouse) on ports 8123 (HTTP) and 9000 (native), with a public HTTPS endpoint. Every connection signs in as `admin` with the generated password, including apps on its private network. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class AnalyticsDatabases < Machines
     AT = "analytics-databases"
     ONE = AnalyticsDatabase
 
-    # Returns how to connect to an analytics database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to an analytics database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(id, **given)
       Connection.from(@transport.request("GET", "/v2/analytics-databases/#{Withruntime.quoted(id)}/connection", query: Withruntime.fields({  }, given), idempotent: true))
     end

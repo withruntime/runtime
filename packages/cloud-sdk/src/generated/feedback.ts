@@ -4,45 +4,45 @@
 import type { RequestOptions, Transport } from "./runtime.js";
 import { told } from "./runtime.js";
 
-/** A report to send. */
+/** Feedback to send. */
 export interface FeedbackCreate {
-  /** `bug`, `missing_feature`, `competitor_gap` (something another provider does better), `migration_blocker` (what stops a move to Runtime), `docs`, `pricing`, `praise` or `other`. */
+  /** `bug`, `missing_feature`, `competitor_gap` (another provider does something better), `migration_blocker` (something stops you from moving to Runtime), `docs`, `pricing`, `praise` or `other`. */
   kind: "bug" | "missing_feature" | "competitor_gap" | "migration_blocker" | "docs" | "pricing" | "praise" | "other" | (string & {});
-  /** One line. At least 1 character. At most 200 characters. */
+  /** One-line summary. At least 1 character. At most 200 characters. */
   summary: string;
   /** What happened, what you expected, how to reproduce. At most 8000 characters. */
   detail?: string;
-  /** The other provider, for a gap or a migration (E2B, Daytona, Modal). At most 80 characters. */
+  /** For a gap or migration: the other provider (E2B, Daytona, Modal). At most 80 characters. */
   competitor?: string;
-  /** The resource it is about. At most 64 characters. */
+  /** ID of the resource it is about. At most 64 characters. */
   resourceId?: string;
   /** The requestId of the error you are reporting. At most 64 characters. */
   requestId?: string;
-  /** The page it is about, for a report from the site. At most 300 characters. */
+  /** For feedback from the website: the page it is about. At most 300 characters. */
   page?: string;
-  /** A page's rating: 1 helpful, -1 not. At least -1. At most 1. */
+  /** Page rating: 1 helpful, -1 not helpful. At least -1. At most 1. */
   rating?: number;
-  /** An address to reply to, for a report from someone not signed in. At most 254 characters. */
+  /** Email address for a reply, if you aren't signed in. At most 254 characters. */
   contactEmail?: string;
-  /** Anything else useful, at most 16 entries of text. At most 16. */
+  /** Anything else that helps, as up to 16 text entries. At most 16. */
   context?: Record<string, string>;
 }
 
-/** A report as it was received. */
+/** Feedback that was received. */
 export interface Feedback {
-  /** Its ID. */
+  /** Feedback ID. */
   id: string;
   /** Always `feedback`. */
   object: "feedback" | (string & {});
-  /** What it is about. */
+  /** The type of feedback. */
   kind: "bug" | "missing_feature" | "competitor_gap" | "migration_blocker" | "docs" | "pricing" | "praise" | "other" | (string & {});
-  /** Its one line. */
+  /** The one-line summary. */
   summary: string;
   /** When it was received. */
   createdAt: string;
 }
 
-/** A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read. */
+/** Feedback for the Runtime team: a bug, missing feature, gap compared to another provider, migration blocker, unclear docs, pricing or praise. We read all of it. */
 export class FeedbackClient {
   static {
     told(this);
@@ -52,7 +52,7 @@ export class FeedbackClient {
     this.transport = transport;
   }
 
-  /** Sends a report to Runtime's team. Quote the requestId of an error you hit; never send credentials, private files or user data. */
+  /** Sends feedback to the Runtime team. For an error, include its requestId. Don't send credentials, private files or user data. */
   create(input: FeedbackCreate, options?: RequestOptions): Promise<Feedback> {
     return this.transport.request<Feedback>("POST", `/v2/feedback`, { body: input, options });
   }

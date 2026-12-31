@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** An API key: what a program, an agent or a CI pipeline calls the API with, acting as the person or agent who made it and never reaching more. Its secret is shown once, when it is made. */
+/** An API key for a program, agent or CI pipeline. It acts as the person or agent who created it, and never has more access than they do. Its secret is shown only once, when it is created. */
 public final class Keys {
   final Transport t;
 
@@ -15,12 +15,12 @@ public final class Keys {
     this.t = t;
   }
 
-  /** The keys made with a deleted key that still work. */
+  /** Keys created with a deleted key that still work. */
   public static final class KeysStillWorking {
-    /** How many. */
+    /** Number of items. */
     public Long count;
 
-    /** Their IDs, newest first, at most 100. */
+    /** The IDs, newest first, at most 100. */
     public List<String> ids;
 
     public KeysStillWorking count(Long v) {
@@ -49,12 +49,12 @@ public final class Keys {
     }
   }
 
-  /** The people who joined by invitations sent with a deleted key, or with a key made with it; or the members whose role was changed with one. */
+  /** Members who joined through a deleted key's invitations, or whose role was changed with it, including keys it created. */
   public static final class KeysMembersJoined {
-    /** How many. */
+    /** Number of items. */
     public Long count;
 
-    /** Their member IDs, newest first, at most 100. */
+    /** Member IDs, newest first, at most 100. */
     public List<String> ids;
 
     public KeysMembersJoined count(Long v) {
@@ -83,12 +83,12 @@ public final class Keys {
     }
   }
 
-  /** One kind of thing a deleted key, or a key made with it, made, last set or changed. */
+  /** Resources of one kind that a deleted key, or a key it created, created or last changed. */
   public static final class KeysMade {
-    /** How many. */
+    /** Number of items. */
     public Long count;
 
-    /** Their IDs (a secret's name), newest first, at most 100. */
+    /** The IDs (names for secrets), newest first, at most 100. */
     public List<String> ids;
 
     public KeysMade count(Long v) {
@@ -117,42 +117,42 @@ public final class Keys {
     }
   }
 
-  /** What a deleted key, or a key made with it, made, last set or changed that is still there: each kind omitted when it has none. Commands run, files written and terminals opened inside a machine are not in the list. */
+  /** Resources that a deleted key, or a key it created, created or last changed and that still exist. Kinds without any are omitted. Doesn't include commands run, files written or terminals opened inside a machine. */
   public static final class KeysStillStanding {
-    /** The webhooks made with them. */
+    /** Webhooks created with these keys. */
     public KeysMade webhooks;
 
-    /** The event exports made with them. */
+    /** Event exports created with these keys. */
     public KeysMade exports;
 
-    /** The custom domains last pointed with them. */
+    /** Custom domains last configured with these keys. */
     public KeysMade domains;
 
-    /** The public ports opened or last set with them. */
+    /** Public ports opened or last configured with these keys. */
     public KeysMade ports;
 
-    /** The secrets whose value was last set with them, by name. */
+    /** Secrets whose value was last set with these keys, by name. */
     public KeysMade secrets;
 
-    /** The roles whose actions were changed with them. */
+    /** Roles whose actions were changed with these keys. */
     public KeysMade roles;
 
-    /** The private networks made with them, or whose members were set with them. */
+    /** Private networks created with these keys, or whose members were set with them. */
     public KeysMade networks;
 
-    /** The sandboxes, apps, jobs and every other machine made with them. */
+    /** Sandboxes, apps, jobs and all other machines created with these keys. */
     public KeysMade machines;
 
-    /** The machines made by someone else that were changed with them: their settings, environment, start, run, schedule, network rules, a new version, or a preview opened on one. A changed machine stays listed after its next release, and so does each fork of it. */
+    /** Machines created by someone else but changed with these keys: settings, environment, start or run command, schedule, network rules, a new version, or a preview opened on one. A changed machine, and each of its forks, stays listed even after a new release. */
     public KeysMade changed;
 
-    /** The snapshots made with them. */
+    /** Snapshots created with these keys. */
     public KeysMade snapshots;
 
-    /** The volumes made with them. */
+    /** Volumes created with these keys. */
     public KeysMade volumes;
 
-    /** The images made with them. */
+    /** Images created with these keys. */
     public KeysMade images;
 
     public KeysStillStanding webhooks(KeysMade v) {
@@ -251,21 +251,21 @@ public final class Keys {
     }
   }
 
-  /** The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers. */
+  /** The GitHub Actions jobs a key trusts, identified by GitHub's numeric IDs. */
   public static final class KeyGitHubTrust {
-    /** The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change. */
+    /** The repository's name when the key was created. Only returned by create, because repositories can be renamed. */
     public String repository;
 
-    /** GitHub's number for the repository, which a rename keeps. */
+    /** GitHub's numeric repository ID, which doesn't change on rename. */
     public Long repositoryId;
 
-    /** GitHub's number for the account that owns it. */
+    /** GitHub's numeric ID of the repository's owner. */
     public Long ownerId;
 
-    /** The workflow a job must run, as its path in the repository; any when omitted. */
+    /** Required workflow, as its path in the repository. Not set: any. */
     public String workflow;
 
-    /** The ref a job must run on; any when omitted. */
+    /** Required ref. Not set: any. */
     public String ref;
 
     public KeyGitHubTrust repository(String v) {
@@ -323,70 +323,70 @@ public final class Keys {
     /** Always `key`. */
     public String object;
 
-    /** Its name, as its maker gave it. */
+    /** The key's name. */
     public String name;
 
-    /** `active` while it works; `deleted` once revoked: a delete's answer. */
+    /** `active`, or `deleted` in the delete call's response. */
     public String state;
 
-    /** The person it acts as or for. */
+    /** The person it acts as, or on behalf of. */
     public String accountId;
 
     /** The agent or CI pipeline it acts as. */
     public String agentId;
 
-    /** The one project it acts in; every project its holder reaches when omitted. */
+    /** The project it is limited to. Not set: every project its owner can access. */
     public String projectId;
 
-    /** The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow. */
+    /** Its custom role. Change the role's permissions with `roles.actions`; the key's secret stays the same. Not set for a key that uses a built-in role or several of its owner's grants. */
     public String roleId;
 
-    /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. */
+    /** The role's actions: everything the key is allowed to do, as long as the person it acts for is allowed to as well. Shared by every key with this role. */
     public List<String> actions;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
-    /** When it stops working; never when omitted. */
+    /** When it expires. Not set: never. */
     public String expiresAt;
 
     /** When it was last used. */
     public String lastUsedAt;
 
-    /** The most one request made with it commits, in US dollars. */
+    /** Maximum cost a single request can commit to, in US dollars. */
     public String maxCost;
 
-    /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars. */
+    /** Maximum spend within spendCapWindowSeconds, in US dollars, for everything created with this key or with keys it created. */
     public String spendCap;
 
-    /** The rolling window spendCap counts over, in seconds. */
+    /** Rolling window for spendCap, in seconds. */
     public Long spendCapWindowSeconds;
 
-    /** Its default `deletePausedAfterSeconds` for what is made with it. */
+    /** Default `deletePausedAfterSeconds` for machines created with it. */
     public Long deletePausedAfterSeconds;
 
-    /** What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only. */
+    /** Spend within spendCapWindowSeconds (the last 24 hours without a spendCap), in US dollars, as counted by spendCap. Only returned by list and update. */
     public String spent;
 
-    /** The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in. */
+    /** IDs of the keys it was created with: its parent key first, then the parent's parent, and so on. Not set for a key created by a signed-in person. */
     public List<String> madeWith;
 
     /** When it was revoked. */
     public String deletedAt;
 
-    /** The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too. */
+    /** Keys created with it, directly or indirectly, that still work. Only returned by delete, if there are any. If the key was stolen, use `deleteWithMade` to revoke these too. */
     public KeysStillWorking stillWorking;
 
-    /** The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`. */
+    /** Members who joined through an invitation sent with it, or with a key it created. Only returned by delete to owners and admins, if there are any. Nobody is removed: use `members.delete` for anyone you didn't invite. */
     public KeysMembersJoined membersJoined;
 
-    /** The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role. */
+    /** Members whose role was changed with it, or with a key it created. Only returned by delete to owners and admins, if there are any. Roles aren't changed back: check each one. */
     public KeysMembersJoined membersChanged;
 
-    /** What it, or a key made with it, made, last set or changed through the API that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. Commands run, files written and terminals opened inside a machine are not in it. */
+    /** Resources that it, or a key it created, created or last changed through the API and that still exist, by kind. Only returned by delete to owners and admins, if there are any. Nothing is deleted or reverted: check each one and remove or reset what you didn't set up. Doesn't include commands run, files written or terminals opened inside a machine. */
     public KeysStillStanding stillStanding;
 
-    /** The GitHub Actions jobs that may assume it: such a key has no secret. */
+    /** The GitHub Actions jobs that can assume it. Such a key has no secret. */
     public KeyGitHubTrust github;
 
     public Key id(String v) {
@@ -574,13 +574,13 @@ public final class Keys {
     /** The client's `client_id`. */
     public String clientId;
 
-    /** Where the client is sent back: one of its redirect URIs. */
+    /** One of the client's redirect URIs. */
     public String redirectUri;
 
-    /** Its S256 `code_challenge`. */
+    /** The PKCE `code_challenge` (S256). */
     public String codeChallenge;
 
-    /** Its `state`, sent back unchanged. */
+    /** The client's `state`, returned unchanged. */
     public String state;
 
     public KeyAuthorization clientId(String v) {
@@ -623,15 +623,15 @@ public final class Keys {
     }
   }
 
-  /** The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token. */
+  /** The GitHub Actions jobs that can assume a key (`POST /v2/keys/{id}:assume`) with their workflow's OIDC token. */
   public static final class KeyGitHub {
-    /** The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does. */
+    /** The repository, `owner/name`, which must belong to a GitHub account connected to the organization through Runtime's GitHub App. The key stores GitHub's numeric IDs for the repository and owner, so it keeps working after a rename, and a new repository with the old name isn't trusted. */
     public String repository;
 
-    /** The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted. */
+    /** Required workflow, as its path in the repository (`.github/workflows/deploy.yml`). Defaults to any workflow in the repository. */
     public String workflow;
 
-    /** The ref a job must run on (`refs/heads/main`); any when omitted. */
+    /** Required ref (`refs/heads/main`). Defaults to any. */
     public String ref;
 
     public KeyGitHub repository(String v) {
@@ -667,39 +667,39 @@ public final class Keys {
     }
   }
 
-  /** A key to make. */
+  /** A key to create. */
   public static final class KeyCreate {
     /** Its name. At least 1 character. At most 64 characters. */
     public String name;
 
-    /** Held to this one project; every project its holder reaches when omitted. */
+    /** Limit the key to this project. Defaults to every project its owner can access. */
     public String projectId;
 
-    /** The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`): it acts as an agent of its own granted exactly these, never more than its caller may do or spend, and that agent and its role are deleted with it. With no projectId it reaches its caller's projects; one held to one project starts at Growth. One that runs commands in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets there, so it names `secrets:read` too, else 409. One that creates or changes what runs can read those that reach it: hide a secret, or scope it to other projects, to keep it from it. Omitted, it holds all its holder's grant allows, or, made with a key that has actions, those. */
+    /** The actions it is allowed, as `product:action` (`sandboxes:create`); each call's reference page lists its action. The key gets its own agent with exactly these permissions, never more than the caller has; that agent and its role are deleted with the key. Without projectId, it can access the caller's projects; limiting it to one project requires the Growth plan or above. A key that runs commands in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) can read the visible secrets there, so it also needs `secrets:read`, else 409. A key that creates or changes machines can read the secrets they get: to prevent that, make a secret hidden or scope it to other projects. Defaults to everything its owner is allowed to do or, if created with a key that has actions, to those. */
     public List<String> actions;
 
-    /** Seconds until it stops working; never when omitted. At least 60. At most 31536000. */
+    /** Seconds until it expires. Defaults to never. At least 60. At most 31536000. */
     public Long expiresInSeconds;
 
-    /** The most one request made with it may commit, in US dollars (`"5.00"`): one asking more is refused 403, and a create that names no maxCost gets this one. Made with a key that has one, at most that key's. */
+    /** Maximum cost a single request can commit to, in US dollars (`"5.00"`). A request above it returns 403, and a create without maxCost gets this value. Can't exceed the value of the key that creates it. */
     public String maxCost;
 
-    /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, everything it counts that runs is paused within 2 seconds, and a create or resume is refused 403 until the window has room again. Made with a key that has one, at most that key's, and counted in it too. */
+    /** Maximum spend within spendCapWindowSeconds, in US dollars as billed, for everything created with this key or with keys it creates. When it is reached, all of it is paused within 2 seconds, and creates and resumes return 403 until the window has room again. Can't exceed the spendCap of the key that creates it, and counts towards that too. */
     public String spendCap;
 
-    /** The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000. */
+    /** Rolling window for spendCap, in seconds. Defaults to a day. At least 60. At most 2592000. */
     public Long spendCapWindowSeconds;
 
-    /** The `deletePausedAfterSeconds` of each sandbox, browser, desktop and CI runner made with it whose create names no end; 0 there keeps one. A key made with this one begins with the same. At least 1. At most 315360000. */
+    /** Default `deletePausedAfterSeconds` for sandboxes, browsers, desktops and CI runners created with this key; pass 0 in a create to keep that one. Keys created with this key inherit it. At least 1. At most 315360000. */
     public Long deletePausedAfterSeconds;
 
-    /** The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer. */
+    /** The code shown on a device (OAuth 2.0 device flow, RFC 8628). The key is sent to that device and not returned here. */
     public String userCode;
 
-    /** An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer. */
+    /** An OAuth client's request (authorization code with PKCE). The key is sent to that client and not returned here. */
     public KeyAuthorization authorization;
 
-    /** The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's. */
+    /** GitHub Actions jobs that can assume the key with their workflow's OIDC token. The key then has no secret. Requires `actions`, which can't include actions on keys. */
     public KeyGitHub github;
 
     public KeyCreate name(String v) {
@@ -791,7 +791,7 @@ public final class Keys {
     }
   }
 
-  /** A key just made, with its secret: shown this once, never again. */
+  /** A new key with its secret, which is shown only once. */
   public static final class KeyCreated {
     /** Its ID. */
     public String id;
@@ -799,76 +799,76 @@ public final class Keys {
     /** Always `key`. */
     public String object;
 
-    /** Its name, as its maker gave it. */
+    /** The key's name. */
     public String name;
 
-    /** `active` while it works; `deleted` once revoked: a delete's answer. */
+    /** `active`, or `deleted` in the delete call's response. */
     public String state;
 
-    /** The person it acts as or for. */
+    /** The person it acts as, or on behalf of. */
     public String accountId;
 
     /** The agent or CI pipeline it acts as. */
     public String agentId;
 
-    /** The one project it acts in; every project its holder reaches when omitted. */
+    /** The project it is limited to. Not set: every project its owner can access. */
     public String projectId;
 
-    /** The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow. */
+    /** Its custom role. Change the role's permissions with `roles.actions`; the key's secret stays the same. Not set for a key that uses a built-in role or several of its owner's grants. */
     public String roleId;
 
-    /** That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. */
+    /** The role's actions: everything the key is allowed to do, as long as the person it acts for is allowed to as well. Shared by every key with this role. */
     public List<String> actions;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
-    /** When it stops working; never when omitted. */
+    /** When it expires. Not set: never. */
     public String expiresAt;
 
     /** When it was last used. */
     public String lastUsedAt;
 
-    /** The most one request made with it commits, in US dollars. */
+    /** Maximum cost a single request can commit to, in US dollars. */
     public String maxCost;
 
-    /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars. */
+    /** Maximum spend within spendCapWindowSeconds, in US dollars, for everything created with this key or with keys it created. */
     public String spendCap;
 
-    /** The rolling window spendCap counts over, in seconds. */
+    /** Rolling window for spendCap, in seconds. */
     public Long spendCapWindowSeconds;
 
-    /** Its default `deletePausedAfterSeconds` for what is made with it. */
+    /** Default `deletePausedAfterSeconds` for machines created with it. */
     public Long deletePausedAfterSeconds;
 
-    /** What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only. */
+    /** Spend within spendCapWindowSeconds (the last 24 hours without a spendCap), in US dollars, as counted by spendCap. Only returned by list and update. */
     public String spent;
 
-    /** The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in. */
+    /** IDs of the keys it was created with: its parent key first, then the parent's parent, and so on. Not set for a key created by a signed-in person. */
     public List<String> madeWith;
 
     /** When it was revoked. */
     public String deletedAt;
 
-    /** The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too. */
+    /** Keys created with it, directly or indirectly, that still work. Only returned by delete, if there are any. If the key was stolen, use `deleteWithMade` to revoke these too. */
     public KeysStillWorking stillWorking;
 
-    /** The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`. */
+    /** Members who joined through an invitation sent with it, or with a key it created. Only returned by delete to owners and admins, if there are any. Nobody is removed: use `members.delete` for anyone you didn't invite. */
     public KeysMembersJoined membersJoined;
 
-    /** The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role. */
+    /** Members whose role was changed with it, or with a key it created. Only returned by delete to owners and admins, if there are any. Roles aren't changed back: check each one. */
     public KeysMembersJoined membersChanged;
 
-    /** What it, or a key made with it, made, last set or changed through the API that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. Commands run, files written and terminals opened inside a machine are not in it. */
+    /** Resources that it, or a key it created, created or last changed through the API and that still exist, by kind. Only returned by delete to owners and admins, if there are any. Nothing is deleted or reverted: check each one and remove or reset what you didn't set up. Doesn't include commands run, files written or terminals opened inside a machine. */
     public KeysStillStanding stillStanding;
 
-    /** The GitHub Actions jobs that may assume it: such a key has no secret. */
+    /** The GitHub Actions jobs that can assume it. Such a key has no secret. */
     public KeyGitHubTrust github;
 
-    /** The key itself, to send as `Authorization: Bearer &lt;secret&gt;`; omitted for a key a device or an OAuth client collects. */
+    /** The secret, to send as `Authorization: Bearer &lt;secret&gt;`. Not set for a key that is sent to a device or OAuth client. */
     public String secret;
 
-    /** For an OAuth client's key: where to send the person, with the code the client exchanges for it. */
+    /** For an OAuth client's key: the URL to redirect the person to, including the authorization code. */
     public String redirectTo;
 
     public KeyCreated id(String v) {
@@ -1065,24 +1065,24 @@ public final class Keys {
     }
   }
 
-  /** A change to a key: each field left out stays as it is. */
+  /** Changes to a key. Omitted fields keep their value. */
   public static final class KeyUpdate {
     /** Its name. At least 1 character. At most 64 characters. */
     public String name;
 
-    /** The most one request made with it may commit, in US dollars (`"5.00"`). Never more than a key it was made with, nor than the key that changes it: a key never raises its own caps. */
+    /** Maximum cost a single request can commit to, in US dollars (`"5.00"`). Can't exceed the value of its parent keys or of the key making this change, so a key can't raise its own caps. */
     public String maxCost;
 
-    /** The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it. */
+    /** Maximum spend within spendCapWindowSeconds, in US dollars as billed, for everything created with this key or with keys it created. Can't exceed the value of its parent keys or of the key making this change. */
     public String spendCap;
 
-    /** The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000. */
+    /** Rolling window for spendCap, in seconds. Defaults to the current value, or a day for a key without a spendCap. At least 60. At most 2592000. */
     public Long spendCapWindowSeconds;
 
-    /** The same for what is made from now on; 0 is none. At least 0. At most 315360000. */
+    /** Default `deletePausedAfterSeconds` for machines created from now on. 0 removes it. At least 0. At most 315360000. */
     public Long deletePausedAfterSeconds;
 
-    /** Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with. */
+    /** Caps to remove: `maxCost`, `spendCap`. The caps of its parent keys still apply. */
     public List<String> remove;
 
     public KeyUpdate name(String v) {
@@ -1139,12 +1139,12 @@ public final class Keys {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class KeyListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public KeyListQuery cursor(String v) {
@@ -1165,77 +1165,77 @@ public final class Keys {
     }
   }
 
-  /** Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise. */
+  /** Lists active API keys, newest first, without their secrets. Owners and admins see all of the organization's keys, others only their own. */
   public Page<Key> list(KeyListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/keys", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Key.of(i));
   }
 
-  /** As {@link #list(KeyListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(KeyListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Key> list(KeyListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(KeyListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(KeyListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Key> list() {
     return list(null, null);
   }
 
-  /** Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret. */
+  /** Creates an API key that acts as the caller, or as one of the organization's agents on behalf of the caller, and returns its secret once. With `userCode` or `authorization`, the secret goes to the device or OAuth client that requested it instead, which collects it once from `/v2/oauth/token`. A key created with another key can't expire later than that key, but keeps working if that key is revoked, so you can rotate a key by creating its replacement with it. A retry with the same Idempotency-Key and body returns 409 `conflict` with the existing key in `details.made`, without its secret. */
   public KeyCreated create(KeyCreate input, Transport.RequestOptions opts) {
     return KeyCreated.of(t.request("POST", "/v2/keys", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(KeyCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(KeyCreate, Transport.RequestOptions)}, without the other options. */
   public KeyCreated create(KeyCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(KeyCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(KeyCreate, Transport.RequestOptions)}, without the other options. */
   public KeyCreated create(String name) {
     return create(new KeyCreate().name(name), null);
   }
 
-  /** Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap. */
+  /** Creates a one-hour key for a GitHub Actions job, based on a key whose `github` setting trusts the job, and returns its secret once. Authenticate with the job's OpenID Connect token for the audience `withruntime.com` (`permissions: id-token: write`) as the bearer token, instead of an API key. The new key has the trusted key's identity, project and actions, but can't create keys. Its spend counts toward the trusted key's spendCap. */
   public KeyCreated assume(String id, Transport.RequestOptions opts) {
     return KeyCreated.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":assume", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #assume(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #assume(String, Transport.RequestOptions)}, without the other options. */
   public KeyCreated assume(String id) {
     return assume(id, null);
   }
 
-  /** Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own. */
+  /** Renames a key, or sets or removes its caps (`maxCost`, `spendCap`), keeping its secret. A cap can't be higher than that of a parent key or of the key making the call, so a key can't raise its own caps. Owners and admins can change any key in the organization, others only their own. */
   public Key update(String id, KeyUpdate input, Transport.RequestOptions opts) {
     return Key.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #update(String, KeyUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, KeyUpdate, Transport.RequestOptions)}, without the other options. */
   public Key update(String id, KeyUpdate input) {
     return update(id, input, null);
   }
 
-  /** As {@link #update(String, KeyUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, KeyUpdate, Transport.RequestOptions)}, without the other options. */
   public Key update(String id) {
     return update(id, null, null);
   }
 
-  /** Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Revokes a key and its hand-off tokens immediately. Keys created with it keep working and are listed in `stillWorking`; if the key was stolen, use `deleteWithMade` to revoke those too. Their caps stay in effect: the revoked key's `maxCost` becomes their own, and they still share its `spendCap` until an owner or admin sets or removes their own. Its past spend and running machines still count toward the same caps. Owners and admins can revoke any key in the organization, others only their own. Revoking it again returns its ID with state `deleted` and the time it was revoked. */
   public Key delete(String id, Transport.RequestOptions opts) {
     return Key.of(t.request("DELETE", "/v2/keys/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Key delete(String id) {
     return delete(id, null);
   }
 
-  /** Revokes a key and every key made with it, or with one of those, at once: each refused from its next call, the invitations they sent cancelled, each on the audit. For a stolen key, whose holder may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own. */
+  /** Revokes a key and all keys created with it, directly or indirectly, immediately. Use it for a stolen key. Invitations sent with these keys are cancelled, and each step is in the audit log. For an owner or admin, the response also lists what else was done with the keys: `membersJoined` (people who joined through their invitations), `membersChanged` (members whose role they changed) and `stillStanding` (everything they created or last changed through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images). None of that is removed or reverted, machines keep running, and what was run or written inside a machine isn't listed. This also works for a key that is already deleted, to revoke the keys created with it. Owners and admins can do this for any key in the organization, others only for their own. */
   public Key deleteWithMade(String id, Transport.RequestOptions opts) {
     return Key.of(t.request("POST", "/v2/keys/" + Transport.path(id) + ":deleteWithMade", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #deleteWithMade(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #deleteWithMade(String, Transport.RequestOptions)}, without the other options. */
   public Key deleteWithMade(String id) {
     return deleteWithMade(id, null);
   }

@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-// TunnelPeer One of the org's own computers or routers on a tunnel.
+// TunnelPeer One of your own computers or routers in a tunnel.
 type TunnelPeer struct {
 	// ID Its ID.
 	ID string `json:"id"`
@@ -20,60 +20,60 @@ type TunnelPeer struct {
 	PublicKey string `json:"publicKey"`
 	// Address Its address in the tunnel's subnet.
 	Address string `json:"address"`
-	// Routes The org's own ranges behind it that everything the org runs may reach.
+	// Routes Your own IP ranges behind it that your machines can reach.
 	Routes []string `json:"routes"`
 	// CreatedAt When it was added.
 	CreatedAt string `json:"createdAt"`
-	// RotatedAt When its key was last replaced.
+	// RotatedAt When its key was last rotated.
 	RotatedAt *string `json:"rotatedAt,omitzero"`
 }
 
-// TunnelMember The address of one thing you run in a tunnel's subnet.
+// TunnelMember A machine's address in a tunnel's subnet.
 type TunnelMember struct {
-	// SandboxID What has the address.
+	// SandboxID The machine's ID.
 	SandboxID string `json:"sandboxId"`
 	// Address Its address in the subnet.
 	Address string `json:"address"`
 }
 
-// TunnelSettings A WireGuard tunnel's settings, as it keeps them; its gateway's private key is kept sealed and never answered.
+// TunnelSettings A WireGuard tunnel's settings. The gateway's private key is stored encrypted and never returned.
 type TunnelSettings struct {
 	// Subnet Its private IPv4 range, /16 to /24.
 	Subnet string `json:"subnet"`
 	// GatewayAddress The gateway's address in the subnet.
 	GatewayAddress string `json:"gatewayAddress"`
-	// Endpoint Where peers send WireGuard: address:port.
+	// Endpoint WireGuard endpoint for peers, as address:port.
 	Endpoint string `json:"endpoint"`
-	// GatewayPublicKey The gateway's WireGuard public key; none until the gateway has made its pair.
+	// GatewayPublicKey The gateway's WireGuard public key. Not set until the gateway has generated it.
 	GatewayPublicKey *string `json:"gatewayPublicKey,omitzero"`
-	// Rate Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
+	// Rate Its monthly price, fixed when it was created, in US dollars (`"5.00"`).
 	Rate string `json:"rate"`
-	// Peers The org's own computers and routers on it.
+	// Peers Your own computers and routers in the tunnel.
 	Peers []TunnelPeer `json:"peers"`
-	// Members The addresses in the subnet of everything in it.
+	// Members Your machines' addresses in the subnet.
 	Members []TunnelMember `json:"members"`
 }
 
-// Tunnel A WireGuard tunnel from the org's own network into everything it runs.
+// Tunnel A WireGuard tunnel from your own network to your machines.
 type Tunnel struct {
 	TunnelSettings
 	// ID Its ID.
 	ID string `json:"id"`
 	// Object Always `tunnel`.
 	Object string `json:"object"`
-	// State Its state: `ready` once its gateway answers.
+	// State `ready` once its gateway responds.
 	State string `json:"state"`
-	// Disabled Turned off: no traffic passes.
+	// Disabled Whether it is disabled, which blocks all traffic.
 	Disabled bool `json:"disabled"`
-	// CreatedAt When it was made.
+	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
 }
 
 // TunnelListQuery is what List takes in its query.
 type TunnelListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -93,9 +93,9 @@ type Tunnels struct {
 	t *Transport
 }
 
-// List Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+// List Deprecated: always returns an empty page, because WireGuard tunnels are no longer offered.
 //
-// Deprecated: Always answers an empty page, as WireGuard tunnels are no longer offered.
+// Deprecated: Always returns an empty page, because WireGuard tunnels are no longer offered.
 func (c *Tunnels) List(ctx context.Context, q TunnelListQuery, opts *RequestOptions) (*Page[Tunnel], error) {
 	out := new(Page[Tunnel])
 	if err := c.t.Do(ctx, "GET", "/v2/tunnels", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -104,7 +104,7 @@ func (c *Tunnels) List(ctx context.Context, q TunnelListQuery, opts *RequestOpti
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Tunnels) ListAll(ctx context.Context, q TunnelListQuery, opts *RequestOptions) iter.Seq2[Tunnel, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Tunnel], error) {
 		q.Cursor = cursor

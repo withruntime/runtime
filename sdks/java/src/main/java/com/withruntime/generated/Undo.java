@@ -6,7 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Undoes one delete within 24 hours, by the token its answer held. Runtime can't open what was deleted without it. */
+/** Undoes a deletion within 24 hours, using the token from the delete call's response. Runtime can't decrypt the deleted data without it. */
 public final class Undo {
   final Transport t;
 
@@ -14,9 +14,9 @@ public final class Undo {
     this.t = t;
   }
 
-  /** A delete to undo. */
+  /** A deletion to undo. */
   public static final class UndoCreate {
-    /** The `undo` of the delete's answer. */
+    /** The `undo` value from the delete call's response. */
     public String token;
 
     public UndoCreate token(String v) {
@@ -38,18 +38,18 @@ public final class Undo {
     }
   }
 
-  /** What is back. */
+  /** A restored resource. */
   public static final class Undone {
-    /** Its ID, as it was. */
+    /** ID, the same as before. */
     public String id;
 
-    /** Its kind: `sandbox`, `postgres`, `volume` and so on. */
+    /** Kind: `sandbox`, `postgres`, `volume` and so on. */
     public String object;
 
-    /** Its name in its project. */
+    /** Name in its project. */
     public String name;
 
-    /** Where it is: what ran comes back `paused`. */
+    /** State. Machines are restored as `paused`. */
     public String state;
 
     public Undone id(String v) {
@@ -92,9 +92,9 @@ public final class Undo {
     }
   }
 
-  /** An undo to end. */
+  /** An undo period to end early. */
   public static final class UndoEnd {
-    /** The ID of what was deleted. */
+    /** ID of the deleted resource. */
     public String id;
 
     public UndoEnd id(String v) {
@@ -116,12 +116,12 @@ public final class Undo {
     }
   }
 
-  /** An undo that is over. */
+  /** An undo period that has ended. */
   public static final class UndoEnded {
-    /** The ID of what was deleted. */
+    /** ID of the deleted resource. */
     public String id;
 
-    /** Always `deleted`: nothing brings it back. */
+    /** Always `deleted`: it can't be restored any more. */
     public String state;
 
     public UndoEnded id(String v) {
@@ -150,32 +150,32 @@ public final class Undo {
     }
   }
 
-  /** Brings back what was deleted, with its ID and all it had written off the server, by the `undo` its delete answered. What ran comes back paused, without its memory; a volume, attached to nothing. 409 while the delete is still ending: send it again. */
+  /** Restores a deleted resource, with its ID and all data that had been backed up off the server, using `undo` from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again. */
   public Undone create(UndoCreate input, Transport.RequestOptions opts) {
     return Undone.of(t.request("POST", "/v2/undo", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #create(UndoCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(UndoCreate, Transport.RequestOptions)}, without the other options. */
   public Undone create(UndoCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(UndoCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(UndoCreate, Transport.RequestOptions)}, without the other options. */
   public Undone create(String token) {
     return create(new UndoCreate().token(token), null);
   }
 
-  /** Makes a delete final at once: nothing brings it back, and nothing more of it is billed. 409 while the delete is still ending: send it again. */
+  /** Makes a deletion final immediately. It can't be restored, and billing for it ends. Returns 409 while the deletion is still in progress: try again. */
   public UndoEnded end(UndoEnd input, Transport.RequestOptions opts) {
     return UndoEnded.of(t.request("POST", "/v2/undo:end", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #end(UndoEnd, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #end(UndoEnd, Transport.RequestOptions)}, without the other options. */
   public UndoEnded end(UndoEnd input) {
     return end(input, null);
   }
 
-  /** As {@link #end(UndoEnd, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #end(UndoEnd, Transport.RequestOptions)}, without the other options. */
   public UndoEnded end(String id) {
     return end(new UndoEnd().id(id), null);
   }

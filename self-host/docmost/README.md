@@ -1,20 +1,20 @@
 # Self-host Docmost with Docker Compose
 
-Docmost: a team wiki like Notion or Confluence. One Compose file, run as it is on a live server before it was put here: used, every
-container removed and started again, and nothing lost.
+Docmost: a team wiki like Notion or Confluence. This Compose file was tested on a live server: after all containers
+were removed and recreated, no data was lost.
 
-## Online with one command
+## Deploy with one command
 
 ```bash
 npx withruntime up docmost
 ```
 
-It prints an HTTPS address, with every password made for you. You need Node and a [Runtime Cloud](https://withruntime.com) account, and no
-server. [What it costs a month, the first sign-in, and what to know before an update](https://withruntime.com/deploy/docmost).
+It generates the passwords and prints the HTTPS URL. You need Node.js and a [Runtime Cloud](https://withruntime.com) account.
+[Monthly cost, first sign-in and updates](https://withruntime.com/deploy/docmost).
 
-Docmost, Postgres and Redis. Attachments are in `storage`; pages are in the database.
+The file runs Docmost, Postgres and Redis. Attachments are in the `storage` volume; pages are in the database.
 
-## On a machine of your own
+## Run it on your own machine
 
 ```bash
 for k in APP_SECRET DB_PASSWORD; do echo "$k=$(openssl rand -hex 32)"; done > .env
@@ -22,7 +22,7 @@ echo PUBLIC_URL=http://localhost:3000 >> .env
 docker compose up -d
 ```
 
-It answers at `http://localhost:3000`. For anyone else to reach it, put a proxy with HTTPS in front and set `PUBLIC_URL` to its address.
-`x-runtime` in the file is the size of machine it was run on, which Docker skips.
+Open `http://localhost:3000`. To make it public, put an HTTPS reverse proxy in front of it and set `PUBLIC_URL` to its address.
+The `x-runtime` field sets the size of the machine on Runtime Cloud. Docker ignores it.
 
-[Every app here](../../README.md#open-source-apps)
+[All apps](../../README.md#open-source-apps)

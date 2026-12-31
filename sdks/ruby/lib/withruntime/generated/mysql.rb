@@ -12,52 +12,52 @@ module Withruntime
   MySQLProcesses = MachineProcesses
   MySQLNetwork = MachineNetwork
 
-  # One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A resource of +mysql+: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, with its own disk and every commit on disk before it is acknowledged. Apps on its private networks connect as root without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class MySQL < Machine
-    # Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission.
+    # Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `mysql:exec` permission.
     def query(sql = nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       @c.query(@info.id, sql: sql, params: params, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
     end
 
-    # Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission.
+    # Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `mysql:exec` permission.
     def transaction(statements = nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       @c.transaction(@info.id, statements: statements, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
     end
 
-    # Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission.
+    # Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `mysql:exec` permission.
     def dump(database: nil, **given)
       @c.dump(@info.id, database: database, **given)
     end
 
-    # Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a MySQL database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A MySQL 8.4 LTS database (runtime/mysql) on port 3306, with its own disk and every commit on disk before it is acknowledged. Apps on its private networks connect as root without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class Mysql < Machines
     AT = "mysql"
     ONE = MySQL
 
-    # Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission.
+    # Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `mysql:exec` permission.
     def query(id, sql: nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, sql: sql)
       QueryResult.from(@transport.request("POST", "/v2/mysql/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "sql" => sql, "params" => params, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
     end
 
-    # Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission.
+    # Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `mysql:exec` permission.
     def transaction(id, statements: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, statements: statements)
       TransactionResult.from(@transport.request("POST", "/v2/mysql/#{Withruntime.quoted(id)}/transaction", body: Withruntime.fields({ "statements" => statements, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
     end
 
-    # Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission.
+    # Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `mysql:exec` permission.
     def dump(id, database: nil, **given)
       @transport.request("GET", "/v2/mysql/#{Withruntime.quoted(id)}/dump", query: Withruntime.fields({ "database" => database }, given), raw: true, idempotent: true)
     end
 
-    # Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a MySQL database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(id, **given)
       Connection.from(@transport.request("GET", "/v2/mysql/#{Withruntime.quoted(id)}/connection", query: Withruntime.fields({  }, given), idempotent: true))
     end

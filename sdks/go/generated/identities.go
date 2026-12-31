@@ -10,7 +10,7 @@ import (
 	"strconv"
 )
 
-// IdentityInfo An agent or CI pipeline: who a key acts as, besides a person.
+// IdentityInfo An agent or CI pipeline that a key can act as.
 type IdentityInfo struct {
 	// ID Its ID, a key's `agentId`.
 	ID string `json:"id"`
@@ -20,9 +20,9 @@ type IdentityInfo struct {
 	Kind string `json:"kind"`
 	// Name Its name, unique in the organization for its kind.
 	Name string `json:"name"`
-	// CreatedAt When it was made.
+	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
-	// State `active`; `deleted` once deleted: a delete's answer.
+	// State `active`, or `deleted` in the delete call's response.
 	State string `json:"state"`
 	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
@@ -30,9 +30,9 @@ type IdentityInfo struct {
 
 // IdentityListQuery is what List takes in its query.
 type IdentityListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -49,9 +49,9 @@ func (q IdentityListQuery) values() url.Values {
 
 // IdentityGetQuery is what Get takes in its query.
 type IdentityGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -66,7 +66,7 @@ func (q IdentityGetQuery) values() url.Values {
 	return v
 }
 
-// Identities An agent or CI pipeline: who a key acts as besides a person, holding grants of its own.
+// Identities An agent or CI pipeline that a key can act as, with its own grants.
 type Identities struct {
 	t *Transport
 }
@@ -80,7 +80,7 @@ func (c *Identities) List(ctx context.Context, q IdentityListQuery, opts *Reques
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Identities) ListAll(ctx context.Context, q IdentityListQuery, opts *RequestOptions) iter.Seq2[IdentityInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[IdentityInfo], error) {
 		q.Cursor = cursor
@@ -88,7 +88,7 @@ func (c *Identities) ListAll(ctx context.Context, q IdentityListQuery, opts *Req
 	})
 }
 
-// Get Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+// Get Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
 func (c *Identities) Get(ctx context.Context, id string, q IdentityGetQuery, opts *RequestOptions) (*Identity, error) {
 	out := new(IdentityInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/identities/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -97,7 +97,7 @@ func (c *Identities) Get(ctx context.Context, id string, q IdentityGetQuery, opt
 	return newIdentity(c, out), nil
 }
 
-// Update Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409.
+// Update Renames an agent or CI pipeline, keeping its keys and grants. Returns 409 if another one of the same kind has the name.
 func (c *Identities) Update(ctx context.Context, id string, in Rename, opts *RequestOptions) (*IdentityInfo, error) {
 	out := new(IdentityInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/identities/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -106,7 +106,7 @@ func (c *Identities) Update(ctx context.Context, id string, in Rename, opts *Req
 	return out, nil
 }
 
-// Delete Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Deletes an agent or CI pipeline with its grants and keys, which stop working immediately. Its name can be used again. Also requires `grants:delete`. Resources it created are kept. Deleting it again returns its ID with state `deleted` and the time it was deleted.
 func (c *Identities) Delete(ctx context.Context, id string, opts *RequestOptions) (*IdentityInfo, error) {
 	out := new(IdentityInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/identities/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -115,10 +115,10 @@ func (c *Identities) Delete(ctx context.Context, id string, opts *RequestOptions
 	return out, nil
 }
 
-// Identity is one of identities: An agent or CI pipeline: who a key acts as besides a person, holding grants of its own.
+// Identity is a resource of identities: An agent or CI pipeline that a key can act as, with its own grants.
 type Identity struct {
 	c *Identities
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *IdentityInfo
 }
 
@@ -129,7 +129,7 @@ func newIdentity(c *Identities, info *IdentityInfo) *Identity {
 // ID is its id.
 func (s *Identity) ID() string { return s.Info.ID }
 
-// Refresh Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+// Refresh Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
 func (s *Identity) Refresh(ctx context.Context, q *IdentityGetQuery, opts *RequestOptions) error {
 	var qb IdentityGetQuery
 	if q != nil {
@@ -143,7 +143,7 @@ func (s *Identity) Refresh(ctx context.Context, q *IdentityGetQuery, opts *Reque
 	return nil
 }
 
-// Update Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409.
+// Update Renames an agent or CI pipeline, keeping its keys and grants. Returns 409 if another one of the same kind has the name.
 func (s *Identity) Update(ctx context.Context, name string, in *Rename, opts *RequestOptions) error {
 	var b Rename
 	if in != nil {
@@ -158,7 +158,7 @@ func (s *Identity) Update(ctx context.Context, name string, in *Rename, opts *Re
 	return nil
 }
 
-// Delete Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Deletes an agent or CI pipeline with its grants and keys, which stop working immediately. Its name can be used again. Also requires `grants:delete`. Resources it created are kept. Deleting it again returns its ID with state `deleted` and the time it was deleted.
 func (s *Identity) Delete(ctx context.Context, opts *RequestOptions) (*IdentityInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

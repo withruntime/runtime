@@ -4,52 +4,52 @@
 package com.withruntime.generated;
 
 
-/** A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks. */
+/** A background worker that runs the code in /app without a public URL, such as a queue consumer or a bot. It starts the Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku do. To deploy new code, send it as `files` in an update, which restarts the worker; if you write code another way, restart it with `restart: true` in an update. It is always restarted when it exits, and doesn't pause when idle unless you set `idlePauseSeconds`. */
 public final class Workers extends Machines {
   public Workers(Transport t) {
     super(t, "/v2/workers");
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class WorkerGetRunQuery extends Machines.GetRunQuery<WorkerGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class WorkerGetQuery extends Machines.GetQuery<WorkerGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class WorkerListQuery extends Machines.ListQuery<WorkerListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class WorkerReadQuery extends Machines.ReadQuery<WorkerReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class WorkerWriteQuery extends Machines.WriteQuery<WorkerWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class WorkerProcessOutputQuery extends Machines.ProcessOutputQuery<WorkerProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class WorkerStatQuery extends Machines.StatQuery<WorkerStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class WorkerListFilesQuery extends Machines.ListFilesQuery<WorkerListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class WorkerWatchFilesQuery extends Machines.WatchFilesQuery<WorkerWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class WorkerDownloadFolderQuery extends Machines.DownloadFolderQuery<WorkerDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class WorkerUploadFolderQuery extends Machines.UploadFolderQuery<WorkerUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class WorkerWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<WorkerWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class WorkerMetricsQuery extends Machines.MetricsQuery<WorkerMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class WorkerScreenshotQuery extends Machines.ScreenshotQuery<WorkerScreenshotQuery> {}
 
 }

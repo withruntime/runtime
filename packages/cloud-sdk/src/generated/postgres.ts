@@ -10,96 +10,96 @@ import type { RunRequestGiven } from "./sandboxes.js";
 import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 
-/** A statement to run. */
+/** A SQL statement to run. */
 export interface Query {
-  /** The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it may be several statements (in Postgres, all or none); the last one's rows are answered. At least 1 character. At most 1048576 characters. */
+  /** The SQL, with placeholders `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it can contain several statements (all or nothing in Postgres); the rows of the last one are returned. At least 1 character. At most 1048576 characters. */
   sql: string;
-  /** Its values, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex. */
+  /** Parameter values, in order, always bound and never parsed as SQL: a list for an array, an object or list for `json` or `jsonb`, bytes as `\x` and hex. */
   params?: any[];
-  /** Seconds it may take, 45 when omitted. At least 1. At most 50. */
+  /** Timeout in seconds (default 45). At least 1. At most 50. */
   timeoutSeconds?: number;
-  /** The database to run it in, when not its own. */
+  /** Database to run it in. Defaults to the machine's own database. */
   database?: string;
 }
 
-/** A column of a query's rows. */
+/** A column in a query's result. */
 export interface QueryColumn {
-  /** Its key in each result: its name, with `_2` and so on after one already used. */
+  /** Key of the column in each row: its name, with `_2` and so on for duplicates. */
   name: string;
-  /** Its type in the database's own word (`int4`, `varchar`, `timestamptz`); its number where it is one of your own. */
+  /** Database type (`int4`, `varchar`, `timestamptz`), or the type's numeric ID for a type you defined. */
   type: string;
 }
 
-/** What a query answered. */
+/** Result of a query. */
 export interface QueryResult {
-  /** Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; decimals, and a whole number past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as the database writes it. */
+  /** Rows, as objects keyed by column. Integers, `float8`, booleans, `json` and arrays are JSON values. Decimals and integers above 2^53 are strings, so no digits are lost. Times are in ISO 8601, and everything else is formatted as the database prints it. */
   rows: any[];
-  /** How many rows it answered or changed; left out when `truncated`. */
+  /** Number of rows returned or changed. Not set when `truncated`. */
   rowCount?: number;
-  /** Its columns, in order. */
+  /** Columns, in order. */
   columns: QueryColumn[];
-  /** Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole. */
+  /** Whether rows beyond 1 MiB were left out. A `select` stops there; other statements run to completion. */
   truncated: boolean;
 }
 
-/** One statement of a transaction. */
+/** One statement in a transaction. */
 export interface Statement {
-  /** The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters. */
+  /** The SQL, with placeholders `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters. */
   sql: string;
-  /** Its values, in order, as `query` takes them. */
+  /** Parameter values, in order, as in `query`. */
   params?: any[];
 }
 
-/** Statements that all take effect, or none. */
+/** Statements that are committed together, or not at all. */
 export interface Transaction {
-  /** Each as its SQL alone, or with its `params`. No BEGIN and no COMMIT: they are the call's own. At least 1 item. At most 100 items. */
+  /** The statements, each as a SQL string or with `params`. Leave out BEGIN and COMMIT, which are added for you. At least 1 item. At most 100 items. */
   statements: Statement[] | string;
-  /** Seconds they may take in all, 45 when omitted. At least 1. At most 50. */
+  /** Timeout for the whole transaction in seconds (default 45). At least 1. At most 50. */
   timeoutSeconds?: number;
-  /** The database to run them in, when not its own. */
+  /** Database to run them in. Defaults to the machine's own database. */
   database?: string;
 }
 
-/** What each statement of a transaction answered, once all are kept. */
+/** Results of a transaction's statements, once it is committed. */
 export interface TransactionResult {
-  /** Each one's, in order; past 1 MiB of rows in all, `truncated`. */
+  /** One result per statement, in order. `truncated` if all rows together exceed 1 MiB. */
   results: QueryResult[];
 }
 
-/** What a CSV brought. */
+/** Result of a CSV import. */
 export interface Loaded {
-  /** The table it went to. */
+  /** The table it was loaded into. */
   table: string;
-  /** How many rows it brought. */
+  /** Number of rows imported. */
   rows: number;
 }
 
-/** How its clients connect from the internet. On its private network: by its name, with no password. */
+/** How clients connect from the internet. On its private network, connect by its name, without a password. */
 export interface Connection {
   /** Its ID. */
   id: string;
-  /** What its clients connect with, password included; none with its door closed, nor for MySQL. */
+  /** Connection string, password included. Not set if it isn't exposed to the internet, or for MySQL. */
   connectionString?: string;
-  /** Its door's, `host:port`; none with that closed. */
+  /** Public `host:port`. Not set if it isn't exposed to the internet. */
   address?: string;
-  /** That host. */
+  /** Host of `address`. */
   host?: string;
-  /** That port. */
+  /** Port of `address`. */
   port?: number;
-  /** Who signs in. */
+  /** User name. */
   user?: string;
-  /** Its first database. */
+  /** Default database. */
   database?: string;
   /** Its password. */
   password?: string;
 }
 
 export type { MachineGetRunQuery as PostgresGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type PostgresGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -115,21 +115,21 @@ export type { MachineUploadFolderQuery as PostgresUploadFolderQuery } from "./ma
 export type { MachineWriteFolderUploadQuery as PostgresWriteFolderUploadQuery } from "./machines.js";
 export type { MachineMetricsQuery as PostgresMetricsQuery } from "./machines.js";
 export type { MachineScreenshotQuery as PostgresScreenshotQuery } from "./machines.js";
-/** What dump takes in its query. */
+/** The query parameters of dump. */
 export type PostgresDumpQuery = {
-  /** The one database to dump; when omitted, the one `query` runs in, and every one of yours on MySQL. */
+  /** Database to dump. Defaults to the one `query` uses or, on MySQL, all your databases. */
   database?: string;
 };
 
-/** What load takes in its query. */
+/** The query parameters of load. */
 export type PostgresLoadQuery = {
-  /** The table its rows go to, which is there already (`orders`, `sales.orders`). */
+  /** Existing table to load into (`orders`, `sales.orders`). */
   table: string;
-  /** Whether its first line names the table's columns, in any order; true when omitted. false: every line is values, in the table's own order. */
+  /** Whether the first line contains column names, in any order (default true). With false, every line is data, in the table's column order. */
   header?: boolean;
-  /** What stands between its values, `,` when omitted; `tab` or `;` for others. */
+  /** Delimiter: `,` (default), `;` or `tab`. */
   delimiter?: string;
-  /** The database the table is in, when not its own. */
+  /** Database of the table. Defaults to the machine's own database. */
   database?: string;
 };
 
@@ -138,7 +138,7 @@ export { MachineFiles as PostgresMachineFiles } from "./machines.js";
 export { MachineProcesses as PostgresMachineProcesses } from "./machines.js";
 export { MachineNetwork as PostgresMachineNetwork } from "./machines.js";
 
-/** One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A resource of `postgres`: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. Apps on its private networks connect by name without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class PostgresMachine extends Machine {
   readonly #c: Postgres;
 
@@ -147,56 +147,56 @@ export class PostgresMachine extends Machine {
     this.#c = client;
   }
 
-  /** Makes one and returns it, as `new Runtime().postgres.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().postgres.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<PostgresMachine> {
     return new Postgres(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().postgres.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().postgres.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Postgres(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().postgres.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().postgres.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Postgres(new Transport(options)).runStream(input, options);
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
+  /** Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `postgres:exec` permission. */
   query(sql: string | Query, input: Omit<Query, "sql"> | any[] = {}, options?: RequestOptions): Promise<QueryResult> {
     if (sql && typeof sql === "object" && !Array.isArray(sql)) return (this as any).query(...apart(arguments, 0, "sql"));
     return this.#c.query(this.id, { ...(Array.isArray(input) ? { params: input } : input), sql: sql } as Query, options);
   }
 
-  /** Its statements given to `tx.query` in a function: sent together as it ends, and all take effect or none. */
+  /** Runs the statements passed to `tx.query` in one transaction. They are sent together when the function returns, and either all take effect or none. */
   transaction<T>(work: (tx: InTransaction) => T | Promise<T>, options?: RequestOptions): Promise<T>;
   transaction(statements: Statement[], input?: Omit<Transaction, "statements">, options?: RequestOptions): Promise<TransactionResult>;
-  /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission. */
+  /** Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `postgres:exec` permission. */
   transaction(statements: any, input: any = {}, options?: RequestOptions): Promise<any> {
     if (typeof statements === "function") return transacted(this, statements, input as RequestOptions);
     if (!Array.isArray(statements)) ({ statements, ...input } = statements);
     return this.#c.transaction(this.id, { ...input, statements: statements } as Transaction, options);
   }
 
-  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+  /** Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `postgres:exec` permission. */
   dump(query: PostgresDumpQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return dumped(this, query, options);
     return this.#c.dump(this.id, query, options);
   }
 
-  /** Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission. */
+  /** Streams a CSV file of any size from the request body into a table, all or nothing, even if the upload is interrupted. If a line is invalid, the error includes its number. Sending the file again adds the rows again. Requires the `postgres:exec` permission. */
   load(table: string, data: Data, query: Omit<PostgresLoadQuery, "table"> & RequestOptions = {}, options?: RequestOptions): Promise<Loaded> {
     if (typeof data !== "object" || Object.getPrototypeOf(data) === Object.prototype) return csvOf(table, data, query, options).then(([t, d, q, o]) => this.load(t, d, q, o));
     return this.#c.load(this.id, data, { ...query, table: table } as PostgresLoadQuery, options);
   }
 
-  /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a Postgres database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(options?: RequestOptions): Promise<Connection> {
     return this.#c.connection(this.id, options);
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface PostgresMachine {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
@@ -240,7 +240,7 @@ export interface PostgresMachine {
   importTable(...args: any[]): Promise<any>;
 }
 
-/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. Apps on its private networks connect by name without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class Postgres extends Machines {
   constructor(transport: Transport) {
     super(transport, "postgres");
@@ -251,9 +251,9 @@ export class Postgres extends Machines {
     return new PostgresMachine(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<PostgresMachine[]>;
-  /** Creates a Postgres database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a Postgres database, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<PostgresMachine>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
@@ -268,7 +268,7 @@ export class Postgres extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => new PostgresMachine(this, info as never), { id: id });
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
+  /** Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `postgres:exec` permission. */
   query(id: string, sql: string, input?: Omit<Query, "sql"> | any[], options?: RequestOptions): Promise<QueryResult>;
   query(id: string, input: Query, options?: RequestOptions): Promise<QueryResult>;
   query(id: string, input: any, options?: any): Promise<QueryResult> {
@@ -279,31 +279,31 @@ export class Postgres extends Machines {
     return this.transport.request<QueryResult>("POST", `/v2/postgres/${encodeURIComponent(id)}:query`, { body: input, options });
   }
 
-  /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission. */
+  /** Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `postgres:exec` permission. */
   transaction(id: string, input: Transaction, options?: RequestOptions): Promise<TransactionResult> {
     if (typeof (input as unknown) === "function" || Array.isArray(input)) return byOne(this, "transaction", arguments);
     return this.transport.request<TransactionResult>("POST", `/v2/postgres/${encodeURIComponent(id)}/transaction`, { body: input, options });
   }
 
-  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+  /** Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `postgres:exec` permission. */
   dump(id: string, query: PostgresDumpQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return byOne(this, "dump", arguments);
     return this.transport.request<Uint8Array>("GET", `/v2/postgres/${encodeURIComponent(id)}/dump`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission. */
+  /** Streams a CSV file of any size from the request body into a table, all or nothing, even if the upload is interrupted. If a line is invalid, the error includes its number. Sending the file again adds the rows again. Requires the `postgres:exec` permission. */
   load(id: string, data: Data, query: PostgresLoadQuery & RequestOptions, options?: RequestOptions): Promise<Loaded> {
     if (typeof data === "string" || typeof (query as unknown) !== "object") return byOne(this, "load", arguments);
     return this.transport.request<Loaded>("POST", `/v2/postgres/${encodeURIComponent(id)}/load`, { data, query: { ...query }, options });
   }
 
-  /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a Postgres database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/postgres/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Postgres {
   clone(id: string, ...args: any[]): Promise<any>;
   duplicate(id: string, ...args: any[]): Promise<any>;

@@ -7,13 +7,13 @@ import com.withruntime.generated.Postgres.Connection;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** Apache Kafka, with every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka) on port 9092, as a single broker that is also its controller. Apps on its private networks connect by name without a password, and keep working when the stream is renamed or copied. Clients on the internet connect to its public endpoint with TLS and the generated password (SASL_SSL, PLAIN, user `runtime`), which the broker advertises to them. It doesn't pause when idle unless you set `idlePauseSeconds`. */
 public final class Streams extends Machines {
   public Streams(Transport t) {
     super(t, "/v2/streams");
   }
 
-  /** One of streams: Apache Kafka, every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka), one broker that is its own controller, on port 9092. An app sharing one of its private networks connects with no password, by its name, and keeps connecting when the stream is renamed or copied; a client from the internet connects at its door with TLS and its made password (SASL_SSL, PLAIN, user `runtime`), and the broker advertises the door to it. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+  /** A resource of streams: Apache Kafka, with every message on disk before it is acknowledged. Kafka 4.4 (runtime/kafka) on port 9092, as a single broker that is also its controller. Apps on its private networks connect by name without a password, and keep working when the stream is renamed or copied. Clients on the internet connect to its public endpoint with TLS and the generated password (SASL_SSL, PLAIN, user `runtime`), which the broker advertises to them. It doesn't pause when idle unless you set `idlePauseSeconds`. */
   public static final class StreamMachine extends Sandbox {
     private final transient Streams own;
 
@@ -22,7 +22,7 @@ public final class Streams extends Machines {
       this.own = own;
     }
 
-    /** Returns how to connect to a stream from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+    /** Returns how to connect to a stream from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
     public Connection connection() {
       return own.connection(id, null);
     }
@@ -65,54 +65,54 @@ public final class Streams extends Machines {
     return (StreamMachine) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class StreamGetRunQuery extends Machines.GetRunQuery<StreamGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class StreamGetQuery extends Machines.GetQuery<StreamGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class StreamListQuery extends Machines.ListQuery<StreamListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class StreamReadQuery extends Machines.ReadQuery<StreamReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class StreamWriteQuery extends Machines.WriteQuery<StreamWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class StreamProcessOutputQuery extends Machines.ProcessOutputQuery<StreamProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class StreamStatQuery extends Machines.StatQuery<StreamStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class StreamListFilesQuery extends Machines.ListFilesQuery<StreamListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class StreamWatchFilesQuery extends Machines.WatchFilesQuery<StreamWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class StreamDownloadFolderQuery extends Machines.DownloadFolderQuery<StreamDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class StreamUploadFolderQuery extends Machines.UploadFolderQuery<StreamUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class StreamWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<StreamWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class StreamMetricsQuery extends Machines.MetricsQuery<StreamMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class StreamScreenshotQuery extends Machines.ScreenshotQuery<StreamScreenshotQuery> {}
 
-  /** Returns how to connect to a stream from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a stream from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   public Connection connection(String id, Transport.RequestOptions opts) {
     return Connection.of(t.request("GET", "/v2/streams/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #connection(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #connection(String, Transport.RequestOptions)}, without the other options. */
   public Connection connection(String id) {
     return connection(id, null);
   }

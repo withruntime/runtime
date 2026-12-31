@@ -4,45 +4,45 @@
 import type { RequestOptions, Transport } from "./runtime.js";
 import { told, text } from "./runtime.js";
 
-/** One entry of a session's conversation, in the order the harness wrote it. */
+/** One entry in a session's conversation, in order. */
 export interface Message {
-  /** Its place in the conversation, from 1: the cursor that reads on after it. */
+  /** Sequence number, starting at 1. Use it as the cursor to read what follows. */
   seq: number;
   /** `message`, `reply`, `tool_call`, `tool_result`, `ask`, `answer`, `state` or `error`. */
   type: "message" | "reply" | "tool_call" | "tool_result" | "ask" | "answer" | "state" | "error" | (string & {});
   /** When it was written. */
   at: string;
-  /** Who it is from: `user`, the agent, a tool's name, or the session or key that sent it. */
+  /** The sender: `user`, the agent, a tool's name, or the session or key that sent it. */
   from?: string;
-  /** Its text: what was said, a tool's input or result as JSON, or an error's message. */
+  /** Content: the message text, a tool's input or result as JSON, or an error message. */
   text?: string;
-  /** A tool call's or an ask's ID, which its result or answer names. */
+  /** ID of a tool call or ask, which its result or answer refers to. */
   ref?: string;
-  /** An ask's choices. */
+  /** Choices for an ask. */
   choices?: string[];
-  /** A `state` message's new state. */
+  /** New state, for a `state` entry. */
   state?: "working" | "waiting" | "idle" | "ended" | (string & {});
 }
 
-/** A session's messages after a cursor, and where its conversation is. */
+/** A session's messages after a cursor, and its conversation state. */
 export interface SessionMessages {
   /** The messages, oldest first. */
   messages: Message[];
-  /** The cursor to read on from: the last message's `seq`, or the one sent. */
+  /** Cursor for the next read: the last message's `seq`, or the cursor you sent. */
   nextCursor: number;
   /** The conversation's state: `working`, `waiting`, `idle` or `ended`. */
   state: "working" | "waiting" | "idle" | "ended" | (string & {});
-  /** What it waits on, while `waiting`: an ask's ID, or a tool's name. */
+  /** What it is waiting for, while `waiting`: an ask's ID or a tool's name. */
   waitingOn?: string;
-  /** The model account its turns use now, by secret name. */
+  /** Name of the secret with the model account in use. */
   account?: string;
 }
 
-/** What read takes in its query. */
+/** The query parameters of read. */
 export type MessageReadQuery = {
   /** Messages after this `seq`. At least 0. Default: 0. */
   cursor?: number;
-  /** Seconds to wait, at most 60, for a message past the cursor; it answers at once when there is one. At least 0. At most 60. */
+  /** Seconds to wait, at most 60, for a message after the cursor; returns at once when there is one. At least 0. At most 60. */
   waitSeconds?: number;
   /** At most this many messages. At least 1. At most 1000. Default: 200. */
   limit?: number;
@@ -67,8 +67,8 @@ export class Messages {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   send(id: string, options?: RequestOptions): Promise<Message> {
     return this.transport.request<Message>("POST", `/v2/agent-sessions/${encodeURIComponent(id)}/messages`, { options, idempotent: true });

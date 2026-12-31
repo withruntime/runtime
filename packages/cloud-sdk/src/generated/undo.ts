@@ -4,39 +4,39 @@
 import type { RequestOptions, Transport } from "./runtime.js";
 import { told } from "./runtime.js";
 
-/** A delete to undo. */
+/** A deletion to undo. */
 export interface UndoCreate {
-  /** The `undo` of the delete's answer. */
+  /** The `undo` value from the delete call's response. */
   token: string;
 }
 
-/** What is back. */
+/** A restored resource. */
 export interface Undone {
-  /** Its ID, as it was. */
+  /** ID, the same as before. */
   id: string;
-  /** Its kind: `sandbox`, `postgres`, `volume` and so on. */
+  /** Kind: `sandbox`, `postgres`, `volume` and so on. */
   object: string;
-  /** Its name in its project. */
+  /** Name in its project. */
   name?: string;
-  /** Where it is: what ran comes back `paused`. */
+  /** State. Machines are restored as `paused`. */
   state: string;
 }
 
-/** An undo to end. */
+/** An undo period to end early. */
 export interface UndoEnd {
-  /** The ID of what was deleted. */
+  /** ID of the deleted resource. */
   id: string;
 }
 
-/** An undo that is over. */
+/** An undo period that has ended. */
 export interface UndoEnded {
-  /** The ID of what was deleted. */
+  /** ID of the deleted resource. */
   id: string;
-  /** Always `deleted`: nothing brings it back. */
+  /** Always `deleted`: it can't be restored any more. */
   state: "deleted" | (string & {});
 }
 
-/** Undoes one delete within 24 hours, by the token its answer held. Runtime can't open what was deleted without it. */
+/** Undoes a deletion within 24 hours, using the token from the delete call's response. Runtime can't decrypt the deleted data without it. */
 export class Undo {
   static {
     told(this);
@@ -46,12 +46,12 @@ export class Undo {
     this.transport = transport;
   }
 
-  /** Brings back what was deleted, with its ID and all it had written off the server, by the `undo` its delete answered. What ran comes back paused, without its memory; a volume, attached to nothing. 409 while the delete is still ending: send it again. */
+  /** Restores a deleted resource, with its ID and all data that had been backed up off the server, using `undo` from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again. */
   create(input: UndoCreate, options?: RequestOptions): Promise<Undone> {
     return this.transport.request<Undone>("POST", `/v2/undo`, { body: input, options });
   }
 
-  /** Makes a delete final at once: nothing brings it back, and nothing more of it is billed. 409 while the delete is still ending: send it again. */
+  /** Makes a deletion final immediately. It can't be restored, and billing for it ends. Returns 409 while the deletion is still in progress: try again. */
   end(input: UndoEnd, options?: RequestOptions): Promise<UndoEnded> {
     return this.transport.request<UndoEnded>("POST", `/v2/undo:end`, { body: input, options });
   }

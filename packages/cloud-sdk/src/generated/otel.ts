@@ -4,43 +4,43 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated, told } from "./runtime.js";
 
-/** An OpenTelemetry export to make. */
+/** An OpenTelemetry export to create. */
 export interface ExportCreate {
-  /** The OTLP/HTTP endpoint's base URL (https). */
+  /** Base URL of the OTLP/HTTP endpoint (https). */
   endpoint: string;
-  /** Headers sent with each request (an API key), at most 16. */
+  /** Headers to send with each request, such as an API key. At most 16. */
   headers?: Record<string, string>;
-  /** The events to send it; `["*"]` (every one) when omitted. */
+  /** Events to send. Defaults to `["*"]` (all). */
   events?: string[];
 }
 
-/** An OpenTelemetry export: the events as OTLP logs, sent by POST to `<endpoint>/v1/logs`. */
+/** An OpenTelemetry export, which sends events as OTLP logs with POST requests to `<endpoint>/v1/logs`. */
 export interface Export {
-  /** Its ID. */
+  /** Export ID. */
   id: string;
   /** Always `otel`. */
   object: "otel" | (string & {});
-  /** The OTLP/HTTP endpoint's base URL (https); in a list, its origin alone. */
+  /** Base URL of the OTLP/HTTP endpoint (https). Lists only show its origin. */
   endpoint: string;
-  /** The names of the headers sent with each request; their values are never shown. */
+  /** Names of the headers sent with each request. Their values are never returned. */
   headerNames: string[];
-  /** The events it is sent; `*` for every one. */
+  /** Events to send, or `*` for all. */
   events: string[];
-  /** `active` while it is sent to; `deleted` once deleted: a delete's answer. */
+  /** `active`, or `deleted` in the delete call's response. */
   state: "active" | "deleted" | (string & {});
-  /** When it was made. */
+  /** When it was created. */
   createdAt: string;
   /** When it was deleted. */
   deletedAt?: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type ExportListQuery = {
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint. */
+/** Sends the organization's events as OpenTelemetry logs to your OTLP/HTTP endpoint. */
 export class Otel {
   static {
     told(this);
@@ -50,17 +50,17 @@ export class Otel {
     this.transport = transport;
   }
 
-  /** Makes an OpenTelemetry export. */
+  /** Creates an OpenTelemetry export. */
   create(input: ExportCreate, options?: RequestOptions): Promise<Export> {
     return this.transport.request<Export>("POST", `/v2/otel`, { body: input, options, idempotent: true });
   }
 
-  /** Lists the org's, oldest first. */
+  /** Lists the organization's, oldest first. */
   list(query: ExportListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Export> {
     return new Paginated<Export>((cursor) => this.transport.request<Page<Export>>("GET", `/v2/otel`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Deletes it: nothing more is sent to it. */
+  /** Deletes it. No more events are sent to it. */
   delete(id: string, options?: RequestOptions): Promise<Export> {
     return this.transport.request<Export>("DELETE", `/v2/otel/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

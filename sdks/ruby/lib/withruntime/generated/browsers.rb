@@ -11,11 +11,11 @@ module Withruntime
   BrowserProcesses = MachineProcesses
   BrowserNetwork = MachineNetwork
 
-  # One of browsers: A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it.
+  # A resource of +browsers+: A headless Chromium browser, controlled over the Chrome DevTools Protocol on port 9222: pass its WebSocket URL to Playwright's `connectOverCDP` or Puppeteer's `connect`. It pauses after 60 idle seconds, keeping its pages, and resumes on the next connection. Without a client library, use `act` to open pages (with a `goto` step and a `url`), click and type, and `screenshot` to see the result.
   class Browser < Machine
   end
 
-  # A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it.
+  # A headless Chromium browser, controlled over the Chrome DevTools Protocol on port 9222: pass its WebSocket URL to Playwright's `connectOverCDP` or Puppeteer's `connect`. It pauses after 60 idle seconds, keeping its pages, and resumes on the next connection. Without a client library, use `act` to open pages (with a `goto` step and a `url`), click and type, and `screenshot` to see the result.
   class Browsers < Machines
     AT = "browsers"
     ONE = Browser

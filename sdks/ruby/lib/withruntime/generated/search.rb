@@ -12,20 +12,20 @@ module Withruntime
   SearchMachineProcesses = MachineProcesses
   SearchMachineNetwork = MachineNetwork
 
-  # One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A resource of +search+: A search engine for full-text, vector and hybrid search, with every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with the generated password (HTTP Basic auth), including from apps on its private network. The JVM heap is half the memory. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class SearchMachine < Machine
-    # Returns how to connect to a search engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a search engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A search engine for full-text, vector and hybrid search, with every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with the generated password (HTTP Basic auth), including from apps on its private network. The JVM heap is half the memory. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class Search < Machines
     AT = "search"
     ONE = SearchMachine
 
-    # Returns how to connect to a search engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a search engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(id, **given)
       Connection.from(@transport.request("GET", "/v2/search/#{Withruntime.quoted(id)}/connection", query: Withruntime.fields({  }, given), idempotent: true))
     end

@@ -1,27 +1,27 @@
 # Self-host WordPress with Docker Compose
 
-WordPress: your site, its editor and its database. One Compose file, run as it is on a live server before it was put here: used, every
-container removed and started again, and nothing lost.
+WordPress: your site, its editor and its database. This Compose file was tested on a live server: after all containers
+were removed and recreated, no data was lost.
 
-## Online with one command
+## Deploy with one command
 
 ```bash
 npx withruntime up wordpress
 ```
 
-It prints an HTTPS address, with every password made for you. You need Node and a [Runtime Cloud](https://withruntime.com) account, and no
-server. [What it costs a month, the first sign-in, and what to know before an update](https://withruntime.com/deploy/wordpress).
+It generates the passwords and prints the HTTPS URL. You need Node.js and a [Runtime Cloud](https://withruntime.com) account.
+[Monthly cost, first sign-in and updates](https://withruntime.com/deploy/wordpress).
 
-Two services: WordPress's official image and MariaDB. Themes, plugins and uploads are in `html`, posts in `db`, so both survive an update.
+The file runs WordPress's official image and MariaDB. Themes, plugins and uploads are in the `html` volume and posts are in `db`, so both survive an update.
 
-## On a machine of your own
+## Run it on your own machine
 
 ```bash
 for k in DB_PASSWORD; do echo "$k=$(openssl rand -hex 32)"; done > .env
 docker compose up -d
 ```
 
-It answers at `http://localhost:8080`. For anyone else to reach it, put a proxy with HTTPS in front.
-`x-runtime` in the file is the size of machine it was run on, which Docker skips.
+Open `http://localhost:8080`. To make it public, put an HTTPS reverse proxy in front of it.
+The `x-runtime` field sets the size of the machine on Runtime Cloud. Docker ignores it.
 
-[Every app here](../../README.md#open-source-apps)
+[All apps](../../README.md#open-source-apps)

@@ -5,17 +5,17 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A report to send.
-  # - +kind+: `bug`, `missing_feature`, `competitor_gap` (something another provider does better), `migration_blocker` (what stops a move to Runtime), `docs`, `pricing`, `praise` or `other`.
-  # - +summary+: One line. At least 1 character. At most 200 characters.
+  # Feedback to send.
+  # - +kind+: `bug`, `missing_feature`, `competitor_gap` (another provider does something better), `migration_blocker` (something stops you from moving to Runtime), `docs`, `pricing`, `praise` or `other`.
+  # - +summary+: One-line summary. At least 1 character. At most 200 characters.
   # - +detail+: What happened, what you expected, how to reproduce. At most 8000 characters.
-  # - +competitor+: The other provider, for a gap or a migration (E2B, Daytona, Modal). At most 80 characters.
-  # - +resource_id+: The resource it is about. At most 64 characters.
+  # - +competitor+: For a gap or migration: the other provider (E2B, Daytona, Modal). At most 80 characters.
+  # - +resource_id+: ID of the resource it is about. At most 64 characters.
   # - +request_id+: The requestId of the error you are reporting. At most 64 characters.
-  # - +page+: The page it is about, for a report from the site. At most 300 characters.
-  # - +rating+: A page's rating: 1 helpful, -1 not. At least -1. At most 1.
-  # - +contact_email+: An address to reply to, for a report from someone not signed in. At most 254 characters.
-  # - +context+: Anything else useful, at most 16 entries of text. At most 16.
+  # - +page+: For feedback from the website: the page it is about. At most 300 characters.
+  # - +rating+: Page rating: 1 helpful, -1 not helpful. At least -1. At most 1.
+  # - +contact_email+: Email address for a reply, if you aren't signed in. At most 254 characters.
+  # - +context+: Anything else that helps, as up to 16 text entries. At most 16.
   FeedbackCreate = Struct.new(:kind, :summary, :detail, :competitor, :resource_id, :request_id, :page, :rating, :contact_email, :context, keyword_init: true) do
     include Told
 
@@ -52,11 +52,11 @@ module Withruntime
     end
   end
 
-  # A report as it was received.
-  # - +id+: Its ID.
+  # Feedback that was received.
+  # - +id+: Feedback ID.
   # - +object+: Always `feedback`.
-  # - +kind+: What it is about.
-  # - +summary+: Its one line.
+  # - +kind+: The type of feedback.
+  # - +summary+: The one-line summary.
   # - +created_at+: When it was received.
   Feedback = Struct.new(:id, :object, :kind, :summary, :created_at, keyword_init: true) do
     include Told
@@ -84,7 +84,7 @@ module Withruntime
     end
   end
 
-  # A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read.
+  # Feedback for the Runtime team: a bug, missing feature, gap compared to another provider, migration blocker, unclear docs, pricing or praise. We read all of it.
   class FeedbackClient
     include Told
 
@@ -94,7 +94,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Sends a report to Runtime's team. Quote the requestId of an error you hit; never send credentials, private files or user data.
+    # Sends feedback to the Runtime team. For an error, include its requestId. Don't send credentials, private files or user data.
     def create(kind: nil, summary: nil, detail: nil, competitor: nil, resource_id: nil, request_id: nil, page: nil, rating: nil, contact_email: nil, context: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, kind: kind, summary: summary)
       Feedback.from(@transport.request("POST", "/v2/feedback", body: Withruntime.fields({ "kind" => kind, "summary" => summary, "detail" => detail, "competitor" => competitor, "resourceId" => resource_id, "requestId" => request_id, "page" => page, "rating" => rating, "contactEmail" => contact_email, "context" => context }, given), idempotency_key: idempotency_key))

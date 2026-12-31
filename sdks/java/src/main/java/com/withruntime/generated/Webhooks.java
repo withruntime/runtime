@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A signed POST to your URL for each event it names. */
+/** A signed POST request to your URL for each selected event. */
 public final class Webhooks {
   final Transport t;
 
@@ -15,12 +15,12 @@ public final class Webhooks {
     this.t = t;
   }
 
-  /** A webhook to make. */
+  /** A webhook to create. */
   public static final class WebhookCreate {
-    /** The https URL to send each event to. */
+    /** HTTPS URL to send events to. */
     public String url;
 
-    /** The events to send it, at most 32; `["*"]` (every one) when omitted. */
+    /** Events to send, at most 32. Defaults to `["*"]` (all). */
     public List<String> events;
 
     public WebhookCreate url(String v) {
@@ -49,27 +49,27 @@ public final class Webhooks {
     }
   }
 
-  /** A webhook: a signed POST to your URL for each event it names. */
+  /** A webhook: a signed POST request to your URL for each selected event. */
   public static final class Webhook {
-    /** Its ID. */
+    /** Webhook ID. */
     public String id;
 
     /** Always `webhook`. */
     public String object;
 
-    /** The https URL each event is sent to; in a list, its origin alone (`https://host/…`). */
+    /** The HTTPS URL events are sent to. Lists only show its origin (`https://host/…`). */
     public String url;
 
-    /** The events it is sent (`sandbox.created`); `*` for every one. */
+    /** Events to send (`sandbox.created`), or `*` for all. */
     public List<String> events;
 
-    /** `active` while it is sent to; `deleted` once deleted: a delete's answer. */
+    /** `active`, or `deleted` in the delete call's response. */
     public String state;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
-    /** Its signing secret (`whsec_...`): returned when it is made, and never again. */
+    /** Signing secret (`whsec_...`), returned only when the webhook is created. */
     public String secret;
 
     /** When it was deleted. */
@@ -143,12 +143,12 @@ public final class Webhooks {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class WebhookListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public WebhookListQuery cursor(String v) {
@@ -169,42 +169,42 @@ public final class Webhooks {
     }
   }
 
-  /** Makes a webhook, returning its signing secret this once. */
+  /** Creates a webhook and returns its signing secret once. */
   public Webhook create(WebhookCreate input, Transport.RequestOptions opts) {
     return Webhook.of(t.request("POST", "/v2/webhooks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(WebhookCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(WebhookCreate, Transport.RequestOptions)}, without the other options. */
   public Webhook create(WebhookCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(WebhookCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(WebhookCreate, Transport.RequestOptions)}, without the other options. */
   public Webhook create(String url) {
     return create(new WebhookCreate().url(url), null);
   }
 
-  /** Lists the org's, oldest first. */
+  /** Lists the organization's, oldest first. */
   public Page<Webhook> list(WebhookListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/webhooks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Webhook.of(i));
   }
 
-  /** As {@link #list(WebhookListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(WebhookListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Webhook> list(WebhookListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(WebhookListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(WebhookListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Webhook> list() {
     return list(null, null);
   }
 
-  /** Deletes it: nothing more is sent to it. */
+  /** Deletes it. No more events are sent to it. */
   public Webhook delete(String id, Transport.RequestOptions opts) {
     return Webhook.of(t.request("DELETE", "/v2/webhooks/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Webhook delete(String id) {
     return delete(id, null);
   }

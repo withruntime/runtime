@@ -8,18 +8,18 @@ import java.util.Map;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off. */
+/** A function that handles HTTP requests with the handler in /app/index.ts (`export default { fetch(request) }`, as on Cloudflare Workers and Vercel), on port 8080 at its URL. It pauses after 60 seconds without a request and resumes on the next one, with its memory intact. */
 public final class Functions extends Machines {
   public Functions(Transport t) {
     super(t, "/v2/functions");
   }
 
-  /** A call of a function that nobody waits for. */
+  /** An asynchronous function call. */
   public static final class Invocation {
-    /** What the function is given, any JSON: its request's body. */
+    /** Input for the function: any JSON, sent as the request body. */
     public Object data;
 
-    /** Seconds it may take, 300 when omitted, at most 3600; past them it is `failed`. At least 1. At most 3600. */
+    /** Timeout in seconds (default 300, at most 3600). After that, the invocation is `failed`. At least 1. At most 3600. */
     public Long timeoutSeconds;
 
     public Invocation data(Object v) {
@@ -48,39 +48,39 @@ public final class Functions extends Machines {
     }
   }
 
-  /** A call of a function that nobody waited for, and its answer once there is one. */
+  /** An asynchronous function call, with its response once it has one. */
   public static final class Invoked {
-    /** Its ID, to read its answer by. */
+    /** ID, used to read the result. */
     public String id;
 
     /** Always `invocation`. */
     public String object;
 
-    /** `running`; `succeeded`, answered with a status under 400; or `failed`, as its status or `error` says. */
+    /** `running`, `succeeded` (responded with a status below 400) or `failed` (see `status` or `error`). */
     public String status;
 
-    /** When it was asked. */
+    /** When it was called. */
     public String createdAt;
 
     /** When it ended. */
     public String endedAt;
 
-    /** The HTTP status the function answered. */
+    /** HTTP status of the function's response. */
     public Long statusCode;
 
-    /** The type of what it answered. */
+    /** Content type of the response. */
     public String contentType;
 
-    /** What it answered, as text. */
+    /** Response body, as text. */
     public String body;
 
-    /** What it answered, as base64, where that is no text. */
+    /** Response body in base64, if it isn't text. */
     public String bodyBase64;
 
-    /** What it answered, read as JSON, where that is some. */
+    /** Response body parsed as JSON, if it is JSON. */
     public Object result;
 
-    /** Why it failed with no answer of its own. */
+    /** Why it failed, if the function didn't respond. */
     public String error;
 
     public Invoked id(String v) {
@@ -172,7 +172,7 @@ public final class Functions extends Machines {
     }
   }
 
-  /** One of functions: A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. After 60 seconds with no request it sleeps, and the next request is answered where it left off. */
+  /** A resource of functions: A function that handles HTTP requests with the handler in /app/index.ts (`export default { fetch(request) }`, as on Cloudflare Workers and Vercel), on port 8080 at its URL. It pauses after 60 seconds without a request and resumes on the next one, with its memory intact. */
   public static final class FunctionMachine extends Sandbox {
     private final transient Functions own;
 
@@ -198,22 +198,22 @@ public final class Functions extends Machines {
       this.id = id;
     }
 
-    /** Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is. */
+    /** Calls the function asynchronously and returns immediately with an `id` to read the result with. The function stays awake until it has responded or timed out. The last 200 results are kept for as long as the function exists. */
     public Invoked create(Invocation input) {
       return on.createInvocation(id, input, null);
     }
 
-    /** As {@link #create(Invocation)}, with the rest left out. */
+    /** As {@link #create(Invocation)}, without the other options. */
     public Invoked create() {
       return on.createInvocation(id, null, null);
     }
 
-    /** Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends. */
+    /** Returns the state of an asynchronous call and, once it has finished, the function's response. With `waitSeconds`, it waits for the call to finish. */
     public Invoked get(String invocation, FunctionGetInvocationQuery query) {
       return on.getInvocation(id, invocation, query, null);
     }
 
-    /** As {@link #get(String, FunctionGetInvocationQuery)}, with the rest left out. */
+    /** As {@link #get(String, FunctionGetInvocationQuery)}, without the other options. */
     public Invoked get(String invocation) {
       return on.getInvocation(id, invocation, null, null);
     }
@@ -256,51 +256,51 @@ public final class Functions extends Machines {
     return (FunctionMachine) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class FunctionGetRunQuery extends Machines.GetRunQuery<FunctionGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class FunctionGetQuery extends Machines.GetQuery<FunctionGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class FunctionListQuery extends Machines.ListQuery<FunctionListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class FunctionReadQuery extends Machines.ReadQuery<FunctionReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class FunctionWriteQuery extends Machines.WriteQuery<FunctionWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class FunctionProcessOutputQuery extends Machines.ProcessOutputQuery<FunctionProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class FunctionStatQuery extends Machines.StatQuery<FunctionStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class FunctionListFilesQuery extends Machines.ListFilesQuery<FunctionListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class FunctionWatchFilesQuery extends Machines.WatchFilesQuery<FunctionWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class FunctionDownloadFolderQuery extends Machines.DownloadFolderQuery<FunctionDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class FunctionUploadFolderQuery extends Machines.UploadFolderQuery<FunctionUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class FunctionWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<FunctionWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class FunctionMetricsQuery extends Machines.MetricsQuery<FunctionMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class FunctionScreenshotQuery extends Machines.ScreenshotQuery<FunctionScreenshotQuery> {}
 
-  /** What getInvocation takes in its query. */
+  /** The query parameters of getInvocation. */
   public static final class FunctionGetInvocationQuery {
-    /** Wait for its end, 0 to 50 seconds. At least 0. At most 50. */
+    /** Seconds to wait for it to finish, 0 to 50. At least 0. At most 50. */
     public Long waitSeconds;
 
     public FunctionGetInvocationQuery waitSeconds(Long v) {
@@ -315,32 +315,32 @@ public final class Functions extends Machines {
     }
   }
 
-  /** Calls the function and answers at once, before it does: read its answer by the `id` this returns. The function stays awake until it has answered, or its time is over. Its last 200 answers are kept while it is. */
+  /** Calls the function asynchronously and returns immediately with an `id` to read the result with. The function stays awake until it has responded or timed out. The last 200 results are kept for as long as the function exists. */
   public Invoked createInvocation(String id, Invocation input, Transport.RequestOptions opts) {
     return Invoked.of(t.request("POST", "/v2/functions/" + Transport.path(id) + "/invocations", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #createInvocation(String, Invocation, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #createInvocation(String, Invocation, Transport.RequestOptions)}, without the other options. */
   public Invoked createInvocation(String id, Invocation input) {
     return createInvocation(id, input, null);
   }
 
-  /** As {@link #createInvocation(String, Invocation, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #createInvocation(String, Invocation, Transport.RequestOptions)}, without the other options. */
   public Invoked createInvocation(String id) {
     return createInvocation(id, null, null);
   }
 
-  /** Returns a call nobody waited for: how it stands, and once it ended what the function answered. With `waitSeconds`, as soon as it ends. */
+  /** Returns the state of an asynchronous call and, once it has finished, the function's response. With `waitSeconds`, it waits for the call to finish. */
   public Invoked getInvocation(String id, String invocation, FunctionGetInvocationQuery query, Transport.RequestOptions opts) {
     return Invoked.of(t.request("GET", "/v2/functions/" + Transport.path(id) + "/invocations/" + Transport.path(invocation), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #getInvocation(String, String, FunctionGetInvocationQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #getInvocation(String, String, FunctionGetInvocationQuery, Transport.RequestOptions)}, without the other options. */
   public Invoked getInvocation(String id, String invocation, FunctionGetInvocationQuery query) {
     return getInvocation(id, invocation, query, null);
   }
 
-  /** As {@link #getInvocation(String, String, FunctionGetInvocationQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #getInvocation(String, String, FunctionGetInvocationQuery, Transport.RequestOptions)}, without the other options. */
   public Invoked getInvocation(String id, String invocation) {
     return getInvocation(id, invocation, null, null);
   }

@@ -4,52 +4,52 @@
 package com.withruntime.generated;
 
 
-/** A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. After 60 seconds with nothing happening it sleeps, its pages kept, and a connection resumes it. With no such library, `act` opens a page (its step `goto`, with a `url`) and clicks and types in it, and `screenshot` shows it. */
+/** A headless Chromium browser, controlled over the Chrome DevTools Protocol on port 9222: pass its WebSocket URL to Playwright's `connectOverCDP` or Puppeteer's `connect`. It pauses after 60 idle seconds, keeping its pages, and resumes on the next connection. Without a client library, use `act` to open pages (with a `goto` step and a `url`), click and type, and `screenshot` to see the result. */
 public final class Browsers extends Machines {
   public Browsers(Transport t) {
     super(t, "/v2/browsers");
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class BrowserGetRunQuery extends Machines.GetRunQuery<BrowserGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class BrowserGetQuery extends Machines.GetQuery<BrowserGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class BrowserListQuery extends Machines.ListQuery<BrowserListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class BrowserReadQuery extends Machines.ReadQuery<BrowserReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class BrowserWriteQuery extends Machines.WriteQuery<BrowserWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class BrowserProcessOutputQuery extends Machines.ProcessOutputQuery<BrowserProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class BrowserStatQuery extends Machines.StatQuery<BrowserStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class BrowserListFilesQuery extends Machines.ListFilesQuery<BrowserListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class BrowserWatchFilesQuery extends Machines.WatchFilesQuery<BrowserWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class BrowserDownloadFolderQuery extends Machines.DownloadFolderQuery<BrowserDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class BrowserUploadFolderQuery extends Machines.UploadFolderQuery<BrowserUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class BrowserWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<BrowserWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class BrowserMetricsQuery extends Machines.MetricsQuery<BrowserMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class BrowserScreenshotQuery extends Machines.ScreenshotQuery<BrowserScreenshotQuery> {}
 
 }

@@ -52,9 +52,9 @@ export class Image {
       imageId: imageRef(this),
     });
   }
-  /** @deprecated Not served on Runtime: an image's build steps are images.create's dockerfile. */
+  /** @deprecated Not supported on Runtime: to build an image, use images.create with a dockerfile. */
   dockerfileCommands(..._: unknown[]): never {
-    throw new Refused("modal", "Image.dockerfileCommands", "an image's build steps are images.create's dockerfile");
+    throw new Refused("modal", "Image.dockerfileCommands", "to build an image, use images.create with a dockerfile");
   }
 }
 
@@ -144,17 +144,17 @@ export class Sandbox {
       ...((p.outboundDomainAllowlist !== undefined || p.outboundCidrAllowlist !== undefined) ? { allowOutbound: [...(p.outboundDomainAllowlist ?? []), ...(p.outboundCidrAllowlist ?? [])] } : {}),
     });
   }
-  /** @deprecated Not served on Runtime: a directory is snapshotted with its whole disk (snapshotFilesystem). */
+  /** @deprecated Not supported on Runtime: to snapshot a directory, snapshot the whole disk with snapshotFilesystem. */
   snapshotDirectory(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.snapshotDirectory", "a directory is snapshotted with its whole disk (snapshotFilesystem)");
+    throw new Refused("modal", "Sandbox.snapshotDirectory", "to snapshot a directory, snapshot the whole disk with snapshotFilesystem");
   }
-  /** @deprecated Not served on Runtime: an image cannot be mounted at a path in a running sandbox. */
+  /** @deprecated Not supported on Runtime: an image can't be mounted in a running sandbox. */
   mountImage(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.mountImage", "an image cannot be mounted at a path in a running sandbox");
+    throw new Refused("modal", "Sandbox.mountImage", "an image can't be mounted in a running sandbox");
   }
-  /** @deprecated Not served on Runtime: an image cannot be mounted at a path in a running sandbox. */
+  /** @deprecated Not supported on Runtime: an image can't be mounted in a running sandbox. */
   unmountImage(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.unmountImage", "an image cannot be mounted at a path in a running sandbox");
+    throw new Refused("modal", "Sandbox.unmountImage", "an image can't be mounted in a running sandbox");
   }
   async tunnels(): Promise<Record<string, Tunnel>> {
     const answer = { items: await this.#k.previews.list({
@@ -165,17 +165,17 @@ export class Sandbox {
       ...(item.port !== undefined ? { port: item.port } : {}),
     })] as const)));
   }
-  /** @deprecated Not served on Runtime: a preview's token is sent as x-runtime-preview-token. */
+  /** @deprecated Not supported on Runtime: send the preview's token in the x-runtime-preview-token header. */
   createConnectToken(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.createConnectToken", "a preview's token is sent as x-runtime-preview-token");
+    throw new Refused("modal", "Sandbox.createConnectToken", "send the preview's token in the x-runtime-preview-token header");
   }
-  /** @deprecated Not served on Runtime: a sidecar is a second sandbox. */
+  /** @deprecated Not supported on Runtime: use a second sandbox instead of a sidecar. */
   get experimentalSidecars(): never {
-    throw new Refused("modal", "Sandbox.experimentalSidecars", "a sidecar is a second sandbox");
+    throw new Refused("modal", "Sandbox.experimentalSidecars", "use a second sandbox instead of a sidecar");
   }
-  /** @deprecated Not served on Runtime: a sandbox is snapshotted with snapshotFilesystem before it ends. */
+  /** @deprecated Not supported on Runtime: take a snapshot with snapshotFilesystem before the sandbox ends. */
   experimentalGetExitSnapshot(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.experimentalGetExitSnapshot", "a sandbox is snapshotted with snapshotFilesystem before it ends");
+    throw new Refused("modal", "Sandbox.experimentalGetExitSnapshot", "take a snapshot with snapshotFilesystem before the sandbox ends");
   }
 }
 
@@ -243,17 +243,17 @@ export class SandboxFilesystem {
       ...(o.recursive !== undefined ? { recursive: o.recursive } : {}),
     });
   }
-  /** @deprecated Not served on Runtime: a local file is read and written by the program itself, then sent with writeBytes or read with readBytes. */
+  /** @deprecated Not supported on Runtime: read or write the local file in your own code, and use writeBytes and readBytes for the sandbox. */
   copyFromLocal(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.filesystem.copyFromLocal", "a local file is read and written by the program itself, then sent with writeBytes or read with readBytes");
+    throw new Refused("modal", "Sandbox.filesystem.copyFromLocal", "read or write the local file in your own code, and use writeBytes and readBytes for the sandbox");
   }
-  /** @deprecated Not served on Runtime: a local file is read and written by the program itself, then sent with writeBytes or read with readBytes. */
+  /** @deprecated Not supported on Runtime: read or write the local file in your own code, and use writeBytes and readBytes for the sandbox. */
   copyToLocal(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.filesystem.copyToLocal", "a local file is read and written by the program itself, then sent with writeBytes or read with readBytes");
+    throw new Refused("modal", "Sandbox.filesystem.copyToLocal", "read or write the local file in your own code, and use writeBytes and readBytes for the sandbox");
   }
-  /** @deprecated Not served on Runtime: a directory is watched with the core's sandboxes.watchFiles (withruntime). */
+  /** @deprecated Not supported on Runtime: to watch a directory, use sandboxes.watchFiles from withruntime. */
   watch(..._: unknown[]): never {
-    throw new Refused("modal", "Sandbox.filesystem.watch", "a directory is watched with the core's sandboxes.watchFiles (withruntime)");
+    throw new Refused("modal", "Sandbox.filesystem.watch", "to watch a directory, use sandboxes.watchFiles from withruntime");
   }
 }
 
@@ -272,13 +272,13 @@ export class ModalClient {
     this.sandboxes = new ModalClientSandboxes(this.#k);
     this.volumes = new ModalClientVolumes();
   }
-  /** @deprecated Not served on Runtime: a cloud bucket is not mounted into a sandbox. */
+  /** @deprecated Not supported on Runtime: a cloud bucket can't be mounted in a sandbox. */
   get cloudBucketMounts(): never {
-    throw new Refused("modal", "ModalClient.cloudBucketMounts", "a cloud bucket is not mounted into a sandbox");
+    throw new Refused("modal", "ModalClient.cloudBucketMounts", "a cloud bucket can't be mounted in a sandbox");
   }
-  /** @deprecated Not served on Runtime: a sandbox's outbound proxy is not chosen by name. */
+  /** @deprecated Not supported on Runtime: an outbound proxy can't be selected by name. */
   get proxies(): never {
-    throw new Refused("modal", "ModalClient.proxies", "a sandbox's outbound proxy is not chosen by name");
+    throw new Refused("modal", "ModalClient.proxies", "an outbound proxy can't be selected by name");
   }
 }
 
@@ -313,26 +313,26 @@ export class ModalClientImages {
   async delete(imageId: string): Promise<void> {
     await this.#k.images.delete(imageId);
   }
-  /** @deprecated Not served on Runtime: an image from Amazon ECR is not pulled. */
+  /** @deprecated Not supported on Runtime: images can't be pulled from Amazon ECR. */
   fromAwsEcr(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.images.fromAwsEcr", "an image from Amazon ECR is not pulled");
+    throw new Refused("modal", "ModalClient.images.fromAwsEcr", "images can't be pulled from Amazon ECR");
   }
-  /** @deprecated Not served on Runtime: an image from Google Artifact Registry is not pulled. */
+  /** @deprecated Not supported on Runtime: images can't be pulled from Google Artifact Registry. */
   fromGcpArtifactRegistry(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.images.fromGcpArtifactRegistry", "an image from Google Artifact Registry is not pulled");
+    throw new Refused("modal", "ModalClient.images.fromGcpArtifactRegistry", "images can't be pulled from Google Artifact Registry");
   }
 }
 
 export class ModalClientSecrets {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env. */
+  /** @deprecated Not supported on Runtime: store the secret with `secrets.set` and list it in the create call's `secrets`, or pass the value in env. */
   fromName(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.secrets.fromName", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env");
+    throw new Refused("modal", "ModalClient.secrets.fromName", "store the secret with `secrets.set` and list it in the create call's `secrets`, or pass the value in env");
   }
-  /** @deprecated Not served on Runtime: Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env. */
+  /** @deprecated Not supported on Runtime: store the secret with `secrets.set` and list it in the create call's `secrets`, or pass the value in env. */
   fromObject(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.secrets.fromObject", "Runtime sends a secret to the hosts it names, or puts it in the environment when it is `visible`: set it (`secrets.set`) and name it in the create's `secrets`, or pass env");
+    throw new Refused("modal", "ModalClient.secrets.fromObject", "store the secret with `secrets.set` and list it in the create call's `secrets`, or pass the value in env");
   }
 }
 
@@ -377,22 +377,22 @@ export class ModalClientSandboxes {
     });
     return new Sandbox(this.#k, answer.id, Process.of(answer));
   }
-  /** @deprecated Not served on Runtime: a sandbox's experimental settings are not served. */
+  /** @deprecated Not supported on Runtime: experimental settings aren't supported. */
   experimentalCreate(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.sandboxes.experimentalCreate", "a sandbox's experimental settings are not served");
+    throw new Refused("modal", "ModalClient.sandboxes.experimentalCreate", "experimental settings aren't supported");
   }
 }
 
 export class ModalClientVolumes {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: a volume is created by volumes.create; get-or-create by name is not yet served. */
+  /** @deprecated Not supported on Runtime: get-or-create by name isn't supported yet; create the volume with volumes.create. */
   fromName(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.volumes.fromName", "a volume is created by volumes.create; get-or-create by name is not yet served");
+    throw new Refused("modal", "ModalClient.volumes.fromName", "get-or-create by name isn't supported yet; create the volume with volumes.create");
   }
-  /** @deprecated Not served on Runtime: volumes are not yet mounted read-only or by sub-path. */
+  /** @deprecated Not supported on Runtime: volumes can't be mounted read-only or by sub-path yet. */
   ephemeral(..._: unknown[]): never {
-    throw new Refused("modal", "ModalClient.volumes.ephemeral", "volumes are not yet mounted read-only or by sub-path");
+    throw new Refused("modal", "ModalClient.volumes.ephemeral", "volumes can't be mounted read-only or by sub-path yet");
   }
 }
 

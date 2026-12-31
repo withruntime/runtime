@@ -1,6 +1,3 @@
-/* What a project's file for another host says of its program: the folder it is in, its build, and its start. Its author runs it by those words
-   there, so they go before any guess of ours where the project holds no file made for a machine (29 Dec: GitHub counts 145,408 render.yaml with a start,
-   52,288 with a folder, and 34,032 railway.json and railway.toml with a start). */
 import { HARMS, AFAR, PIP, quiet, runsOf } from "./authors.js";
 import { managers } from "./clouds.js";
 import { storesFor } from "./needs.js";
@@ -64,14 +61,12 @@ const HOSTS: [file: RegExp, said: (text: string) => Said][] = [
   }],
   [/^fly\.toml$/, (t) => ({ start: toml(t, "processes", "(?:app|web)"), dockerfile: toml(t, "build", "dockerfile"), release: toml(t, "deploy", "release_command") })],
   [/^nixpacks\.toml$/, (t) => ({ start: toml(t, "start", "cmd"), build: toml(t, "phases.build", "cmds") })],
-  // Zeabur's; one for each service where a project has several.
   [/^zbpack(\.[\w-]+)?\.json$/, (t) => {
     let its: Record<string, unknown>;
     try { its = JSON.parse(t) as typeof its; } catch { return {}; }
     const of = (k: string) => (typeof its?.[k] === "string" ? its[k] : undefined);
     return { start: of("start_command"), build: of("build_command"), root: of("app_dir") };
   }],
-  // App Engine's: many a tool has an `app.yaml` of its own.
   [/^app\.ya?ml$/, (t) => (/^runtime:\s*["']?(python|nodejs|ruby|php)/m.test(t) ? { start: yaml(plainly(t), "entrypoint"), python: /^runtime:\s*["']?python3(\d+)/m.exec(t)?.[1]?.replace(/^/, "3.") } : {})],
 ];
 
@@ -108,7 +103,6 @@ function partsOf(files: string[], read: Read): Way | undefined {
   for (const f of files.filter((f) => MINE.test(f)).sort()) for (const text of plainly(read(f)).split(/^[ \t]*\[\[services\]\][ \t]*$/m).slice(1)) {
     if (!/^[ \t]*\[services\.production\b/m.test(text)) continue;
     const at = MINE.exec(f)![1]!, p = listOf(at), top = `[it]\n${text}`, said = (table: string, key: string) => toml(table === "it" ? top : text, table, key);
-    // A command is a list of its words, or a line; one a workspace's manager runs of a package is that package's own.
     const command = (table: string, key: string) => {
       const its = said(table, key), list = its !== undefined && new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*\\[`, "m").test(tableOf(text, table)), line = list ? its.split("\n").map(quoted).join(" ") : its;
       const [, name, script] = /^(?:pnpm|yarn|npm)\s+(?:--filter|-F|workspace|-w|--workspace)[ =](\S+)\s+(?:run\s+)?([\w:-]+)$/.exec(line ?? "") ?? [], of = name && files.flatMap((x) => /^(.+)\/package\.json$/.exec(x)?.[1] ?? []).find((d) => listOf(d).name === name);
@@ -119,7 +113,6 @@ function partsOf(files: string[], read: Read): Way | undefined {
     const build = command("services.production", "build") ?? command("services.production.build", "args") ?? (p.scripts?.["build"] ? { at, run: "npm run build" } : undefined);
     const start = dir ? undefined : command("services.production", "run") ?? command("services.production.run", "args") ?? (p.scripts?.["start"] ? { at, run: "npm start" } : undefined);
     const its = [build, start].flatMap((c) => (c ? [runsOf(c.run, c.at, files, read)] : [])).join("\n");
-    // A folder that is not the part's own is none of its pages.
     if (!paths?.length || (!dir && !start) || (dir && /^\/|(^|\/)\.\.(\/|$)/.test(dir)) || HARMS.test(its) || AFAR.test(its)) return undefined;
     const on = paths.flatMap((x) => { const bare = x.replace(/\/?\**$/, ""); return bare ? [`=${bare}`, `${bare}/`] : ["/"]; });
     if (build) builds.push(`(${Object.entries({ PORT: local, BASE_PATH: paths[0]!, ...env("services.env", "services.production.env", "services.production.build.env") }).map(([k, v]) => `[ -n "\${${k}+x}" ] || export ${k}=${quoted(v)}; `).join("")}${build.at && `cd ${build.at} && `}${build.run})`);
@@ -129,7 +122,6 @@ function partsOf(files: string[], read: Read): Way | undefined {
   }
   if (!front.parts.length || storesFor(files, read)) return undefined;
   const pnpm = files.includes("pnpm-workspace.yaml"), build = [managers(files, read), `${pnpm ? "pnpm install --no-frozen-lockfile" : files.includes("package.json") ? "bun install" : "true"} && ${[...builds, "rm -f package.json"].join(" && ")}`].join("; "), host = "artifact.toml";
-  // Pages alone are a site, which has no machine to pay for.
   if (!front.run.length) return front.parts.length === 1 && front.parts[0]!.on[0] === "/" ? { at: "", host, project: { kind: "site", build, from: folders[0]! } } : undefined;
   return { at: "", host, project: { kind: "app", build, web: `node ${PAGE_AT}`, front, ...tabledOf(files, read, scripts.join("\n")) } };
 }
@@ -143,7 +135,6 @@ function wayOf(said: Said, files: string[], read: Read, given: string[], first?:
     const file = clean(said.dockerfile), held = at && files.includes(`${at}/${file}`) ? `${at}/${file}` : files.includes(file) ? file : undefined;
     if (!held) return undefined;
     const context = clean(said.context) || (held.startsWith(`${at}/`) ? at : "");
-    // Its own folder's Dockerfile, built there, is what runs in that folder already.
     if (context && held === `${context}/Dockerfile`) { const project = projectOf(under(context), (f) => read(`${context}/${f}`)); return project && { at: context, project, ...also }; }
     return { at: "", project: imageOf(held, context, read), ...also };
   }
@@ -151,16 +142,13 @@ function wayOf(said: Said, files: string[], read: Read, given: string[], first?:
   for (let to: RegExpExecArray | null; run && (to = /^cd\s+["']?([\w./@-]+)["']?\s*(?:&&|;)\s*([^]+)$/.exec(run)); run = to[2]) {
     const down = clean(to[1]), next = [at, down].filter(Boolean).join("/");
     if (!down) continue;
-    // A folder with a list of its own is the project; into any other the start goes by itself.
     if (/(^|\/)\.\.(\/|$)/.test(next) || !under(next).some((f) => /^(package\.json|requirements\.txt|pyproject\.toml|Pipfile|Gemfile|composer\.json)$/.test(f))) break;
     at = next;
   }
   const own = under(at).filter((f) => !MACHINE.test(f) && !HOSTS.some(([like]) => like.test(f)));
-  // None that leaves the project, waits for a value, or is a program of that host's own image.
   if (!run || !own.length || /^echo\b|\bheroku-php-|\bcd\s+["']?(\/|\S*\.\.)|<[\w -]+>|\{\{/.test(run)) return undefined;
   const all = runsOf(run, at, files, read);
   if (HARMS.test(all) || AFAR.test(all) || (first?.project.kind === "site" && STATIC.test(all))) return undefined;
-  // Said as its author's Procfile would say it: each language runs that by its own rules.
   const own_ = OWN_START.test(run) ? own : [...own, "Procfile"], reads = (f: string) => (f === "Procfile" ? `web: ${run}\n` : its(f)), made = projectOf(own_, reads);
   if (!made || made.kind === "site" || (made.kind === "compose" && (!made.text || !made.text.includes(run.replaceAll("$", "$$$$"))))) return undefined;
   const project = made.kind === "app" && !OWN_START.test(run) ? { ...made, web: made.web ?? run } : made;
@@ -168,7 +156,6 @@ function wayOf(said: Said, files: string[], read: Read, given: string[], first?:
     const { worker: _, ...rest } = project, steps = stepsOf(said.build, at, files, read), python = !own.includes("package.json");
     const list = steps.map((s) => /\s(?:-r|--requirement)[ =]?(\S+)/.exec(s)?.[1]?.replace(/^\.\//, "")).find((f) => f && f !== "requirements.txt" && own.includes(f)), more = steps.filter((s) => !INSTALLS.test(s) && !PIP.test(s) && !ROWS.test(s) && !/\bcollectstatic\b|\bpip[\d.]* install\b/.test(s) && !(rest.build ?? "").includes(s.replace(/^(pnpm|yarn|bun) (run )?/, "npm run ")));
     const lists = list && !own.some((f) => /^(requirements\.txt|uv\.lock|pyproject\.toml)$/.test(f)) ? `cp ${list} requirements.txt` : undefined;
-    // The Python its host was told, where its own files name none.
     const version = python && /^3\.(8|9|1[0-4])$/.test(said.python ?? "") && !own.some((f) => /^(\.python-version|runtime\.txt|pyproject\.toml|Pipfile)$/.test(f)) ? `echo ${said.python} > .python-version` : undefined;
     const build = [version, lists, rest.build, ...(!python && more.length ? [managers(own, its), ...more] : [])].filter(Boolean).join(" && "), once = python && more.length ? [...(lists || own.includes("requirements.txt") ? ["uv pip install -r requirements.txt"] : []), ...more].map(quiet).join("; ") : undefined;
     return { at, project: { ...rest, ...(build && { build }), ...(once && { once }) }, ...storedOf(rest, own_, reads, given), view: [own_, reads], ...also };

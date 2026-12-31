@@ -17,7 +17,7 @@ from .sandboxes import OutputChunk
 @told
 @dataclass(init=False, repr=False, eq=False)
 class JobRunInfo(Answer):
-    """One run of a job: a fresh copy of it made at one of its times, deleted when its command ended."""
+    """One run of a job: a fresh machine, deleted when its command exits."""
 
     #: Its ID.
     id: str
@@ -25,31 +25,31 @@ class JobRunInfo(Answer):
     object: Literal["job.run", "unknown"]
     #: Its job's ID.
     job: str
-    #: Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
+    #: `starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start.
     state: Literal["starting", "running", "paused", "deleted", "error", "unknown"]
-    #: The time it is for: its schedule's, or when it was asked for.
+    #: The scheduled time, or when it was started manually.
     at: str
-    #: Its attempt at that time, from 1.
+    #: Attempt number for that time, starting at 1.
     attempt: int
-    #: Someone asked for it (`run`), rather than its schedule.
+    #: Whether it was started manually (`run`) rather than by the schedule.
     manual: bool
-    #: When it was made.
+    #: When it was created.
     created_at: str
-    #: It ended with exit code 0.
+    #: Whether it exited with code 0.
     succeeded: bool
-    #: Which of its job's `copies` it is, from 0; none for a job of one.
+    #: Index among the job's parallel `copies`, starting at 0. Not set for a job with one.
     index: Optional[int] = None
-    #: When its command started, as its server said it; none until then, nor when its end was the first word of it.
+    #: When its command started. Not set before that, or if only the end was reported.
     started_at: Optional[str] = None
-    #: How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
+    #: Start delay in milliseconds: `startedAt` minus `at`.
     late_ms: Optional[int] = None
-    #: When its command ended.
+    #: When its command exited.
     ended_at: Optional[str] = None
-    #: Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
+    #: Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first.
     exit_code: Optional[int] = None
-    #: How many bytes its command wrote, stdout and stderr together.
+    #: Bytes written to stdout and stderr.
     output_bytes: Optional[int] = None
-    #: The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
+    #: The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory.
     last_lines: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -118,17 +118,17 @@ class JobRunInfo(Answer):
 @told
 @dataclass(init=False, repr=False, eq=False)
 class JobRunOutput:
-    """A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept."""
+    """A run's output after a cursor, stdout and stderr interleaved in order. The last 256 KiB are kept."""
 
-    #: The output, in the order it was written.
+    #: The output, in order.
     chunks: List["OutputChunk"]
-    #: The cursor to read on from.
+    #: Cursor for the next read.
     next_cursor: int
-    #: Output before what is kept was dropped, past the cursor.
+    #: Whether output after the cursor was dropped because only the last 256 KiB are kept.
     truncated: bool
-    #: The run ended and nothing is left past the next cursor.
+    #: Whether the run has ended and there is no more output.
     complete: bool
-    #: The run it is of, by ID: a cursor is that run's alone.
+    #: The run's ID. A cursor is only valid for the same run.
     run: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -164,16 +164,16 @@ class JobRunOutput:
 
 @told
 class JobRun:
-    """One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
+    """A resource of ``jobRuns``: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
 
     def __init__(self, client: "JobRuns", info: JobRunInfo) -> None:
         self._c = client
-        #: What it was when last read.
+        #: The resource's fields, as last read.
         self.info = owned(self, info)
 
     @property
     def id(self) -> str:
-        """Its id."""
+        """The resource's id."""
         return read(self, "id")
 
     @property
@@ -188,67 +188,67 @@ class JobRun:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start."""
+        """`starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start."""
         return read(self, "state")
 
     @property
     def at(self) -> str:
-        """The time it is for: its schedule's, or when it was asked for."""
+        """The scheduled time, or when it was started manually."""
         return read(self, "at")
 
     @property
     def attempt(self) -> int:
-        """Its attempt at that time, from 1."""
+        """Attempt number for that time, starting at 1."""
         return read(self, "attempt")
 
     @property
     def index(self) -> Optional[int]:
-        """Which of its job's `copies` it is, from 0; none for a job of one."""
+        """Index among the job's parallel `copies`, starting at 0. Not set for a job with one."""
         return read(self, "index")
 
     @property
     def manual(self) -> bool:
-        """Someone asked for it (`run`), rather than its schedule."""
+        """Whether it was started manually (`run`) rather than by the schedule."""
         return read(self, "manual")
 
     @property
     def created_at(self) -> str:
-        """When it was made."""
+        """When it was created."""
         return read(self, "created_at")
 
     @property
     def started_at(self) -> Optional[str]:
-        """When its command started, as its server said it; none until then, nor when its end was the first word of it."""
+        """When its command started. Not set before that, or if only the end was reported."""
         return read(self, "started_at")
 
     @property
     def late_ms(self) -> Optional[int]:
-        """How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness."""
+        """Start delay in milliseconds: `startedAt` minus `at`."""
         return read(self, "late_ms")
 
     @property
     def ended_at(self) -> Optional[str]:
-        """When its command ended."""
+        """When its command exited."""
         return read(self, "ended_at")
 
     @property
     def exit_code(self) -> Optional[int]:
-        """Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end."""
+        """Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first."""
         return read(self, "exit_code")
 
     @property
     def succeeded(self) -> bool:
-        """It ended with exit code 0."""
+        """Whether it exited with code 0."""
         return read(self, "succeeded")
 
     @property
     def output_bytes(self) -> Optional[int]:
-        """How many bytes its command wrote, stdout and stderr together."""
+        """Bytes written to stdout and stderr."""
         return read(self, "output_bytes")
 
     @property
     def last_lines(self) -> Optional[str]:
-        """The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there."""
+        """The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory."""
         return read(self, "last_lines")
 
     def __repr__(self) -> str:
@@ -263,7 +263,7 @@ class JobRun:
         return self
 
     def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
-        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
@@ -294,7 +294,7 @@ class JobRuns:
         return JobRun(self, JobRunInfo.from_dict(self._transport.request("GET", f"/v2/job-runs/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
     def output(self, id: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
-        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
@@ -305,16 +305,16 @@ class JobRuns:
 
 @told
 class AsyncJobRun:
-    """One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
+    """A resource of ``jobRuns``: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after."""
 
     def __init__(self, client: "AsyncJobRuns", info: JobRunInfo) -> None:
         self._c = client
-        #: What it was when last read.
+        #: The resource's fields, as last read.
         self.info = owned(self, info)
 
     @property
     def id(self) -> str:
-        """Its id."""
+        """The resource's id."""
         return read(self, "id")
 
     @property
@@ -329,67 +329,67 @@ class AsyncJobRun:
 
     @property
     def state(self) -> Literal["starting", "running", "paused", "deleted", "error", "unknown"]:
-        """Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start."""
+        """`starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start."""
         return read(self, "state")
 
     @property
     def at(self) -> str:
-        """The time it is for: its schedule's, or when it was asked for."""
+        """The scheduled time, or when it was started manually."""
         return read(self, "at")
 
     @property
     def attempt(self) -> int:
-        """Its attempt at that time, from 1."""
+        """Attempt number for that time, starting at 1."""
         return read(self, "attempt")
 
     @property
     def index(self) -> Optional[int]:
-        """Which of its job's `copies` it is, from 0; none for a job of one."""
+        """Index among the job's parallel `copies`, starting at 0. Not set for a job with one."""
         return read(self, "index")
 
     @property
     def manual(self) -> bool:
-        """Someone asked for it (`run`), rather than its schedule."""
+        """Whether it was started manually (`run`) rather than by the schedule."""
         return read(self, "manual")
 
     @property
     def created_at(self) -> str:
-        """When it was made."""
+        """When it was created."""
         return read(self, "created_at")
 
     @property
     def started_at(self) -> Optional[str]:
-        """When its command started, as its server said it; none until then, nor when its end was the first word of it."""
+        """When its command started. Not set before that, or if only the end was reported."""
         return read(self, "started_at")
 
     @property
     def late_ms(self) -> Optional[int]:
-        """How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness."""
+        """Start delay in milliseconds: `startedAt` minus `at`."""
         return read(self, "late_ms")
 
     @property
     def ended_at(self) -> Optional[str]:
-        """When its command ended."""
+        """When its command exited."""
         return read(self, "ended_at")
 
     @property
     def exit_code(self) -> Optional[int]:
-        """Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end."""
+        """Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first."""
         return read(self, "exit_code")
 
     @property
     def succeeded(self) -> bool:
-        """It ended with exit code 0."""
+        """Whether it exited with code 0."""
         return read(self, "succeeded")
 
     @property
     def output_bytes(self) -> Optional[int]:
-        """How many bytes its command wrote, stdout and stderr together."""
+        """Bytes written to stdout and stderr."""
         return read(self, "output_bytes")
 
     @property
     def last_lines(self) -> Optional[str]:
-        """The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there."""
+        """The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory."""
         return read(self, "last_lines")
 
     def __repr__(self) -> str:
@@ -404,7 +404,7 @@ class AsyncJobRun:
         return self
 
     async def output(self, *, cursor: Optional[int] = None, tail: Optional[int] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
-        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """
@@ -435,7 +435,7 @@ class AsyncJobRuns:
         return AsyncJobRun(self, JobRunInfo.from_dict(await self._transport.request("GET", f"/v2/job-runs/{quoted(id)}", query=compact({"wait": wait, "ifState": if_state}, given), idempotent=True)))
 
     async def output(self, id: str, *, cursor: Optional[int] = None, tail: Optional[int] = None, level: Optional[Literal["error", "warn", "info", "debug", "unknown"]] = None, search: Optional[str] = None, max_bytes: Optional[int] = None, **given: NoReturn) -> JobRunOutput:
-        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+        """Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
 
         Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
         """

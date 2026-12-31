@@ -33,32 +33,32 @@ class Snapshot(_Held):
         self.id = id
 
     def _exec(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Snapshot.exec", "a snapshot's command runs in a sandbox started from it: instances.start, then exec and snapshot")
+        raise Refused("morph", "Snapshot.exec", "to run a command on a snapshot, start an instance from it with instances.start, then use exec and snapshot")
 
     async def _exec_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Snapshot.exec", "a snapshot's command runs in a sandbox started from it: instances.start, then exec and snapshot")
+        raise Refused("morph", "Snapshot.exec", "to run a command on a snapshot, start an instance from it with instances.start, then use exec and snapshot")
 
     exec = aio(_exec, _exec_async)
 
     def _upload(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Snapshot.upload", "a snapshot's command runs in a sandbox started from it: instances.start, then exec and snapshot")
+        raise Refused("morph", "Snapshot.upload", "to run a command on a snapshot, start an instance from it with instances.start, then use exec and snapshot")
 
     async def _upload_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Snapshot.upload", "a snapshot's command runs in a sandbox started from it: instances.start, then exec and snapshot")
+        raise Refused("morph", "Snapshot.upload", "to run a command on a snapshot, start an instance from it with instances.start, then use exec and snapshot")
 
     upload = aio(_upload, _upload_async)
 
     def _set_ttl(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Snapshot.set_ttl", "a snapshot is kept until it is deleted; its deleteAfterSeconds is set with the core's snapshots.update (withruntime)")
+        raise Refused("morph", "Snapshot.set_ttl", "snapshots are kept until you delete them; to delete one automatically, set deleteAfterSeconds with snapshots.update from withruntime")
 
     async def _set_ttl_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Snapshot.set_ttl", "a snapshot is kept until it is deleted; its deleteAfterSeconds is set with the core's snapshots.update (withruntime)")
+        raise Refused("morph", "Snapshot.set_ttl", "snapshots are kept until you delete them; to delete one automatically, set deleteAfterSeconds with snapshots.update from withruntime")
 
     set_ttl = aio(_set_ttl, _set_ttl_async)
 
     @property
     def ttl(self) -> Any:
-        raise Refused("morph", "Snapshot.ttl", "a snapshot is kept until it is deleted; its deleteAfterSeconds is set with the core's snapshots.update (withruntime)")
+        raise Refused("morph", "Snapshot.ttl", "snapshots are kept until you delete them; to delete one automatically, set deleteAfterSeconds with snapshots.update from withruntime")
 
 
 class Instance(_Held):
@@ -114,10 +114,10 @@ class Instance(_Held):
     snapshot = aio(_snapshot, _snapshot_async)
 
     def _branch(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Instance.branch", "a sandbox is forked with the core's sandboxes.fork (withruntime)")
+        raise Refused("morph", "Instance.branch", "to fork a sandbox, use sandboxes.fork from withruntime")
 
     async def _branch_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Instance.branch", "a sandbox is forked with the core's sandboxes.fork (withruntime)")
+        raise Refused("morph", "Instance.branch", "to fork a sandbox, use sandboxes.fork from withruntime")
 
     branch = aio(_branch, _branch_async)
 
@@ -148,18 +148,18 @@ class Instance(_Held):
     wait_until_ready = aio(_wait_until_ready, _wait_until_ready_async)
 
     def _await_until_ready(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Instance.await_until_ready", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "Instance.await_until_ready", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     async def _await_until_ready_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Instance.await_until_ready", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "Instance.await_until_ready", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     await_until_ready = aio(_await_until_ready, _await_until_ready_async)
 
     def _ssh(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Instance.ssh", "a command runs with exec; a terminal is the core's sandboxes.exec with a pty (withruntime)")
+        raise Refused("morph", "Instance.ssh", "to run a command, use exec; for a terminal, use sandboxes.exec with a pty from withruntime")
 
     async def _ssh_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Instance.ssh", "a command runs with exec; a terminal is the core's sandboxes.exec with a pty (withruntime)")
+        raise Refused("morph", "Instance.ssh", "to run a command, use exec; for a terminal, use sandboxes.exec with a pty from withruntime")
 
     ssh = aio(_ssh, _ssh_async)
 
@@ -200,10 +200,10 @@ class Instance(_Held):
     stop = aio(_stop, _stop_async)
 
     def _astop(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Instance.astop", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "Instance.astop", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     async def _astop_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "Instance.astop", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "Instance.astop", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     astop = aio(_astop, _astop_async)
 
@@ -275,10 +275,10 @@ class _MorphCloudClientImages:
     list = aio(_list, _list_async)
 
     def _alist(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.images.alist", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "MorphCloudClient.images.alist", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     async def _alist_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.images.alist", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "MorphCloudClient.images.alist", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     alist = aio(_alist, _alist_async)
 
@@ -310,10 +310,10 @@ class _MorphCloudClientSnapshots:
     create = aio(_create, _create_async)
 
     def _acreate(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.snapshots.acreate", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "MorphCloudClient.snapshots.acreate", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     async def _acreate_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.snapshots.acreate", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "MorphCloudClient.snapshots.acreate", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     acreate = aio(_acreate, _acreate_async)
 
@@ -371,10 +371,10 @@ class _MorphCloudClientInstances:
     start = aio(_start, _start_async)
 
     def _astart(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.instances.astart", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "MorphCloudClient.instances.astart", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     async def _astart_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.instances.astart", "a Morph method is awaited as .aio(...): client.snapshots.create.aio(...)")
+        raise Refused("morph", "MorphCloudClient.instances.astart", "to await a method, use .aio(...), such as client.snapshots.create.aio(...)")
 
     astart = aio(_astart, _astart_async)
 
@@ -391,10 +391,10 @@ class _MorphCloudClientInstances:
     get = aio(_get, _get_async)
 
     def _list(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.instances.list", "sandboxes are listed with the core's sandboxes.list (withruntime)")
+        raise Refused("morph", "MorphCloudClient.instances.list", "to list sandboxes, use sandboxes.list from withruntime")
 
     async def _list_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.instances.list", "sandboxes are listed with the core's sandboxes.list (withruntime)")
+        raise Refused("morph", "MorphCloudClient.instances.list", "to list sandboxes, use sandboxes.list from withruntime")
 
     list = aio(_list, _list_async)
 
@@ -416,41 +416,41 @@ class _MorphCloudClientVolumes:
         self._owner = owner
 
     def _create_bucket(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.create_bucket", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.create_bucket", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     async def _create_bucket_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.create_bucket", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.create_bucket", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     create_bucket = aio(_create_bucket, _create_bucket_async)
 
     def _put_object(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.put_object", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.put_object", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     async def _put_object_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.put_object", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.put_object", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     put_object = aio(_put_object, _put_object_async)
 
     def _get_object(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.get_object", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.get_object", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     async def _get_object_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.get_object", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.get_object", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     get_object = aio(_get_object, _get_object_async)
 
     def _delete_object(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.delete_object", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.delete_object", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     async def _delete_object_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.delete_object", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.delete_object", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     delete_object = aio(_delete_object, _delete_object_async)
 
     def _delete_bucket(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.delete_bucket", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.delete_bucket", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     async def _delete_bucket_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("morph", "MorphCloudClient.volumes.delete_bucket", "a Morph volume is a bucket: Runtime's volumes are disks (volumes.create)")
+        raise Refused("morph", "MorphCloudClient.volumes.delete_bucket", "Morph volumes are buckets, but Runtime volumes are disks; create one with volumes.create")
 
     delete_bucket = aio(_delete_bucket, _delete_bucket_async)

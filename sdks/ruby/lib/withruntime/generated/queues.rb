@@ -12,20 +12,20 @@ module Withruntime
   QueueProcesses = MachineProcesses
   QueueNetwork = MachineNetwork
 
-  # One of queues: A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. None is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A resource of +queues+: A message queue on Redis streams, with every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: producers add messages to a stream (XADD), and a consumer group reads them (XREADGROUP). A message stays pending until its consumer acknowledges it (XACK), so if a consumer dies, another can take it over. Works with every Redis client and with job libraries built on Redis streams. Messages are never evicted. Apps on its private networks connect without a password; other connections need the generated password. It doesn't pause when idle unless you set `idlePauseSeconds`.
   class Queue < Machine
-    # Returns how to connect to a queue from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a queue from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. None is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks.
+  # A message queue on Redis streams, with every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: producers add messages to a stream (XADD), and a consumer group reads them (XREADGROUP). A message stays pending until its consumer acknowledges it (XACK), so if a consumer dies, another can take it over. Works with every Redis client and with job libraries built on Redis streams. Messages are never evicted. Apps on its private networks connect without a password; other connections need the generated password. It doesn't pause when idle unless you set `idlePauseSeconds`.
   class Queues < Machines
     AT = "queues"
     ONE = Queue
 
-    # Returns how to connect to a queue from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a queue from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(id, **given)
       Connection.from(@transport.request("GET", "/v2/queues/#{Withruntime.quoted(id)}/connection", query: Withruntime.fields({  }, given), idempotent: true))
     end

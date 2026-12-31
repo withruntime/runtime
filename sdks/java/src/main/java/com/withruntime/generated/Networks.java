@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A private network: its members reach each other by name, over TCP. */
+/** A private network, where members can reach each other by name over TCP. */
 public final class Networks {
   final Transport t;
 
@@ -15,12 +15,12 @@ public final class Networks {
     this.t = t;
   }
 
-  /** A private network to make. */
+  /** A private network to create. */
   public static final class NetworkCreate {
     /** Its name, unique among the org's networks. At most 256 characters. */
     public String name;
 
-    /** What is in it, by name or ID, a name being one in the project it acts in; none when omitted. */
+    /** Members, by name or ID; names are looked up in the current project. Empty by default. */
     public List<String> members;
 
     public NetworkCreate name(String v) {
@@ -49,9 +49,9 @@ public final class Networks {
     }
   }
 
-  /** A private network's settings, as it keeps them. */
+  /** A private network's settings. */
   public static final class NetworkSettings {
-    /** What is in it, by ID. */
+    /** IDs of its members. */
     public List<String> members;
 
     public NetworkSettings members(List<String> v) {
@@ -75,7 +75,7 @@ public final class Networks {
 
   /** A private network: its members reach each other at `&lt;id&gt;.sandbox.internal`, or by their own names (`db`), over TCP. */
   public static final class Network {
-    /** What is in it, by ID. */
+    /** IDs of its members. */
     public List<String> members;
 
     /** Its ID. */
@@ -87,10 +87,10 @@ public final class Networks {
     /** Its name. */
     public String name;
 
-    /** Its state: `ready` once every member's host serves it. */
+    /** `ready` once it works on every member. */
     public String state;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
     /** When it was deleted. */
@@ -142,35 +142,35 @@ public final class Networks {
     }
 
     private Networks on() {
-      if (on == null) throw new IllegalStateException("This Network came from no call: get it by its id first");
+      if (on == null) throw new IllegalStateException("This Network isn't connected to a client: get it by its id first");
       return on;
     }
 
-    /** Returns a private network and what is in it. */
+    /** Returns a private network and its members. */
     public Network refresh(NetworkGetQuery query) {
       take(on().get(id, query, null));
       return this;
     }
 
-    /** As {@link #refresh(NetworkGetQuery)}, with the rest left out. */
+    /** As {@link #refresh(NetworkGetQuery)}, without the other options. */
     public Network refresh() {
       take(on().get(id, null, null));
       return this;
     }
 
-    /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */
+    /** Renames a private network or changes its members. A removed member can't open new connections to the others. */
     public Network update(NetworkUpdate input) {
       take(on().update(id, input, null));
       return this;
     }
 
-    /** As {@link #update(NetworkUpdate)}, with the rest left out. */
+    /** As {@link #update(NetworkUpdate)}, without the other options. */
     public Network update() {
       take(on().update(id, null, null));
       return this;
     }
 
-    /** Deletes a private network: its members reach each other through it no more. Each keeps its address. */
+    /** Deletes a private network. Its members can no longer reach each other through it, but keep their addresses. */
     public Network delete() {
       return on().delete(id, null);
     }
@@ -213,18 +213,18 @@ public final class Networks {
     }
   }
 
-  /** A change to a private network: each field left out stays as it is. */
+  /** Changes to a private network. Omitted fields keep their value. */
   public static final class NetworkUpdate {
     /** Its name, unique among the org's networks. At most 256 characters. */
     public String name;
 
-    /** What is in it, by name or ID, a name being one in the project it acts in, in place of what was. */
+    /** The full list of members, by name or ID, replacing the current ones; names are looked up in the current project. */
     public List<String> members;
 
-    /** What joins it, beside what is in it, by name or ID. */
+    /** Members to add, by name or ID. */
     public List<String> addMembers;
 
-    /** What leaves it, by name or ID. */
+    /** Members to remove, by name or ID. */
     public List<String> removeMembers;
 
     public NetworkUpdate name(String v) {
@@ -267,12 +267,12 @@ public final class Networks {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class NetworkListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public NetworkListQuery cursor(String v) {
@@ -293,12 +293,12 @@ public final class Networks {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class NetworkGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public NetworkGetQuery wait(Double v) {
@@ -319,72 +319,72 @@ public final class Networks {
     }
   }
 
-  /** Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `&lt;id&gt;.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network. */
+  /** Creates a private network with the given members. (Each project already has one for its services and databases.) Members can reach each other over TCP at `&lt;id&gt;.sandbox.internal` or by name (`db`, `db.sandbox.internal`; names in the same project come first), and each keeps the same address for life. A key limited to a project creates the network in that project, and can only add machines it has access to. A retry with the same Idempotency-Key returns the same network. */
   public Network create(NetworkCreate input, Transport.RequestOptions opts) {
     return Network.of(this, t.request("POST", "/v2/networks", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(NetworkCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(NetworkCreate, Transport.RequestOptions)}, without the other options. */
   public Network create(NetworkCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(NetworkCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(NetworkCreate, Transport.RequestOptions)}, without the other options. */
   public Network create(String name) {
     return create(new NetworkCreate().name(name), null);
   }
 
-  /** Lists the org's private networks the key reaches every member of, by name. */
+  /** Lists the organization's private networks by name, if the key has access to every member. */
   public Page<Network> list(NetworkListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/networks", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Network.of(this, i));
   }
 
-  /** As {@link #list(NetworkListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(NetworkListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Network> list(NetworkListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(NetworkListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(NetworkListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Network> list() {
     return list(null, null);
   }
 
-  /** Returns a private network and what is in it. */
+  /** Returns a private network and its members. */
   public Network get(String id, NetworkGetQuery query, Transport.RequestOptions opts) {
     return Network.of(this, t.request("GET", "/v2/networks/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, NetworkGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, NetworkGetQuery, Transport.RequestOptions)}, without the other options. */
   public Network get(String id, NetworkGetQuery query) {
     return get(id, query, null);
   }
 
-  /** As {@link #get(String, NetworkGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, NetworkGetQuery, Transport.RequestOptions)}, without the other options. */
   public Network get(String id) {
     return get(id, null, null);
   }
 
-  /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */
+  /** Renames a private network or changes its members. A removed member can't open new connections to the others. */
   public Network update(String id, NetworkUpdate input, Transport.RequestOptions opts) {
     return Network.of(this, t.request("POST", "/v2/networks/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #update(String, NetworkUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, NetworkUpdate, Transport.RequestOptions)}, without the other options. */
   public Network update(String id, NetworkUpdate input) {
     return update(id, input, null);
   }
 
-  /** As {@link #update(String, NetworkUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, NetworkUpdate, Transport.RequestOptions)}, without the other options. */
   public Network update(String id) {
     return update(id, null, null);
   }
 
-  /** Deletes a private network: its members reach each other through it no more. Each keeps its address. */
+  /** Deletes a private network. Its members can no longer reach each other through it, but keep their addresses. */
   public Network delete(String id, Transport.RequestOptions opts) {
     return Network.of(this, t.request("DELETE", "/v2/networks/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Network delete(String id) {
     return delete(id, null);
   }

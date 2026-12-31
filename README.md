@@ -29,21 +29,20 @@ with Sandbox.create() as sbx:
     print(result.exit_code, result.stdout)
 ```
 
-## Put an app online
+## Deploy an app
 
-Run one command in your project's folder, with nothing installed:
+Run one command in your project's folder, with nothing to install:
 
 ```bash
 npx withruntime up
 ```
 
-It runs a Next.js, SvelteKit, Express, NestJS, FastAPI, Django, Flask, Rails, Laravel, Symfony, Spring Boot or Go app, a bot or a queue's worker, a static site, a Dockerfile or a whole Docker
-Compose file, makes the Postgres the app needs, and prints its HTTPS address. A coding agent can run it as it is: no
-config file, no dashboard. [How it works](https://withruntime.com/docs/up).
+It runs a Next.js, SvelteKit, Express, NestJS, FastAPI, Django, Flask, Rails, Laravel, Symfony, Spring Boot or Go app, a bot or a queue worker, a static site, a Dockerfile or a whole Docker
+Compose file, creates the Postgres database the app needs, and prints its HTTPS URL. A coding agent can run it too: no config file, no dashboard. [How it works](https://withruntime.com/docs/up).
 
-Each guide was run on the live cloud before it was written:
+Every guide has been tested on the live cloud:
 
-| Guide | Its files |
+| Guide | Example |
 | --- | --- |
 | [Deploy an Angular app, with or without SSR](https://withruntime.com/how-to/deploy-angular) | — |
 | [Move an Anything app before it goes offline](https://withruntime.com/how-to/deploy-anything-app) | — |
@@ -87,118 +86,115 @@ Each guide was run on the live cloud before it was written:
 | [Deploy a Symfony app with Postgres](https://withruntime.com/how-to/deploy-symfony) | — |
 | [Host a Telegram bot](https://withruntime.com/how-to/deploy-telegram-bot) | [examples/telegram-bot](examples/telegram-bot) |
 | [Deploy a v0 app on your own hosting](https://withruntime.com/how-to/deploy-v0-app) | — |
-| [Move a Val Town app before it stops](https://withruntime.com/how-to/deploy-val-town-app) | — |
+| [Move a Val Town app before it shuts down](https://withruntime.com/how-to/deploy-val-town-app) | — |
 | [Deploy a Vue app](https://withruntime.com/how-to/deploy-vue) | — |
 
 ## Open-source apps
 
-Each of these goes online by its name, with the database it needs, its passwords made and its data kept through every
-update. Each folder holds the one Compose file it takes, which runs on any machine with Docker too.
+Deploy any of these by name, with the database it needs, generated passwords and data that persists across updates. Each folder contains a single Compose file, which also runs on any machine with Docker.
 
-| App | What it is | Online with |
+| App | Description | Deploy command |
 | --- | --- | --- |
-| [Activepieces](self-host/activepieces) | an open Zapier with its own Postgres | `npx withruntime up activepieces` |
-| [Actual Budget](self-host/actual) | envelope budgeting on your own server, on every device you have | `npx withruntime up actual` |
-| [Apache Airflow](self-host/airflow) | Airflow 3 with Postgres and a password of its own | `npx withruntime up airflow` |
+| [Activepieces](self-host/activepieces) | an open-source Zapier alternative with its own Postgres | `npx withruntime up activepieces` |
+| [Actual Budget](self-host/actual) | envelope budgeting on your own server, synced to every device you have | `npx withruntime up actual` |
+| [Apache Airflow](self-host/airflow) | Airflow 3 with Postgres and a generated password | `npx withruntime up airflow` |
 | [AnythingLLM](self-host/anythingllm) | chat with your own documents | `npx withruntime up anythingllm` |
 | [Appsmith](self-host/appsmith) | internal tools and admin panels in place of Retool | `npx withruntime up appsmith` |
-| [Audiobookshelf](self-host/audiobookshelf) | your audiobooks and podcasts on every device, each at the minute you left it | `npx withruntime up audiobookshelf` |
-| [authentik](self-host/authentik) | one sign-in for all your apps, by OpenID Connect, SAML or LDAP, in place of Okta or Auth0 | `npx withruntime up authentik` |
-| [Baserow](self-host/baserow) | an open source Airtable with no row limit, on a machine of your own. | `npx withruntime up baserow` |
-| [BookStack](self-host/bookstack) | a manual your team can find things in | `npx withruntime up bookstack` |
-| [Browserless](self-host/browserless) | a Chromium behind one address for screenshots, PDFs, Puppeteer and Playwright | `npx withruntime up browserless` |
+| [Audiobookshelf](self-host/audiobookshelf) | your audiobooks and podcasts on every device, with synced progress | `npx withruntime up audiobookshelf` |
+| [authentik](self-host/authentik) | single sign-on for all your apps with OpenID Connect, SAML or LDAP, in place of Okta or Auth0 | `npx withruntime up authentik` |
+| [Baserow](self-host/baserow) | an open-source Airtable alternative with no row limit, on your own machine | `npx withruntime up baserow` |
+| [BookStack](self-host/bookstack) | a searchable wiki for your team's documentation | `npx withruntime up bookstack` |
+| [Browserless](self-host/browserless) | headless Chromium behind one URL for screenshots, PDFs, Puppeteer and Playwright | `npx withruntime up browserless` |
 | [Budibase](self-host/budibase) | build internal tools, forms and automations on your own server, in place of Retool or Airtable's interfaces | `npx withruntime up budibase` |
-| [Cal.com](self-host/calcom) | booking pages for you and your team on your own server, in place of Calendly, from the last open release. Online | `npx withruntime up calcom` |
-| [changedetection.io](self-host/changedetection) | be told when a page, a price or a stock level changes | `npx withruntime up changedetection` |
+| [Cal.com](self-host/calcom) | booking pages for you and your team on your own server, in place of Calendly, from the last open-source release | `npx withruntime up calcom` |
+| [changedetection.io](self-host/changedetection) | get notified when a page, a price or a stock level changes | `npx withruntime up changedetection` |
 | [Chatwoot](self-host/chatwoot) | a shared inbox and live chat, like Intercom | `npx withruntime up chatwoot` |
-| [Chroma](self-host/chroma) | the vector database for your AI app's memory | `npx withruntime up chroma` |
+| [Chroma](self-host/chroma) | a vector database for your AI app | `npx withruntime up chroma` |
 | [code-server](self-host/code-server) | VS Code in any browser, on a machine that keeps your work | `npx withruntime up code-server` |
-| [Crawl4AI](self-host/crawl4ai) | web pages as clean Markdown for your AI agents, from a real browser | `npx withruntime up crawl4ai` |
+| [Crawl4AI](self-host/crawl4ai) | turn web pages into clean Markdown for your AI agents with a real browser | `npx withruntime up crawl4ai` |
 | [Dify](self-host/dify) | build AI apps, agents and workflows on your own server, with every service it needs | `npx withruntime up dify` |
 | [Directus](self-host/directus) | a headless CMS with its own Postgres | `npx withruntime up directus` |
 | [Docmost](self-host/docmost) | a team wiki like Notion or Confluence | `npx withruntime up docmost` |
-| [Documenso](self-host/documenso) | send and sign documents from your own server, in place of DocuSign, with a signing certificate made at the first start. Online | `npx withruntime up documenso` |
+| [Documenso](self-host/documenso) | send and sign documents from your own server, in place of DocuSign, with a signing certificate generated on the first start | `npx withruntime up documenso` |
 | [DocuSeal](self-host/docuseal) | document signing in place of DocuSign | `npx withruntime up docuseal` |
-| [draw.io](self-host/drawio) | the whole diagram editor at an address of your own | `npx withruntime up drawio` |
-| [Drupal](self-host/drupal) | Drupal 11 with Composer and a database of its own | `npx withruntime up drupal` |
-| [ERPNext](self-host/erpnext) | accounting, stock, sales, purchasing and HR with no price per person | `npx withruntime up erpnext` |
-| [Excalidraw](self-host/excalidraw) | the hand-drawn whiteboard at an address of your own | `npx withruntime up excalidraw` |
-| [Firefly III](self-host/firefly) | every account, budget and bill of yours on your own server, with its Postgres and its daily job already running. | `npx withruntime up firefly` |
-| [Flowise](self-host/flowise) | AI agents you draw, Postgres included | `npx withruntime up flowise` |
-| [FreshRSS](self-host/freshrss) | your own feed reader in place of Feedly, with new articles twice an hour | `npx withruntime up freshrss` |
+| [draw.io](self-host/drawio) | the full diagram editor at your own URL | `npx withruntime up drawio` |
+| [Drupal](self-host/drupal) | Drupal 11 with Composer and its own database | `npx withruntime up drupal` |
+| [ERPNext](self-host/erpnext) | accounting, stock, sales, purchasing and HR with no per-user pricing | `npx withruntime up erpnext` |
+| [Excalidraw](self-host/excalidraw) | the hand-drawn-style whiteboard at your own URL | `npx withruntime up excalidraw` |
+| [Firefly III](self-host/firefly) | personal finance with your accounts, budgets and bills on your own server, with Postgres and its daily cron job already set up | `npx withruntime up firefly` |
+| [Flowise](self-host/flowise) | a visual builder for AI agents, Postgres included | `npx withruntime up flowise` |
+| [FreshRSS](self-host/freshrss) | a self-hosted RSS reader in place of Feedly, refreshed twice an hour | `npx withruntime up freshrss` |
 | [Ghost](self-host/ghost) | a blog and newsletter with its own MySQL 8 | `npx withruntime up ghost` |
 | [Gitea](self-host/gitea) | your own Git server with pull requests | `npx withruntime up gitea` |
-| [GlitchTip](self-host/glitchtip) | error tracking that Sentry's SDKs talk to | `npx withruntime up glitchtip` |
+| [GlitchTip](self-host/glitchtip) | error tracking that works with Sentry's SDKs | `npx withruntime up glitchtip` |
 | [Grafana](self-host/grafana) | dashboards and alerts for everything you run | `npx withruntime up grafana` |
-| [Hermes Agent](self-host/hermes) | Nous Research's agent that learns how you work, awake day and night and online in a minute. It has a machine and an HTTPS address of its own, with its web app behind a password. | `npx withruntime up hermes` |
-| [Home Assistant](self-host/home-assistant) | automations, history and a dashboard you reach from anywhere | `npx withruntime up home-assistant` |
-| [Immich](self-host/immich) | your own photo library in place of Google Photos or iCloud, search by what is in the picture included | `npx withruntime up immich` |
-| [Invoice Ninja](self-host/invoiceninja) | invoices, quotes, payments and time sheets on your own server, in place of FreshBooks | `npx withruntime up invoiceninja` |
-| [Jellyfin](self-host/jellyfin) | your own films, series and music on every screen | `npx withruntime up jellyfin` |
+| [Hermes Agent](self-host/hermes) | Nous Research's agent that learns how you work, running 24/7 | `npx withruntime up hermes` |
+| [Home Assistant](self-host/home-assistant) | automations, history and a dashboard you can open from anywhere | `npx withruntime up home-assistant` |
+| [Immich](self-host/immich) | your own photo library in place of Google Photos or iCloud, with search by what is in a photo | `npx withruntime up immich` |
+| [Invoice Ninja](self-host/invoiceninja) | invoices, quotes, payments and time tracking on your own server, in place of FreshBooks | `npx withruntime up invoiceninja` |
+| [Jellyfin](self-host/jellyfin) | stream your own films, series and music to every device | `npx withruntime up jellyfin` |
 | [Jenkins](self-host/jenkins) | your own build server | `npx withruntime up jenkins` |
-| [Joomla](self-host/joomla) | Joomla 6 already installed, with its database and an administrator | `npx withruntime up joomla` |
-| [Jupyter](self-host/jupyter) | JupyterLab with NumPy, pandas, SciPy and scikit-learn, behind its own token | `npx withruntime up jupyter` |
-| [Karakeep](self-host/karakeep) | every link, note and picture you save, searchable and kept, in place of Pocket. Online | `npx withruntime up karakeep` |
+| [Joomla](self-host/joomla) | Joomla 6 preinstalled, with its database and an admin account | `npx withruntime up joomla` |
+| [Jupyter](self-host/jupyter) | JupyterLab with NumPy, pandas, SciPy and scikit-learn, protected by a token | `npx withruntime up jupyter` |
+| [Karakeep](self-host/karakeep) | save and search links, notes and images, in place of Pocket | `npx withruntime up karakeep` |
 | [Kestra](self-host/kestra) | data pipelines and jobs written in YAML | `npx withruntime up kestra` |
 | [Keycloak](self-host/keycloak) | single sign-on for everything you run | `npx withruntime up keycloak` |
 | [Label Studio](self-host/label-studio) | label data for training and evals | `npx withruntime up label-studio` |
 | [Langfuse](self-host/langfuse) | traces, evals and prompts for your LLM app | `npx withruntime up langfuse` |
-| [LibreChat](self-host/librechat) | one chat for every model your team uses | `npx withruntime up librechat` |
-| [Linkwarden](self-host/linkwarden) | bookmarks for you and your team that keep a copy of every page, with full search | `npx withruntime up linkwarden` |
-| [listmonk](self-host/listmonk) | newsletters to as many people as you like | `npx withruntime up listmonk` |
-| [LiteLLM](self-host/litellm) | one OpenAI-style address for every model | `npx withruntime up litellm` |
+| [LibreChat](self-host/librechat) | one chat interface for every model your team uses | `npx withruntime up librechat` |
+| [Linkwarden](self-host/linkwarden) | bookmarks for you and your team, with an archived copy of every page and full-text search | `npx withruntime up linkwarden` |
+| [listmonk](self-host/listmonk) | newsletters and mailing lists with unlimited subscribers | `npx withruntime up listmonk` |
+| [LiteLLM](self-host/litellm) | one OpenAI-compatible endpoint for every model | `npx withruntime up litellm` |
 | [Matomo](self-host/matomo) | web analytics in place of Google Analytics, with every visit in your own database | `npx withruntime up matomo` |
 | [Mattermost](self-host/mattermost) | team chat with your whole history | `npx withruntime up mattermost` |
-| [Mautic](self-host/mautic) | email campaigns, landing pages, forms and lead scoring with no price per contact | `npx withruntime up mautic` |
-| [Mealie](self-host/mealie) | your recipes, meal plans and shopping lists on your own server, taken from any recipe page by its address. Online | `npx withruntime up mealie` |
-| [Meilisearch](self-host/meilisearch) | search that answers as people type | `npx withruntime up meilisearch` |
-| [Memos](self-host/memos) | quick notes in Markdown, as easy as posting to yourself | `npx withruntime up memos` |
-| [Metabase](self-host/metabase) | dashboards over your databases | `npx withruntime up metabase` |
+| [Mautic](self-host/mautic) | email campaigns, landing pages, forms and lead scoring with no per-contact pricing | `npx withruntime up mautic` |
+| [Mealie](self-host/mealie) | recipes, meal plans and shopping lists on your own server, with recipe import from any URL | `npx withruntime up mealie` |
+| [Meilisearch](self-host/meilisearch) | search-as-you-type for your app | `npx withruntime up meilisearch` |
+| [Memos](self-host/memos) | quick notes in Markdown | `npx withruntime up memos` |
+| [Metabase](self-host/metabase) | dashboards for your databases | `npx withruntime up metabase` |
 | [Miniflux](self-host/miniflux) | a fast, quiet RSS reader | `npx withruntime up miniflux` |
 | [MLflow](self-host/mlflow) | a tracking server for your experiments, models and LLM traces | `npx withruntime up mlflow` |
 | [n8n](self-host/n8n) | workflow automation with its own Postgres | `npx withruntime up n8n` |
-| [Navidrome](self-host/navidrome) | your own music, streamed to any phone or browser | `npx withruntime up navidrome` |
+| [Navidrome](self-host/navidrome) | stream your own music to any phone or browser | `npx withruntime up navidrome` |
 | [Nextcloud](self-host/nextcloud) | files, calendars and contacts for a team | `npx withruntime up nextcloud` |
-| [NocoDB](self-host/nocodb) | your own Airtable over real Postgres | `npx withruntime up nocodb` |
-| [ntfy](self-host/ntfy) | push notifications to your phone from any script, on your own server and closed to strangers | `npx withruntime up ntfy` |
-| [Odoo](self-host/odoo) | the open source ERP with its own Postgres | `npx withruntime up odoo` |
-| [Ollama](self-host/ollama) | open models such as Llama and Qwen behind an API of your own that speaks OpenAI's format | `npx withruntime up ollama` |
+| [NocoDB](self-host/nocodb) | a self-hosted Airtable alternative on Postgres | `npx withruntime up nocodb` |
+| [ntfy](self-host/ntfy) | push notifications to your phone from any script, on your own server and private by default | `npx withruntime up ntfy` |
+| [Odoo](self-host/odoo) | the open-source ERP with its own Postgres | `npx withruntime up odoo` |
+| [Ollama](self-host/ollama) | open models such as Llama and Qwen behind your own OpenAI-compatible API | `npx withruntime up ollama` |
 | [Open WebUI](self-host/open-webui) | a private AI chat for your team | `npx withruntime up open-webui` |
-| [OpenClaw](self-host/openclaw) | your own AI assistant, awake day and night | `npx withruntime up openclaw` |
-| [Paperless-ngx](self-host/paperless) | scans you can search | `npx withruntime up paperless` |
-| [Penpot](self-host/penpot) | the open-source design tool for teams, in place of Figma, with your files on your own disk. Online | `npx withruntime up penpot` |
-| [Planka](self-host/planka) | boards, lists and cards for your team in place of Trello, live for everyone who looks at them. Online | `npx withruntime up planka` |
-| [Plausible](self-host/plausible) | light, cookie-free web analytics | `npx withruntime up plausible` |
-| [PocketBase](self-host/pocketbase) | a database, sign-in, file storage and an admin page in one small program | `npx withruntime up pocketbase` |
-| [Postiz](self-host/postiz) | plan and post to X, LinkedIn, Instagram, TikTok, YouTube and more from your own server, in place of Hootsuite or Buffer. | `npx withruntime up postiz` |
-| [Qdrant](self-host/qdrant) | a vector database behind a key | `npx withruntime up qdrant` |
-| [Redmine](self-host/redmine) | projects, issues, a Gantt chart, wiki and time sheets with no price per person | `npx withruntime up redmine` |
-| [Rocket.Chat](self-host/rocketchat) | team chat on your own server in place of Slack or Teams, with its MongoDB replica set made for you | `npx withruntime up rocketchat` |
-| [SearXNG](self-host/searxng) | a private search page for people and a JSON search for your AI agents | `npx withruntime up searxng` |
-| [SonarQube](self-host/sonarqube) | code quality checks for every pull request, with Postgres, ready in about a minute. | `npx withruntime up sonarqube` |
-| [Stirling PDF](self-host/stirling-pdf) | merge, split, sign, convert and read PDFs in the browser, on a server of yours | `npx withruntime up stirling-pdf` |
-| [Apache Superset](self-host/superset) | open source dashboards in place of Tableau or Looker | `npx withruntime up superset` |
-| [Trilium Notes](self-host/trilium) | a knowledge base of linked notes on your own server, in sync with the desktop app. Online | `npx withruntime up trilium` |
-| [Twenty](self-host/twenty) | a modern CRM with an API for all of it | `npx withruntime up twenty` |
-| [Typesense](self-host/typesense) | search as you type that forgives misspellings, in place of Algolia | `npx withruntime up typesense` |
-| [Umami](self-host/umami) | cookie-free analytics, Postgres included | `npx withruntime up umami` |
-| [Uptime Kuma](self-host/uptime-kuma) | monitoring from outside your servers | `npx withruntime up uptime-kuma` |
+| [OpenClaw](self-host/openclaw) | your own AI assistant, running 24/7 | `npx withruntime up openclaw` |
+| [Paperless-ngx](self-host/paperless) | searchable scans of your documents | `npx withruntime up paperless` |
+| [Penpot](self-host/penpot) | the open-source design tool for teams, in place of Figma, with your files on your own disk | `npx withruntime up penpot` |
+| [Planka](self-host/planka) | boards, lists and cards for your team in place of Trello, with real-time updates | `npx withruntime up planka` |
+| [Plausible](self-host/plausible) | lightweight, cookie-free web analytics | `npx withruntime up plausible` |
+| [PocketBase](self-host/pocketbase) | a database, authentication, file storage and an admin dashboard in one small binary | `npx withruntime up pocketbase` |
+| [Postiz](self-host/postiz) | schedule posts to X, LinkedIn, Instagram, TikTok, YouTube and more from your own server, in place of Hootsuite or Buffer | `npx withruntime up postiz` |
+| [Qdrant](self-host/qdrant) | a vector database with an API key | `npx withruntime up qdrant` |
+| [Redmine](self-host/redmine) | projects, issues, a Gantt chart, wiki and time tracking with no per-user pricing | `npx withruntime up redmine` |
+| [Rocket.Chat](self-host/rocketchat) | team chat on your own server in place of Slack or Teams, with its MongoDB replica set already configured | `npx withruntime up rocketchat` |
+| [SearXNG](self-host/searxng) | a private metasearch engine for people and a JSON search API for your AI agents | `npx withruntime up searxng` |
+| [SonarQube](self-host/sonarqube) | code quality checks for every pull request, with Postgres | `npx withruntime up sonarqube` |
+| [Stirling PDF](self-host/stirling-pdf) | merge, split, sign, convert and OCR PDFs in the browser, on your own server | `npx withruntime up stirling-pdf` |
+| [Apache Superset](self-host/superset) | open-source dashboards in place of Tableau or Looker | `npx withruntime up superset` |
+| [Trilium Notes](self-host/trilium) | a knowledge base of linked notes on your own server, in sync with the desktop app | `npx withruntime up trilium` |
+| [Twenty](self-host/twenty) | a modern CRM with a full API | `npx withruntime up twenty` |
+| [Typesense](self-host/typesense) | typo-tolerant search as you type, in place of Algolia | `npx withruntime up typesense` |
+| [Umami](self-host/umami) | cookie-free web analytics, Postgres included | `npx withruntime up umami` |
+| [Uptime Kuma](self-host/uptime-kuma) | uptime monitoring from outside your own servers | `npx withruntime up uptime-kuma` |
 | [Vaultwarden](self-host/vaultwarden) | a Bitwarden server for your family or team | `npx withruntime up vaultwarden` |
 | [Vikunja](self-host/vikunja) | shared to-do lists, boards and timelines | `npx withruntime up vikunja` |
-| [Wiki.js](self-host/wikijs) | documentation in Markdown, with a Postgres | `npx withruntime up wikijs` |
-| [Windmill](self-host/windmill) | scripts turned into jobs, flows and small apps | `npx withruntime up windmill` |
+| [Wiki.js](self-host/wikijs) | a Markdown wiki with Postgres | `npx withruntime up wikijs` |
+| [Windmill](self-host/windmill) | turn scripts into jobs, flows and internal apps | `npx withruntime up windmill` |
 | [WordPress](self-host/wordpress) | your site, its editor and its database | `npx withruntime up wordpress` |
 
 ## Sign in
 
-The client reads `RUNTIME_API_KEY`, or the connection `npx withruntime login`
-saved on this machine. Running anything needs a card:
-where the trial is given it is $0 that day, and elsewhere it starts a plan, charged that day. The [quickstart](https://withruntime.com/docs/start) takes it from there.
+The client uses `RUNTIME_API_KEY`, or the key saved by `npx withruntime login`. Running anything needs a card. In countries where the trial is offered, adding one costs $0 that day; elsewhere, it starts a plan, charged that day. Next, follow the [quickstart](https://withruntime.com/docs/start).
 
 ## Run AI benchmarks
 
-The Python package runs agent benchmarks with every trial in a cloud sandbox of its own.
-[Harbor](https://withruntime.com/integrations/harbor), the harness of Terminal-Bench 2.0, takes it by one flag:
+The Python package runs agent benchmarks with each trial in its own cloud sandbox.
+[Harbor](https://withruntime.com/integrations/harbor), the harness of Terminal-Bench 2.0, uses it with one flag:
 
 ```bash
 pip install -U harbor withruntime
@@ -206,8 +202,7 @@ harbor run -d terminal-bench@2.0 -a oracle \
   --env withruntime.harbor:RuntimeEnvironment --n-tasks 5 -n 5
 ```
 
-[SWE-bench by mini-swe-agent](https://withruntime.com/integrations/mini-swe-agent) runs through `runtime-docker`, and
-[Inspect AI](https://withruntime.com/integrations/inspect-ai) evals by `--sandbox runtime`.
+[SWE-bench with mini-swe-agent](https://withruntime.com/integrations/mini-swe-agent) runs through `runtime-docker`, and [Inspect AI](https://withruntime.com/integrations/inspect-ai) evals run with `--sandbox runtime`.
 
 ## MCP server
 
@@ -218,13 +213,13 @@ The MCP server gives an agent every Runtime product as tools, at
 claude mcp add --transport http runtime https://api.withruntime.com/mcp
 ```
 
-Cursor, VS Code and other clients take the same address. The client signs in
+Cursor, VS Code and other clients use the same URL. The client signs in
 through the browser; in CI, send `Authorization: Bearer $RUNTIME_API_KEY`
 instead. The server is in the official MCP Registry as
 `com.withruntime/runtime`. Details:
 [withruntime.com/docs/mcp](https://withruntime.com/docs/mcp).
 
-## What is here
+## What's in this repository
 
 | Path                                                                              | What it is                                                                                                                  |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -248,8 +243,7 @@ instead. The server is in the official MCP Registry as
 
 ## How Runtime compares
 
-Pages that answer what people ask when choosing a cloud, each with the
-providers' published rates and the date they were read:
+Comparisons to help you choose a cloud, each with the providers' published rates and the date they were checked:
 
 - [Where should your coding agent deploy an app?](https://withruntime.com/compare/best-host-for-coding-agents)
 - Alternatives to [Railway](https://withruntime.com/compare/railway-alternatives),
@@ -260,7 +254,7 @@ providers' published rates and the date they were read:
   [Next.js](https://withruntime.com/how-to/deploy-nextjs),
   [FastAPI with Postgres](https://withruntime.com/how-to/deploy-fastapi-postgres) and
   [Express with Postgres](https://withruntime.com/how-to/deploy-express-postgres)
-- [A Postgres that sleeps when nobody uses it](https://withruntime.com/how-to/run-a-postgres-that-sleeps), and
+- [A Postgres database that pauses when idle](https://withruntime.com/how-to/run-a-postgres-that-sleeps), and
   [a cron job without a server](https://withruntime.com/how-to/run-a-cron-job-without-a-server)
 - [Best sandbox for AI agents](https://withruntime.com/compare/best-sandbox-for-ai-agents)
 - Alternatives to [E2B](https://withruntime.com/compare/e2b-alternatives),
@@ -276,16 +270,14 @@ providers' published rates and the date they were read:
 ## Tests
 
 `bun test` in `packages/cloud-sdk` and `python3 -m unittest discover -s tests`
-in `sdks/python` run here as they are. The suites that start Runtime's API
-server in-process, including all of the Go, Java and Ruby tests, run in
-Runtime's main repository before each release.
+in `sdks/python` run in this repository. The suites that start Runtime's API
+server in-process, including all Go, Java and Ruby tests, run in Runtime's main
+repository before each release.
 
 ## Contributing
 
-Each release copies the SDKs here from Runtime's main repository, so each
-commit here is one copy, named after the versions in its source; a copy made
-before those versions reach npm and PyPI says so. Issues are welcome. A pull request is
-reviewed here and carried into the next release with its author credited.
+Each release copies the SDKs here from Runtime's main repository, so each commit here is one release, named after its versions. If those versions aren't on npm and PyPI yet, the commit says so. Issues are welcome. A pull request is
+reviewed here and included in the next release, with credit to its author.
 
 ## License
 

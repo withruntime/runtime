@@ -115,40 +115,40 @@ export class E2B {
 export class E2BSandbox {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   create(..._: unknown[]): never {
-    throw new Refused("e2b", "E2B.Sandbox.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b", "E2B.Sandbox.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   list(..._: unknown[]): never {
-    throw new Refused("e2b", "E2B.Sandbox.list", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b", "E2B.Sandbox.list", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
 }
 
 export class E2BVolume {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   create(..._: unknown[]): never {
-    throw new Refused("e2b", "E2B.Volume.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b", "E2B.Volume.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
 }
 
 export class E2BTemplate {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   exists(..._: unknown[]): never {
-    throw new Refused("e2b", "E2B.Template.exists", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b", "E2B.Template.exists", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
 }
 
 export class E2BSecret {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   create(..._: unknown[]): never {
-    throw new Refused("e2b", "E2B.Secret.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b", "E2B.Secret.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
 }
 
@@ -222,7 +222,7 @@ export class Sandbox {
       ...(answer.createdAt !== undefined ? { startedAt: answer.createdAt } : {}),
     });
   }
-  /** @deprecated Not served on Runtime: pages of sandboxes are the core's sandboxes.list (withruntime). */
+  /** @deprecated Not supported on Runtime: pages of sandboxes are the core's sandboxes.list (withruntime). */
   static list(..._: unknown[]): never {
     throw new Refused("e2b", "Sandbox.list", "pages of sandboxes are the core's sandboxes.list (withruntime)");
   }
@@ -253,9 +253,9 @@ export class Sandbox {
     for (const each of [0]) await this.#k.sandboxes.pause(this.id);
     return true;
   }
-  /** @deprecated Not served on Runtime: a port opens at its preview's URL, with its token when private: previews.create (withruntime). */
+  /** @deprecated Not supported on Runtime: to open a port, create a preview with previews.create from withruntime and use its URL, with the token if it is private. */
   getHost(..._: unknown[]): never {
-    throw new Refused("e2b", "Sandbox.getHost", "a port opens at its preview's URL, with its token when private: previews.create (withruntime)");
+    throw new Refused("e2b", "Sandbox.getHost", "to open a port, create a preview with previews.create from withruntime and use its URL, with the token if it is private");
   }
   async runCode(code: string, opts: { language?: string; timeoutMs?: number; [option: string]: unknown } = {}): Promise<Execution> {
     refuseOthers("e2b", "Sandbox.runCode", opts, ["language", "requestTimeoutMs", "timeoutMs"]);
@@ -291,13 +291,13 @@ export class SandboxCommands {
     if (opts.background === true) return new CommandHandle(p);
     return await ran.then((r) => { if (r.exitCode !== 0) throw new CommandExitError(r); return new CommandResult(r); });
   }
-  /** @deprecated Not served on Runtime: a command is ended by kill() on the handle run({ background: true }) answers. */
+  /** @deprecated Not supported on Runtime: to end a command, call kill() on the handle that run({ background: true }) returns. */
   kill(..._: unknown[]): never {
-    throw new Refused("e2b", "Sandbox.commands.kill", "a command is ended by kill() on the handle run({ background: true }) answers");
+    throw new Refused("e2b", "Sandbox.commands.kill", "to end a command, call kill() on the handle that run({ background: true }) returns");
   }
-  /** @deprecated Not served on Runtime: a command's input is the core's sandboxes.writeProcess (withruntime). */
+  /** @deprecated Not supported on Runtime: to send input to a command, use sandboxes.writeProcess from withruntime. */
   sendStdin(..._: unknown[]): never {
-    throw new Refused("e2b", "Sandbox.commands.sendStdin", "a command's input is the core's sandboxes.writeProcess (withruntime)");
+    throw new Refused("e2b", "Sandbox.commands.sendStdin", "to send input to a command, use sandboxes.writeProcess from withruntime");
   }
 }
 

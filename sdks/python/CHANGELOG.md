@@ -8,7 +8,7 @@ the API's OpenAPI description, `https://api.withruntime.com/v2/openapi.json`.
 
 ### Fixed
 
-- `npx withruntime <command>` runs the command. In 1.0.0 and 1.1.0 it exited at once with no output, because the CLI
+- `npx withruntime <command>` runs the command. In 1.0.0 and 1.1.0 it exited immediately with no output, because the CLI
   ran only when started under the name `runtime`; `npx withruntime login` and every other command did nothing. The
   `runtime` command was not affected.
 
@@ -23,7 +23,7 @@ available.
 ### Added
 
 - `Sandbox.create()` and the same class method on every product (`App.create()`, `Browser.create()` and so on) in
-  TypeScript and Python. Each returns a handle with a client of its own.
+  TypeScript and Python. Each returns a handle with its own client.
 - `await using` (TypeScript) and `with` / `async with` (Python) delete a machine when the block ends.
 - `spawn` on every machine, in TypeScript and Python: start a background process and read its output later.
 - `processes.resize` and `resizeProcess` on every machine: resize the terminal of a process started with a pty.
@@ -49,12 +49,11 @@ available.
 - The `runtime` CLI sends number flags such as `--memory-gb 16` as numbers; 1.0.0 sent them as text, which the API
   refused. One `--cmd` is a shell command line, run by `bash -lc`.
 - `runtime --help` and other long output are no longer cut off at 64 KiB when piped on macOS.
-- `runtime mcp` answers a refused call (no key, a bad key, a limit) with a JSON-RPC error for that request, instead
+- `runtime mcp` returns a JSON-RPC error for a refused call (no key, a bad key, a limit), instead
   of the API's error body, which MCP clients could not read.
 
-- Every handle answers its record's fields as its own (`volume.sizeBytes`, `snapshot.name`), so `volumes.get`,
-  `volumes.create` and `snapshots.get`, which now return handles with `refresh`, `update` and `delete`, still answer
-  everything the record had. Every handle keeps `id` where its key is another field (`preview.name`).
+- Every handle exposes its record's fields directly (`volume.sizeBytes`, `snapshot.name`), so `volumes.get`,
+  `volumes.create` and `snapshots.get`, which now return handles with `refresh`, `update` and `delete`, still have every field the record had. Every handle keeps `id` where its key is another field (`preview.name`).
 - The query argument of every method also takes the request options, so a call written before the method had a
   query, such as `domains.get(hostname, { signal })`, keeps working (TypeScript).
 

@@ -7,10 +7,10 @@ require_relative "postgres"
 require_relative "sandboxes"
 
 module Withruntime
-  # A command to run.
-  # - +command+: One MongoDB command as `runCommand` takes it, its own key first: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. An ID, a date or another type JSON lacks is in extended JSON: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`.
-  # - +database+: The database its collection is in, `test` when omitted, as in a driver.
-  # - +timeout_seconds+: Seconds it may take, 45 when omitted. At least 1. At most 50.
+  # A MongoDB command to run.
+  # - +command+: One MongoDB command as for `runCommand`, with the command name as the first key: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. Use extended JSON for IDs, dates and other types JSON doesn't have: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`.
+  # - +database+: Database of the collection (default `test`, as in the drivers).
+  # - +timeout_seconds+: Timeout in seconds (default 45). At least 1. At most 50.
   DocumentCommand = Struct.new(:command, :database, :timeout_seconds, keyword_init: true) do
     include Told
 
@@ -33,12 +33,12 @@ module Withruntime
     end
   end
 
-  # What a command answered.
-  # - +documents+: The documents it found or changed, or the values it told apart; types JSON lacks in extended JSON, a whole number past 2^53 too.
-  # - +n+: How many it counted, inserted, matched or deleted.
-  # - +modified+: How many an update changed.
-  # - +inserted_ids+: The `_id` of each document inserted, or made by an update, in order.
-  # - +truncated+: Whether documents past 1 MiB were left out: read on with `skip`, or by a driver.
+  # Result of a command.
+  # - +documents+: Documents found or changed, or the distinct values. Types JSON doesn't have, and integers above 2^53, are in extended JSON.
+  # - +n+: Number of documents counted, inserted, matched or deleted.
+  # - +modified+: Number of documents changed by an update.
+  # - +inserted_ids+: The `_id` of each document inserted or created by an update, in order.
+  # - +truncated+: Whether documents beyond 1 MiB were left out. To get more, use `skip` or a driver.
   DocumentAnswer = Struct.new(:documents, :n, :modified, :inserted_ids, :truncated, keyword_init: true) do
     include Told
 
@@ -70,31 +70,31 @@ module Withruntime
   DocumentDatabaseProcesses = MachineProcesses
   DocumentDatabaseNetwork = MachineNetwork
 
-  # One of documentDatabases: A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A resource of +documentDatabases+: A document database for apps written for MongoDB. MongoDB drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), and every write is on disk before it is acknowledged. Apps on its private networks connect without a password; other clients need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class DocumentDatabase < Machine
-    # Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission.
+    # Runs one MongoDB command and returns its documents, without a driver or connection. A paused database is resumed first. If a write fails for one document, the error says which one and how many were written. Requires the `documentDatabases:exec` permission.
     def query(command = nil, database: nil, timeout_seconds: nil, idempotency_key: nil, **given)
       @c.query(@info.id, command: command, database: database, timeout_seconds: timeout_seconds, idempotency_key: idempotency_key, **given)
     end
 
-    # Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a document database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A document database for apps written for MongoDB. MongoDB drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), and every write is on disk before it is acknowledged. Apps on its private networks connect without a password; other clients need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class DocumentDatabases < Machines
     AT = "document-databases"
     ONE = DocumentDatabase
 
-    # Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission.
+    # Runs one MongoDB command and returns its documents, without a driver or connection. A paused database is resumed first. If a write fails for one document, the error says which one and how many were written. Requires the `documentDatabases:exec` permission.
     def query(id, command: nil, database: nil, timeout_seconds: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, command: command)
       DocumentAnswer.from(@transport.request("POST", "/v2/document-databases/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "command" => command, "database" => database, "timeoutSeconds" => timeout_seconds }, given), idempotency_key: idempotency_key))
     end
 
-    # Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a document database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(id, **given)
       Connection.from(@transport.request("GET", "/v2/document-databases/#{Withruntime.quoted(id)}/connection", query: Withruntime.fields({  }, given), idempotent: true))
     end

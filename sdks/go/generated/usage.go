@@ -9,31 +9,31 @@ import (
 	"strconv"
 )
 
-// MeterUse One meter's use and charges this month.
+// MeterUse Usage and charges of one meter this month.
 type MeterUse struct {
-	// Meter The card's meter (`cpu`, `memory`, `traffic-out`, ...).
+	// Meter The meter on the price card (`cpu`, `memory`, `traffic-out`, ...).
 	Meter string `json:"meter"`
-	// Quantity Used this month, in the meter's base unit, as an integer in text.
+	// Quantity Usage this month in the meter's base unit, as an integer string.
 	Quantity string `json:"quantity"`
 	// Unit The base unit: `core-microseconds`, `vcpu-microseconds`, `byte-seconds`, `bytes`, `calls` or `seconds`.
 	Unit string `json:"unit"`
-	// Charged Charged this month at the card's rate, in US dollars.
+	// Charged Charges this month, in US dollars.
 	Charged string `json:"charged"`
 }
 
-// Limit One limit the org is held to, and what it uses of it now.
+// Limit A limit of the organization, and its current usage.
 type Limit struct {
-	// Name `running.vcpus`, `running.memory`, `machine.vcpus`, `machine.memory`, `starts.per-second` or `stored.bytes` (what it stores, as its bill counts it: past it, nothing new that stores is made).
+	// Name `running.vcpus`, `running.memory`, `machine.vcpus`, `machine.memory`, `starts.per-second` or `stored.bytes` (billed storage; above it, nothing new that stores data can be created).
 	Name string `json:"name"`
-	// Unit What `max` and `used` count.
+	// Unit Unit of `max` and `used`.
 	Unit string `json:"unit"`
-	// Max The most it may hold; none for no limit.
+	// Max The limit. Not set: unlimited.
 	Max *int64 `json:"max,omitzero"`
-	// Used What it holds now.
+	// Used Current usage.
 	Used int64 `json:"used"`
 }
 
-// KeyUsage One key's spend and what its holder runs: a coordinator reads what each worker's key spent.
+// KeyUsage One key's spend and running resources.
 type KeyUsage struct {
 	// KeyID The key's ID.
 	KeyID string `json:"keyId"`
@@ -41,197 +41,197 @@ type KeyUsage struct {
 	Name string `json:"name"`
 	// AgentID The agent or CI pipeline it acts as.
 	AgentID *string `json:"agentId,omitzero"`
-	// AccountID The person it acts as or for.
+	// AccountID The person it acts as, or on behalf of.
 	AccountID *string `json:"accountId,omitzero"`
-	// DaySpent What its calls committed in the last 24 hours, in US dollars, as its spend caps count it.
+	// DaySpent Spend committed in the last 24 hours, in US dollars, as counted by its spend caps.
 	DaySpent string `json:"daySpent"`
-	// PeriodSpent What its calls committed this month (UTC), in US dollars.
+	// PeriodSpent Spend committed this month (UTC), in US dollars.
 	PeriodSpent string `json:"periodSpent"`
-	// Running What its holder has running now.
+	// Running Number of machines its owner has running now.
 	Running int64 `json:"running"`
-	// Machines Everything its holder runs, not deleted.
+	// Machines Number of machines its owner has, except deleted ones.
 	Machines int64 `json:"machines"`
 }
 
-// UsageHour One product's use in one hour, at the card's prices.
+// UsageHour One product's usage in one hour, at list prices.
 type UsageHour struct {
-	// At The hour's first moment (UTC).
+	// At Start of the hour (UTC).
 	At string `json:"at"`
-	// Product What it was used by: the product that ran (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
+	// Product The product (`sandbox`, `app`, `function`, `ci`, ...), the kind of storage (`disk`, `volume`, `snapshot`, `image`), or `traffic` for outbound traffic. `machine` or `storage` if the resource was deleted too long ago to identify. With `meter`, traffic is attributed to the product that sent it.
 	Product string `json:"product"`
-	// Charged What it costs on the price card, before any credit, in US dollars.
+	// Charged Cost in US dollars at list price, before credits.
 	Charged string `json:"charged"`
-	// Quantity With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
+	// Quantity With `meter`: usage of that meter in the hour, in the meter's base unit, as an integer string.
 	Quantity *string `json:"quantity,omitzero"`
 }
 
-// ProductLine One meter's part of one product's month: a quantity at the card's rate.
+// ProductLine One meter's share of a product's monthly cost.
 type ProductLine struct {
-	// Product What it was used by, as `hours` names it (`sandbox`, `disk`, `traffic`, ...).
+	// Product The product or kind of storage, as in `hours` (`sandbox`, `disk`, `traffic`, ...).
 	Product string `json:"product"`
-	// Meter The card's meter (`cpu`, `memory`, `traffic-out`, ...).
+	// Meter The meter on the price card (`cpu`, `memory`, `traffic-out`, ...).
 	Meter string `json:"meter"`
-	// Name The meter's name on the card (`CPU`, `Memory`), from `names::METERS`.
+	// Name Display name of the meter (`CPU`, `Memory`).
 	Name string `json:"name"`
-	// Quantity Used this month, in `unit`, as a decimal in text.
+	// Quantity Usage this month in `unit`, as a decimal string.
 	Quantity string `json:"quantity"`
-	// Unit What `quantity` counts: `active vCPU-hours`, `GiB-hours`, `GiB-months`, `GB`, ...
+	// Unit Unit of `quantity`: `active vCPU-hours`, `GiB-hours`, `GiB-months`, `GB`, ...
 	Unit string `json:"unit"`
-	// Rate The card's price for one of `unit`, as the card writes it (`$0.03 per active vCPU-hour`).
+	// Rate Price per `unit` (`$0.03 per active vCPU-hour`).
 	Rate string `json:"rate"`
-	// Charged What it costs on the price card, before any credit, in US dollars.
+	// Charged Cost in US dollars at list price, before credits.
 	Charged string `json:"charged"`
 }
 
-// KeySpend What one key, or what was made with no key, used this month.
+// KeySpend This month's usage of one key, or of resources created without a key.
 type KeySpend struct {
-	// KeyID The key everything it counts, storage included, was made with. Omitted for what was made with no key (signed in to the console), and for `others`.
+	// KeyID The key that created these resources. Not set for resources created in the console, or for `others`.
 	KeyID *string `json:"keyId,omitzero"`
 	// Name The key's name.
 	Name *string `json:"name,omitzero"`
-	// AccountID The person the key acts for, or who made it signed in to the console.
+	// AccountID The person the key acts for, or who created the resources in the console.
 	AccountID *string `json:"accountId,omitzero"`
 	// Email That person's email address.
 	Email *string `json:"email,omitzero"`
 	// AgentID The agent or CI pipeline the key acts as.
 	AgentID *string `json:"agentId,omitzero"`
-	// Source `key`: one key's. `console`: made signed in, with no key. `others`: keys the caller may not see, together. `unknown`: made by something deleted too long ago to name.
+	// Source `key`: a single key. `console`: created in the console, without a key. `others`: keys you don't have access to, combined. `unknown`: the creator was deleted too long ago to identify.
 	Source string `json:"source"`
-	// Charged Charged this month at the card's rates, in US dollars.
+	// Charged Charges this month, in US dollars.
 	Charged string `json:"charged"`
 }
 
-// Usage What the org has used and has left, at the card's prices.
+// Usage The organization's usage and remaining credit, at list prices.
 type Usage struct {
 	// OrgID The organization.
 	OrgID string `json:"orgId"`
-	// PeriodStart The month's first moment (UTC).
+	// PeriodStart Start of the month (UTC).
 	PeriodStart string `json:"periodStart"`
-	// Credited Every credit ever added, in US dollars.
+	// Credited Total credits ever added, in US dollars.
 	Credited string `json:"credited"`
-	// Spent Every charge ever settled, in US dollars.
+	// Spent Total settled charges, in US dollars.
 	Spent string `json:"spent"`
-	// Available What can still be spent: credited less spent, in US dollars.
+	// Available Remaining balance: credits minus charges, in US dollars.
 	Available string `json:"available"`
 	// PeriodSpent Charged this month, in US dollars.
 	PeriodSpent string `json:"periodSpent"`
-	// Meters This month's use and charges by meter.
+	// Meters This month's usage and charges by meter.
 	Meters []MeterUse `json:"meters"`
-	// Plan Its plan on the price card.
+	// Plan The organization's plan.
 	Plan string `json:"plan"`
-	// Limits Every limit it is held to, with what it uses of each now: the figures a create past one is refused by.
+	// Limits The organization's limits with current usage. A create that would exceed one is rejected.
 	Limits []Limit `json:"limits"`
-	// SpendCap The org's own cap on a month's charges, in US dollars.
+	// SpendCap The monthly spend cap you set, in US dollars.
 	SpendCap *string `json:"spendCap,omitzero"`
-	// Key One key's spend, when the call names it (`key`).
+	// Key One key's spend, if requested with `key`.
 	Key *KeyUsage `json:"key,omitzero"`
-	// KeySpendCap The spend cap this key's creates are held to: the tightest of its own and those of the keys it was made with. Omitted when none holds it.
+	// KeySpendCap The spend cap that applies to this key: the lowest of its own and its parent keys'. Not set if no cap applies.
 	KeySpendCap *KeySpendCap `json:"keySpendCap,omitzero"`
-	// Hours With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
+	// Hours With `by=hour`: hourly usage per product, oldest first, since the start of the month or 7 days ago, whichever is earlier (or since `since`, if later). Only includes hours with a cost, or with `meter`, hours that used that meter.
 	Hours []UsageHour `json:"hours,omitzero"`
-	// Lines With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
+	// Lines With `by=hour`: this month's cost breakdown per product, one line per meter. A product's lines add up to its hours since the start of the month (or since `since`, if later).
 	Lines []ProductLine `json:"lines,omitzero"`
-	// Keys With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.
+	// Keys With `by=key`: this month's usage of everything created with each key, including storage, highest first. Keys you don't have access to are combined under `others`.
 	Keys []KeySpend `json:"keys,omitzero"`
 }
 
-// UsageLine One meter of one hour of something you run, a disk or an address, as measured, at the card's price.
+// UsageLine Measured usage of one meter in one hour, for one machine, disk or address, at list price.
 type UsageLine struct {
-	// ID The line's ID: the same line has the same ID on every read.
+	// ID Line ID, which is stable across reads.
 	ID string `json:"id"`
-	// SubjectID The resource it was used by: something you run, a disk or an address.
+	// SubjectID The kind of resource: a machine, disk or address.
 	SubjectID string `json:"subjectId"`
-	// ResourceID The ID its product names it by (for what you run, its own ID).
+	// ResourceID The resource's ID.
 	ResourceID string `json:"resourceId"`
 	// ProjectID Its project.
 	ProjectID string `json:"projectId"`
-	// Meter The card's meter (`cpu`, `memory`, `standard`, `traffic-out`, ...).
+	// Meter The meter on the price card (`cpu`, `memory`, `standard`, `traffic-out`, ...).
 	Meter string `json:"meter"`
-	// StartsAt The hour's first moment (UTC).
+	// StartsAt Start of the hour (UTC).
 	StartsAt string `json:"startsAt"`
-	// EndsAt The hour's end.
+	// EndsAt End of the hour.
 	EndsAt string `json:"endsAt"`
-	// Quantity What was used, in the meter's base unit, as an integer in text.
+	// Quantity Usage in the meter's base unit, as an integer string.
 	Quantity string `json:"quantity"`
 	// Unit The base unit: `core-microseconds`, `vcpu-microseconds`, `byte-seconds`, `bytes`, `calls` or `seconds`.
 	Unit string `json:"unit"`
-	// ChargedMicros The hour alone at the card's rate, rounded down, in integer microdollars as text.
+	// ChargedMicros Cost of this hour, rounded down, in microdollars, as an integer string.
 	ChargedMicros string `json:"chargedMicros"`
-	// RateMicros The card's rate, in microdollars per priced unit, as an integer in text.
+	// RateMicros Price in microdollars per unit, as an integer string.
 	RateMicros string `json:"rateMicros"`
-	// SettledAt When the line settles: its hour's end (UTC). A line can change only until the page's `finalThrough` reaches it.
+	// SettledAt When the line settles: the end of its hour (UTC). A line can change until the page's `finalThrough` reaches this time.
 	SettledAt string `json:"settledAt"`
-	// Final Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
+	// Final Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final and won't change: its `settledAt` is at or before the page's `finalThrough`.
 	Final bool `json:"final"`
-	// ResourceFinal Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final.
+	// ResourceFinal Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and all of its lines are final.
 	ResourceFinal bool `json:"resourceFinal"`
 }
 
-// UsageExport The organization's measured usage in a time range, oldest hour first.
+// UsageExport The organization's usage in a time range, oldest hour first.
 type UsageExport struct {
-	// Since The range's first moment, inclusive (UTC).
+	// Since Start of the range, inclusive (UTC).
 	Since string `json:"since"`
-	// Until The range's end, exclusive (UTC).
+	// Until End of the range, exclusive (UTC).
 	Until string `json:"until"`
-	// FinalThrough Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
+	// FinalThrough Deprecated: to charge for usage, use `POST /v2/usage:follow`. Lines whose `settledAt` is at or before this time are final: all usage before it has been measured. It never moves back; later hours stay open until measured. Not set: no line is final yet.
 	FinalThrough *string `json:"finalThrough,omitzero"`
-	// Charged Beside `resourceId`, on the first page: what those resources cost in the whole range, every page of it, in US dollars at the card's prices, before any credit. The hour still open is in it as far as it is measured. Left out past 20,000 resource-hours: ask by `since` and `until`.
+	// Charged With `resourceId`, on the first page: total cost of those resources over the whole range, in US dollars at list price, before credits. Includes the current hour as far as it has been measured. Not set above 20,000 resource-hours: use a shorter range with `since` and `until`.
 	Charged *string `json:"charged,omitzero"`
-	// Items Each meter of each resource's hour.
+	// Items One line per resource, hour and meter.
 	Items []UsageLine `json:"items"`
-	// Next Pass as cursor, with the same range, for the next page; none on the last.
+	// Next Cursor for the next page, with the same range. Not set on the last page.
 	Next *string `json:"next,omitzero"`
-	// Cursor The cursor this page was asked from; none on the first page.
+	// Cursor Cursor of this page. Not set on the first page.
 	Cursor *string `json:"cursor,omitzero"`
 }
 
-// UsageFollow Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start.
+// UsageFollow Where to continue: the state from the previous call or, on the first call, the hour to start from.
 type UsageFollow struct {
-	// State What the last follow answered as its state, as it answered it; none on the first follow.
+	// State The `state` returned by the previous call, unchanged. Omit it on the first call.
 	State *string `json:"state,omitzero"`
-	// Since On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted.
+	// Since First call only (without state): the hour to start from (UTC, RFC 3339). Defaults to the current hour.
 	Since *string `json:"since,omitzero"`
-	// Limit At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100.
+	// Limit Maximum resource-hours to read per call. `more` tells you if there is more to read now. At least 1. At most 500. Default: 100.
 	Limit *int64 `json:"limit,omitzero"`
 }
 
-// UsageIncrease What one line of usage cost since the last follow.
+// UsageIncrease Cost increase of one usage line since the previous call.
 type UsageIncrease struct {
-	// ID The line's ID, as the usage export names it.
+	// ID Line ID, as in the usage export.
 	ID string `json:"id"`
-	// ResourceID The ID its product names the resource by (for what you run, its own ID).
+	// ResourceID The resource's ID.
 	ResourceID string `json:"resourceId"`
 	// ProjectID Its project.
 	ProjectID string `json:"projectId"`
-	// Meter The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...).
+	// Meter The meter on the price card (`cpu`, `memory`, `disk`, `traffic-out`, ...).
 	Meter string `json:"meter"`
-	// StartsAt The hour's first moment (UTC).
+	// StartsAt Start of the hour (UTC).
 	StartsAt string `json:"startsAt"`
-	// Micros What it cost since the last follow, in integer microdollars as text: charge it once.
+	// Micros Cost since the previous call, in microdollars, as an integer string. Charge it once.
 	Micros string `json:"micros"`
-	// ChargedMicros What the line has cost in all so far, in integer microdollars as text.
+	// ChargedMicros Total cost of the line so far, in microdollars, as an integer string.
 	ChargedMicros string `json:"chargedMicros"`
 }
 
-// UsageFollowed The organization's usage since the last follow: each line's increase, once, and the state to follow from next.
+// UsageFollowed The organization's usage since the previous call: each increase exactly once, and the state for the next call.
 type UsageFollowed struct {
-	// Items Each line that cost more since the last follow, and by how much.
+	// Items Lines whose cost increased since the previous call, and by how much.
 	Items []UsageIncrease `json:"items"`
-	// State Save it in the same transaction as what you charge for `items`, and send it on the next follow.
+	// State Save this in the same transaction as your charges for `items`, and send it with the next call.
 	State string `json:"state"`
-	// More Whether more is ready to read now: follow again at once; else, follow again when you next want to charge.
+	// More Whether there is more to read now. If true, call again immediately; otherwise, when you next want to charge.
 	More bool `json:"more"`
 }
 
 // UsageGetQuery is what Get takes in its query.
 type UsageGetQuery struct {
-	// Key One key's spend too, by its ID: a key the caller may see (its own holder's, or any for an owner or admin); any other is 404.
+	// Key Also return the spend of the key with this ID. You can read your own keys, or any key as an owner or admin; otherwise 404.
 	Key *string
-	// By Splits too (repeat it for both): `hour`, what each product used each hour (`hours`); `key`, what each key used this month (`keys`).
+	// By Also break usage down (repeat it for both): `hour` returns hourly usage per product (`hours`), and `key` returns this month's usage per key (`keys`).
 	By []string
-	// Meter With `by=hour`, only this meter's use (`traffic-out`, `cpu`, ...): each hour by what used it, with its `quantity`.
+	// Meter With `by=hour`: only this meter (`traffic-out`, `cpu`, ...), per hour and product, with its `quantity`.
 	Meter *string
-	// Since With `by=hour`, only the hours from this one on (UTC, RFC 3339), never before the month began or 7 days ago, whichever is earlier.
+	// Since With `by=hour`: only hours from this time on (UTC, RFC 3339). The earliest is the start of the month or 7 days ago, whichever is earlier.
 	Since *string
 }
 
@@ -254,17 +254,17 @@ func (q UsageGetQuery) values() url.Values {
 
 // UsageExportQuery is what Export takes in its query.
 type UsageExportQuery struct {
-	// Since The range's first moment, inclusive (UTC, RFC 3339). Needed but beside `resourceId`, whose first use it is when omitted.
+	// Since Start of the range, inclusive (UTC, RFC 3339). Required unless `resourceId` is set, in which case it defaults to the first usage.
 	Since *string
-	// Until The range's end, exclusive (UTC, RFC 3339). Needed but beside `resourceId`: now when omitted.
+	// Until End of the range, exclusive (UTC, RFC 3339). Required unless `resourceId` is set, in which case it defaults to now.
 	Until *string
-	// By What the range selects lines by: `hour`, each line's hour's start, or `settled`, its settledAt (its hour's end), of hours that have ended. Ranges by `settled`, each from the last one's end to no later than `finalThrough`, read every line once, final. Default: "hour".
+	// By Time the range applies to: `hour` (start of each line's hour) or `settled` (`settledAt`, the end of the hour, only for hours that have ended). To read every line exactly once when final, use consecutive ranges with `settled`, each starting where the last one ended and going no further than `finalThrough`. Default: "hour".
 	By *string
-	// ResourceID Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID, or a machine's name.
+	// ResourceID Only usage of this resource, by `resourceId`, such as a sandbox's ID, or a machine's name. Repeat it for up to 100 resources.
 	ResourceID []string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit At most this many resource-hours. At least 1. At most 500. Default: 100.
+	// Limit Maximum number of resource-hours. At least 1. At most 500. Default: 100.
 	Limit *int64
 }
 
@@ -291,12 +291,12 @@ func (q UsageExportQuery) values() url.Values {
 	return v
 }
 
-// UsageClient What the organization has used and has left at the price card's rates, and its plan's limits.
+// UsageClient The organization's usage, remaining credit and plan limits.
 type UsageClient struct {
 	t *Transport
 }
 
-// Get Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend.
+// Get Returns what the organization has spent: its credits, charges and balance, this month's usage and cost by meter, and its plan with limits. With key, also what that key spent.
 func (c *UsageClient) Get(ctx context.Context, q UsageGetQuery, opts *RequestOptions) (*Usage, error) {
 	out := new(Usage)
 	if err := c.t.Do(ctx, "GET", "/v2/usage", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -305,7 +305,7 @@ func (c *UsageClient) Get(ctx context.Context, q UsageGetQuery, opts *RequestOpt
 	return out, nil
 }
 
-// Export Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`.
+// Export Returns measured usage in a time range, for all or selected resources, oldest first and paginated. Each line is one meter in one hour for one machine, disk or address, with usage and cost at list price. A line settles at the end of its hour and is final once finalThrough reaches it, so you can read past hours while resources are running. To bill your own users within seconds, use `POST /v2/usage:follow`.
 func (c *UsageClient) Export(ctx context.Context, q UsageExportQuery, opts *RequestOptions) (*UsageExport, error) {
 	out := new(UsageExport)
 	if err := c.t.Do(ctx, "GET", "/v2/usage/export", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -314,7 +314,7 @@ func (c *UsageClient) Export(ctx context.Context, q UsageExportQuery, opts *Requ
 	return out, nil
 }
 
-// Follow Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too.
+// Follow Returns the cost of each usage line since the state you send, exactly once, and the state for the next call. Use it to bill your own users within seconds of each minute. Save the state in the same transaction as your charges, and send each state once. Lines are followed until they are final, so late usage is included when it arrives and nothing is charged twice, even across restarts.
 func (c *UsageClient) Follow(ctx context.Context, in UsageFollow, opts *RequestOptions) (*UsageFollowed, error) {
 	out := new(UsageFollowed)
 	if err := c.t.Do(ctx, "POST", "/v2/usage:follow", nil, in, Call{Idempotent: true}, opts, out); err != nil {

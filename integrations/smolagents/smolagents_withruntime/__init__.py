@@ -12,14 +12,13 @@ in E2B's or Modal's executor::
         agent.run("What is the 20th Fibonacci number?")
     # leaving the block (or agent.cleanup()) deletes the sandbox
 
-The sandbox the executor made is deleted by ``cleanup()``, which smolagents
-calls from ``agent.cleanup()`` and at the end of a ``with`` block; else when
-the executor is garbage collected or the interpreter exits; else ten minutes
-after its process stops renewing it, so one whose process dies leaves nothing
-behind. The package also registers ``runtime`` in the ``smolagents.executors``
+``cleanup()`` deletes the sandbox that the executor created. smolagents calls it
+from ``agent.cleanup()`` and at the end of a ``with`` block. The sandbox is also
+deleted when the executor is garbage collected or the interpreter exits, or ten
+minutes after its process crashes. The package also registers ``runtime`` in the ``smolagents.executors``
 entry point group, so a smolagents release that loads executors from it
-accepts ``executor_type="runtime"``. The key comes from RUNTIME_API_KEY or the
-machine's ``npx withruntime login``.
+accepts ``executor_type="runtime"``. The API key is read from RUNTIME_API_KEY
+or ``npx withruntime login``.
 """
 from __future__ import annotations
 
@@ -38,7 +37,7 @@ from withruntime import Sandbox
 from withruntime.adapters import Lease, create_fields, delete, logger
 
 __all__ = ["RuntimeExecutor"]
-__version__ = "0.2.5"
+__version__ = "0.2.6"
 
 # The richest representation first, as smolagents' E2B executor reads a result.
 _DATA_TYPES = ("json", "html", "markdown", "latex", "svg", "text")
@@ -61,17 +60,17 @@ class RuntimeExecutor(RemotePythonExecutor):
 
     Args:
         additional_imports: Python packages to install in the sandbox first.
-        logger: The agent's logger; a default one is made when it is omitted.
-        allow_pickle: As for every smolagents remote executor: whether values
-            that JSON cannot carry may travel as pickles. Leave it False unless
-            you trust the sandbox's output.
-        sandbox: An existing ``withruntime.Sandbox`` to run in. The caller keeps
-            it; ``cleanup()`` leaves it as it is.
-        timeout_seconds: How long one code step may run, at most 50 (the
-            sandbox interpreter's limit); 50 by default.
+        logger: The agent's logger. Default: a new one.
+        allow_pickle: Whether values that JSON can't represent may be sent as
+            pickles, as in every smolagents remote executor. Leave it False
+            unless you trust the sandbox's output.
+        sandbox: An existing ``withruntime.Sandbox`` to run in. ``cleanup()``
+            doesn't delete it.
+        timeout_seconds: The time limit for each code step, up to 50 (the
+            sandbox interpreter's limit). Default: 50.
         **create: Sandbox fields for a new sandbox, such as ``image``,
-            ``vcpu``, ``memory_gb``, ``network`` or ``labels``. The executor
-            owns that sandbox and ``cleanup()`` deletes it.
+            ``vcpu``, ``memory_gb``, ``network`` or ``labels``. ``cleanup()``
+                deletes that sandbox.
     """
 
     def __init__(
@@ -109,16 +108,16 @@ class RuntimeExecutor(RemotePythonExecutor):
                 answer = self._deserialize_final_answer(error.value or "", self.allow_pickle)
                 return CodeOutput(output=answer, logs=logs, is_final_answer=True)
             raise AgentError(
-                f"{logs}\nExecuting code yielded an error:\n{error.name}\n{error.value}\n{error.traceback or ''}",
+                f"{logs}\nThe code raised an error:\n{error.name}\n{error.value}\n{error.traceback or ''}",
                 self.logger,
             )
         if execution.status != "ok":
-            raise AgentError(f"{logs}\nExecuting code did not finish: {execution.status}", self.logger)
+            raise AgentError(f"{logs}\nThe code did not finish: {execution.status}", self.logger)
         return CodeOutput(output=_output(execution.results or []), logs=logs, is_final_answer=False)
 
     def install_packages(self, additional_imports: list[str]) -> list[str]:
-        """Installs into the interpreter's own Python, which a shell's
-        ``pip`` may not be."""
+        """Installs packages for the interpreter's Python, which can differ
+        from the one that ``pip`` in a shell uses."""
         if additional_imports:
             code = (
                 "import subprocess, sys\n"
@@ -136,7 +135,7 @@ class RuntimeExecutor(RemotePythonExecutor):
         return list(additional_imports)
 
     def cleanup(self) -> None:
-        """Deletes the sandbox this executor created; one passed in is left as it is."""
+        """Deletes the sandbox that this executor created. A sandbox you passed in isn't deleted."""
         self.__dict__.pop("sandbox", None)
         finalizer, self._finalizer = self._finalizer, None
         if finalizer is not None and finalizer.alive:

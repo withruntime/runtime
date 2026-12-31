@@ -1,15 +1,3 @@
-/* `runtime mcp`: Runtime's MCP tools over stdio, for a client that starts a process rather than
-   calling a URL. Each JSON-RPC line read is sent as is to the API's own MCP endpoint (POST /mcp,
-   which serves every verb and shortcut the spec names) under RUNTIME_API_KEY, and its answer
-   written back as one line: the tools are always the server's, never this package's, so a verb is a
-   tool the moment it is live.
-
-   With no key (none set, none saved by `runtime login`), the bridge answers itself with one tool,
-   runtime_connect, which signs this computer in as `runtime login` does, from inside the agent;
-   once approved, the server's tools are listed. Were every message refused without a key,
-   `initialize` too, a client added before `npx withruntime login` would show the server as failed
-   and nothing would say what to do. */
-
 import { createInterface } from "node:readline";
 import { type Fetch, RuntimeApiError, SILENT_MS, Transport } from "../generated/runtime.js";
 import { type LoginOptions, NOT_YET, UNSAVED, begun, keyFile, keySafe, login, savedKey } from "./login.js";
@@ -71,12 +59,11 @@ export function bridge(
    * link already shown. The first call answers it at once; a later one waits for the approval. */
   async function connectCall(): Promise<unknown> {
     if (key) return text("Connected. Runtime's tools are listed.");
-    if (!keySafe(baseUrl)) return text(`${baseUrl} is not https: a key is never sent over plain http but to this computer. Set RUNTIME_API_URL to an https address, or leave it out, and start this server again.`, true);
+    if (!keySafe(baseUrl)) return text(`${baseUrl} is not https: a key is never sent over plain http, except to this computer. Set RUNTIME_API_URL to an https address, or leave it out, and start this server again.`, true);
     const said: string[] = [];
     let ask = "";
     const code = await login(baseUrl, {
       ...(fetcher ? { fetch: fetcher as typeof fetch } : {}),
-      // The wait for an approval never holds the process: a client that closes the server's input ends it.
       sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms).unref()),
       waitMs: begun(baseUrl, env, Date.now()) ? WAIT_MS : 0,
       ...connect,
@@ -86,8 +73,7 @@ export function bridge(
       started: (link, code) =>
         void (ask = `Open ${link} and check that the page shows the code ${code}, then choose Connect. Show the link and code to the person you work for. When they have approved, call runtime_connect again.`),
     });
-    // The call after the approval takes up the login this one kept: with none kept, it would begin another.
-    if (code === NOT_YET && !begun(baseUrl, env, Date.now())) return text(`This computer keeps no file at ${keyFile(baseUrl, env)}, so a sign-in cannot be finished here. ${BY_HAND}`, true);
+    if (code === NOT_YET && !begun(baseUrl, env, Date.now())) return text(`This computer can't save a file at ${keyFile(baseUrl, env)}, so a sign-in cannot be finished here. ${BY_HAND}`, true);
     if (code === NOT_YET) return text(`Not approved yet. ${ask}`);
     key = code === 0 ? savedKey(baseUrl, env) : undefined;
     if (!key) {
@@ -130,7 +116,7 @@ export function bridge(
     }
     const id = m.id ?? null;
     if (!key || (m.method === "tools/call" && m.params?.name === CONNECT)) {
-      if (m.id === undefined) return; // a notification
+      if (m.id === undefined) return;
       try {
         write({ jsonrpc: "2.0", id, result: await (key ? connectCall() : unconnected(m)) });
       } catch (e) {
@@ -139,23 +125,20 @@ export function bridge(
       return;
     }
     try {
-      // An answer, or none for a notification (202); a call that may run twice is never sent again.
       const answer = await transport(key).request<unknown>("POST", "/mcp", { body: m, idempotent: resendable(m) });
       if (answer === undefined) return;
       learn(m, answer);
       write(answer);
     } catch (e) {
-      // A refusal of the call itself (a bad key, a limit) is the API's error, not a JSON-RPC answer: the client is
-      // told it as this request's error, or it waits for an answer that never comes.
       if (e instanceof RuntimeApiError) {
         const { status, code, message, hint, requestId, docUrl, details, retryable } = e;
         write({ jsonrpc: "2.0", id, error: { code: -32001, message: `${code}: ${message}${hint ? ` ${hint}` : ""}`, data: { status, code, message, hint, requestId, docUrl, details, retryable } } });
         return;
       }
       const why = (e as Error).message;
-      const again = resendable(m) ? "" : " The call was not sent again, as it may have run: check its effect before calling it again, or call it with an idempotencyKey, which runs it at most once however often it is sent.";
+      const again = resendable(m) ? "" : " The call was not retried, because it may have run: check its effect before calling it again, or pass an idempotencyKey, which makes it run at most once however often you send it.";
       process.stderr.write(`runtime mcp: ${typeof m.method === "string" ? m.method : "a message"} failed: ${why}\n`);
-      write({ jsonrpc: "2.0", id, error: { code: -32603, message: `The API did not answer: ${why}${again}` } });
+      write({ jsonrpc: "2.0", id, error: { code: -32603, message: `The API didn't respond: ${why}${again}` } });
     }
   };
 
@@ -185,7 +168,6 @@ export function bridge(
 export async function serveMcp(baseUrl: string, fetcher?: Fetch): Promise<number> {
   const handle = bridge(baseUrl, (m) => process.stdout.write(`${JSON.stringify(m)}\n`), fetcher);
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
-  // Each line at once: a runtime_connect that waits for an approval holds up no other call.
   const running = new Set<Promise<void>>();
   for await (const line of lines) {
     const p = handle(line).finally(() => running.delete(p));

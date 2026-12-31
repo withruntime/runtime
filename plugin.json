@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "runtime",
   "version": "1.0.0",
-  "description": "Runtime Cloud (withruntime.com), a cheaper, faster, and better cloud: put apps online, run code in sandboxes, open browsers, keep databases, and move a project's sandbox code to Runtime. The remote MCP server signs in with OAuth.",
+  "description": "Runtime Cloud (withruntime.com), a cheaper, faster, and better cloud: deploy apps, run code in sandboxes, open browsers, create databases, and move a project's sandbox code to Runtime. The remote MCP server signs in with OAuth.",
   "author": { "name": "Runtime", "url": "https://withruntime.com" },
   "homepage": "https://withruntime.com/docs/mcp",
   "repository": "https://github.com/withruntime/runtime",

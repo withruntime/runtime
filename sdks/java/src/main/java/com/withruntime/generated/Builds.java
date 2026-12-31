@@ -4,52 +4,52 @@
 package com.withruntime.generated;
 
 
-/** An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. Made by an image's create, and billed as every product is, for the CPU it uses and the memory it holds while it builds. */
+/** An image build: a machine that runs Docker's BuildKit and is deleted once the image is built. Created by an image create, and billed like any other machine for the CPU and memory it uses while it builds. */
 public final class Builds extends Machines {
   public Builds(Transport t) {
     super(t, "/v2/builds");
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class BuildGetRunQuery extends Machines.GetRunQuery<BuildGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class BuildGetQuery extends Machines.GetQuery<BuildGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class BuildListQuery extends Machines.ListQuery<BuildListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class BuildReadQuery extends Machines.ReadQuery<BuildReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class BuildWriteQuery extends Machines.WriteQuery<BuildWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class BuildProcessOutputQuery extends Machines.ProcessOutputQuery<BuildProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class BuildStatQuery extends Machines.StatQuery<BuildStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class BuildListFilesQuery extends Machines.ListFilesQuery<BuildListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class BuildWatchFilesQuery extends Machines.WatchFilesQuery<BuildWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class BuildDownloadFolderQuery extends Machines.DownloadFolderQuery<BuildDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class BuildUploadFolderQuery extends Machines.UploadFolderQuery<BuildUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class BuildWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<BuildWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class BuildMetricsQuery extends Machines.MetricsQuery<BuildMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class BuildScreenshotQuery extends Machines.ScreenshotQuery<BuildScreenshotQuery> {}
 
 }

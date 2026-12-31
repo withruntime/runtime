@@ -4,7 +4,7 @@
 /** A port of a machine's on this computer: each connection to it is one WebSocket to the API, which carries its bytes to the
  * port inside, opened with the connection and closed with it. Listening alone keeps nothing awake. */
 
-/** What of Node.js's is used of a connection. */
+/** The parts of a Node.js socket that a tunnel uses. */
 export interface Wire {
   on(event: string, does: (...args: any[]) => void): unknown;
   once(event: string, does: (...args: any[]) => void): unknown;
@@ -15,22 +15,22 @@ export interface Wire {
   resume(): unknown;
 }
 
-/** A port of a machine's, on this computer. */
+/** A port of a machine, forwarded to this computer. */
 export interface Tunnel {
-  /** Where to connect: 127.0.0.1. */
+  /** The host to connect to: 127.0.0.1. */
   host: string;
-  /** Its port on this computer. */
+  /** The port on this computer. */
   port: number;
   localPort: number;
-  /** The port inside. */
+  /** The port in the machine. */
   remotePort: number;
-  /** `127.0.0.1:5433`. */
+  /** The host and port, such as `127.0.0.1:5433`. */
   address: string;
   localAddress: string;
-  /** What a database's clients connect with through it, its password in it; undefined of anything else. */
+  /** The connection URL for a database, including the password. Undefined for anything else. */
   url?: string;
   close(): Promise<void>;
-  /** Ends once it is closed. */
+  /** Resolves when the tunnel is closed. */
   closed(): Promise<void>;
   [Symbol.asyncDispose](): Promise<void>;
 }
@@ -57,7 +57,7 @@ function framed(op: number, kind: number | undefined, payload: Uint8Array): Uint
   return out;
 }
 
-/** The whole frames of what comes, each its kind and its bytes; `rest` is what a later piece ends. */
+/** Splits received bytes into complete WebSocket frames. `rest` is the start of a frame that isn't complete yet. */
 export function read(held: Uint8Array): { frames: [number, Uint8Array][]; rest: Uint8Array } {
   const frames: [number, Uint8Array][] = [];
   for (;;) {
@@ -79,7 +79,7 @@ const joined = (a: Uint8Array, b: Uint8Array): Uint8Array => {
   return all;
 };
 
-/** `here`, a connection taken on this computer, carried to `port` by the WebSocket `there`, whose first bytes are `head`. */
+/** Forwards a local connection to `port` through a WebSocket. */
 export function carried(here: Wire, there: Wire, head: Uint8Array, port: number, told: (why: string) => void): void {
   let [sent, took, pieces, held, over] = [0, 0, 0, new Uint8Array(0) as Uint8Array, false];
   const send = (kind: number, payload: Uint8Array = new Uint8Array(0)) => there.write(framed(2, kind, payload));
@@ -103,7 +103,7 @@ export function carried(here: Wire, there: Wire, head: Uint8Array, port: number,
     const { frames, rest } = read(joined(held, bytes));
     held = rest;
     for (const [op, frame] of frames) {
-      if (op === 8) return done("the API ended the connection");
+      if (op === 8) return done("the API closed the connection");
       if (op === 9) there.write(framed(10, undefined, frame));
       if (op !== 2 || over) continue;
       const [kind, payload] = [frame[0], frame.subarray(5)];
@@ -115,14 +115,14 @@ export function carried(here: Wire, there: Wire, head: Uint8Array, port: number,
       if (kind === END) here.end();
       if (kind === CLOSE) {
         const why = new TextDecoder().decode(payload);
-        done(why === "done" ? undefined : why === "closed" ? `nothing answers on port ${port} inside: what is to be reached there listens on 127.0.0.1 or 0.0.0.0` : why === "reserved" ? `port ${port} is Runtime's own` : why);
+        done(why === "done" ? undefined : why === "closed" ? `nothing is listening on port ${port} inside: the program must listen on 127.0.0.1 or 0.0.0.0` : why === "reserved" ? `port ${port} is Runtime's own` : why);
       }
     }
   };
   here.on("drain", () => there.resume());
   there.on("data", came);
   there.on("error", (e: Error) => done(e.message));
-  there.on("close", () => done("the API ended the connection"));
+  there.on("close", () => done("the API closed the connection"));
   here.on("error", () => done());
   here.on("close", () => {
     if (over) return;
@@ -142,11 +142,14 @@ export function carried(here: Wire, there: Wire, head: Uint8Array, port: number,
   here.resume();
 }
 
-/** Listens on 127.0.0.1 alone, at `localPort` or else at the port's own number, a free one where that is taken. */
+/**
+ * Listens on 127.0.0.1 only, at `localPort` or the same port number as in the machine. Uses a free port if that one is
+ * taken.
+ */
 export async function opened(connect: () => Promise<[Wire, Uint8Array]>, remotePort: number, localPort: number | undefined, url: ((port: number) => string) | undefined, told: (why: string) => void): Promise<Tunnel> {
   type Server = { listen(port: number, host: string): void; once(event: string, does: (e: Error & { code?: string }) => void): void; off(event: string, does: unknown): void; address(): { port: number }; close(done: () => void): void };
   const net = (globalThis as unknown as { process?: { getBuiltinModule?: (m: string) => unknown } }).process?.getBuiltinModule?.("node:net") as { createServer(o: object, does: (here: Wire) => void): Server } | undefined;
-  if (!net) throw new TypeError("a tunnel listens on this computer, and there is none to listen on here");
+  if (!net) throw new TypeError("a tunnel needs to listen on a local port, which this environment doesn't support");
   const open = new Set<Wire>();
   const server = net.createServer({ allowHalfOpen: true, pauseOnConnect: true }, (here) => {
     open.add(here);
@@ -162,7 +165,6 @@ export async function opened(connect: () => Promise<[Wire, Uint8Array]>, remoteP
   try {
     await listens(localPort ?? remotePort);
   } catch (e) {
-    // The number it was asked by is its own; one it was not is any free one.
     if (localPort !== undefined || !["EADDRINUSE", "EACCES"].includes((e as { code?: string }).code ?? "")) throw e;
     await listens(0);
   }

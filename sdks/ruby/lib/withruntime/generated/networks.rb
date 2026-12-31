@@ -5,9 +5,9 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A private network to make.
+  # A private network to create.
   # - +name+: Its name, unique among the org's networks. At most 256 characters.
-  # - +members+: What is in it, by name or ID, a name being one in the project it acts in; none when omitted.
+  # - +members+: Members, by name or ID; names are looked up in the current project. Empty by default.
   NetworkCreate = Struct.new(:name, :members, keyword_init: true) do
     include Told
 
@@ -28,8 +28,8 @@ module Withruntime
     end
   end
 
-  # A private network's settings, as it keeps them.
-  # - +members+: What is in it, by ID.
+  # A private network's settings.
+  # - +members+: IDs of its members.
   NetworkSettings = Struct.new(:members, keyword_init: true) do
     include Told
 
@@ -49,12 +49,12 @@ module Withruntime
   end
 
   # A private network: its members reach each other at `<id>.sandbox.internal`, or by their own names (`db`), over TCP.
-  # - +members+: What is in it, by ID.
+  # - +members+: IDs of its members.
   # - +id+: Its ID.
   # - +object+: Always `network`.
   # - +name+: Its name.
-  # - +state+: Its state: `ready` once every member's host serves it.
-  # - +created_at+: When it was made.
+  # - +state+: `ready` once it works on every member.
+  # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted.
   NetworkInfo = Struct.new(:members, :id, :object, :name, :state, :created_at, :deleted_at, keyword_init: true) do
     include Told
@@ -86,11 +86,11 @@ module Withruntime
     end
   end
 
-  # A change to a private network: each field left out stays as it is.
+  # Changes to a private network. Omitted fields keep their value.
   # - +name+: Its name, unique among the org's networks. At most 256 characters.
-  # - +members+: What is in it, by name or ID, a name being one in the project it acts in, in place of what was.
-  # - +add_members+: What joins it, beside what is in it, by name or ID.
-  # - +remove_members+: What leaves it, by name or ID.
+  # - +members+: The full list of members, by name or ID, replacing the current ones; names are looked up in the current project.
+  # - +add_members+: Members to add, by name or ID.
+  # - +remove_members+: Members to remove, by name or ID.
   NetworkUpdate = Struct.new(:name, :members, :add_members, :remove_members, keyword_init: true) do
     include Told
 
@@ -116,11 +116,11 @@ module Withruntime
   end
 
 
-  # One of networks: A private network: its members reach each other by name, over TCP.
+  # A resource of +networks+: A private network, where members can reach each other by name over TCP.
   class Network
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -128,12 +128,12 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
 
-    # What is in it, by ID.
+    # IDs of its members.
     def members
       @info.members
     end
@@ -148,12 +148,12 @@ module Withruntime
       @info.name
     end
 
-    # Its state: `ready` once every member's host serves it.
+    # `ready` once it works on every member.
     def state
       @info.state
     end
 
-    # When it was made.
+    # When it was created.
     def created_at
       @info.created_at
     end
@@ -167,25 +167,25 @@ module Withruntime
       "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
-    # Returns a private network and what is in it.
+    # Returns a private network and its members.
     def refresh(wait: nil, if_state: nil, **given)
       @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
+    # Renames a private network or changes its members. A removed member can't open new connections to the others.
     def update(name: nil, members: nil, add_members: nil, remove_members: nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, name: name, members: members, add_members: add_members, remove_members: remove_members, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Deletes a private network: its members reach each other through it no more. Each keeps its address.
+    # Deletes a private network. Its members can no longer reach each other through it, but keep their addresses.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
   end
 
-  # A private network: its members reach each other by name, over TCP.
+  # A private network, where members can reach each other by name over TCP.
   class Networks
     include Told
 
@@ -195,28 +195,28 @@ module Withruntime
       @transport = transport
     end
 
-    # Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network.
+    # Creates a private network with the given members. (Each project already has one for its services and databases.) Members can reach each other over TCP at `<id>.sandbox.internal` or by name (`db`, `db.sandbox.internal`; names in the same project come first), and each keeps the same address for life. A key limited to a project creates the network in that project, and can only add machines it has access to. A retry with the same Idempotency-Key returns the same network.
     def create(name: nil, members: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, name: name)
       Network.new(self, NetworkInfo.from(@transport.request("POST", "/v2/networks", body: Withruntime.fields({ "name" => name, "members" => members }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
-    # Lists the org's private networks the key reaches every member of, by name.
+    # Lists the organization's private networks by name, if the key has access to every member.
     def list(cursor: nil, limit: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/networks", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| NetworkInfo.from(i) }
     end
 
-    # Returns a private network and what is in it.
+    # Returns a private network and its members.
     def get(id, wait: nil, if_state: nil, **given)
       Network.new(self, NetworkInfo.from(@transport.request("GET", "/v2/networks/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Renames a private network or replaces its members; one taken out reaches none of it from its next connection.
+    # Renames a private network or changes its members. A removed member can't open new connections to the others.
     def update(id, name: nil, members: nil, add_members: nil, remove_members: nil, idempotency_key: nil, **given)
       NetworkInfo.from(@transport.request("POST", "/v2/networks/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name, "members" => members, "addMembers" => add_members, "removeMembers" => remove_members }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deletes a private network: its members reach each other through it no more. Each keeps its address.
+    # Deletes a private network. Its members can no longer reach each other through it, but keep their addresses.
     def delete(id, idempotency_key: nil)
       NetworkInfo.from(@transport.request("DELETE", "/v2/networks/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

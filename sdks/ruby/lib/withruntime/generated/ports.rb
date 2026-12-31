@@ -6,9 +6,9 @@ require_relative "runtime"
 
 module Withruntime
   # A public TCP port to open.
-  # - +sandbox_id+: What to carry to.
-  # - +port+: The port to carry to, 1 to 65535.
-  # - +protocol+: `tcp`, the only one a public port carries: any other is refused, never made as TCP.
+  # - +sandbox_id+: The machine to forward to, by ID.
+  # - +port+: Target port on the machine, 1 to 65535.
+  # - +protocol+: `tcp`, the only supported protocol. Any other value is rejected.
   PortCreate = Struct.new(:sandbox_id, :port, :protocol, keyword_init: true) do
     include Told
 
@@ -31,8 +31,8 @@ module Withruntime
     end
   end
 
-  # A public TCP port's settings, as it keeps them.
-  # - +port+: The port it carries to. At least 1. At most 65535.
+  # A public TCP port's settings.
+  # - +port+: The target port on the machine. At least 1. At most 65535.
   PortSettings = Struct.new(:port, keyword_init: true) do
     include Told
 
@@ -51,16 +51,16 @@ module Withruntime
     end
   end
 
-  # A public TCP port: raw TCP from a public address and port to a port of anything you run.
-  # - +port+: The port it carries to. At least 1. At most 65535.
+  # A public TCP port: forwards raw TCP from a public address and port to a port of one of your machines.
+  # - +port+: The target port on the machine. At least 1. At most 65535.
   # - +id+: Its ID.
   # - +object+: Always `port`.
-  # - +connect+: `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the name of what it carries to (`<sandbox hex>.runtimehost.com`) and its public port.
+  # - +connect+: `address:publicPort` (`[address]:publicPort` for IPv6) for clients to connect to: the machine's hostname (`<sandbox hex>.runtimehost.com`) and the public port.
   # - +address+: The public address to connect to.
   # - +public_port+: The public port to connect to.
-  # - +sandbox_id+: What it carries to.
-  # - +state+: Its state: `ready` once every edge carries it.
-  # - +disabled+: Turned off by Runtime: no connection passes.
+  # - +sandbox_id+: The ID of what it forwards to.
+  # - +state+: `ready` once every edge server forwards it.
+  # - +disabled+: Whether Runtime has disabled it, which blocks all connections.
   # - +created_at+: When it was opened.
   # - +deleted_at+: When it was deleted.
   Port = Struct.new(:port, :id, :object, :connect, :address, :public_port, :sandbox_id, :state, :disabled, :created_at, :deleted_at, keyword_init: true) do
@@ -101,7 +101,7 @@ module Withruntime
     end
   end
 
-  # A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP.
+  # A public TCP port that forwards to one of your machines, for databases, game servers and anything else that isn't HTTP.
   class Ports
     include Told
 
@@ -111,18 +111,18 @@ module Withruntime
       @transport = transport
     end
 
-    # Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port.
+    # Opens a public TCP port that forwards raw TCP to a port of one of your machines. The public port is assigned from a pool of 10,000; returns 409 if all are in use. At most 1,000 per organization. Calling it again for the same machine and port returns the same public port.
     def create(sandbox_id: nil, port: nil, protocol: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, sandbox_id: sandbox_id, port: port)
       Port.from(@transport.request("POST", "/v2/ports", body: Withruntime.fields({ "sandboxId" => sandbox_id, "port" => port, "protocol" => protocol }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's.
+    # Lists the organization's public TCP ports, or those of one machine, oldest first. A key limited to a project only sees that project's.
     def list(sandbox_id: nil, cursor: nil, limit: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/ports", query: Withruntime.fields({ "sandboxId" => sandbox_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(sandbox_id: sandbox_id, cursor: c, limit: limit, **given) }) { |i| Port.from(i) }
     end
 
-    # Closes a public TCP port and the connections through it.
+    # Closes a public TCP port and its open connections.
     def delete(id, idempotency_key: nil)
       Port.from(@transport.request("DELETE", "/v2/ports/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

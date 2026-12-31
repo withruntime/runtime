@@ -11,11 +11,11 @@ module Withruntime
   WebServiceProcesses = MachineProcesses
   WebServiceNetwork = MachineNetwork
 
-  # One of webServices: A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # A resource of +webServices+: A web service that runs the web app in /app on port 8080, reachable at its URL. It starts the Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku do. To deploy new code, send it as `files` in an update, which restarts the app; if you write code another way, restart it with `restart: true` in an update. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next request. Set `idlePauseSeconds` to 0 to keep it running.
   class WebService < Machine
   end
 
-  # A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, and the next request resumes it; an `idlePauseSeconds` of 0 keeps it running.
+  # A web service that runs the web app in /app on port 8080, reachable at its URL. It starts the Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku do. To deploy new code, send it as `files` in an update, which restarts the app; if you write code another way, restart it with `restart: true` in an update. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next request. Set `idlePauseSeconds` to 0 to keep it running.
   class WebServices < Machines
     AT = "web-services"
     ONE = WebService

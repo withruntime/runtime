@@ -13,7 +13,7 @@ import (
 
 // DevEnvironmentGetRunQuery is what GetRun takes in its query.
 type DevEnvironmentGetRunQuery struct {
-	// Wait Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait for it to finish, 0 to 60. It returns after at most 50 seconds. At least 0. At most 60.
 	Wait *float64
 }
 
@@ -27,9 +27,9 @@ func (q DevEnvironmentGetRunQuery) values() url.Values {
 
 // DevEnvironmentGetQuery is what Get takes in its query.
 type DevEnvironmentGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -46,17 +46,17 @@ func (q DevEnvironmentGetQuery) values() url.Values {
 
 // DevEnvironmentListQuery is what List takes in its query.
 type DevEnvironmentListQuery struct {
-	// State Only those in these states, comma-separated.
+	// State Filter by state, comma-separated.
 	State *string
-	// Name Only the one of this name.
+	// Name Filter by name.
 	Name *string
-	// CreatedAfter Only those made since.
+	// CreatedAfter Filter by creation time: only those created since.
 	CreatedAfter *string
-	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
+	// Label Filter by label: key:value, or only the key for any value. Repeat it to require several labels.
 	Label []string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -99,11 +99,11 @@ func (q DevEnvironmentReadQuery) values() url.Values {
 type DevEnvironmentWriteQuery struct {
 	// Path The file's path.
 	Path string
-	// Mode Its mode, in octal (`644`).
+	// Mode File mode in octal (`644`).
 	Mode *string
-	// Offset Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
+	// Offset Write at this byte offset, keeping the rest of the file, which is created if missing. If it fails, part of the range may have been written: send it again. To upload in parallel, write parts in any order to a new path, then rename the file with its size and sha256 to move it into place once complete. At least 0.
 	Offset *int64
-	// Sha256 The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset.
+	// Sha256 SHA-256 of the content, in hex. A mismatch returns 409 `checksum_mismatch`. Can't be used with offset.
 	Sha256 *string
 }
 
@@ -124,23 +124,23 @@ func (q DevEnvironmentWriteQuery) values() url.Values {
 
 // DevEnvironmentProcessOutputQuery is what ProcessOutput takes in its query.
 type DevEnvironmentProcessOutputQuery struct {
-	// Cursor Output after this byte. At least 0. Default: 0.
+	// Cursor Return output after this byte offset. At least 0. Default: 0.
 	Cursor *int64
-	// Tail Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0.
+	// Tail Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0.
 	Tail *int64
-	// Since Only what was written from this time on: a time, or how long ago (`10m`).
+	// Since Only output since this time: a timestamp, or how long ago (`10m`).
 	Since *string
-	// Until Only what was written before it.
+	// Until Only output before this time.
 	Until *string
-	// Level Only lines this bad or worse.
+	// Level Only lines with at least this log level.
 	Level *string
-	// Search Only lines that hold this text, in capitals or not.
+	// Search Only lines that contain this text (case-insensitive).
 	Search *string
-	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
+	// WaitSeconds Seconds to wait for new output or for the process to exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
-	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
+	// MaxBytes Maximum number of bytes. At least 4096. At most 196608. Default: 65536.
 	MaxBytes *int64
-	// Follow Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does.
+	// Follow Stream NDJSON events from the cursor until the process exits, like `Accept: application/x-ndjson`.
 	Follow *bool
 }
 
@@ -180,7 +180,7 @@ func (q DevEnvironmentProcessOutputQuery) values() url.Values {
 type DevEnvironmentStatQuery struct {
 	// Path The file's path.
 	Path string
-	// Sha256 Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false.
+	// Sha256 Also return the file's SHA-256, computed from its content, for example to verify an uploaded file. Default: false.
 	Sha256 *bool
 }
 
@@ -195,15 +195,15 @@ func (q DevEnvironmentStatQuery) values() url.Values {
 
 // DevEnvironmentListFilesQuery is what ListFiles takes in its query.
 type DevEnvironmentListFilesQuery struct {
-	// Path The directory; a relative one is as in a command. Default: ".".
+	// Path The directory. Relative paths are resolved from the working directory. Default: ".".
 	Path *string
-	// Depth How deep to list. At least 1. At most 10. Default: 1.
+	// Depth Maximum depth. At least 1. At most 10. Default: 1.
 	Depth *int64
-	// Limit At most this many entries. At least 1. At most 2000. Default: 2000.
+	// Limit Maximum number of entries. At least 1. At most 2000. Default: 2000.
 	Limit *int64
-	// Hidden List entries whose names start with a dot. Default: true.
+	// Hidden Include entries whose names start with a dot. Default: true.
 	Hidden *bool
-	// Glob Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters.
+	// Glob Only entries whose path, relative to the directory, matches this glob: `*` within a name, `**` across directories, `?` for one character, `{a,b}` for alternatives (`**/*.py`). At most 512 characters, 32 wildcards and 64 alternatives. Unless depth is set, it searches as deep as the glob goes (10 levels for `**`), and up to 50,000 entries instead of 2,000. At most 512 characters.
 	Glob *string
 }
 
@@ -229,9 +229,9 @@ func (q DevEnvironmentListFilesQuery) values() url.Values {
 
 // DevEnvironmentWatchFilesQuery is what WatchFiles takes in its query.
 type DevEnvironmentWatchFilesQuery struct {
-	// Path The folder; a relative one is as in a command.
+	// Path The directory. Relative paths are resolved from the working directory.
 	Path string
-	// Recursive Watch every folder under it too, those made later among them. Default: false.
+	// Recursive Also watch all subdirectories, including new ones. Default: false.
 	Recursive *bool
 }
 
@@ -246,13 +246,13 @@ func (q DevEnvironmentWatchFilesQuery) values() url.Values {
 
 // DevEnvironmentDownloadFolderQuery is what DownloadFolder takes in its query.
 type DevEnvironmentDownloadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`; a relative one is as in a command.
+	// Path The directory, such as `/workspace/app`. Relative paths are resolved from the working directory.
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
+	// User User that creates the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`.
 	User *string
-	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
+	// Exclude Paths to exclude, relative to the directory and comma-separated (`node_modules,.cache`). No wildcards, at most 32.
 	Exclude *string
 }
 
@@ -273,9 +273,9 @@ func (q DevEnvironmentDownloadFolderQuery) values() url.Values {
 
 // DevEnvironmentUploadFolderQuery is what UploadFolder takes in its query.
 type DevEnvironmentUploadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`, a relative one as in a command: made with its parents.
+	// Path The directory, such as `/workspace/app`, created if missing. Relative paths are resolved from the working directory.
 	Path string
-	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
+	// User User that extracts the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`.
 	User *string
 }
 
@@ -290,7 +290,7 @@ func (q DevEnvironmentUploadFolderQuery) values() url.Values {
 
 // DevEnvironmentWriteFolderUploadQuery is what WriteFolderUpload takes in its query.
 type DevEnvironmentWriteFolderUploadQuery struct {
-	// Offset Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0.
+	// Offset Byte offset of the part in the archive, no higher than the number of bytes received so far. Bytes that were already received are skipped, so a retry never extracts them twice. At least 0. Default: 0.
 	Offset *int64
 }
 
@@ -304,7 +304,7 @@ func (q DevEnvironmentWriteFolderUploadQuery) values() url.Values {
 
 // DevEnvironmentMetricsQuery is what Metrics takes in its query.
 type DevEnvironmentMetricsQuery struct {
-	// Range The window: the last `15m` or `1h`. Default: "1h".
+	// Range Time range: the last `15m` or `1h`. Default: "1h".
 	Range *string
 }
 
@@ -318,15 +318,15 @@ func (q DevEnvironmentMetricsQuery) values() url.Values {
 
 // DevEnvironmentScreenshotQuery is what Screenshot takes in its query.
 type DevEnvironmentScreenshotQuery struct {
-	// Format `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png".
+	// Format `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png".
 	Format *string
-	// Quality A jpeg's quality. At least 1. At most 100. Default: 80.
+	// Quality JPEG quality. At least 1. At most 100. Default: 80.
 	Quality *int64
-	// Url A browser's alone: the page it opens first. At most 8192 characters.
+	// Url Browsers only: open this URL first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
+	// FullPage Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum.
 	FullPage *bool
-	// Region That part: `x,y,width,height`. At most 40 characters.
+	// Region Capture only this area: `x,y,width,height`. At most 40 characters.
 	Region *string
 }
 
@@ -355,9 +355,9 @@ type DevEnvironments struct {
 	t *Transport
 }
 
-// Create Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Create Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Create(ctx context.Context, opts *RequestOptions) (*DevEnvironment, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -366,9 +366,9 @@ func (c *DevEnvironments) Create(ctx context.Context, opts *RequestOptions) (*De
 	return newDevEnvironment(c, out), nil
 }
 
-// Run Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Run Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Run(ctx context.Context, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments:run", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -377,7 +377,7 @@ func (c *DevEnvironments) Run(ctx context.Context, opts *RequestOptions) (*Run, 
 	return out, nil
 }
 
-// RunStream Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+// RunStream Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run.
 func (c *DevEnvironments) RunStream(opts *RequestOptions) *EventStream[RunEvent, Run] {
 	return newEventStream[RunEvent, Run](func(ctx context.Context, key string) (*Live, error) {
 		live := new(Live)
@@ -385,9 +385,9 @@ func (c *DevEnvironments) RunStream(opts *RequestOptions) *EventStream[RunEvent,
 	}, `{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}`, opts)
 }
 
-// GetRun Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// GetRun Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) GetRun(ctx context.Context, id string, q DevEnvironmentGetRunQuery, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
 	if err := c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -396,9 +396,9 @@ func (c *DevEnvironments) GetRun(ctx context.Context, id string, q DevEnvironmen
 	return out, nil
 }
 
-// Get Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Get Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Get(ctx context.Context, id string, q DevEnvironmentGetQuery, opts *RequestOptions) (*DevEnvironment, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -418,7 +418,7 @@ func (c *DevEnvironments) List(ctx context.Context, q DevEnvironmentListQuery, o
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *DevEnvironments) ListAll(ctx context.Context, q DevEnvironmentListQuery, opts *RequestOptions) iter.Seq2[SandboxInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[SandboxInfo], error) {
 		q.Cursor = cursor
@@ -426,9 +426,9 @@ func (c *DevEnvironments) ListAll(ctx context.Context, q DevEnvironmentListQuery
 	})
 }
 
-// Delete Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Delete Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/dev-environments/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -437,9 +437,9 @@ func (c *DevEnvironments) Delete(ctx context.Context, id string, opts *RequestOp
 	return out, nil
 }
 
-// Pause Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Pause Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -448,9 +448,9 @@ func (c *DevEnvironments) Pause(ctx context.Context, id string, opts *RequestOpt
 	return out, nil
 }
 
-// Resume Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Resume Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -459,9 +459,9 @@ func (c *DevEnvironments) Resume(ctx context.Context, id string, opts *RequestOp
 	return out, nil
 }
 
-// Exec Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Exec Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Exec(ctx context.Context, id string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":exec", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -470,16 +470,16 @@ func (c *DevEnvironments) Exec(ctx context.Context, id string, opts *RequestOpti
 	return out, nil
 }
 
-// Read Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Read Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Read(ctx context.Context, id string, q DevEnvironmentReadQuery, opts *RequestOptions) error {
 	return c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
-// Write Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Write Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Write(ctx context.Context, id string, q DevEnvironmentWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
 	if err := c.t.Do(ctx, "PUT", "/v2/dev-environments/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -488,9 +488,9 @@ func (c *DevEnvironments) Write(ctx context.Context, id string, q DevEnvironment
 	return out, nil
 }
 
-// ProcessOutput Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// ProcessOutput Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) ProcessOutput(ctx context.Context, id string, process string, q DevEnvironmentProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	if q.Follow != nil && *q.Follow {
 		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
@@ -502,9 +502,9 @@ func (c *DevEnvironments) ProcessOutput(ctx context.Context, id string, process 
 	return out, nil
 }
 
-// WriteProcess Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// WriteProcess Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) WriteProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*ProcessWritten, error) {
 	out := new(ProcessWritten)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":write", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -513,9 +513,9 @@ func (c *DevEnvironments) WriteProcess(ctx context.Context, id string, process s
 	return out, nil
 }
 
-// SignalProcess Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// SignalProcess Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) SignalProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":signal", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -524,9 +524,9 @@ func (c *DevEnvironments) SignalProcess(ctx context.Context, id string, process 
 	return out, nil
 }
 
-// ResizeProcess Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// ResizeProcess Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) ResizeProcess(ctx context.Context, id string, process string, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":resize", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -535,9 +535,9 @@ func (c *DevEnvironments) ResizeProcess(ctx context.Context, id string, process 
 	return out, nil
 }
 
-// ListProcesses Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// ListProcesses Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) ListProcesses(ctx context.Context, id string, opts *RequestOptions) (*ProcessList, error) {
 	out := new(ProcessList)
 	if err := c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/processes", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -546,9 +546,9 @@ func (c *DevEnvironments) ListProcesses(ctx context.Context, id string, opts *Re
 	return out, nil
 }
 
-// Remove Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Remove Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Remove(ctx context.Context, id string, opts *RequestOptions) (*FileRemoved, error) {
 	out := new(FileRemoved)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/files:remove", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -557,9 +557,9 @@ func (c *DevEnvironments) Remove(ctx context.Context, id string, opts *RequestOp
 	return out, nil
 }
 
-// Stat Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Stat Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Stat(ctx context.Context, id string, q DevEnvironmentStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	out := new(FileInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/files/stat", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -568,9 +568,9 @@ func (c *DevEnvironments) Stat(ctx context.Context, id string, q DevEnvironmentS
 	return out, nil
 }
 
-// ListFiles Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// ListFiles Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) ListFiles(ctx context.Context, id string, q DevEnvironmentListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	out := new(FileList)
 	if err := c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/files/list", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -579,23 +579,23 @@ func (c *DevEnvironments) ListFiles(ctx context.Context, id string, q DevEnviron
 	return out, nil
 }
 
-// WatchFiles Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// WatchFiles Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) WatchFiles(ctx context.Context, id string, q DevEnvironmentWatchFilesQuery, opts *RequestOptions) error {
 	return c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/watch", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
-// DownloadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// DownloadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) DownloadFolder(ctx context.Context, id string, q DevEnvironmentDownloadFolderQuery, opts *RequestOptions) error {
 	return c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
-// UploadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// UploadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) UploadFolder(ctx context.Context, id string, q DevEnvironmentUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/dev-environments/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -604,9 +604,9 @@ func (c *DevEnvironments) UploadFolder(ctx context.Context, id string, q DevEnvi
 	return out, nil
 }
 
-// BeginFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// BeginFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) BeginFolderUpload(ctx context.Context, id string, opts *RequestOptions) (*FolderUpload, error) {
 	out := new(FolderUpload)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/files/archive/uploads", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -615,9 +615,9 @@ func (c *DevEnvironments) BeginFolderUpload(ctx context.Context, id string, opts
 	return out, nil
 }
 
-// WriteFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// WriteFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) WriteFolderUpload(ctx context.Context, id string, upload string, q DevEnvironmentWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	out := new(FolderUploadReceived)
 	if err := c.t.Do(ctx, "PUT", "/v2/dev-environments/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -626,9 +626,9 @@ func (c *DevEnvironments) WriteFolderUpload(ctx context.Context, id string, uplo
 	return out, nil
 }
 
-// CommitFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// CommitFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -637,9 +637,9 @@ func (c *DevEnvironments) CommitFolderUpload(ctx context.Context, id string, upl
 	return out, nil
 }
 
-// AbortFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// AbortFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) AbortFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	out := new(FolderUploadAborted)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":abort", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -648,9 +648,9 @@ func (c *DevEnvironments) AbortFolderUpload(ctx context.Context, id string, uplo
 	return out, nil
 }
 
-// Mkdir Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Mkdir Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Mkdir(ctx context.Context, id string, opts *RequestOptions) (*FileMade, error) {
 	out := new(FileMade)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/files:mkdir", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -659,9 +659,9 @@ func (c *DevEnvironments) Mkdir(ctx context.Context, id string, opts *RequestOpt
 	return out, nil
 }
 
-// Rename Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Rename Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Rename(ctx context.Context, id string, opts *RequestOptions) (*FileRenamed, error) {
 	out := new(FileRenamed)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/files:rename", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -670,9 +670,9 @@ func (c *DevEnvironments) Rename(ctx context.Context, id string, opts *RequestOp
 	return out, nil
 }
 
-// Link Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Link Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Link(ctx context.Context, id string, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/files:link", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -681,9 +681,9 @@ func (c *DevEnvironments) Link(ctx context.Context, id string, opts *RequestOpti
 	return out, nil
 }
 
-// RevokeLinks Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// RevokeLinks Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) RevokeLinks(ctx context.Context, id string, opts *RequestOptions) (*FileLinksRevoked, error) {
 	out := new(FileLinksRevoked)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -692,9 +692,9 @@ func (c *DevEnvironments) RevokeLinks(ctx context.Context, id string, opts *Requ
 	return out, nil
 }
 
-// GetNetwork Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// GetNetwork Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) GetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -703,9 +703,9 @@ func (c *DevEnvironments) GetNetwork(ctx context.Context, id string, opts *Reque
 	return out, nil
 }
 
-// Metrics Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Metrics Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Metrics(ctx context.Context, id string, q DevEnvironmentMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	out := new(SandboxMetrics)
 	if err := c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/metrics", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -714,9 +714,9 @@ func (c *DevEnvironments) Metrics(ctx context.Context, id string, q DevEnvironme
 	return out, nil
 }
 
-// SetNetwork Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// SetNetwork Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) SetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "PUT", "/v2/dev-environments/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -725,9 +725,9 @@ func (c *DevEnvironments) SetNetwork(ctx context.Context, id string, opts *Reque
 	return out, nil
 }
 
-// Fork Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Fork Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Fork(ctx context.Context, id string, opts *RequestOptions) (*Forked, error) {
 	out := new(Forked)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":fork", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -736,9 +736,9 @@ func (c *DevEnvironments) Fork(ctx context.Context, id string, opts *RequestOpti
 	return out, nil
 }
 
-// Restore Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Restore Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Restore(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":restore", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -747,9 +747,9 @@ func (c *DevEnvironments) Restore(ctx context.Context, id string, opts *RequestO
 	return out, nil
 }
 
-// Snapshot Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Snapshot Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Snapshot(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":snapshot", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -758,9 +758,9 @@ func (c *DevEnvironments) Snapshot(ctx context.Context, id string, opts *Request
 	return out, nil
 }
 
-// Update Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Update Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Update(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":update", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -769,16 +769,16 @@ func (c *DevEnvironments) Update(ctx context.Context, id string, opts *RequestOp
 	return out, nil
 }
 
-// Screenshot Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Screenshot Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Screenshot(ctx context.Context, id string, q DevEnvironmentScreenshotQuery, opts *RequestOptions) error {
 	return c.t.Do(ctx, "GET", "/v2/dev-environments/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, nil)
 }
 
-// Act Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Act Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) Act(ctx context.Context, id string, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":act", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -787,9 +787,9 @@ func (c *DevEnvironments) Act(ctx context.Context, id string, opts *RequestOptio
 	return out, nil
 }
 
-// RunCode Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// RunCode Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (c *DevEnvironments) RunCode(ctx context.Context, id string, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/dev-environments/"+url.PathEscape(id)+":runCode", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -798,7 +798,7 @@ func (c *DevEnvironments) RunCode(ctx context.Context, id string, opts *RequestO
 	return out, nil
 }
 
-// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+// RunCodeStream Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice.
 func (c *DevEnvironments) RunCodeStream(id string, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
 	return newEventStream[CodeEvent, CodeRun](func(ctx context.Context, key string) (*Live, error) {
 		live := new(Live)
@@ -812,9 +812,9 @@ type DevEnvironmentRun struct {
 	id string
 }
 
-// Get Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Get Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentRun) Get(ctx context.Context, q *DevEnvironmentGetRunQuery, opts *RequestOptions) (*Run, error) {
 	var qb DevEnvironmentGetRunQuery
 	if q != nil {
@@ -829,9 +829,9 @@ type DevEnvironmentFiles struct {
 	id string
 }
 
-// Read Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Read Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) Read(ctx context.Context, path string, q *DevEnvironmentReadQuery, opts *RequestOptions) error {
 	var qb DevEnvironmentReadQuery
 	if q != nil {
@@ -841,9 +841,9 @@ func (g *DevEnvironmentFiles) Read(ctx context.Context, path string, q *DevEnvir
 	return g.c.Read(ctx, g.id, qb, opts)
 }
 
-// Write Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Write Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) Write(ctx context.Context, path string, q *DevEnvironmentWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	var qb DevEnvironmentWriteQuery
 	if q != nil {
@@ -853,16 +853,16 @@ func (g *DevEnvironmentFiles) Write(ctx context.Context, path string, q *DevEnvi
 	return g.c.Write(ctx, g.id, qb, opts)
 }
 
-// Remove Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Remove Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) Remove(ctx context.Context, opts *RequestOptions) (*FileRemoved, error) {
 	return g.c.Remove(ctx, g.id, opts)
 }
 
-// Stat Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Stat Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) Stat(ctx context.Context, path string, q *DevEnvironmentStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	var qb DevEnvironmentStatQuery
 	if q != nil {
@@ -872,9 +872,9 @@ func (g *DevEnvironmentFiles) Stat(ctx context.Context, path string, q *DevEnvir
 	return g.c.Stat(ctx, g.id, qb, opts)
 }
 
-// List Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// List Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) List(ctx context.Context, q *DevEnvironmentListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	var qb DevEnvironmentListFilesQuery
 	if q != nil {
@@ -883,9 +883,9 @@ func (g *DevEnvironmentFiles) List(ctx context.Context, q *DevEnvironmentListFil
 	return g.c.ListFiles(ctx, g.id, qb, opts)
 }
 
-// DownloadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// DownloadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) DownloadFolder(ctx context.Context, path string, q *DevEnvironmentDownloadFolderQuery, opts *RequestOptions) error {
 	var qb DevEnvironmentDownloadFolderQuery
 	if q != nil {
@@ -895,9 +895,9 @@ func (g *DevEnvironmentFiles) DownloadFolder(ctx context.Context, path string, q
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// UploadFolder Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) UploadFolder(ctx context.Context, path string, q *DevEnvironmentUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb DevEnvironmentUploadFolderQuery
 	if q != nil {
@@ -907,16 +907,16 @@ func (g *DevEnvironmentFiles) UploadFolder(ctx context.Context, path string, q *
 	return g.c.UploadFolder(ctx, g.id, qb, opts)
 }
 
-// BeginFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// BeginFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) BeginFolderUpload(ctx context.Context, opts *RequestOptions) (*FolderUpload, error) {
 	return g.c.BeginFolderUpload(ctx, g.id, opts)
 }
 
-// WriteFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// WriteFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) WriteFolderUpload(ctx context.Context, upload string, q *DevEnvironmentWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	var qb DevEnvironmentWriteFolderUploadQuery
 	if q != nil {
@@ -925,44 +925,44 @@ func (g *DevEnvironmentFiles) WriteFolderUpload(ctx context.Context, upload stri
 	return g.c.WriteFolderUpload(ctx, g.id, upload, qb, opts)
 }
 
-// CommitFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// CommitFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
 
-// AbortFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// AbortFolderUpload Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) AbortFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	return g.c.AbortFolderUpload(ctx, g.id, upload, opts)
 }
 
-// Mkdir Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Mkdir Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) Mkdir(ctx context.Context, opts *RequestOptions) (*FileMade, error) {
 	return g.c.Mkdir(ctx, g.id, opts)
 }
 
-// Rename Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Rename Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) Rename(ctx context.Context, opts *RequestOptions) (*FileRenamed, error) {
 	return g.c.Rename(ctx, g.id, opts)
 }
 
-// Link Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Link Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) Link(ctx context.Context, opts *RequestOptions) (*FileLink, error) {
 	return g.c.Link(ctx, g.id, opts)
 }
 
-// RevokeLinks Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// RevokeLinks Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentFiles) RevokeLinks(ctx context.Context, opts *RequestOptions) (*FileLinksRevoked, error) {
 	return g.c.RevokeLinks(ctx, g.id, opts)
 }
@@ -973,9 +973,9 @@ type DevEnvironmentProcesses struct {
 	id string
 }
 
-// Output Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Output Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentProcesses) Output(ctx context.Context, process string, q *DevEnvironmentProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb DevEnvironmentProcessOutputQuery
 	if q != nil {
@@ -984,30 +984,30 @@ func (g *DevEnvironmentProcesses) Output(ctx context.Context, process string, q 
 	return g.c.ProcessOutput(ctx, g.id, process, qb, opts)
 }
 
-// Write Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Write Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentProcesses) Write(ctx context.Context, process string, opts *RequestOptions) (*ProcessWritten, error) {
 	return g.c.WriteProcess(ctx, g.id, process, opts)
 }
 
-// Signal Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Signal Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentProcesses) Signal(ctx context.Context, process string, opts *RequestOptions) (*Process, error) {
 	return g.c.SignalProcess(ctx, g.id, process, opts)
 }
 
-// Resize Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Resize Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentProcesses) Resize(ctx context.Context, process string, opts *RequestOptions) (*Process, error) {
 	return g.c.ResizeProcess(ctx, g.id, process, opts)
 }
 
-// List Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// List Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentProcesses) List(ctx context.Context, opts *RequestOptions) (*ProcessList, error) {
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
@@ -1018,9 +1018,9 @@ type DevEnvironmentWatch struct {
 	id string
 }
 
-// Files Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Files Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentWatch) Files(ctx context.Context, path string, q *DevEnvironmentWatchFilesQuery, opts *RequestOptions) error {
 	var qb DevEnvironmentWatchFilesQuery
 	if q != nil {
@@ -1036,24 +1036,24 @@ type DevEnvironmentNetwork struct {
 	id string
 }
 
-// Get Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Get Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentNetwork) Get(ctx context.Context, opts *RequestOptions) (*SandboxNetwork, error) {
 	return g.c.GetNetwork(ctx, g.id, opts)
 }
 
-// Set Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Set Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (g *DevEnvironmentNetwork) Set(ctx context.Context, opts *RequestOptions) (*SandboxNetwork, error) {
 	return g.c.SetNetwork(ctx, g.id, opts)
 }
 
-// DevEnvironment is one of devEnvironments: Deprecated: dev environments were removed. Run VS Code on a sandbox instead.
+// DevEnvironment is a resource of devEnvironments: Deprecated: dev environments were removed. Run VS Code on a sandbox instead.
 type DevEnvironment struct {
 	c *DevEnvironments
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info      *SandboxInfo
 	Run       *DevEnvironmentRun
 	Files     *DevEnvironmentFiles
@@ -1069,9 +1069,9 @@ func newDevEnvironment(c *DevEnvironments, info *SandboxInfo) *DevEnvironment {
 // ID is its id.
 func (s *DevEnvironment) ID() string { return s.Info.ID }
 
-// Refresh Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Refresh Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Refresh(ctx context.Context, q *DevEnvironmentGetQuery, opts *RequestOptions) error {
 	var qb DevEnvironmentGetQuery
 	if q != nil {
@@ -1085,16 +1085,16 @@ func (s *DevEnvironment) Refresh(ctx context.Context, q *DevEnvironmentGetQuery,
 	return nil
 }
 
-// Delete Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Delete Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Pause Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Pause Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Pause(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Pause(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1104,9 +1104,9 @@ func (s *DevEnvironment) Pause(ctx context.Context, opts *RequestOptions) error 
 	return nil
 }
 
-// Resume Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Resume Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Resume(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Resume(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1116,16 +1116,16 @@ func (s *DevEnvironment) Resume(ctx context.Context, opts *RequestOptions) error
 	return nil
 }
 
-// Exec Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Exec Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Exec(ctx context.Context, opts *RequestOptions) (*Process, error) {
 	return s.c.Exec(ctx, s.Info.ID, opts)
 }
 
-// Metrics Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Metrics Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Metrics(ctx context.Context, q *DevEnvironmentMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	var qb DevEnvironmentMetricsQuery
 	if q != nil {
@@ -1134,16 +1134,16 @@ func (s *DevEnvironment) Metrics(ctx context.Context, q *DevEnvironmentMetricsQu
 	return s.c.Metrics(ctx, s.Info.ID, qb, opts)
 }
 
-// Fork Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Fork Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Fork(ctx context.Context, opts *RequestOptions) (*Forked, error) {
 	return s.c.Fork(ctx, s.Info.ID, opts)
 }
 
-// Restore Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Restore Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Restore(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Restore(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1153,16 +1153,16 @@ func (s *DevEnvironment) Restore(ctx context.Context, opts *RequestOptions) erro
 	return nil
 }
 
-// Snapshot Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Snapshot Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Snapshot(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Snapshot(ctx, s.Info.ID, opts)
 }
 
-// Update Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Update Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Update(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Update(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1172,9 +1172,9 @@ func (s *DevEnvironment) Update(ctx context.Context, opts *RequestOptions) error
 	return nil
 }
 
-// Screenshot Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Screenshot Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Screenshot(ctx context.Context, q *DevEnvironmentScreenshotQuery, opts *RequestOptions) error {
 	var qb DevEnvironmentScreenshotQuery
 	if q != nil {
@@ -1183,21 +1183,21 @@ func (s *DevEnvironment) Screenshot(ctx context.Context, q *DevEnvironmentScreen
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Act Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) Act(ctx context.Context, opts *RequestOptions) (*Acted, error) {
 	return s.c.Act(ctx, s.Info.ID, opts)
 }
 
-// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+// RunCodeStream Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice.
 func (s *DevEnvironment) RunCodeStream(opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
 	return s.c.RunCodeStream(s.Info.ID, opts)
 }
 
-// RunCode Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// RunCode Deprecated: dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 //
-// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none is made.
+// Deprecated: Dev environments were removed. Returns 404 `not_found`: no dev environment exists, and none can be created.
 func (s *DevEnvironment) RunCode(ctx context.Context, opts *RequestOptions) (*CodeRun, error) {
 	return s.c.RunCode(ctx, s.Info.ID, opts)
 }

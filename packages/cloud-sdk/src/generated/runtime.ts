@@ -3,21 +3,24 @@
 
 import { type Answer, DECODED_LENGTH, FRAME, type Kept, type Made, type Sent, ahead, kept, web } from "./kept.js";
 
-/** The API version this client is written for, sent as Runtime-Version. */
+/** The API version this client uses, sent in the Runtime-Version header. */
 export const API_VERSION = "2026-10-27";
 
-/** Another cloud's word for a field, a verb or a product of ours: its, ours, and what else to say of it. */
-export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["vcpus","vcpu",""],["cpuCount","vcpu",""],["cores","vcpu",""],["mem","memoryGB",", in GB"],["mem","memoryMiB",", in MiB"],["ram","memoryGB",", in GB"],["ram","memoryMiB",", in MiB"],["diskSize","diskGB",", in GB"],["diskSize","diskMiB",", in MiB"],["storage","diskGB",", in GB"],["storage","diskMiB",", in MiB"],["registrySecret","pullSecret",""],["imagePullSecret","pullSecret",""],["imagePullSecrets","pullSecret",""],["registryCredentials","pullSecret",""],["autoscaling","maxCopies"," with copies, the fewest: more are made once those there are 70% busy"],["autoscale","maxCopies"," with copies, the fewest: more are made once those there are 70% busy"],["size","sizeMiB",", in MiB"],["volumeSize","sizeMiB",", in MiB"],["capacity","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["timeout","deleteAfterSeconds",", in seconds"],["timeout","timeoutSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["backupRetention","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["backupRetentionDays","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["backupSchedule","restoreHistoryDays",", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],["ttl","deleteAfterSeconds",", in seconds"],["timeToLive","deleteAfterSeconds",", in seconds"],["ttl","ttlSeconds",", in seconds"],["expiresIn","deleteAfterSeconds",", in seconds"],["autoDelete","deleteAfterSeconds",", in seconds"],["historyRetentionDays","restoreHistoryDays",""],["historyDays","restoreHistoryDays",""],["retentionDays","restoreHistoryDays",", in days"],["idleTimeout","idlePauseSeconds",", in seconds"],["idle","idlePauseSeconds",", in seconds"],["idleStop","idlePauseSeconds",", in seconds"],["idleShutdown","idlePauseSeconds",", in seconds"],["idleSleep","idlePauseSeconds",", in seconds"],["sleepAfter","idlePauseSeconds",", in seconds"],["pauseAfter","idlePauseSeconds",", in seconds"],["autoPauseAfter","idlePauseSeconds",", in seconds"],["autoSleepAfter","idlePauseSeconds",", in seconds"],["inactivityTimeout","idlePauseSeconds",", in seconds"],["autoStopInterval","idlePauseSeconds",": seconds here, minutes elsewhere"],["command","cmd",""],["command","argv",""],["cmd","command",""],["cmd","argv",""],["argv","cmd",""],["command","run"," (it runs to its end) or start (it keeps a server running)"],["cmd","run"," (it runs to its end) or start (it keeps a server running)"],["startCommand","start",""],["healthCheckPath","healthCheck",""],["healthPath","healthCheck",""],["background","wait",": false"],["detach","wait",": false"],["query","sql",""],["statement","sql",""],["values","params",""],["parameters","params",""],["args","params",""],["bindings","params",""],["workdir","cwd",""],["workingDir","cwd",""],["workingDirectory","cwd",""],["input","stdinText",""],["envVars","env",""],["environment","env",""],["environmentVariables","env",""],["envs","env",""],["port","readyPort",""],["ports","port",", the one its link opens (previews.create shares any other; one of raw TCP says protocol \"tcp\" and public true)"],["snapshotId","from",""],["snapshotId","snapshot",""],["fromSnapshot","from",""],["imageId","image",""],["template","from",""],["templateId","from",""],["network","networks",""],["networkPolicy","network",""],["deny","denyOutbound",""],["denyCidr","denyOutbound",""],["denyCidrs","denyOutbound",""],["denyHosts","denyOutbound",""],["denyList","denyOutbound",""],["blockedCidrs","denyOutbound",""],["allow","allowOutbound",", the only places it may reach"],["allowedHosts","allowOutbound",", the only places it may reach"],["allowedDomains","allowOutbound",", the only places it may reach"],["allow","network"," with its allowOutbound"],["allowHost","network"," with its allowOutbound"],["allowedHosts","network"," with its allowOutbound, for where it may connect out"],["allowedDomains","network"," with its allowOutbound, for where it may connect out"],["domain","hostname",""],["recursive","parents",""],["public","visibility",""],["allowedHosts","hosts",""],["allowHosts","hosts",""],["allowedDomains","hosts",""],["scopes","actions",""],["scope","actions",""],["permission","actions",""],["permissions","actions",""],["redirect","redirectTo",""],["redirectsTo","redirectTo",""],["statusCode","redirectStatus",""],["redirectCode","redirectStatus",""],["deletionProtection","deleteProtection"," (true turns it on)"],["terminationProtection","deleteProtection"," (true turns it on)"],["cron","schedule",""],["cronExpression","schedule",""],["cronExpression","cron",""],["expression","cron",""],["tz","timezone",""],["tags","labels",""],["metadata","labels",""],["labels","label",", each key:value"],["label","labels",""],["status","state",""],["wsEndpoint","cdpUrl",""],["deploy","up",""],["logs","processOutput",""],["restart","update"," with restart: true, where it has a start (signalProcess ends any other process; a site that serves files needs none)"],["runNow","trigger",""],["runNow","run",""],["trigger","run",""],["extend","update"," with extendSeconds, how much later its time limit pauses it"],["create","set",""],["update","set",""],["rotate","set",""],["open","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["goto","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["navigate","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["url","act",", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],["push","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["put","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["pop","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["send","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["publish","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["query","exec",", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],["sql","query",""],["runSql","query",""],["executeSql","query",""],["execute","query",""],["start","resume",""],["connectionString","connection",", whose answer has it where its clients take one and its door is open, and its password always"],["commands","exec",""],["readText","read",", which answers its bytes"],["resize","update",""],["scale","update",""],["backup","snapshot",""],["rollback","restore",""],["rollBack","restore",""],["restoreTo","restore",""],["backups","snapshot",""],["export","dump",""],["pgDump","dump",""],["stats","metrics",""],["code","runCode",""],["kill","signal",""],["kill","delete",", which ends it and what it holds for good"],["terminate","delete",", which ends it and what it holds for good"],["destroy","delete",", which ends it and what it holds for good"],["remove","delete",", which ends it and what it holds for good"],["getHost","url",", which answers the whole address, https:// first"],["install","exec"," with the machine's own installer (pip install, npm install, apt-get install)"],["runs","listRuns",""],["ps","listProcesses",""],["ls","listFiles"," (list names the machines)"],["rm","delete",""],["upload","write",", its data the file's bytes, never its path"],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["build","images"," create, its context a folder with a Dockerfile (--context . in the CLI)"],["services","webServices",""],["fn","functions",""],["fns","functions",""],["webs","webServices",""],["web","webServices",""],["static","sites",""],["staticSites","sites",""],["static-sites","sites",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["postgresql","postgres",""],["mongodb","documentDatabases",""],["valkey","keyValueStores",""],["redis","keyValueStores",""],["kv","keyValueStores",""],["machine","sandboxes",""],["machines","sandboxes",""],["vm","sandboxes",""],["vms","sandboxes",""],["documentdb","documentDatabases",""],["docdb","documentDatabases",""],["mongo","documentDatabases",""],["analytics","analyticsDatabases",""],["clickhouse","analyticsDatabases",""],["cronjobs","cronJobs",""],["wake","resume",""],["credentials","connection",""],["connectionInfo","connection",""],["sleep","pause",""],["cache","keyValueStores",""],["caches","keyValueStores",""],["store","keyValueStores",""],["stores","keyValueStores",""],["kafka","streams",""],["keyValue","keyValueStores",""],["keyValues","keyValueStores",""],["key-value","keyValueStores",""],["key-values","keyValueStores",""],["cron","cronJobs",""],["crons","cronJobs",""],["links","previews",""],["whoami","me",""],["runners","ciRunners",""],["ci","ciRunners",""],["apps","webServices",""],["workspaces","devEnvironments",""],["ips","egressIps",""],["account","me",""],["runner","ciRunners",""],["api-keys","keys",""],["apiKeys","keys",""],["billing","usage",""]];
-/** The secrets whose names say where they go: each name, and a host. */
+/** Names from other clouds' SDKs for fields, methods and products, with the Runtime name and a note for each. */
+export const ELSEWHERE: [string, string, string][] = [["cpus","vcpu",""],["cpu","vcpu",""],["vcpus","vcpu",""],["cpuCount","vcpu",""],["cores","vcpu",""],["mem","memoryGB",", in GB"],["mem","memoryMiB",", in MiB"],["ram","memoryGB",", in GB"],["ram","memoryMiB",", in MiB"],["diskSize","diskGB",", in GB"],["diskSize","diskMiB",", in MiB"],["storage","diskGB",", in GB"],["storage","diskMiB",", in MiB"],["registrySecret","pullSecret",""],["imagePullSecret","pullSecret",""],["imagePullSecrets","pullSecret",""],["registryCredentials","pullSecret",""],["autoscaling","maxCopies"," with copies as the minimum: more are added when the existing ones are 70% busy"],["autoscale","maxCopies"," with copies as the minimum: more are added when the existing ones are 70% busy"],["size","sizeMiB",", in MiB"],["volumeSize","sizeMiB",", in MiB"],["capacity","sizeMiB",", in MiB"],["size","vcpu"," with memoryGB and diskGB"],["timeout","deleteAfterSeconds",", in seconds"],["timeout","timeoutSeconds",", in seconds"],["lifetime","deleteAfterSeconds",", in seconds"],["backupRetention","restoreHistoryDays",", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"],["backupRetentionDays","restoreHistoryDays",", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"],["backupSchedule","restoreHistoryDays",", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"],["ttl","deleteAfterSeconds",", in seconds"],["timeToLive","deleteAfterSeconds",", in seconds"],["ttl","ttlSeconds",", in seconds"],["expiresIn","deleteAfterSeconds",", in seconds"],["autoDelete","deleteAfterSeconds",", in seconds"],["historyRetentionDays","restoreHistoryDays",""],["historyDays","restoreHistoryDays",""],["retentionDays","restoreHistoryDays",", in days"],["idleTimeout","idlePauseSeconds",", in seconds"],["idle","idlePauseSeconds",", in seconds"],["idleStop","idlePauseSeconds",", in seconds"],["idleShutdown","idlePauseSeconds",", in seconds"],["idleSleep","idlePauseSeconds",", in seconds"],["sleepAfter","idlePauseSeconds",", in seconds"],["pauseAfter","idlePauseSeconds",", in seconds"],["autoPauseAfter","idlePauseSeconds",", in seconds"],["autoSleepAfter","idlePauseSeconds",", in seconds"],["inactivityTimeout","idlePauseSeconds",", in seconds"],["autoStopInterval","idlePauseSeconds",": seconds here, minutes elsewhere"],["command","cmd",""],["command","argv",""],["cmd","command",""],["cmd","argv",""],["argv","cmd",""],["command","run"," (runs until it exits) or start (keeps a server running)"],["cmd","run"," (runs until it exits) or start (keeps a server running)"],["startCommand","start",""],["healthCheckPath","healthCheck",""],["healthPath","healthCheck",""],["background","wait",": false"],["detach","wait",": false"],["query","sql",""],["statement","sql",""],["values","params",""],["parameters","params",""],["args","params",""],["bindings","params",""],["workdir","cwd",""],["workingDir","cwd",""],["workingDirectory","cwd",""],["input","stdinText",""],["envVars","env",""],["environment","env",""],["environmentVariables","env",""],["envs","env",""],["port","readyPort",""],["ports","port",", the port its link opens (use previews.create for other ports; for raw TCP, set protocol \"tcp\" and public true)"],["snapshotId","from",""],["snapshotId","snapshot",""],["fromSnapshot","from",""],["imageId","image",""],["template","from",""],["templateId","from",""],["network","networks",""],["networkPolicy","network",""],["deny","denyOutbound",""],["denyCidr","denyOutbound",""],["denyCidrs","denyOutbound",""],["denyHosts","denyOutbound",""],["denyList","denyOutbound",""],["blockedCidrs","denyOutbound",""],["allow","allowOutbound",", the only destinations it can reach"],["allowedHosts","allowOutbound",", the only destinations it can reach"],["allowedDomains","allowOutbound",", the only destinations it can reach"],["allow","network"," with allowOutbound"],["allowHost","network"," with allowOutbound"],["allowedHosts","network"," with allowOutbound, for its outbound network access"],["allowedDomains","network"," with allowOutbound, for its outbound network access"],["domain","hostname",""],["recursive","parents",""],["public","visibility",""],["allowedHosts","hosts",""],["allowHosts","hosts",""],["allowedDomains","hosts",""],["scopes","actions",""],["scope","actions",""],["permission","actions",""],["permissions","actions",""],["redirect","redirectTo",""],["redirectsTo","redirectTo",""],["statusCode","redirectStatus",""],["redirectCode","redirectStatus",""],["deletionProtection","deleteProtection"," (true turns it on)"],["terminationProtection","deleteProtection"," (true turns it on)"],["cron","schedule",""],["cronExpression","schedule",""],["cronExpression","cron",""],["expression","cron",""],["tz","timezone",""],["tags","labels",""],["metadata","labels",""],["labels","label",", each key:value"],["label","labels",""],["status","state",""],["wsEndpoint","cdpUrl",""],["deploy","up",""],["logs","processOutput",""],["restart","update"," with restart: true, if it has a start command (use signalProcess to end any other process; a site that serves files needs no restart)"],["runNow","trigger",""],["runNow","run",""],["trigger","run",""],["extend","update"," with extendSeconds, how much later its time limit pauses it"],["create","set",""],["update","set",""],["rotate","set",""],["open","act",", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"],["goto","act",", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"],["navigate","act",", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"],["url","act",", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"],["push","exec",", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],["put","exec",", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],["pop","exec",", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],["send","exec",", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],["publish","exec",", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],["query","exec",", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],["sql","query",""],["runSql","query",""],["executeSql","query",""],["execute","query",""],["start","resume",""],["connectionString","connection",", which returns it where its clients use one and its door is open, and always its password"],["commands","exec",""],["readText","read",", which returns its bytes"],["resize","update",""],["scale","update",""],["backup","snapshot",""],["rollback","restore",""],["rollBack","restore",""],["restoreTo","restore",""],["backups","snapshot",""],["export","dump",""],["pgDump","dump",""],["stats","metrics",""],["code","runCode",""],["kill","signal",""],["kill","delete",", which permanently deletes it and its data"],["terminate","delete",", which permanently deletes it and its data"],["destroy","delete",", which permanently deletes it and its data"],["remove","delete",", which permanently deletes it and its data"],["getHost","url",", which returns the full URL"],["install","exec"," with the machine's own installer (pip install, npm install, apt-get install)"],["runs","listRuns",""],["ps","listProcesses",""],["ls","listFiles"," (list returns the machines)"],["rm","delete",""],["upload","write",", its data the file's bytes, never its path"],["cp","write"," and read, one file each (uploadFolder and downloadFolder take a folder)"],["build","images"," create, its context a folder with a Dockerfile (--context . in the CLI)"],["services","webServices",""],["fn","functions",""],["fns","functions",""],["webs","webServices",""],["web","webServices",""],["static","sites",""],["staticSites","sites",""],["static-sites","sites",""],["databases","postgres"," (or mysql, documentDatabases, keyValueStores)"],["database","postgres"," (or mysql, documentDatabases, keyValueStores)"],["db","postgres"," (or mysql, documentDatabases, keyValueStores)"],["postgresql","postgres",""],["mongodb","documentDatabases",""],["valkey","keyValueStores",""],["redis","keyValueStores",""],["kv","keyValueStores",""],["machine","sandboxes",""],["machines","sandboxes",""],["vm","sandboxes",""],["vms","sandboxes",""],["documentdb","documentDatabases",""],["docdb","documentDatabases",""],["mongo","documentDatabases",""],["analytics","analyticsDatabases",""],["clickhouse","analyticsDatabases",""],["cronjobs","cronJobs",""],["wake","resume",""],["credentials","connection",""],["connectionInfo","connection",""],["sleep","pause",""],["cache","keyValueStores",""],["caches","keyValueStores",""],["store","keyValueStores",""],["stores","keyValueStores",""],["kafka","streams",""],["keyValue","keyValueStores",""],["keyValues","keyValueStores",""],["key-value","keyValueStores",""],["key-values","keyValueStores",""],["cron","cronJobs",""],["crons","cronJobs",""],["links","previews",""],["whoami","me",""],["runners","ciRunners",""],["ci","ciRunners",""],["apps","webServices",""],["workspaces","devEnvironments",""],["ips","egressIps",""],["account","me",""],["runner","ciRunners",""],["api-keys","keys",""],["apiKeys","keys",""],["billing","usage",""]];
+/** Secrets whose destination host is known from their name: each name and its host. */
 export const OWN_HOSTS: [string, string][] = [["ANTHROPIC_API_KEY","api.anthropic.com"],["CEREBRAS_API_KEY","api.cerebras.ai"],["CO_API_KEY","api.cohere.com"],["DEEPSEEK_API_KEY","api.deepseek.com"],["ELEVENLABS_API_KEY","api.elevenlabs.io"],["EXA_API_KEY","api.exa.ai"],["FIRECRAWL_API_KEY","api.firecrawl.dev"],["FIREWORKS_API_KEY","api.fireworks.ai"],["GEMINI_API_KEY","generativelanguage.googleapis.com"],["GOOGLE_GENERATIVE_AI_API_KEY","generativelanguage.googleapis.com"],["GROQ_API_KEY","api.groq.com"],["MISTRAL_API_KEY","api.mistral.ai"],["OPENAI_API_KEY","api.openai.com"],["OPENROUTER_API_KEY","openrouter.ai"],["PERPLEXITY_API_KEY","api.perplexity.ai"],["REPLICATE_API_TOKEN","api.replicate.com"],["RESEND_API_KEY","api.resend.com"],["RUNTIME_API_KEY","api.withruntime.com"],["SENDGRID_API_KEY","api.sendgrid.com"],["XAI_API_KEY","api.x.ai"]];
 
-/** What another cloud's word asks of one of a product: the products, the words in lower case, the method and the path past its id (`:act`
- * is a verb of ours), what that verb is always given, the word's own arguments in order, and the answer's field that is asked. */
+/**
+ * Methods from other clouds' SDKs, mapped to Runtime calls: the products, the method names in lower case, the HTTP
+ * method and the path after the ID (`:act` is a Runtime action), the fixed fields, the arguments in order, and the
+ * field of the response to return.
+ */
 export const CARRIED: [string[], string[], string, string, Record<string, unknown>, string[], string][] = [[["key-value-stores"],["get","getkey"],"GET","keys/{key}",{},["key"],"value"],[["key-value-stores"],["set","setkey","put"],"PUT","keys/{key}",{},["key","value","ttl"],"written"],[["key-value-stores"],["del","delkey","deletekey"],"DELETE","keys/{key}",{},["key"],"deleted"],[["key-value-stores"],["incr","increment","incrby"],"POST","keys/{key}/incr",{},["key","by"],"value"],[["key-value-stores"],["decr","decrement","decrby"],"POST","keys/{key}/decr",{},["key","by"],"value"],[["key-value-stores"],["keys","listkeys","getkeys","allkeys","scan","scaniter"],"GET","keys",{},["match"],"items"],[["key-value-stores"],["ttl","timetolive"],"GET","redis/TTL",{},["key"],"value"],[["key-value-stores"],["pttl"],"GET","redis/PTTL",{},["key"],"value"],[["key-value-stores"],["type","keytype"],"GET","redis/TYPE",{},["key"],"value"],[["key-value-stores"],["exists","has","keyexists"],"GET","redis/EXISTS",{},["keys"],"value"],[["key-value-stores"],["strlen"],"GET","redis/STRLEN",{},["key"],"value"],[["key-value-stores"],["mget","getmany"],"GET","redis/MGET",{},["keys"],"value"],[["key-value-stores"],["mset","setmany"],"POST","redis/MSET",{},["pairs"],"value"],[["key-value-stores"],["append"],"POST","redis/APPEND",{},["key","value"],"value"],[["key-value-stores"],["setnx"],"POST","redis/SETNX",{},["key","value"],"value"],[["key-value-stores"],["setex"],"POST","redis/SETEX",{},["key","seconds","value"],"value"],[["key-value-stores"],["getdel"],"POST","redis/GETDEL",{},["key"],"value"],[["key-value-stores"],["getset"],"POST","redis/GETSET",{},["key","value"],"value"],[["key-value-stores"],["incrbyfloat"],"POST","redis/INCRBYFLOAT",{},["key","by"],"value"],[["key-value-stores"],["expire"],"POST","redis/EXPIRE",{},["key","seconds"],"value"],[["key-value-stores"],["pexpire"],"POST","redis/PEXPIRE",{},["key","milliseconds"],"value"],[["key-value-stores"],["persist"],"POST","redis/PERSIST",{},["key"],"value"],[["key-value-stores"],["hget"],"GET","redis/HGET",{},["key","field"],"value"],[["key-value-stores"],["hmget"],"GET","redis/HMGET",{},["key","values"],"value"],[["key-value-stores"],["hgetall","hashgetall"],"GET","redis/HGETALL",{},["key"],"value"],[["key-value-stores"],["hkeys"],"GET","redis/HKEYS",{},["key"],"value"],[["key-value-stores"],["hvals"],"GET","redis/HVALS",{},["key"],"value"],[["key-value-stores"],["hlen"],"GET","redis/HLEN",{},["key"],"value"],[["key-value-stores"],["hexists"],"GET","redis/HEXISTS",{},["key","field"],"value"],[["key-value-stores"],["hset","hmset","hashset"],"POST","redis/HSET",{},["key","pairs"],"value"],[["key-value-stores"],["hdel"],"POST","redis/HDEL",{},["key","values"],"value"],[["key-value-stores"],["hincrby"],"POST","redis/HINCRBY",{},["key","field","by"],"value"],[["key-value-stores"],["lpush"],"POST","redis/LPUSH",{},["key","values"],"value"],[["key-value-stores"],["rpush"],"POST","redis/RPUSH",{},["key","values"],"value"],[["key-value-stores"],["lpop"],"POST","redis/LPOP",{},["key","count?"],"value"],[["key-value-stores"],["rpop"],"POST","redis/RPOP",{},["key","count?"],"value"],[["key-value-stores"],["lrem"],"POST","redis/LREM",{},["key","count","value"],"value"],[["key-value-stores"],["ltrim"],"POST","redis/LTRIM",{},["key","start","stop"],"value"],[["key-value-stores"],["lrange"],"GET","redis/LRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["llen"],"GET","redis/LLEN",{},["key"],"value"],[["key-value-stores"],["lindex"],"GET","redis/LINDEX",{},["key","index"],"value"],[["key-value-stores"],["sadd"],"POST","redis/SADD",{},["key","values"],"value"],[["key-value-stores"],["srem"],"POST","redis/SREM",{},["key","values"],"value"],[["key-value-stores"],["spop"],"POST","redis/SPOP",{},["key","count?"],"value"],[["key-value-stores"],["smembers"],"GET","redis/SMEMBERS",{},["key"],"value"],[["key-value-stores"],["sismember"],"GET","redis/SISMEMBER",{},["key","member"],"value"],[["key-value-stores"],["scard"],"GET","redis/SCARD",{},["key"],"value"],[["key-value-stores"],["sinter"],"GET","redis/SINTER",{},["keys"],"value"],[["key-value-stores"],["sunion"],"GET","redis/SUNION",{},["keys"],"value"],[["key-value-stores"],["sdiff"],"GET","redis/SDIFF",{},["keys"],"value"],[["key-value-stores"],["zadd"],"POST","redis/ZADD",{},["key","scored"],"value"],[["key-value-stores"],["zrem"],"POST","redis/ZREM",{},["key","values"],"value"],[["key-value-stores"],["zincrby"],"POST","redis/ZINCRBY",{},["key","by","member"],"value"],[["key-value-stores"],["zrange"],"GET","redis/ZRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrevrange"],"GET","redis/ZREVRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrangebyscore"],"GET","redis/ZRANGEBYSCORE",{},["key","min","max"],"value"],[["key-value-stores"],["zcount"],"GET","redis/ZCOUNT",{},["key","min","max"],"value"],[["key-value-stores"],["zscore"],"GET","redis/ZSCORE",{},["key","member"],"value"],[["key-value-stores"],["zrank"],"GET","redis/ZRANK",{},["key","member"],"value"],[["key-value-stores"],["zcard"],"GET","redis/ZCARD",{},["key"],"value"],[["key-value-stores"],["publish"],"POST","redis/PUBLISH",{},["channel","value"],"value"],[["key-value-stores"],["dbsize"],"GET","redis/DBSIZE",{},[],"value"],[["key-value-stores"],["ping"],"GET","redis/PING",{},[],"value"],[["queues"],["push","send","add","publish","enqueue","sendmessage","addmessage"],"POST","messages",{},["body","ttl?"],""],[["queues"],["sendmany","sendbatch","sendmessages","sendmessagebatch","pushmany","pushbatch","pushall","addmany","addbulk","publishmany","publishbatch","enqueuemany","enqueuebatch"],"POST","messages/batch",{},["messages","ttl?"],"items"],[["queues"],["purge","clear","empty","flush","drain","purgemessages","clearmessages"],"DELETE","messages",{},[],"deleted"],[["queues"],["receive","pop","take","pull","claim","dequeue","receivemessage","receivemessages"],"POST","messages/receive",{},["limit"],"items"],[["queues"],["messages","peek","listmessages","getmessages"],"GET","messages",{},["limit"],"items"],[["queues"],["count","depth","length","size","stats","messagecount","pending","waiting"],"GET","messages/count",{},[],"count"],[["queues"],["nack","release","giveback","returnmessage","requeue","reject","unack","retrymessage"],"POST","messages/{message}/release",{},["message","delaySeconds?"],"returned"],[["queues"],["extendmessage","extendvisibility","changevisibility","changemessagevisibility","extendlease","touch","heartbeat"],"POST","messages/{message}/extend",{},["message","visibilityTimeoutSeconds"],"extended"],[["queues"],["ack","acknowledge","done","complete","deletemessage"],"DELETE","messages/{message}",{},["message"],"deleted"],[["streams"],["produce","publish","send","sendmessage","addmessage"],"POST","topics/{topic}/messages",{},["topic","value","key?"],""],[["streams"],["producemany","producebatch","publishmany","publishbatch","sendmany","sendbatch","sendmessages"],"POST","topics/{topic}/messages",{},["topic","messages"],""],[["streams"],["messages","read","fetch","readmessages","getmessages","listmessages"],"GET","topics/{topic}/messages",{},["topic"],"items"],[["streams"],["listtopics","gettopics"],"GET","topics",{},[],"items"],[["streams"],["createtopic","maketopic","addtopic"],"POST","topics",{},["name","partitions?"],""],[["streams"],["deletetopic","droptopic","removetopic"],"DELETE","topics/{topic}",{},["topic"],"deleted"],[["search"],["add","adddocument","adddocuments","indexdocument","upsert"],"POST","indexes/{index}/documents",{},["index","document"],""],[["search"],["query","find","searchindex"],"POST","indexes/{index}/search",{},["index","query","limit?"],"items"],[["search"],["indexes","indices","listindexes"],"GET","indexes",{},[],"items"],[["sandboxes","browsers","desktops"],["clone","duplicate","copy","clones"],"POST",":fork",{},["name"],""],[["postgres","mysql","document-databases","key-value-stores","containers"],["clone","duplicate","copy","clones","branch","branches"],"POST",":fork",{},["name"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["waitforport","waitport","waituntilport"],"POST","ports/{port}/wait",{},["port","timeout?"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["killport","stopport","freeport"],"POST","ports/{port}/stop",{},["port"],""],[["sandboxes","containers","web-services","workers","functions"],["env","envvars","environment","getenv","listenv","variables"],"GET","env",{},[],"env"],[["volumes"],["attach","mount"],"POST","attach",{},["to","path"],""],[["volumes"],["detach","unmount"],"POST","detach",{},["from"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["attachvolume","mountvolume","addvolume"],"POST","volumes/attach",{},["volume","path"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["detachvolume","unmountvolume","removevolume"],"POST","volumes/detach",{},["volume"],""],[["volumes"],["resize","grow","expand"],"POST",":update",{},["size"],""],[["web-services","workers","containers"],["rollback","rollback","revert","previousversion"],"POST",":update",{"rollback":true},[],""],[["cron-jobs"],["disable","deactivate","suspend"],"POST",":pause",{},[],""],[["cron-jobs"],["enable","activate","unpause"],"POST",":resume",{},[],""],[["postgres"],["tables","listtables","gettables"],"POST",":query",{"sql":"select t.table_schema as schema, t.table_name as name, case t.table_type when 'BASE TABLE' then 'table' else lower(t.table_type) end as type, s.n_live_tup as \"rowCount\" from information_schema.tables t left join pg_stat_user_tables s on s.schemaname = t.table_schema and s.relname = t.table_name where t.table_schema not in ('pg_catalog', 'information_schema') order by 1, 2"},[],"rows"],[["mysql"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as `schema`, table_name as `name`, if(table_type = 'BASE TABLE', 'table', lower(table_type)) as `type`, table_rows as `rowCount` from information_schema.tables where table_schema not in ('information_schema', 'mysql', 'performance_schema', 'sys') order by 1, 2"},[],"rows"],[["postgres"],["connections","listconnections","activeconnections","activity","clients"],"POST",":query",{"sql":"select pid, usename as \"user\", datname as \"database\", application_name as \"application\", host(client_addr) as \"clientAddr\", state, query, backend_start as \"startedAt\" from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() order by backend_start"},[],"rows"],[["mysql"],["connections","listconnections","activeconnections","processlist","clients"],"POST",":query",{"sql":"select id as `pid`, user as `user`, db as `database`, host as `clientAddr`, lower(command) as `state`, info as `query`, time as `seconds` from information_schema.processlist where id <> connection_id() and user not in ('event_scheduler', 'system user') order by id"},[],"rows"],[["postgres","mysql"],["slowqueries","slowestqueries","topqueries","querystats"],"GET","slow-queries",{},["limit?"],"rows"],[["postgres"],["extensions","listextensions"],"POST",":query",{"sql":"select name, installed_version as \"version\", installed_version is not null as enabled, comment as description from pg_available_extensions order by installed_version is null, name"},[],"rows"],[["postgres"],["enableextension","createextension","addextension","installextension"],"POST","extensions",{},["name"],""],[["web-services","workers","containers"],["deploy","deploys","deployments","redeploy","release","releases","versions","revisions"],"POST",":update",{},["image"],""],[["browsers"],["type","typetext","write"],"POST",":act",{"type":"type"},["selector?","text"],""],[["desktops"],["type","typetext","write"],"POST",":act",{"type":"type"},["text"],""],[["browsers","desktops"],["press","key","presskey"],"POST",":act",{"type":"key"},["keys"],""],[["browsers","desktops"],["click","leftclick"],"POST",":act",{"type":"click"},["x","y"],""],[["browsers","desktops"],["doubleclick","dblclick"],"POST",":act",{"type":"click","count":2},["x","y"],""],[["browsers","desktops"],["rightclick"],"POST",":act",{"type":"click","button":"right"},["x","y"],""],[["browsers","desktops"],["hover"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers"],["fill"],"POST",":act",{"type":"type","clear":true},["selector","text"],""],[["browsers","desktops"],["move","movemouse"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers","desktops"],["mousedown"],"POST",":act",{"type":"mouseDown"},[],""],[["browsers","desktops"],["mouseup"],"POST",":act",{"type":"mouseUp"},[],""],[["desktops"],["keydown"],"POST",":act",{"type":"keyDown"},["keys"],""],[["desktops"],["keyup"],"POST",":act",{"type":"keyUp"},["keys"],""],[["browsers","desktops"],["scroll"],"POST",":act",{"type":"scroll"},[],""],[["browsers","desktops"],["drag"],"POST",":act",{"type":"drag"},["x","y","toX","toY"],""],[["browsers","desktops"],["goto","navigate","open","visit"],"POST",":act",{"type":"goto"},["url"],""],[["browsers"],["setviewport","viewport","setviewportsize","emulate"],"POST",":act",{"type":"viewport"},["width","height"],""],[["browsers","desktops"],["evaluate","eval","evaluatescript","executescript"],"POST",":act",{"type":"evaluate"},["expression"],"value"],[["web-services","workers"],["scale","setcopies","setreplicas"],"POST",":update",{},["copies"],""],[["postgres","mysql"],["sql","runsql","runquery","executesql"],"POST",":query",{},["sql"],""],[["postgres"],["createuser","adduser","makeuser"],"POST","users",{},["name"],""],[["browsers"],["title","gettitle","pagetitle"],"POST",":act",{"type":"wait","ms":0},["url?"],"title"],[["browsers"],["text","gettext","innertext","pagetext","textcontent"],"GET","text",{},["selector?","url?"],"value"],[["browsers"],["content","html","gethtml","getcontent","pagecontent","pagehtml","source","pagesource"],"GET","html",{},["selector?","url?"],"value"],[["browsers"],["waitforload","waitforloadstate","waitfornavigation","waituntilloaded"],"POST",":act",{"type":"evaluate","expression":"new Promise((r) => document.readyState === 'complete' ? r(true) : addEventListener('load', () => r(true)))"},[],""],[["browsers"],["cookies","getcookies"],"POST",":act",{"type":"cookies"},["url?"],"value"],[["browsers"],["setcookies","setcookie","addcookies","addcookie"],"POST",":act",{"type":"setCookies"},["cookies"],""],[["browsers"],["upload","uploadfile","uploadfiles","setinputfiles","attachfile","attachfiles","setfiles","fileupload"],"POST",":act",{"type":"upload"},["selector","files"],""],[["browsers"],["select","selectoption","selectoptions","choose","selectdropdown"],"POST",":act",{"type":"select"},["selector","options"],""],[["browsers"],["check","tick","checkbox"],"POST",":act",{"type":"check"},["selector"],""],[["browsers"],["uncheck","untick"],"POST",":act",{"type":"uncheck"},["selector"],""],[["browsers"],["currenturl","getcurrenturl","pageurl"],"POST",":act",{"type":"wait","ms":0},[],"url"]];
 
 /** What another cloud's word does to a machine, its processes, its files, its ports or a job's runs, by its name here. */
 const SAID: Record<string, Record<string, string>> = {"machine":{"restart":"restart","reboot":"restart","rotatepassword":"repassword","resetpassword":"repassword","regeneratepassword":"repassword","newpassword":"repassword","changepassword":"repassword","renewpassword":"repassword","rollpassword":"repassword","generatepassword":"repassword","rotatecredentials":"repassword","resetcredentials":"repassword","regeneratecredentials":"repassword","waituntilrunning":"waits","waitforrunning":"waits","waituntilready":"waits","waitforready":"waits","waituntilstarted":"waits","waituntil":"waits","waitforstate":"waits","waituntilonline":"waits","waitforonline":"waits","waituntillive":"waits","waituntilhealthy":"waits","waitforhealthy":"waits","autoscale":"autoscale","setautoscaling":"autoscale","rename":"rename","setname":"rename","exists":"exists","setlabels":"setlabels","settags":"setlabels","addlabels":"addlabels","addlabel":"addlabels","addtags":"addlabels","addtag":"addlabels","updatelabels":"addlabels","updatetags":"addlabels","execasync":"background","execbackground":"background","execinbackground":"background","execdetached":"background","runasync":"background","runbackground":"background","runinbackground":"background","rundetached":"background","importcsv":"load","loadcsv":"load","import":"load","importdata":"load","importfile":"load","uploadcsv":"load","copyfrom":"load","importfrom":"load","importtable":"load","events":"events","getevents":"events","listevents":"events","history":"events","ports":"ports","previews":"ports","links":"ports","snapshots":"kept","sessions":"sessions","shells":"sessions","shell":"session","session":"session","createsession":"session","opensession":"session","code":"code","codeinterpreter":"code","interpreter":"code","index":"index","pdf":"pdf","printtopdf":"pdf","savepdf":"pdf","exportpdf":"pdf","expose":"open","exposeport":"open","openport":"open","shareport":"open","port":"open","unexpose":"close","unexposeport":"close","closeport":"close","url":"url","geturl":"url","previewurl":"url","getpreviewurl":"url","publicurl":"url","getpublicurl":"url","domain":"url","gethost":"host","ssh":"ssh","tunnel":"tunnel","portforward":"tunnel","forwardport":"tunnel","opentunnel":"tunnel","createtunnel":"tunnel","sshcommand":"sshcommand","getsshcommand":"sshcommand","git":"git","gitclone":"clone","clonerepo":"clone","clonerepository":"clone","chmod":"chmod","process":"process","getprocess":"process","stop":"pause","usage":"usage","cost":"usage","costs":"usage","getusage":"usage","getcost":"usage","connectionstring":"connection","getconnectionstring":"connection","dsn":"connection","command":"command","sendcommand":"command","runcommand":"command","executecommand":"command","extend":"extend","extendtimeout":"extend","settimeout":"limit","setenv":"setenv","setenvs":"setenv","setenvvar":"setenv","setenvvars":"setenv","setvariable":"setenv","setvariables":"setenv","updateenv":"setenv","addenv":"setenv","download":"download","upload":"upload","keepalive":"idles","keeprunning":"idles","setidletimeout":"idles","setidlepause":"idles","invoke":"invoke","call":"invoke","spawn":"spawn","invokeasync":"spawn","callasync":"spawn","enqueue":"spawn","invokelater":"spawn","submit":"spawn","invocation":"called","getinvocation":"called","getcall":"called","watch":"watch","search":"search","grep":"search","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","collection":"collection","getcollection":"collection","consume":"consume","listen":"consume","subscribe":"consume","poll":"consume","topic":"topic","gettopic":"topic","topics":"topics","lock":"lock","acquirelock":"lock","createlock":"lock","getlock":"lock","mutex":"lock","newpage":"newpage","createpage":"newpage","openpage":"newpage","newtab":"newpage","terminals":"terminals","ptys":"terminals","terminal":"terminal","pty":"terminal","openterminal":"terminal","createterminal":"terminal","createpty":"terminal"},"read":{"idletimeout":"idlePauseSeconds","idletimeoutseconds":"idlePauseSeconds","sleepafter":"idlePauseSeconds","sleepafterseconds":"idlePauseSeconds","idleseconds":"idlePauseSeconds","autopauseseconds":"idlePauseSeconds","autopauseafter":"idlePauseSeconds","pauseafter":"idlePauseSeconds","autosleepafter":"idlePauseSeconds","deletionprotection":"deleteProtection","terminationprotection":"deleteProtection","historyretentiondays":"restoreHistoryDays","historydays":"restoreHistoryDays","backupretentiondays":"restoreHistoryDays","expiresat":"deleteAt","endsat":"deleteAt","nextrunat":"schedule.nextRunAt","nextrun":"schedule.nextRunAt","nextruntime":"schedule.nextRunAt","time":"createdAt","timestamp":"createdAt","kind":"object","resourcetype":"object","allowedhosts":"hosts","dnsrecords":"records","instances":"copies","replicas":"copies","mininstances":"copies","minreplicas":"copies","mincopies":"copies","maxinstances":"maxCopies","maxreplicas":"maxCopies","address":"doors.0.address","broker":"doors.0.address","brokers":"doors.0.address","brokerurl":"doors.0.address","brokeraddress":"doors.0.address","bootstrapservers":"doors.0.address","bootstrapserver":"doors.0.address","message":"reason","total":"charged","cost":"charged","totalcost":"charged","totalusd":"charged","key":"secret","value":"secret","token":"secret","apikey":"secret","memorylimit":"memoryLimitBytes","memorytotal":"memoryLimitBytes","disklimit":"diskLimitBytes","disktotal":"diskLimitBytes","disksize":"diskLimitBytes","host":"connectionString.host","hostname":"connectionString.host","port":"connectionString.port","username":"connectionString.username","user":"connectionString.username","database":"connectionString.database","dbname":"connectionString.database","databasename":"connectionString.database"},"ports":{"create":"open","expose":"open","open":"open","share":"open","publish":"open","add":"open","list":"list","ls":"list","all":"list","close":"close","unexpose":"close","unshare":"close","unpublish":"close","url":"url","wait":"waits","waitfor":"waits","waituntilready":"waits"},"processes":{"write":"input","stdin":"input","input":"input","send":"input","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","closestdin":"shut","endstdin":"shut","closeinput":"shut","endinput":"shut","stream":"follow","streamoutput":"follow","streamlogs":"follow","followlogs":"follow","followoutput":"follow","tail":"follow","log":"output","logs":"output","readoutput":"output","getoutput":"output","kill":"signal","stop":"signal","terminate":"signal","wait":"wait","get":"get","start":"start","run":"start","spawn":"start","exec":"start","create":"start","launch":"start","list":"list","ls":"list","ps":"list"},"files":{"writefiles":"writeall","writemany":"writeall","writeall":"writeall","chmod":"chmod","setpermissions":"chmod","chown":"chown","setowner":"chown","symlink":"symlink","createsymlink":"symlink","symlinkto":"symlink","ln":"symlink","downloadarchive":"archive","archive":"archive","downloadtar":"archive","downloadtarball":"archive","append":"append","appendfile":"append","watch":"watch","watchdir":"watch","watchfiles":"watch","search":"search","grep":"search","find":"search","move":"rename","mv":"rename","rename":"rename","copy":"copy","cp":"copy","duplicate":"copy","copyfile":"copy","read":"read","readbytes":"read","getbytes":"read","get":"read","cat":"read","list":"list","ls":"list","stat":"stat","info":"stat","exists":"exists","mkdir":"mkdir","makedir":"mkdir","url":"url","geturl":"url","downloadurl":"url","getdownloadurl":"url","createdownloadurl":"url","signedurl":"url","getsignedurl":"url","createsignedurl":"url","presignedurl":"url","getpresignedurl":"url","presign":"url","share":"share","createlink":"share","sharelink":"share","getlink":"share","downloadlink":"share","delete":"remove","remove":"remove","rm":"remove","unlink":"remove","download":"download","downloadfile":"download","upload":"upload","put":"upload","push":"upload","write":"write"},"folders":{"make":"mkdir","create":"mkdir","new":"mkdir","download":"download","delete":"remove","remove":"remove","rm":"remove"},"runs":{"logs":"output","log":"output","output":"output","latestoutput":"output","lastoutput":"output","latestlogs":"output","lastlogs":"output","getlogs":"output","getoutput":"output","readlogs":"output"},"spent":{"cost":"charged","costusd":"charged","total":"charged","totalusd":"charged","totalcost":"charged","totalcostusd":"charged","amount":"charged","spent":"charged"},"noun":{"file":"files","files":"files","dir":"folders","directory":"folders","directories":"folders","folder":"folders","folders":"folders","process":"processes","processes":"processes","link":"ports","links":"ports","preview":"ports","previews":"ports","port":"ports","ports":"ports","domain":"domains","domains":"domains","network":"network"}};
-/** What `word` does in `group`, in any case; nothing for any other word. */
+/** Describes what the method `word` does in `group`, case-insensitively. Empty for an unknown name. */
 export function meaning(group: string, word: string): string | undefined {
   const plain = word.replace(/[-_]/g, "").toLowerCase();
   return Object.hasOwn(SAID[group]!, plain) ? SAID[group]![plain] : undefined;
@@ -73,7 +76,6 @@ const backupsOf = (o: object, one: unknown): Record<string, Call> => {
 const keptOf = ({ transport }: Handles, id?: string): Call => (...args) => {
   const [of, query, options] = id === undefined ? args : [id, ...args];
   const list = async () => [new (await import("./snapshots.js")).Snapshots(transport).list({ ...(query as object), sandbox: of } as never, options as RequestOptions)] as const;
-  // Awaited, its page; looped over, each.
   const said = () => list().then(([all]) => all);
   return {
     then: (...on: [never, never]) => said().then(...on), catch: (on: never) => said().catch(on), finally: (on: never) => said().finally(on),
@@ -118,10 +120,9 @@ function several(of: Record<string, Record<string, Call>>, names: string[], said
   });
 }
 
-/** What a machine's handle says to [`UNKNOWN`] it is, its product's client and its id; and what that client answers for the
- * handle of an id. */
+/** Internal: identifies a machine handle, with its product's client and its ID. */
 export const ONE: unique symbol = Symbol("one");
-/** What does all that a thing a client answered does. */
+/** Internal: adds the methods of a resource to an object returned by a client. */
 export const ITS: unique symbol = Symbol("its");
 type Handles = { transport: Transport; at: string; [ONE]: (id: string) => Record<string, object> };
 
@@ -131,14 +132,13 @@ const under = (of: (id: string) => object, said: string): object =>
   new Proxy({}, {
     get: (none, verb) => typeof verb !== "string" || verb === "then" ? Reflect.get(none, verb) as unknown : (id: string, ...args: unknown[]) => {
       const its = of(id) as Record<string, Call>;
-      // A file is named by its path.
       if (ENDS.includes(verb) && !calls(its, "stat")) throw new TypeError(said);
       if (typeof its[verb] !== "function") throw new TypeError(`${said}, which has no ${verb}`);
       return its[verb](...args);
     },
   });
 
-/** The links to a machine's ports: a port shared, those that are, and one shared no more, each by its number. */
+/** The URLs of a machine's ports. Create, list and delete them by port number. */
 export interface PortLinks {
   create(...args: any[]): Promise<any>;
   open(...args: any[]): Promise<any>;
@@ -148,18 +148,21 @@ export interface PortLinks {
   url(...args: any[]): Promise<string>;
 }
 
-/** What a line of a kept shell printed, and its exit code. */
+/** The output and exit code of one command run in a shell session. */
 export interface ShellRun {
   exitCode: number;
   stdout: string;
   stderr: string;
-  /** Both, the errors after what it printed. */
+  /** stdout, followed by stderr. */
   output: string;
   timedOut: boolean;
   ok: boolean;
 }
 
-/** A shell kept in a machine: each `exec` is a line of it, in the folder and with the variables the line before left. */
+/**
+ * A persistent shell in a machine. Each `exec` keeps the working directory and environment variables of the one
+ * before.
+ */
 export interface ShellSession {
   readonly id: string;
   readonly name: string;
@@ -167,24 +170,24 @@ export interface ShellSession {
   run: ShellSession["exec"];
   execute: ShellSession["exec"];
   runCommand: ShellSession["exec"];
-  /** Ends its shell: the next line begins a new one. */
+  /** Closes the shell. The next `exec` starts a new one. */
   close(): Promise<void>;
 }
 
-/** The shells kept in a machine, each by its name. */
+/** A machine's persistent shells, by name. */
 export interface ShellSessions {
   create(name?: string | { name?: string }): Promise<ShellSession>;
   open: ShellSessions["create"];
   get(name: string): ShellSession;
 }
 
-/** One index of a search engine: what is added to it, a document or a list of them, and found in it, the nearest first. */
+/** An index of a search engine. Add documents to it and search them, best match first. */
 export interface SearchIndex {
   readonly name: string;
   add(document: object | object[]): Promise<any>;
   addDocument: SearchIndex["add"];
   addDocuments: SearchIndex["add"];
-  /** Each that holds `query`, a text or a query of OpenSearch's own. */
+  /** Returns the documents that match `query`, which is text or an OpenSearch query. */
   search(query: string | object, options?: { limit?: number }): Promise<{ id: string; score: number; document: any }[] & { total: number }>;
   query: SearchIndex["search"];
 }
@@ -204,7 +207,6 @@ function domainsOf({ transport, at }: Handles, id: string): object {
     });
     return new Domains(routed).create({ ...(typeof named === "string" ? { hostname: named } : named), ...more, sandboxId: id } as never, { ...(idempotencyKey && { idempotencyKey }), ...(signal && { signal }) });
   };
-  // Those of this one: each its name, and whether it works.
   const list = async (query: object = {}, options?: RequestOptions) => {
     const { Domains } = await import("./domains.js");
     const all = await new Domains(transport).list({ ...query, sandboxId: id } as never, options);
@@ -224,17 +226,15 @@ function linksOf(of: Handles, id: string): object {
     return (await previews()).create(id, input as never, options);
   };
   const list = async (query: object = {}, options?: RequestOptions) => (await previews()).list({ ...query, sandboxId: id } as never, options);
-  // The address that opens a port: a private one's has its token.
   const url = async (first: number | object, more?: object, options?: RequestOptions) => {
     const link = (await create(first, more, options)) as { url: string; token?: string };
     return link.token ? `${link.url}${link.url.includes("?") ? "&" : "?"}runtime_preview_token=${encodeURIComponent(link.token)}` : link.url;
   };
   const close = async (first: number | { port: number }, options?: RequestOptions) => {
     const port = Number(typeof first === "object" ? first.port : first);
-    if (!Number.isInteger(port)) throw new TypeError(`${String(first)} is no port's number: close(3000)`);
+    if (!Number.isInteger(port)) throw new TypeError(`${String(first)} isn't a valid port number. Example: close(3000)`);
     return (await previews()).delete(`${port}-${id}`, options);
   };
-  // Shared once something listens on it.
   const waits = async (port: unknown, ...more: unknown[]) => {
     await carriedBy(of, {}, id, "waitforport")!(port, ...more);
     return create(port as number);
@@ -251,13 +251,13 @@ const linksById = (previews: Record<string, Call>, said: string): object =>
       const its = previews[verb];
       if (typeof its !== "function") return its;
       return (...args: unknown[]) => {
-        if (ENDS.includes(verb) && !String(args[0]).startsWith(LINK)) throw new TypeError(`${said}; did you mean previews.${verb}: a link's id begins ${LINK}`);
+        if (ENDS.includes(verb) && !String(args[0]).startsWith(LINK)) throw new TypeError(`${said}; did you mean previews.${verb}: a link's ID starts with ${LINK}`);
         return its.apply(previews, args);
       };
     },
   });
 
-/** `client`, whose one call that names nothing is `get`: called, it is that call (`runtime.me()`). */
+/** Makes a client callable: calling it is the same as calling `get` (`runtime.me()`). */
 export function called<T extends { get: (...args: never[]) => unknown }>(client: T): T & T["get"] {
   return Object.setPrototypeOf((...args: never[]) => client.get(...args), client) as T & T["get"];
 }
@@ -316,7 +316,6 @@ function indexOf(client: Handles, id: string, name: string): object {
 /** Each line that holds a text in the files of machine `id` under a path: its path, its line and its text. Either may be said first. */
 const searched = (client: Handles, id: string): Call => async (first, second, options) => {
   const its = (typeof first === "object" ? first : { said: first, ...(typeof second === "object" ? second : { more: second }) }) as Record<string, string | undefined>;
-  // A path and a text, in either order, each by its place or its name.
   const { said: one, more } = its, at = its["path"] ?? its["dir"] ?? its["directory"] ?? its["folder"], text = its["query"] ?? its["pattern"] ?? its["text"];
   const turned = more !== undefined && !/^[/.~]/.test(one ?? "") && more.startsWith("/");
   const path = at ?? (turned ? more : one) ?? ".", wanted = text ?? (at === undefined && !turned ? more : one) ?? "";
@@ -329,7 +328,7 @@ const searched = (client: Handles, id: string): Call => async (first, second, op
 const symlinkOf = (client: Handles, id: string): Call => (target, path, options) => acts(client, id, "files/symlink", typeof target === "object" && target ? (target as object) : { target, path }, (typeof target === "object" ? path : options) as RequestOptions);
 
 const chmodOf = (client: Handles, id: string): Call => (path, mode, options) => {
-  if (typeof mode === "number" && !(Number.isInteger(mode) && mode >= 0 && mode <= 0o777)) throw new TypeError(`mode ${mode} is more than a file's bits: 0o755, or "755"`);
+  if (typeof mode === "number" && !(Number.isInteger(mode) && mode >= 0 && mode <= 0o777)) throw new TypeError(`mode ${mode} is not a valid file mode: use 0o755, or "755"`);
   return acts(client, id, "files/chmod", { path, mode: typeof mode === "number" ? mode.toString(8).padStart(3, "0") : mode }, options as RequestOptions);
 };
 
@@ -356,7 +355,7 @@ const resourcesOf = (transport: Transport): object => {
   };
 };
 
-/** `data` written after what the file at `path` in machine `id` holds, by one command that adds it whole. */
+/** Appends `data` to the file at `path` in the machine `id`, in one atomic command. */
 export async function appended(client: object, id: string, path: string, data: unknown, options?: unknown): Promise<never> {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(await new Response(data as BodyInit).arrayBuffer());
   let raw = "";
@@ -369,7 +368,7 @@ const ARCHIVE = /\.(tar|tar\.gz|tgz)$/i;
 
 /** The folder at `path` as the one archive `here`, on this computer: gzip, but by a name that ends in `.tar`. */
 async function archived(files: object, path: string, here: string, options?: unknown): Promise<string> {
-  const { rename, rm, writeFile } = native<typeof import("node:fs/promises")>("node:fs/promises", "an archive is written on this computer, and there is none to write here: downloadFolder(path) gives its bytes");
+  const { rename, rm, writeFile } = native<typeof import("node:fs/promises")>("node:fs/promises", "saving an archive needs a file system, and this environment has none: use downloadFolder(path) to get its bytes");
   const part = `${here}.${process.pid}.part`;
   try {
     await writeFile(part, archiveOf(files, { path, gzip: !/\.tar$/i.test(here) }, options));
@@ -396,9 +395,9 @@ function ending(tar: import("node:child_process").ChildProcess, none: string): P
   return ended;
 }
 
-/** The archive `pieces` bring, unpacked at `here` as it comes: whole, or nothing of it is left there. */
+/** Extracts a tar archive into `here` while it downloads. If it fails, no partial files are left. */
 export async function untarred(pieces: AsyncIterable<Uint8Array>, here: string): Promise<void> {
-  const none = "a folder is written on this computer, and there is none to write here";
+  const none = "saving a directory needs a file system, and this environment has none";
   const { lstat, mkdir, rm } = native<typeof import("node:fs/promises")>("node:fs/promises", none);
   const { spawn } = native<typeof import("node:child_process")>("node:child_process", none);
   const { pipeline } = native<typeof import("node:stream/promises")>("node:stream/promises", none);
@@ -419,7 +418,7 @@ export async function untarred(pieces: AsyncIterable<Uint8Array>, here: string):
   }
 }
 
-/** `pieces` in pieces of a [`FRAME`]. */
+/** Splits a stream into chunks of at most [`FRAME`] bytes. */
 export async function* framed(pieces: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array<ArrayBuffer>, void> {
   let frame = new Uint8Array(FRAME), at = 0;
   for await (let bytes of pieces)
@@ -437,8 +436,10 @@ export async function* framed(pieces: AsyncIterable<Uint8Array>): AsyncGenerator
 /** The most of what comes once that is held, to be sent again. */
 const HELD = 8 << 20;
 
-/** What comes once, a pipe, as a call sends it: held whole when a [`FRAME`] has all of it; else as it comes, and again from its first byte
- * while no more than [`HELD`] of it came. */
+/**
+ * Prepares a one-time stream for upload. A stream of up to one [`FRAME`] is buffered in full. A larger one is
+ * streamed, and can be retried while no more than [`HELD`] bytes have been read.
+ */
 export async function ofPipe(pieces: AsyncIterable<Uint8Array>): Promise<Uint8Array<ArrayBuffer> | Made> {
   const all = framed(pieces), held: Uint8Array[] = [];
   let size = 0, turn = 0, came: Promise<IteratorResult<Uint8Array, void>> | undefined;
@@ -454,7 +455,7 @@ export async function ofPipe(pieces: AsyncIterable<Uint8Array>): Promise<Uint8Ar
     size += value.length;
   }
   return async function* () {
-    if (size > HELD) throw new Error(`the connection was lost after ${Math.round(size / 1e6)} MB of what is piped here, which cannot be read again: run it again`);
+    if (size > HELD) throw new Error(`the connection was lost after ${Math.round(size / 1e6)} MB of piped input, which can't be read twice: run it again`);
     for (let mine = ++turn, at = 0; ; ) {
       if (at < held.length) {
         yield held[at++]!;
@@ -519,24 +520,28 @@ async function* tarred(dir: string, names: string[] | undefined, none: string): 
   }
 }
 
-/** The folder `dir` of this computer as a gzipped tar, packed as it is sent: its files `names` and nothing beneath one that is a folder;
- * all it holds when none are given. */
-export const tarOf = (dir: string, names?: string[], none = "there is no computer here to read it of"): Made => () => gzipped(tarred(dir, names, none), none);
+/**
+ * Creates a gzipped tar archive of the local folder `dir` while it uploads. `names` limits it to those files; by
+ * default it includes the whole folder.
+ */
+export const tarOf = (dir: string, names?: string[], none = "local files can't be read in this environment"): Made => () => gzipped(tarred(dir, names, none), none);
 
-/** The folder at `path` written at `here` on this computer: into a new folder or an empty one alone, as what runs in a machine may
- * be anyone's, and a link left by one copy would carry the next one's files out of the folder. */
+/**
+ * Downloads the folder at `path` to `here` on this computer. `here` must be new or empty: files from a machine can be
+ * untrusted, and a symlink left by an earlier copy could make later files land outside the folder.
+ */
 export async function unpacked(files: object, path: string, here: string, options?: unknown): Promise<never> {
-  const none = "a folder is written on this computer, and there is none to write here: downloadFolder(path) gives its tar archive's bytes";
+  const none = "saving a directory needs a file system, and this environment has none: use downloadFolder(path) to get it as a tar archive";
   const { lstat, readdir } = native<typeof import("node:fs/promises")>("node:fs/promises", none);
   const there = await lstat(here).catch(() => undefined);
-  if (there && (await readdir(here).catch(() => ["a file"])).length) throw new Error(`${here} is there already: a folder is copied into a new one or an empty one`);
+  if (there && (await readdir(here).catch(() => ["a file"])).length) throw new Error(`${here} already exists: copy a folder into a new or empty one`);
   await untarred(archiveOf(files, { path, gzip: true }, options), here);
   return here as never;
 }
 
-/** The dump of the database `one` is, written at `here` on this computer once every byte of it came. */
+/** Dumps a database to the local file `here`. The file is created only when the dump is complete. */
 export async function dumped(one: object, here: string, query: unknown = {}): Promise<never> {
-  const { open, rename, rm } = native<typeof import("node:fs/promises")>("node:fs/promises", "dump writes a file on this computer, and there is none to write here: dump() gives its bytes");
+  const { open, rename, rm } = native<typeof import("node:fs/promises")>("node:fs/promises", "dump(path) needs a file system, and this environment has none: use dump() to get the bytes");
   const [client, id] = (one as unknown as { [ONE]: [Handles, string] })[ONE], part = `${here}.${process.pid}.part`;
   try {
     const file = await open(part, "w");
@@ -554,8 +559,10 @@ export async function dumped(one: object, here: string, query: unknown = {}): Pr
   return here as never;
 }
 
-/** A CSV's `load` as it is asked: the file on this computer or its text, the table before it or after, or all in one object.
- * Answers its table, its bytes, what is asked of them and the call's options. */
+/**
+ * Parses the arguments of a CSV `load`: a local file or CSV text, with the table before it, after it, or everything in
+ * one object. Returns the table, the bytes, the query and the call's options.
+ */
 export async function csvOf(first: unknown, then: unknown, more: object = {}, options?: RequestOptions): Promise<[string, Data, any, RequestOptions | undefined]> {
   const plain = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !(v instanceof Blob) && !(v instanceof ArrayBuffer) && !ArrayBuffer.isView(v);
   const file = (v: unknown) => typeof v !== "string" || /[\r\n/\\]|\.(csv|tsv|tab|txt)$/i.test(v);
@@ -565,31 +572,37 @@ export async function csvOf(first: unknown, then: unknown, more: object = {}, op
   if (typeof table !== "string" || said.length !== 1) throw new TypeError('A CSV is loaded into its table: load("orders", "./data.csv")');
   if (typeof csv !== "string") return [table, csv as Data, asked, options];
   if (/[\r\n]/.test(csv)) return [table, new TextEncoder().encode(csv), asked, options];
-  const none = "load reads a file on this computer, and there is none here: give it the CSV's text or bytes";
+  const none = "load(path) needs a file system, and this environment has none: pass the CSV as text or bytes";
   const { stat } = native<typeof import("node:fs/promises")>("node:fs/promises", none), { openAsBlob, readFileSync } = native<typeof import("node:fs")>("node:fs", none);
   await stat(csv);
   return [table, openAsBlob ? await openAsBlob(csv) : readFileSync(csv), asked, options];
 }
 
-const TOGETHER = "a run's stdout and stderr are kept together, in the order written: stdout has both";
+const TOGETHER = "a run's stdout and stderr are stored together, in the order written: stdout has both";
 const together: PropertyDescriptor = { get: () => { throw new TypeError(TOGETHER); } };
 
-/** `cronJobs.run("nightly", { wait: true })`: a run of one there is, made now. */
+/** Runs an existing cron job now: `cronJobs.run("nightly", { wait: true })`. */
 export const ranNow = (transport: Transport, args: IArguments): never => jobDoes(transport, "run")!(...(args as unknown as unknown[])) as never;
 
-/** What a run just begun does: `await run.wait()` until it ended, however it did, with its fields brought up to date. */
+/**
+ * The methods of a run that has started. `await run.wait()` waits until it ends, whatever its result, and updates its
+ * fields.
+ */
 export interface RunCalls {
   wait(options?: { timeout?: number } | number): Promise<any>;
 }
 
-/** The run a trigger answers, waited for by its own `wait`: one that fails is no error, one still running after `timeout` seconds is. */
+/**
+ * Returns a triggered run with a `wait` method. A run that fails doesn't throw; one still running after `timeout`
+ * seconds does.
+ */
 export async function running<T extends object>(transport: Transport, id: string, begun: Promise<T>): Promise<T & RunCalls> {
   const run = (await begun) as T & RunCalls & { id: string; endedAt?: string | null };
   const wait = async (options?: { timeout?: number } | number) => {
     const timeout = typeof options === "number" ? options : options?.timeout, end = timeout === undefined ? Infinity : Date.now() + timeout * 1000;
     const jobs = new (await import("./cronJobs.js")).CronJobs(transport);
     for (let pause = 250; !run.endedAt; pause = Math.min(pause * 2, 2000)) {
-      if (Date.now() >= end) throw new Error(`the run had not ended after ${String(timeout)} s, and runs on`);
+      if (Date.now() >= end) throw new Error(`the run had not finished after ${String(timeout)} s, and is still running`);
       await new Promise((again) => setTimeout(again, Math.min(pause, Math.max(0, end - Date.now()))));
       Object.assign(run, await jobs.getJobRun(id, run.id));
     }
@@ -598,16 +611,16 @@ export async function running<T extends object>(transport: Transport, id: string
   return Object.defineProperty(run, "wait", { value: wait });
 }
 
-/** `one`, an image, a snapshot or a volume, once it is ready: read again as its state changes. */
+/** Waits until an image, a snapshot or a volume is ready. */
 export async function untilMade<T extends { id: string; info: { object: string; state: string; error?: string }; refresh: (query: { wait: number; ifState: string }) => Promise<unknown> }>(one: T, { timeout }: { timeout?: number } = {}): Promise<T> {
   const end = timeout === undefined ? Infinity : performance.now() + timeout * 1000;
   while (one.info.state === "making") {
     const began = performance.now();
-    if (began >= end) throw new Error(`the ${one.info.object} was not ready after ${String(timeout)} s, and is still being made`);
+    if (began >= end) throw new Error(`the ${one.info.object} was not ready after ${String(timeout)} s, and is still being created`);
     await one.refresh({ wait: Math.max(1, Math.min(50, Math.ceil((end - began) / 1000))), ifState: "making" });
     if (one.info.state === "making" && performance.now() - began < 1000) await new Promise((again) => setTimeout(again, Math.max(0, Math.min(1000, end - performance.now()))));
   }
-  if (one.info.state !== "ready") throw new Error(`the ${one.info.object} is ${one.info.state}: ${one.info.error ?? "it was not made"}`);
+  if (one.info.state !== "ready") throw new Error(`the ${one.info.object} is ${one.info.state}: ${one.info.error ?? "it was not created"}`);
   return one;
 }
 
@@ -630,8 +643,7 @@ function jobDoes(transport: Transport, word: string): Call | undefined {
         await new Promise((again) => setTimeout(again, 1000));
         now = (await jobs.listRuns(id, { order: "newest", limit: 100 }, options)).items.find((r) => r.id === its) as typeof now;
       }
-      if (!now) throw new Error("the run is not there any more: its record is kept 7 days");
-      // One of several made at once is over once every one of them is.
+      if (!now) throw new Error("the run no longer exists: its record is kept for 7 days");
       const { index, at } = now as { index?: number; at?: string };
       while (index !== undefined && (await jobs.listRuns(id, { order: "newest", limit: 100 }, options)).items.some((r) => r.at === at && !r.endedAt)) await new Promise((again) => setTimeout(again, 1000));
       const wrote = (await output(id, index === undefined ? now.id : "latest", {}, options)) as unknown as Output & { truncated: boolean };
@@ -644,15 +656,15 @@ function jobDoes(transport: Transport, word: string): Call | undefined {
     const end = timeoutSeconds === undefined ? Infinity : performance.now() + timeoutSeconds * 1000;
     let now = await jobs.get(id, {}, options);
     while (now.state !== "finished") {
-      if (now.schedule?.cron) throw new TypeError("it runs on a schedule, so it has no end to wait for: cronJobs.trigger(id) makes a run now, and output() is what its newest run wrote");
-      if (now.state !== "scheduled") throw new Error(`the job is ${now.state}: ${now.lastError?.message ?? "it does not run"}`);
+      if (now.schedule?.cron) throw new TypeError("it runs on a schedule, so there is nothing to wait for: cronJobs.trigger(id) starts a run now, and output() returns the latest run's output");
+      if (now.state !== "scheduled") throw new Error(`the job is ${now.state}: ${now.lastError?.message ?? "it is not running"}`);
       const began = performance.now();
-      if (end <= began) throw new Error(`the job had not ended after ${timeoutSeconds} s, and runs on`);
+      if (end <= began) throw new Error(`the job had not finished after ${timeoutSeconds} s, and is still running`);
       now = await jobs.get(id, { wait: Math.max(1, Math.min(50, Math.floor((end - began) / 1000))), ifState: "scheduled" }, options);
       if (now.state === "scheduled" && performance.now() - began < 1000) await new Promise((again) => setTimeout(again, 1000));
     }
     const [last] = (await (await runs()).listRuns(id, { order: "newest", limit: 1 }, options)).items;
-    if (!last) throw new Error("the job ended with no run kept: a run's record is kept 7 days");
+    if (!last) throw new Error("the job finished and its run no longer exists: a run's record is kept for 7 days");
     const wrote = (await output(id, (last as { index?: number }).index === undefined ? last.id : "latest", {}, options)) as unknown as Output & { truncated: boolean };
     const stdout = wrote.chunks.map((c) => c.text).join("");
     return beside({ ...last, stdout, output: stdout, truncated: wrote.truncated }, { stderr: together, error: { value: (last as { error?: string }).error } });
@@ -668,35 +680,33 @@ function over(job: { info: { id: string } }, run: Ended, output: Call): Ended {
   return run;
 }
 
-/** What a cron job answered by its client does: each of the client's calls, of its own id. */
+/** The methods of a cron job: the client's calls, with its ID filled in. */
 export interface CronJobCalls {
   update(input: object, options?: RequestOptions): Promise<any>;
   delete(options?: RequestOptions): Promise<any>;
   pause(options?: RequestOptions): Promise<any>;
   resume(options?: RequestOptions): Promise<any>;
   trigger(options?: RequestOptions): Promise<any>;
-  /** A run made now; with `wait`, once it ended, with what it wrote in `stdout`. */
+  /** Runs the job now. With `wait`, resolves when the run ends, with its output in `stdout`. */
   run(options?: { wait?: boolean }): Promise<any>;
   readonly runs: { (...args: any[]): Promise<any>; list(...args: any[]): Promise<any> };
   lastRun(options?: RequestOptions): Promise<any>;
   latestRun(options?: RequestOptions): Promise<any>;
   output(...args: any[]): Promise<any>;
   logs(...args: any[]): Promise<any>;
-  /** Whether its times make runs: false once it is paused. */
+  /** Whether the schedule is active. False when the job is paused. */
   readonly enabled: boolean;
-  /** When it runs next: its `schedule.nextRunAt`. */
+  /** The time of the next run. Same as `schedule.nextRunAt`. */
   readonly nextRunAt: string | undefined;
 }
 
-/** `it`, a cron job, with what it does beside its fields. */
+/** Adds a cron job's methods to its fields. */
 export function cronJob<T extends { id: string }>(client: object, it: T): T & CronJobCalls {
   const c = client as Handles & Record<string, Call>;
   const of = (call: Call): PropertyDescriptor => ({ value: (...args: unknown[]) => call.call(c, it.id, ...args) });
-  // A few of its runs are its last ones.
   const runs = (query: { order?: string; limit?: number } = {}, ...args: unknown[]) => c["listRuns"]!(it.id, query.limit !== undefined && !query.order ? { ...query, order: "newest" } : query, ...args);
   const last = async (options?: RequestOptions) => ((await runs({ limit: 1 }, options)) as { items: unknown[] }).items[0];
   const words = CARRIED.filter(([at]) => at.includes("cron-jobs")).flatMap(([, all]) => all);
-  // Its command, and a run of it made now (`job.run({ wait: true })`).
   const command = (it as { run?: object }).run;
   Object.defineProperty(it, "run", { configurable: true, enumerable: command !== undefined, value: Object.assign((...args: unknown[]) => jobDoes(c.transport, "run")!(it.id, ...args), command, { toJSON: () => command }) });
   return beside(it, {
@@ -710,31 +720,35 @@ export function cronJob<T extends { id: string }>(client: object, it: T): T & Cr
   }) as T & CronJobCalls;
 }
 
-/** `jobs.run({ image, command })`, which names no job and says what to run: a job with no schedule runs once, now; with `wait`, its
- * run once it ended. */
+/**
+ * Runs a one-off job: `jobs.run({ image, command })`. The job has no schedule and runs once, now. With `wait`,
+ * resolves when the run ends.
+ */
 export async function ranOnce(jobs: object, input: object, options?: RequestOptions): Promise<never> {
   const { wait, ...job } = input as { wait?: boolean };
   const made = await (jobs as { create: (input: object, options?: RequestOptions) => Promise<{ wait: () => unknown }> }).create(job, options);
   return (wait ? await made.wait() : made) as never;
 }
 
-/** What a call that would set what the organization may spend is told. */
-export const SPEND = "What the organization may spend in a month is set in the console, under Billing, by an owner or a Billing member signed in: no key raises or lowers it. What a key may spend is its own: spendCap and spendCapWindowSeconds, at its create.";
+/** The error message for a call that tries to change the organization's spending limit. */
+export const SPEND = "The organization's monthly spend limit is set in the console under Billing, by an owner or a member with the Billing role. API keys can't change it. To limit a single key, set spendCap and spendCapWindowSeconds when creating it.";
 
-/** What a handle that is no machine says to [`UNKNOWN`] it is made with. */
+/** Internal: identifies a handle that isn't a machine. */
 export const OF: unique symbol = Symbol("of");
 
-/** `group`, a machine's run, which is an exec too (`box.run("npm test")`): `exec` is what its call does. */
+/** Makes a machine's `run` group callable as `exec`: `box.run("npm test")`. */
 export function ran<G extends object, E extends (...args: never[]) => unknown>(group: G, exec: E): G & E {
   const its = group as unknown as Record<string, Call>;
   return Object.assign(((...args: never[]) => exec(...args)) as unknown as E, Object.fromEntries(callsOf(group).map((name) => [name, its[name]!.bind(group)]))) as unknown as G & E;
 }
 
-/** What a process reads: a text, bytes, or an object that says them. */
+/** A process's input: text, bytes, or an object with the input fields. */
 export const text = (first: unknown, eof?: boolean): object => (typeof first === "string" || first instanceof Uint8Array ? { data: typeof first === "string" ? new TextEncoder().encode(first) : first, ...(eof ? { eof } : {}) } : (first as object));
 
-/** How long a stream is heard, of what it is asked with (`logs({ follow: true, timeout: 10 })`, `{ signal }`), and the rest of it:
- * then it ends, as `close` ends it. */
+/**
+ * Separates the options that limit a stream (`{ timeout: 10 }`, `{ signal }`) from its other options. The stream
+ * closes when the limit is reached.
+ */
 export function until(query: unknown): [<S extends { close(): void }>(stream: S) => S, Record<string, unknown>] {
   const { timeout, timeoutSeconds, timeoutMs, signal, ...rest } = (query ?? {}) as { timeout?: number; timeoutSeconds?: number; timeoutMs?: number; signal?: AbortSignal };
   const seconds = timeoutSeconds ?? timeout, ms = timeoutMs ?? (seconds === undefined ? undefined : seconds * 1000);
@@ -749,7 +763,6 @@ export function until(query: unknown): [<S extends { close(): void }>(stream: S)
 /** What `word` does to the processes of machine `id`, by our calls. */
 function processDoes(client: Handles, id: string, word: string): Call | undefined {
   const c = client as unknown as Record<string, Call>;
-  // One of its own system's is asked by its number (`processes.kill(1234)`).
   const asked = (process: unknown): string => (typeof process === "object" && process ? (process as { id: string }).id : String(process));
   const does = meaning("processes", word);
   if (does === "input") return (process, data, options) => c["writeProcess"]!(id, asked(process), text(data), options);
@@ -762,17 +775,14 @@ function processDoes(client: Handles, id: string, word: string): Call | undefine
     const { lines, ...rest } = (query ?? {}) as { lines?: number };
     return c["processOutput"]!(id, asked(process), { ...(lines === undefined ? {} : { tail: lines }), ...rest }, options);
   };
-  // Whoever listens on a port, by the port (`processes.kill({ port: 3000 })`).
   if (does === "signal") return (process, input = {}, options) => typeof process === "object" && process && "port" in process && !("id" in process) ? carriedBy(client, {}, id, "stopport")!(process.port) : c["signalProcess"]!(id, asked(process), typeof input === "string" ? { signal: input } : input, options);
   if (does === "wait") return (process, options) => (c["followProcess"]!(id, asked(process), {}, options) as Stream<unknown, unknown>).wait();
   if (does === "get") {
     const its = (it: { id: string }) => doing(client, id, it);
-    // One is asked by its id alone too (`processes.get("prc_1").logs()`).
     return (process, options) => new One<{ id: string }>(async () => its(((await c["processOutput"]!(id, asked(process), {}, options)) as { process: { id: string } }).process), its as never, { id: asked(process) });
   }
   if (does === "list") return (...options) => c["listProcesses"]!(id, ...options);
   if (does === "start")
-    // At once: what waits for its end is exec.
     return (first, more = {}, options) => {
       const { command, cmd, background, detach, ...input } = { ...(typeof first === "object" && !Array.isArray(first) ? { ...(first as object), ...(more as object) } : { cmd: first, ...(more as object) }) } as Record<string, unknown>;
       void background, void detach;
@@ -789,7 +799,7 @@ function beside<T extends object>(it: T, all: Record<string, PropertyDescriptor>
   return it;
 }
 
-/** The fields of an answer that hold a credential (`true`), and those that hold a thing or a list of things with one. */
+/** Which fields of a response are credentials (`true`), and which contain objects or lists with credentials. */
 export interface Hides {
   readonly [field: string]: true | Hides;
 }
@@ -829,12 +839,11 @@ async function* linesOf(client: Handles, id: string, process: string, only: obje
   if (rest) yield rest;
 }
 
-/** A process that a call answered, with what it does. */
+/** Adds a process's methods to a process returned by a call. */
 export function doing<T extends { id: string }>(client: object, id: string, it: T): T {
   const c = client as Handles & Record<string, Call>;
   const call = (word: string): PropertyDescriptor => ({ value: (...args: unknown[]) => processDoes(c, id, word)!(it.id, ...args) });
   const ours = (name: string): PropertyDescriptor => ({ value: (...args: unknown[]) => c[name]!(id, it.id, ...args) });
-  // What it wrote so far, awaited; looped over, each line as it comes.
   const logs = (query?: unknown, ...args: unknown[]) => {
     const { follow, ...asks } = (query ?? {}) as { follow?: boolean };
     const each = { [Symbol.asyncIterator]: () => linesOf(c, id, it.id, asks) };
@@ -845,7 +854,6 @@ export function doing<T extends { id: string }>(client: object, id: string, it: 
   };
   return beside(it, {
     ...Object.fromEntries(["write", "sendStdin", "writeStdin", "sendInput", "writeInput", "send", "kill", "stop", "terminate", "wait", "closeStdin", "endStdin"].map((w) => [w, call(w)])),
-    // Its input, as a program's own is written to and ended.
     stdin: { value: Object.assign((...args: unknown[]) => processDoes(c, id, "write")!(it.id, ...args), { write: (data: unknown) => processDoes(c, id, "write")!(it.id, data), end: async (data?: unknown) => {
       if (data !== undefined) await processDoes(c, id, "write")!(it.id, data);
       return processDoes(c, id, "closeStdin")!(it.id);
@@ -868,7 +876,7 @@ function callsOf(one: object): string[] {
   return [...names];
 }
 
-/** What a create answered, each as its handle: a list where `count` was asked. */
+/** Returns the created resources as handles: a list if `count` was set. */
 export function alike<T>(input: { count?: number }, made: T, one: (it: T) => object): never {
   const several = (made as { sandboxes?: T[] }).sandboxes;
   return (Array.isArray(several) ? several.map(one) : input.count === undefined ? one(made) : [one(made)]) as never;
@@ -877,11 +885,10 @@ export function alike<T>(input: { count?: number }, made: T, one: (it: T) => obj
 /** What a list does, done by the one `whole` answers. */
 const waysOf = (whole: () => unknown[]): Record<string, PropertyDescriptor> =>
   Object.fromEntries((["map", "flatMap", "forEach", "filter", "find", "findLast", "findIndex", "some", "every", "slice", "reduce", "at", "join", "includes", "concat", "sort", "reverse"] as const).map((way) => [way, {
-      // In another order it is a list of its own: the answer keeps the one it came in.
       value: (...args: unknown[]) => ((way === "sort" || way === "reverse" ? [...whole()] : whole()) as unknown as Record<string, Call>)[way]!(...args),
     }]));
 
-/** A piece of an output, by every word for its text. */
+/** Adds the common names for its text to a piece of output. */
 export const worded = <T>(one: T): T => {
   const { text } = one as { text?: unknown };
   return typeof text === "string" ? (beside(one as T & object, Object.fromEntries(["data", "message", "line", "content"].map((word) => [word, { value: text }]))) as T) : one;
@@ -891,10 +898,8 @@ export const worded = <T>(one: T): T => {
 function readable(bytes: Uint8Array): Uint8Array {
   const said = () => new TextDecoder().decode(bytes);
   const words = ["split", "trim", "trimStart", "trimEnd", "replace", "replaceAll", "match", "matchAll", "startsWith", "endsWith", "substring", "toLowerCase", "toUpperCase"] as const;
-  // Harm: a text looked for in a list of numbers is never there, whatever the file says.
   for (const word of ["includes", "indexOf", "lastIndexOf"] as const)
     Object.defineProperty(bytes, word, { configurable: true, enumerable: false, value: (...args: unknown[]) => (typeof args[0] === "string" ? (said()[word] as Call)(...args) : (Uint8Array.prototype[word] as Call).apply(bytes, args)) });
-  // Printed, a file of text is its text.
   const shown = () => { try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return new Uint8Array(bytes); } };
   Object.defineProperty(bytes, Symbol.for("nodejs.util.inspect.custom"), { configurable: true, enumerable: false, value: shown });
   return beside(Object.defineProperty(bytes, "toString", { configurable: true, enumerable: false, value: said }), Object.fromEntries(words.map((word) => [word, { value: (...args: unknown[]) => (said()[word] as Call)(...args) }])));
@@ -906,7 +911,7 @@ const TOTALS = ["cost", "costUsd", "total", "totalUsd", "totalCost", "totalCostU
 /** A list looped over, mapped and counted as its items are; one with more after it says so, and is never cut short in silence. */
 function listing<T extends { items: unknown[]; next?: string | undefined }>(it: T): T {
   const whole = () => {
-    if (it.next) throw new TypeError("this is the list's first page, and there are more: `for await (const one of list(...))` reads every one, as `await list(...).all()` does");
+    if (it.next) throw new TypeError("this is only the first page of the list: `for await (const one of list(...))` reads every one, as `await list(...).all()` does");
     return it.items;
   };
   Object.defineProperty(it, Symbol.iterator, { configurable: true, enumerable: false, value: () => whole()[Symbol.iterator]() });
@@ -920,13 +925,10 @@ function ofItself(it: unknown): void {
   const ran = its as { object?: unknown; exitCode?: number; stdout?: string; stderr?: string };
   if (ran.object === "process") beside(its, { code: { get: () => ran.exitCode }, returncode: { get: () => ran.exitCode }, text: { get: () => ran.stdout } });
   if (typeof its.state === "string" && !("status" in its)) beside(its, { status: { get: () => its.state } });
-  // Whether its delete is refused, by another's word for it.
   const guard: PropertyDescriptor = { get: () => (its as { deleteProtection?: boolean }).deleteProtection };
   if ("deleteProtection" in its) beside(its, { deletionProtection: guard, terminationProtection: guard });
-  // A size in the units another says it in, as its handle answers it.
   const { sizeBytes } = its as { sizeBytes?: unknown };
   if (typeof sizeBytes === "number") beside(its, { sizeGb: { get: () => Math.round(sizeBytes / 1e7) / 100 }, sizeGB: { get: () => Math.round(sizeBytes / 1e7) / 100 }, sizeGiB: { get: () => sizeBytes / 2 ** 30 }, sizeMiB: { get: () => sizeBytes / 2 ** 20 } });
-  // Who opens it: its link holds a token, or anyone may.
   const { url } = its as { url?: unknown };
   if (typeof url === "string" && typeof its.state === "string") { const opens: PropertyDescriptor = { get: () => (url.includes("runtime_preview_token=") ? "private" : "public") }; beside(its, { access: opens, visibility: opens }); }
 }
@@ -934,16 +936,13 @@ function ofItself(it: unknown): void {
 /** An answer as a loop and a print read it: a list is looped over, mapped and counted as its items are, never where a page
  * after it would be left out in silence; a process's output says each stream's text. */
 function answered<T>(it: T, by: Transport): T {
-  // What a cell came to, by the words for it: its value's text; and what a period came to.
   const { results, periodSpent } = (it ?? {}) as { results?: { main?: boolean; text?: string }[]; periodSpent?: string };
   if (Array.isArray(results) && "durationSeconds" in (it as object) && "stdout" in (it as object)) {
     const value: PropertyDescriptor = { get: () => (results.find((r) => r.main) ?? results.at(-1))?.text };
     return beside(it as T & object, { result: value, text: value }) as T;
   }
-  // A query's row says each column by its place too (`rows[0][0]`).
   const { rows, columns } = (it ?? {}) as { rows?: unknown[]; columns?: unknown };
   if (Array.isArray(rows) && Array.isArray(columns)) for (const row of rows) if (typeof row === "object" && row) beside(row, Object.fromEntries(Object.values(row).map((value, i) => [i, { value }])));
-  // A key just made is its secret, by any name for it.
   const { secret, object } = (it ?? {}) as { secret?: string; object?: string };
   if (object === "key" && secret !== undefined) beside(it as T & object, { key: { value: secret }, value: { value: secret }, token: { value: secret } });
   const { charged } = (it ?? {}) as { charged?: string };
@@ -955,39 +954,31 @@ function answered<T>(it: T, by: Transport): T {
     return beside(it as T & object, Object.fromEntries([...TOTALS.map((name) => [name, { value: periodSpent }]), ...["items", "products", "breakdown"].map((name) => [name, { value: lines }])])) as T;
   }
   const { items, chunks, next, latest, memoryLimitBytes, run, process } = (it ?? {}) as { items?: unknown[]; chunks?: Output["chunks"]; next?: string; latest?: { cpuPercent: number; memoryBytes: number }; memoryLimitBytes?: number; run?: unknown; process?: unknown };
-  // The rows a domain's owner sets at its own DNS.
   if (Array.isArray((it as { records?: unknown } | null)?.records)) { const all = (it as unknown as { records: unknown[] }).records; beside(it as T & object, { dnsRecords: { get: () => all }, dnsRecord: { get: () => all[0] } }); }
   ofItself(it);
-  // The copies a fork made are what it answers.
   const copies = Object.keys(it ?? {}).join() === "sandboxes" ? (it as { sandboxes: unknown[] }).sandboxes : undefined;
-  // One copy alone is that one, its fields too (`(await db.fork({ name })).id`); `run` is its call (`copied`).
   if (Array.isArray(copies) && copies.length === 1) beside(it as T & object, Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(copies[0] as object)).filter(([name]) => name !== "run").map(([name]) => [name, { get: () => (copies[0] as Record<string, unknown>)[name] }])));
   if (Array.isArray(copies)) return beside(Object.defineProperty(it as T & object, Symbol.iterator, { configurable: true, enumerable: false, value: () => copies[Symbol.iterator]() }), { length: { get: () => copies.length }, ...waysOf(() => copies) }) as T;
-  // A reading by its short name is the latest one: none where it has none, never an old point.
   if (memoryLimitBytes !== undefined) {
     const [cpu, memory]: PropertyDescriptor[] = [{ get: () => latest?.cpuPercent }, { get: () => latest?.memoryBytes }];
     return beside(it as T & object, { cpu: cpu!, cpuPercent: cpu!, memory: memory!, memoryBytes: memory! }) as T;
   }
-  // The rows a query answered, looped over and read by their place as they are.
   if (Array.isArray(rows) && !Array.isArray(items)) {
     Object.defineProperty(it, Symbol.iterator, { configurable: true, enumerable: false, value: () => rows[Symbol.iterator]() });
     return beside(it as T & object, { length: { get: () => rows.length }, 0: { get: () => rows[0] }, ...waysOf(() => rows) }) as T;
   }
   if (Array.isArray(items)) {
-    // A cron job's run says what it wrote, and why it failed.
     for (const run of items as { object?: string; id: string; job: string; succeeded?: boolean; endedAt?: string; exitCode?: number; lastLines?: string }[])
       if (run?.object === "job.run") {
         const wrote: PropertyDescriptor = { value: (query?: object, options?: RequestOptions) => jobDoes(by, "output")!(run.job, run.id, query, options) };
         beside(run, { output: wrote, logs: wrote, status: { value: (run as { state?: string }).state }, error: { get: () => (run.succeeded || !run.endedAt ? undefined : run.lastLines || (run.exitCode === undefined ? "it was ended before its command was done" : `exit code ${run.exitCode}`)) } });
       }
     for (const one of items) ofItself(one);
-    // A process is named by its id.
     for (const p of items as { object?: string; id: string }[]) if (p?.object === "process") beside(p, { pid: { get: () => p.id } });
     return listing(it as T & { items: unknown[]; next?: string });
   }
   if (Array.isArray(chunks)) {
     const said = (stream?: string): PropertyDescriptor => ({ get: () => chunks.filter((c) => !stream || c.stream === stream).map((c) => c.text).join("") });
-    // Looped over, its lines.
     Object.defineProperty(it, Symbol.iterator, { configurable: true, enumerable: false, value: () => chunks.map((c) => c.text).join("").split(/(?<=\n)/).map((line) => line.replace(/\r?\n$/, ""))[Symbol.iterator]() });
     if (typeof run === "string" && !process) return beside(it as T & object, { stdout: said(), stderr: together, text: said() }) as T;
     return beside(it as T & object, { stdout: said("stdout"), stderr: said("stderr"), text: said() }) as T;
@@ -995,7 +986,7 @@ function answered<T>(it: T, by: Transport): T {
   return it;
 }
 
-/** Each file of `all`, its path and its data, written. */
+/** Writes several files, given as paths and contents. */
 export async function writeEach(of: object, all: unknown, options?: unknown): Promise<never> {
   const files = of as Record<string, Call>;
   const each = Array.isArray(all) ? (all as Record<string, unknown>[]).map((f) => [f["path"], f["data"] ?? f["content"] ?? f["contents"]]) : Object.entries(all as object);
@@ -1012,21 +1003,22 @@ function native<T>(name: string, none: string): T {
   return of(name) as T;
 }
 
-/** An image whose context is a folder of this computer: that folder sent and built (`images.build("./app", { name: "app:v1" })`); none when it is not. */
+/**
+ * Builds an image from a local folder: `images.build("./app", { name: "app:v1" })`. Returns undefined if the context
+ * isn't a local folder.
+ */
 export async function imageOf<T>(client: object, input: object, options?: unknown): Promise<T | undefined> {
-  // One text is a folder or a repository to build of, or a registry's image.
   if (typeof input === "string") {
     const said = /^https?:|^\.{0,2}\//.test(input) || input === "." ? { context: input } : { image: input };
     return (await (client as Record<string, Call>)["create"]!({ ...said, ...(options as object | undefined) })) as T;
   }
   const given = input as Record<string, unknown>, words = ["context", "path", "dir", "directory", "folder"].filter((w) => given[w] !== undefined), here = given[words[0] ?? ""];
   if (words.length !== 1 || typeof here !== "string" || here === "upload" || /^https?:/.test(here)) return undefined;
-  const said = `${here} is a folder of the computer it is sent from, and there is none here`;
+  const said = `${here} is a local directory, and this environment has no file system to read it from`;
   const { statSync } = native<typeof import("node:fs")>("node:fs", said), { join, relative } = native<typeof import("node:path")>("node:path", said);
   const is = (path: string) => statSync(path, { throwIfNoEntry: false });
   if (!is(here)?.isDirectory()) return undefined;
   const { [words[0]!]: _, dockerfile, ...rest } = given;
-  // A Dockerfile's place in it, by the word that is its text.
   const inside = typeof dockerfile === "string" && !dockerfile.includes("\n") ? [join(here, dockerfile), dockerfile].find((f) => is(f)?.isFile()) : undefined;
   const c = client as { transport: Transport } & Record<string, Call>;
   const image = (await c["create"]!({ ...rest, ...(inside ? { dockerfilePath: relative(here, inside) } : dockerfile === undefined ? {} : { dockerfile }), context: "upload" }, options)) as { id: string; uploadTo: string };
@@ -1056,14 +1048,13 @@ async function uploadedInto(one: Record<string, Call>, args: unknown[]): Promise
   const { selector, text, files: given, file, path, ...more } = (plain(first) ? first : alone ? { files: first } : { selector: first, ...(plain(rest[0]) ? rest[0] : { files: rest[0] }) }) as Record<string, unknown>;
   const each = [given ?? file ?? path].flat().filter((f) => f !== undefined);
   if (!each.length) throw new TypeError('upload takes the field and its file: upload("#file", "./data.csv")');
-  const here = (at: string) => native<typeof import("node:fs")>("node:fs", "upload reads a file of this computer, and there is none here: give its bytes, { name, buffer }").statSync(at, { throwIfNoEntry: false });
-  // A machine's own words for a file and where it goes (`upload("./a.csv", "/srv/a.csv")`).
+  const here = (at: string) => native<typeof import("node:fs")>("node:fs", "upload(path) needs a file system, and this environment has none: pass the bytes as { name, buffer }").statSync(at, { throwIfNoEntry: false });
   if (typeof selector === "string" && each.length === 1 && String(each[0]).startsWith("/") && !here(String(each[0])) && here(selector)) return files["upload"]!(selector, each[0], more);
   const there: string[] = [];
   for (const f of each) {
     const said = typeof f === "string" ? f : undefined;
     if (said !== undefined && said.startsWith("/") && !here(said)) { there.push(said); continue; }
-    if (said !== undefined && !here(said)?.isFile()) throw new TypeError(`no file is at ${said} on this computer, so nothing was sent`);
+    if (said !== undefined && !here(said)?.isFile()) throw new TypeError(`no file is at ${said} on this computer. Nothing was sent`);
     const its = f as { name?: string; buffer?: unknown };
     const name = (said ?? its.name ?? "file").split(/[\\/]/).at(-1)!, to = `/tmp/uploads/${crypto.randomUUID()}/${name}`;
     await files["write"]!(to, said !== undefined ? await native<typeof import("node:fs/promises")>("node:fs/promises", "").readFile(said) : f instanceof Blob ? new Uint8Array(await f.arrayBuffer()) : its.buffer);
@@ -1081,10 +1072,9 @@ function fileDoes(files: Record<string, Call>, word: string): Call | undefined {
     return async (path, first, second, third) => {
       const [old, next, options] = typeof first === "object" && first ? [(first as { old: string }).old, (first as { new: string }).new, second] : [first, second, third];
       const was = new TextDecoder("utf-8", { fatal: true }).decode((await files["read"]!(path, {}, options)) as Uint8Array);
-      if (!was.includes(old as string)) throw new Error(`${String(path)} has no ${JSON.stringify(old)}: nothing is changed`);
+      if (!was.includes(old as string)) throw new Error(`${String(path)} has no ${JSON.stringify(old)}: nothing was changed`);
       return files["write"]!(path, was.split(old as string).join(String(next)), options);
     };
-  // A link to one that anyone may open: its address alone, or the link.
   if (does === "url" || does === "share")
     return async (path, given, options) => {
       const link = (await files["link"]!(path, typeof given === "number" ? { expiresInSeconds: given } : given, options)) as { url: string };
@@ -1101,12 +1091,11 @@ function fileDoes(files: Record<string, Call>, word: string): Call | undefined {
   if (does !== "download") return undefined;
   return async (path, to, options) => {
     if (typeof to !== "string") return files["read"]!(path, to ?? {}, options);
-    const none = `${word} writes a file on this computer, and there is none to write here: read(path) gives its bytes`;
+    const none = `${word} needs a file system, and this environment has none: use read(path) to get the bytes`;
     const { open, rename, rm, stat } = native<typeof import("node:fs/promises")>("node:fs/promises", none);
     const { basename, join } = native<typeof import("node:path")>("node:path", none);
     const folder = to.endsWith("/") || (await stat(to).then((s) => s.isDirectory(), () => false));
     const at = folder ? join(to, basename(path as string)) : to;
-    // Whole or not there: it takes its place once every byte came.
     const part = `${at}.${process.pid}.part`;
     try {
       const file = await open(part, "w");
@@ -1118,7 +1107,6 @@ function fileDoes(files: Record<string, Call>, word: string): Call | undefined {
       await rename(part, at);
     } catch (e) {
       await rm(part, { force: true });
-      // A folder comes whole, each file of it in its place.
       if ((e as { details?: { reason?: string } }).details?.reason === "is_a_directory") return (ARCHIVE.test(to) ? archived : unpacked)(files, path as string, to, options);
       throw e;
     }
@@ -1144,11 +1132,13 @@ function grouped(client: Handles, one: Record<string, Call>, id: string, word: s
   return typeof call === "function" && call !== (Object.prototype as unknown as Record<string, Call>)[ours] ? call.bind(its) : undefined;
 }
 
-/** Ends every one of the product at `at` that carries each of `labels`, whole, by the API's own delete of each; what went, and why one
- * did not. No label is no order: nothing is ended. */
+/**
+ * Deletes all resources of the product at `at` that have all the given labels. Returns the ones deleted, and why any
+ * failed. With no labels, nothing is deleted.
+ */
 export async function endEach(t: Transport, at: string, labels: unknown, options?: RequestOptions): Promise<{ items: { id: string; error?: { code: string; message: string } }[] }> {
   const label = Array.isArray(labels) ? labels.map(String) : typeof labels === "string" ? [labels] : Object.entries((labels ?? {}) as object).map(([k, v]) => `${k}:${String(v)}`);
-  if (!label.length || label.some((l) => !/^[^:=]+[:=]./.test(l))) throw new TypeError('a delete of several names each label whole, its key and its value: deleteAll({ labels: { team: "red" } }). Nothing was deleted');
+  if (!label.length || label.some((l) => !/^[^:=]+[:=]./.test(l))) throw new TypeError("deleting several needs each label's key and value: deleteAll({ labels: { team: 'red' } }). Nothing was deleted");
   const items = [];
   for (let cursor: string | undefined; ; ) {
     const page = await t.request<{ items: { id: string }[]; next?: string }>("DELETE", `/v2/${at}`, { query: { label, ...(cursor ? { cursor } : {}) }, options, idempotent: true });
@@ -1170,33 +1160,27 @@ const DONE = ["ack", "acknowledge", "done", "complete", "delete"], BACK = ["nack
 function carriedBy(client: Handles, one: Record<string, Call>, id: string, word: string): Call | undefined {
   const call = askedBy(client, one, id, word), does = word.toLowerCase();
   if (!call) return undefined;
-  // Each key as it comes, for one that loops over them.
   if (does === "scan" || does === "scaniter")
     return (...args) => {
       const all = call(...args) as Promise<string[]>;
       return Object.assign(all, { [Symbol.asyncIterator]: async function* () { yield* await all; } });
     };
-  // How many wait, by the name of a list of numbers.
   if (does === "stats") return async (...args) => counted(await call(...args));
-  // Its variables, and those it is to have beside them.
   if (does === "env")
     return beside(async (...args: unknown[]) => (await call(...args)) ?? {}, {
       update: { value: (env: object, options?: object) => one["update"]!({ env }, options) },
       set: { value: envSet(one) },
     });
-  // A list of what a database holds, called or by its own words (`db.tables.list()`, `db.extensions.enable("vector")`).
   if (["tables", "connections", "extensions"].includes(does)) {
     const on = (...args: unknown[]) => askedBy(client, one, id, "enableExtension")!(...args);
     return Object.assign((...args: unknown[]) => call(...args), { list: call, all: call, ...(does === "extensions" ? { enable: on, create: on, add: on, install: on } : {}) });
   }
-  // What is opened is the page, which does what its browser does.
   if (["open", "goto", "navigate", "visit"].includes(does) && client.at === "browsers")
     return async (...args) => {
       const did = (await call(...args)) as Record<string, unknown> & { title?: string; url?: string };
       const title = Object.assign(() => one["title"]!(), { toString: () => did.title ?? "", toJSON: () => did.title });
       return new Proxy(one, { get: (of, name) => { const its: unknown = name === "url" ? did.url : name === "title" ? title : typeof name === "string" && !(name in of) && name in did ? did[name] : Reflect.get(of, name, of); return typeof its === "function" && its !== title ? (its as Call).bind(of) : its; } });
     };
-  // Its keys are looped over as they come (`for await (const key of store.keys())`).
   if (does === "keys") return (...args) => { const all = call(...args) as Promise<unknown[]>; return Object.assign(all, { async *[Symbol.asyncIterator]() { yield* await all; } }); };
   return call;
 }
@@ -1209,38 +1193,28 @@ function askedBy(client: Handles, one: Record<string, Call>, id: string, word: s
   const row = CARRIED.find(([at, words]) => at.includes(client.at) && words.includes(word.toLowerCase()));
   if (!row) return undefined;
   const [, , method, path, always, all, field] = row;
-  // A key pressed in the field it is for (`page.press("#email", "Enter")`): that field is waited for and given the keys.
   if (path === ":act" && always["type"] === "key")
     return async (...args: unknown[]) => {
       const [at, keys] = args, into = typeof at === "string" && typeof keys === "string";
       return one["act"]!(into ? [{ type: "wait", selector: at }, { type: "evaluate", expression: `document.querySelector(${JSON.stringify(at)})?.focus()` }, { type: "key", keys }] : [{ type: "key", ...(typeof at === "object" && at ? at : { keys: at }) }], args[into ? 2 : 1]);
     };
-  // Files put in a page's field: those of this computer are sent to the browser first, a path only it has is taken as it is.
   if (path === ":act" && always["type"] === "upload") return async (...args: unknown[]) => uploadedInto(one, args);
-  // A command of Redis's, its arguments in its own order: the API reads them.
   if (path.startsWith("redis/"))
     return async (...args: unknown[]) => (await client.transport.request<Record<string, unknown>>("POST", `/v2/${client.at}/${encodeURIComponent(id)}/${path.slice(6).toLowerCase()}`, { body: { args }, idempotent: method === "GET", runs: true }))[field];
   return async (...args: unknown[]) => {
-    // One that may be left out is given by its place too, where what stands there is no object of fields (`send({ order: 7 }, 3600)`).
     const names = all.filter((n, i) => !n.endsWith("?") || (args.length > i && typeof args[i] !== "object")).map((n) => n.replace("?", ""));
     const its: Record<string, unknown> = {};
     let n = 0;
     for (; n < names.length && n < args.length; n++) {
-      // Several by their names, but what is sent, which may be an object itself.
       const several = typeof args[n] === "object" && args[n] !== null && !Array.isArray(args[n]) && names[n] !== "body" && names[n] !== "value" && !(names[n] === "message" && "id" in (args[n] as object));
       Object.assign(its, several ? args[n] : { [names[n]!]: args[n] });
       if (several && ++n) break;
     }
-    // What a step of a screen takes beside its arguments (`scroll({ dy: 300 })`).
     if (!names.length && !field && path === ":act" && typeof args[0] === "object") Object.assign(its, args[n++]);
-    // One that may be left out, said by its name (`waitForPort(3000, { timeout: 60 })`).
     const may = all.filter((name) => name.endsWith("?")).map((name) => name.slice(0, -1)), left = args[n];
     if (typeof left === "object" && left && Object.keys(left).length && Object.keys(left).every((k) => may.includes(k))) Object.assign(its, args[n++]);
-    // What a new copy or a new version is made with beside its first (`clone("b", { vcpu: 2 })`, `deploy("nginx", { wait: true })`).
     const also = args[n] as object | undefined;
     if ([":fork", ":update"].includes(path) && names.length && typeof also === "object" && also && Object.keys(also).some((k) => !["idempotencyKey", "signal"].includes(k))) Object.assign(its, args[n++]);
-    // Harm: `purge("msg_1")` names one message, and read as an option it would end every one.
-    // What is sent takes its other fields beside it (`send(body, { delay: 30 })`, `users.create("reader", { role: "readonly" })`).
     if (names.length && method === "POST" && !path.startsWith(":") && typeof args[n] === "object" && args[n] && !Array.isArray(args[n]) && Object.keys(args[n] as object).some((k) => !["idempotencyKey", "signal"].includes(k))) {
       const { signal, idempotencyKey, ...fields } = args[n] as Record<string, unknown>;
       Object.assign(its, fields);
@@ -1251,9 +1225,7 @@ function askedBy(client: Handles, one: Record<string, Call>, id: string, word: s
     if (args.length > n + 1) throw new TypeError(`${word} takes ${names.join(", ") || "nothing"}, and no more${path === ":act" ? "; did you mean act([...])" : ""}`);
     if (path.startsWith(":")) {
       if (names.length === 1 && path !== ":fork" && !Object.keys(its).length) throw new TypeError(`${word} takes ${names[0]!}`);
-      // A step is one of an act's list, and a query is its text.
       const said: Record<string, unknown> = { ...always, ...its }, opens = path === ":act" && !["goto", "cookies"].includes(said["type"] as string) && said["url"] !== undefined;
-      // What a page says is read once that page is open.
       const { url, ...read } = said;
       const did = (await one[path.slice(1)]!(path === ":act" ? (opens ? [{ type: "goto", url }, read] : [said]) : path === ":query" ? said["sql"] : said, args[n])) as Record<string, unknown>;
       return field ? did[field] : did;
@@ -1262,7 +1234,6 @@ function askedBy(client: Handles, one: Record<string, Call>, id: string, word: s
     for (const name of names)
       if (at.includes(`{${name}}`)) {
         if (its[name] === undefined) throw new TypeError(`${word} takes ${names.join(", ")}`);
-        // A message is done with by itself, as it was taken: its id is what names it.
         const said = its[name];
         at = at.replace(`{${name}}`, encodeURIComponent(String(typeof said === "object" && said && "id" in said ? said.id : said)));
         delete its[name];
@@ -1271,11 +1242,9 @@ function askedBy(client: Handles, one: Record<string, Call>, id: string, word: s
     const answer = await client.transport.request<Record<string, unknown>>(method, `/v2/${client.at}/${encodeURIComponent(id)}/${at}`, { ...sent, options: args[n] as RequestOptions, idempotent: true, runs: true });
     const said = field ? answer[field] : answer;
     if (!Array.isArray(said)) return said;
-    // A message that was taken is done with by itself (`message.ack()`), given back (`message.nack()`), or kept longer (`message.extend(60)`).
     const done = path === "messages/receive" ? [...DONE, ...BACK, "extend", ...RECEIPT] : [];
     const asks = (it: { id: string }, w: string) => (...more: unknown[]) => carriedBy(client, one, id, BACK.includes(w) ? "nack" : w === "extend" ? "touch" : "ack")!(it.id, ...more);
     for (const it of said as { id: string }[]) if (done.length) beside(it, Object.fromEntries(done.map((w) => [w, { value: RECEIPT.includes(w) ? it.id : asks(it, w) }])));
-    // Where one was asked for, its fields too (`(await queue.receive()).body`).
     const names_of = new Set([...said.flatMap((it) => (typeof it === "object" && it ? Object.keys(it) : [])), ...done]);
     return beside(said, Object.fromEntries([...names_of].map((name) => [name, { get: () => (said.length === 1 ? (said[0] as Record<string, unknown>)[name] : undefined) }])));
   };
@@ -1335,7 +1304,6 @@ const terminalOf = (client: Handles, one: Record<string, Call>, id: string): Cal
   const term = (await one["exec"]!(cmd ?? [shell, "-l"], { ...rest, pty: { cols, rows }, wait: false }, options)) as { id: string; follow: () => AsyncIterable<{ text: string }> };
   if (typeof onOutput === "function") void (async () => { for await (const c of term.follow()) await (onOutput as Call)(c.text); })().catch(() => undefined);
   let cursor = 0;
-  // What it wrote since it was last read: waited for, then until it is quiet for a moment.
   const read = async (given: { timeout?: number; timeoutSeconds?: number } = {}): Promise<string> => {
     const ends = Date.now() + (given.timeoutSeconds ?? given.timeout ?? 5) * 1000;
     for (let said = ""; ; ) {
@@ -1352,7 +1320,6 @@ const terminalOf = (client: Handles, one: Record<string, Call>, id: string): Cal
   const close = () => calls["signalProcess"]!(id, term.id, { signal: "SIGHUP" });
   const heard = async function* () { for await (const c of term.follow()) yield c.text; };
   const on = (hears: Call) => void (async () => { for await (const said of heard()) await hears(said); })().catch(() => undefined);
-  // This computer's own terminal joined to it, until it ends, or its input does.
   const attach = async () => {
     const { stdin, stdout } = globalThis.process, tty = stdin.isTTY;
     let sent: Promise<unknown> = Promise.resolve();
@@ -1374,34 +1341,36 @@ const terminalOf = (client: Handles, one: Record<string, Call>, id: string): Cal
 };
 
 /** A function called and not waited for: `call.result()` is what it answered, once it has, and throws where it failed. */
-/** What a tunnel is asked: which port inside, and which on this computer. */
+/** Options of a tunnel: the port in the machine and the port on this computer. */
 export interface TunnelOptions { port?: number; remotePort?: number; localPort?: number; onError?: (why: string) => void }
 
-/** A port of the machine that `read` answers, on this computer, each connection a WebSocket of its own to it. */
+/** Opens a tunnel from this computer to a port of a machine. Each connection uses its own WebSocket. */
 export async function tunnelled(transport: Transport, read: Promise<{ id: string }>, asked: number | TunnelOptions = {}, more: number | TunnelOptions = {}): Promise<import("./tunnel.js").Tunnel> {
   const { port, remotePort = port, localPort, onError = () => undefined } = { ...(typeof asked === "number" ? { remotePort: asked } : asked), ...(typeof more === "number" ? { localPort: more } : more) };
   const { id } = await read, product = BY_ID[id.split("_")[0]!];
   if (!product) throw new TypeError(`${id} is nothing that runs`);
   const at = `/v2/${product.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, [own, client] = PORTS[at.slice(4)] ?? [], to = remotePort ?? own;
   if (to === undefined) throw new TypeError("a tunnel takes the port inside: tunnel(3000)");
-  // Its password is read where a client of its needs one, and a key that may not read it has the tunnel all the same.
   const { password } = client && to === own ? await transport.request<{ password?: string }>("GET", `${at}/${id}/connection`).catch(() => ({ password: undefined })) : { password: undefined };
   const { opened } = await import("./tunnel.js");
   return opened(() => transport.upgraded(`${at}/${id}/tunnel`), to, localPort, password ? (here) => client!.replace("{password}", encodeURIComponent(password)).replace("{address}", `127.0.0.1:${here}`) : undefined, onError);
 }
 
 /** A collection of a document database by its shell's own words, each one command sent with no driver. */
-/** Several statements in one transaction: those `work` gives to `tx.query` are sent together as it ends, and all take effect or none; where it throws, nothing is sent. */
+/**
+ * Runs several statements in one transaction. The statements passed to `tx.query` are sent together when `work`
+ * returns, and either all take effect or none. If `work` throws, nothing is sent.
+ */
 export async function transacted(one: object, work: (tx: InTransaction) => unknown, options?: RequestOptions): Promise<any> {
   const statements: object[] = [];
   let results: Record<string, unknown>[] | undefined;
   const query = (sql: string, params?: unknown, ...more: unknown[]) => {
-    if (typeof sql !== "string") throw new TypeError('query takes one statement\'s SQL, and its values: query("update t set a = $1", [1])');
+    if (typeof sql !== "string") throw new TypeError('query takes one SQL statement and its values: query("update t set a = $1", [1])');
     const at = statements.push({ sql, ...(params === undefined ? {} : { params: Array.isArray(params) ? params : [params, ...more] }) }) - 1;
     return new Proxy({}, {
       get: (_, name) => {
         if (typeof name === "symbol" || name === "then") return undefined;
-        if (!results) throw new Error("a transaction's statements are sent together as its function ends, so none has answered yet: read what it said after that; one that needs another's rows first is one statement (update ... from, with ... as), or a transaction of your own client at the address connection() answers");
+        if (!results) throw new Error("a transaction's statements are sent together when its function returns, so there are no results yet: read them after that. If one statement needs another's rows, write them as one statement (update ... from, with ... as), or use a transaction in your own client with the address from connection()");
         return results[at]![name];
       },
     });
@@ -1411,7 +1380,7 @@ export async function transacted(one: object, work: (tx: InTransaction) => unkno
   return did ?? { results: results ?? [] };
 }
 
-/** A lock taken: `release()` gives it back, `extend()` keeps it as long again. */
+/** A lock that is held. `release()` releases it, and `extend()` renews it for the same duration. */
 export type Lock = { name: string; ms: number; release: () => Promise<void>; extend: (ttl?: number | string) => Promise<void> };
 
 const TAKE = "if redis.call('get',KEYS[1])==ARGV[1] or redis.call('set',KEYS[1],ARGV[1],'NX','PX',ARGV[2]) then return redis.call('pexpire',KEYS[1],ARGV[2]) end return 0";
@@ -1422,11 +1391,14 @@ const GIVE = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del'
 function msOf(said: number | string): number {
   const [, n, unit] = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h)?$/.exec(String(said).trim()) ?? [];
   const ms = Number(n) * ({ ms: 1, m: 60_000, h: 3_600_000 }[unit ?? ""] ?? 1000);
-  if (!(ms >= 1)) throw new TypeError(`ttl is how many seconds the lock holds at most, 30 when left out, not ${JSON.stringify(said)}`);
+  if (!(ms >= 1)) throw new TypeError(`ttl is the longest the lock is held, in seconds (default 30), not ${JSON.stringify(said)}`);
   return Math.floor(ms);
 }
 
-/** A piece of work that one program at a time does, by a store (`await cache.lock("work", { ttl: 30 })`). It ends by itself after its ttl, so a program that died holds nobody up. */
+/**
+ * Takes a lock, so only one program at a time does a piece of work: `await cache.lock("work", { ttl: 30 })`. The lock
+ * expires after its ttl, so a crashed program doesn't block the others.
+ */
 export async function locked(transport: Transport, id: string, name: string, given: { ttl?: number | string; timeout?: number | string; wait?: number; signal?: AbortSignal } = {}): Promise<Lock> {
   let ms = msOf(given.ttl ?? given.timeout ?? 30);
   const token = crypto.randomUUID(), ends = given.wait === undefined ? Infinity : Date.now() + given.wait * 1000;
@@ -1437,19 +1409,19 @@ export async function locked(transport: Transport, id: string, name: string, giv
   };
   while (!(await run(TAKE))) {
     const left = Math.min(250, ends - Date.now());
-    if (left <= 0) throw new Error(`the lock ${name} was held by another for all of the ${given.wait} s it was waited for`);
+    if (left <= 0) throw new Error(`the lock ${name} was still held by something else after waiting ${given.wait} s`);
     given.signal?.throwIfAborted();
     await new Promise((after) => setTimeout(after, left));
   }
-  const held = (did: boolean) => { if (!did) throw new Error(`the lock ${name} was no longer held: its ${ms / 1000} s had passed, and another may have done the same work meanwhile; give it a longer ttl, or extend() it as the work goes on`); };
+  const held = (did: boolean) => { if (!did) throw new Error(`the lock ${name} was no longer held: its ${ms / 1000} s ttl ran out, so something else may have done the same work in the meantime. Use a longer ttl, or call extend() while the work runs`); };
   return { name, ms, release: async () => held(await run(GIVE)), extend: async (ttl) => { if (ttl !== undefined) ms = msOf(ttl); held(await run(KEEP)); } };
 }
 
-/** A message of a topic's; `encoding` is `base64` where its value is no text. */
+/** A message in a topic. `encoding` is `base64` if its value isn't text. */
 export type TopicMessage = { partition: number; offset: number; timestamp: string; key: string | null; value: string | null; encoding?: "base64"; headers?: Record<string, string> };
-/** Where a read of a topic begins, and what ends it: `limit` messages, or none for `timeoutMs`. */
+/** Where to start reading a topic, and when to stop: after `limit` messages, or when none arrives for `timeoutMs`. */
 export type TopicReads = { from?: string | number; fromBeginning?: boolean; cursor?: string; partition?: number; limit?: number; timeoutMs?: number; signal?: AbortSignal };
-/** A stream's topic, with no Kafka client. */
+/** A topic of a stream, usable without a Kafka client. */
 export interface StreamTopic {
   readonly name: string;
   produce(value: unknown, more?: string | { key?: string; partition?: number; headers?: Record<string, string> }): Promise<{ topic: string; count: number; partition?: number; offset?: number }>;
@@ -1461,7 +1433,7 @@ export interface StreamTopic {
   create(partitions?: number | { partitions?: number }): Promise<{ name: string; created: boolean }>;
   delete(): Promise<boolean>;
 }
-/** A stream's topics. */
+/** The topics of a stream. */
 export interface StreamTopics {
   (): Promise<{ name: string; partitions: number }[]>;
   list(): Promise<{ name: string; partitions: number }[]>;
@@ -1470,9 +1442,12 @@ export interface StreamTopics {
   create(name: string | { name: string; partitions?: number }, partitions?: number | { partitions?: number }): Promise<{ name: string; created: boolean }>;
   delete(name: string): Promise<boolean>;
 }
-/** How a lock is asked for: `ttl`, how long it holds at most, in seconds or as `"30s"`; `wait`, how many seconds for another to be done. */
+/**
+ * Options for taking a lock. `ttl`: how long it lasts at most, in seconds or as `"30s"`. `wait`: how many seconds to
+ * wait if another program holds it.
+ */
 export type LockAsk = { ttl?: number | string; wait?: number; signal?: AbortSignal };
-/** What a transaction's function gives its statements to. */
+/** The object that a transaction's function sends its statements with. */
 export type InTransaction = { query(sql: string, params?: unknown[]): any; execute(sql: string, params?: unknown[]): any; run(sql: string, params?: unknown[]): any; sql(sql: string, params?: unknown[]): any; rollback(): void };
 
 /** A topic of a stream's, by a Kafka client's own words, each one call sent with no client of Kafka's. */
@@ -1482,7 +1457,6 @@ function topicOf(client: Handles, id: string, name: string): Record<string, Call
   const ask = <T>(method: "GET" | "POST" | "DELETE", path: string, sent: { body?: object; query?: Record<string, any>; signal?: AbortSignal } = {}) => client.transport.request<T>(method, at + path, { ...sent, idempotent: true, runs: true });
   const produce = (value: any, more?: unknown) => {
     const many = Array.isArray(value) ? value : typeof value === "object" && value !== null && Array.isArray(value.messages) && Object.keys(value).length === 1 ? value.messages : undefined;
-    // A message said whole (`{ key, value }`), or its value and what goes beside it.
     const whole = more === undefined && typeof value === "object" && value !== null && "value" in value && Object.keys(value).every((k) => ["key", "value", "partition", "headers"].includes(k));
     return ask("POST", "/messages", { body: many ? { messages: many } : whole ? value : { value, ...(typeof more === "string" ? { key: more } : (more as object)) } });
   };
@@ -1525,7 +1499,6 @@ function topicsOf(client: Handles, id: string): Call {
 
 function collectionOf(client: Handles, id: string, name: string, database?: string): object {
   type Answer = { documents: any[]; n?: number; modified?: number; insertedIds?: unknown[]; truncated: boolean };
-  // What JSON has no type for goes as extended JSON.
   const sent = (v: any): unknown => (v instanceof Date ? { $date: v.toISOString() } : v?._bsontype === "ObjectId" ? { $oid: String(v) } : Array.isArray(v) ? v.map(sent) : typeof v === "object" && v !== null ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sent(x)])) : v);
   const run = (command: object, idempotent = false) => client.transport.request<Answer>("POST", `/v2/${client.at}/${encodeURIComponent(id)}:query`, { body: { command: sent(command), ...(database === undefined ? {} : { database }) }, idempotent });
   const some = (filter: unknown, word: string) => {
@@ -1539,7 +1512,7 @@ function collectionOf(client: Handles, id: string, name: string, database?: stri
         const { documents, truncated } = await run({ ...command, ...(all.length ? { skip: skip + all.length, ...(command["limit"] ? { limit: command["limit"] - all.length } : {}) } : {}) }, true);
         for (const d of documents) all.push(d);
         if (!truncated) return all;
-        if (!documents.length || !("find" in command)) throw new Error("It answers more than 1 MiB at once: ask for less of it (limit, projection), or read it by a driver at the database's connectionString.");
+        if (!documents.length || !("find" in command)) throw new Error("The result is over 1 MiB: request less of it (limit, projection), or read it with a driver and the database's connectionString.");
       }
     };
     const its: Record<string, unknown> = {
@@ -1575,7 +1548,10 @@ function collectionOf(client: Handles, id: string, name: string, database?: stri
   };
 }
 
-/** A function called and not waited for: `spawn` of a machine starts a command, and of a function given no command calls it. */
+/**
+ * Starts a command or a function call without waiting for it. `spawn` with a command starts the command; on a function
+ * without a command, it calls the function.
+ */
 export async function spawned(client: Handles, id: string, data: unknown, options: object = {}): Promise<object> {
   if (client.at !== "functions") throw new TypeError('spawn takes a command: spawn("npm start") or spawn(["npm", "start"])');
   const { async: _, background: __, wait: ___, timeoutSeconds, timeout = timeoutSeconds, ...rest } = options as Record<string, unknown>;
@@ -1590,16 +1566,15 @@ function answers(client: Handles, id: string, its: Record<string, unknown>): obj
   };
   const result = async () => {
     const said = await read();
-    if (said["status"] === "failed") throw new Error(`The function did not do it: ${String(said["error"] ?? `it answered ${String(said["statusCode"])}: ${String(said["body"] ?? "")}`)}`);
+    if (said["status"] === "failed") throw new Error(`The function failed: ${String(said["error"] ?? `it returned ${String(said["statusCode"])}: ${String(said["body"] ?? "")}`)}`);
     return said["result"] ?? said["body"] ?? said["bodyBase64"];
   };
   return Object.defineProperties(its, Object.fromEntries([["result", result], ["output", result], ["get", result], ["wait", read]].map(([name, value]) => [name, { value, enumerable: false, configurable: true, writable: true }])));
 }
 
-/** A field of a machine's that others call: what starts it, a page's address. Undefined where it does nothing by that name. */
+/** Lets some fields of a machine be called as methods: `start`, and a page's `url`. Undefined for any other name. */
 export function calledAs(one: object, name: "start" | "url"): Call | undefined {
   const [client, id] = (one as { [ONE]: [Handles, string] })[ONE], its = one as Record<string, Call>;
-  // `service.start()` wakes it, and `sandbox.start("npm run dev")` begins that command in it.
   if (name === "start")
     return (command?: unknown, given: unknown = {}, options?: unknown) => {
       const { background = true, wait = !background, ...input } = given as Record<string, unknown>;
@@ -1611,17 +1586,16 @@ export function calledAs(one: object, name: "start" | "url"): Call | undefined {
 /** What `word` does on one machine `one` of `client`, or a step of its screen, by the call of ours that does it. */
 function does(client: Handles, one: Record<string, Call>, id: string, word: string): object | undefined {
   const what = meaning("machine", word), of = (...ats: string[]) => ats.includes(client.at);
-  // One with no start of its own is started again by its resume.
   if (word === "start" && "resume" in one) return one["resume"]!.bind(one);
   if (what === "restart") return (options?: object) => one["update"]!({ restart: true }, options);
   if (what === "repassword")
     return (options?: unknown) => {
-      if (typeof options === "string") throw new TypeError(`${word}("..."): Runtime makes each password: ${word}() makes a new one and answers it in password`);
+      if (typeof options === "string") throw new TypeError(`${word}("..."): Runtime generates each password: ${word}() creates a new one and returns it in password`);
       return one["update"]!({ makePassword: true }, options);
     };
   if (what === "waits")
     return (state?: unknown, options?: object) => {
-      if (typeof state === "string" && state !== "running") throw new TypeError(`${word}("${state}"): refresh({ wait: 50, ifState }) answers once its state is another`);
+      if (typeof state === "string" && state !== "running") throw new TypeError(`${word}("${state}"): refresh({ wait: 50, ifState }) returns once its state changes`);
       return one["refresh"]!({ wait: 50, ifState: "starting" }, options);
     };
   if (what === "autoscale" && "update" in one) return (autoscaling: object, options?: object) => one["update"]!({ autoscaling }, options);
@@ -1641,10 +1615,8 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
     return one["screenshot"]!({ format: "pdf", ...(path === undefined ? {} : { path }) });
   };
   if (what === "kept" && typeof one["snapshot"] === "function") return Object.assign(keptOf(client, id), { list: keptOf(client, id), create: one["snapshot"].bind(one), schedule: timerOf(one) });
-  // The volumes one holds: `container.volumes.attach("assets", "/data")`.
   const [attach, detach] = word === "volumes" ? ["attachvolume", "detachvolume"].map((does) => carriedBy(client, one, id, does)) : [];
   if (attach) return { attach, mount: attach, add: attach, detach, unmount: detach };
-  // A browser is its page.
   if (word === "page" && of("browsers"))
     return new Proxy(Object.assign(() => one, { [ITSELF]: true }), {
       get: (call, name) => {
@@ -1653,10 +1625,8 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
         return typeof its === "function" ? (its as Call).bind(one) : its;
       },
     });
-  // Its links, and each port of raw TCP it was made with, by its place (`container.ports[0].address`).
   if (what === "ports") return Object.assign(linksOf(client, id), Object.fromEntries(((one as unknown as { info?: { doors?: object[] } }).info?.doors ?? []).map((door, i) => [i, door])));
   if (what === "open" || what === "close" || (what === "url" && !(word === "url" && of("browsers", "desktops")))) return (linksOf(client, id) as Record<string, Call>)[what];
-  // Its shell is our own command's, under the caller's own key: nothing is opened, so nothing is there to end.
   if (what === "ssh") return () => Promise.resolve({ command: `npx withruntime ssh ${id}` });
   if (what === "git") return gitOf(client, id);
   if (what === "clone") return gitOf(client, id)["clone"];
@@ -1670,7 +1640,7 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
     };
   if (what === "connection" && typeof (client as unknown as Record<string, Call>)["connection"] === "function")
     return async (options?: object) => ((await (client as unknown as Record<string, Call>)["connection"]!(id, options)) as { connectionString?: string }).connectionString;
-  if (what === "host") return () => { throw new TypeError(`no ${word}; did you mean getUrl, which answers the whole address, https:// first`); };
+  if (what === "host") return () => { throw new TypeError(`no ${word}; did you mean getUrl, which returns the full URL, https:// included`); };
   if (what === "command" && word !== "command" && "exec" in one && !of("key-value-stores"))
     return (command: unknown, more?: unknown, options?: object) => (Array.isArray(more) ? one["exec"]!([command, ...more], options) : one["exec"]!(command, more));
   if (what === "command" && of("key-value-stores"))
@@ -1679,7 +1649,6 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
       const command = said.length > 1 && said.every((p) => typeof p === "string" || typeof p === "number") ? said.map(String) : typeof first === "object" && !Array.isArray(first) ? Object.values(first as object)[0] : first;
       return acts(client, id, "command", { command: Array.isArray(command) ? command.map(String) : command });
     };
-  // Its answer is the function's own: JSON as what it says, any other text as it is.
   if (what === "invoke" && of("functions"))
     return async (input: unknown = {}, options?: RequestOptions & { async?: boolean; wait?: boolean; background?: boolean }) => {
       if (options?.async === true || options?.background === true || options?.wait === false) return spawned(client, id, input, options);
@@ -1694,21 +1663,17 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
   if (what === "spawn" && of("functions")) return (input?: unknown, options?: object) => spawned(client, id, input, options);
   if (what === "called" && of("functions")) return (call: string) => client.transport.request<Record<string, unknown>>("GET", `/v2/functions/${encodeURIComponent(id)}/invocations/${encodeURIComponent(call)}`).then((its) => answers(client, id, its));
   const carried = carriedBy(client, one, id, word);
-  // Whether there is one of its name; of a key-value store asked with a key, whether that is there.
   if (what === "exists" && "refresh" in one) {
     const is = async () => { try { await one["refresh"]!(); return true; } catch (e) { if ((e as { status?: number }).status === 404) return false; throw e; } };
     return (...keys: unknown[]) => (keys.length && carried ? carried(...keys) : is());
   }
   if (carried) return carried;
-  // It, read again; or null where there is none of its name.
   if (id && (word === "get" || word === "fetch")) return () => one["refresh"]!();
   if (id && /^(find|getOrNull|getOrNone|getIfExists)$/.test(word)) return () => (one["refresh"]!() as Promise<unknown>).catch((e: { status?: number }) => { if (e.status === 404) return null; throw e; });
-  // Its time limit pauses it, disk and memory kept: moved later, or set from now.
   if ((what === "extend" || what === "limit") && of("sandboxes", "browsers", "desktops")) {
     const field = what === "extend" ? "extendSeconds" : "timeoutSeconds";
     return (by: unknown, options?: object) => {
       const its = typeof by === "object" && by && field in by ? (by as Record<string, unknown>)[field] : spanOf(by);
-      // A text says its own unit ("1h"), which the API reads under the field's plain name.
       return one["update"]!({ [typeof its === "string" ? field.slice(0, -"Seconds".length) : field]: its }, options);
     };
   }
@@ -1726,21 +1691,17 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
       return one["exec"]!({ ...(said === undefined ? {} : { cmd: said }), ...its, wait: false }, last);
     };
   if ((what === "download" || what === "upload") && one["files"]) return (one["files"] as unknown as Record<string, Call>)[what]!;
-  // How long it runs with nothing asked of it.
   if (what === "idles")
     return async (by: unknown, options?: object) => {
       const its = spanOf(by);
-      if (its === undefined) throw new TypeError(`${word} takes how long it runs with nothing asked of it, in seconds or by its name ({ hours: 2 }); update({ idlePauseSeconds: 0 }) never pauses it, and it is billed until it is deleted`);
+      if (its === undefined) throw new TypeError(`${word} takes how long it can be idle before it pauses, in seconds or a named unit ({ hours: 2 }); update({ idlePauseSeconds: 0 }) turns pausing off, and it is billed until you delete it`);
       return one["update"]!({ [typeof its === "string" ? "idlePause" : "idlePauseSeconds"]: its }, options);
     };
   if (what === "watch") return watched(one);
   if (what === "search") return searched(client, id);
   if (what === "input") return processDoes(client, id, word);
-  // A new page is the browser's one, at the size it is asked for.
-  // Messages one after another as they come, looped over or each handled: done with where its handler ends well, given back where it throws.
   if (what === "tunnel") return (asked?: number | TunnelOptions, more?: number | TunnelOptions) => tunnelled(client.transport, client.transport.request("GET", `/v2/${client.at}/${encodeURIComponent(id)}`), asked, more);
   if (what === "collection" && of("postgres", "document-databases")) return (name: string, options?: { database?: string }) => collectionOf(client, id, name, options?.database);
-  // What is published while it listens, looped over or each handled (`cache.subscribe("news")`).
   if (/^p?subscribe$/i.test(word) && of("key-value-stores"))
     return (channels: string | string[], ...more: unknown[]) => {
       let end: () => Promise<unknown> = async () => undefined;
@@ -1755,7 +1716,6 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
     return async (name: string, ...more: unknown[]) => {
       const work = more.find((m) => typeof m === "function") as (() => unknown) | undefined, lock = await locked(client.transport, id, name, more.find((m) => typeof m === "object") as object | undefined);
       if (!work) return lock;
-      // Harm: what went wrong in the work is what its owner has to see, never that its lock had ended too.
       const did = await (async () => work())().catch(async (why: unknown) => { await lock.release().catch(() => undefined); throw why; });
       await lock.release();
       return did;
@@ -1776,7 +1736,6 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
       if (!handle) return each;
       return (async () => { for await (const message of each) try { await handle(message); await message["ack"]!(); } catch { await message["nack"]!(); } })();
     };
-  // All it holds, of every site: Playwright's word for what its pages share.
   if (word === "context" && of("browsers")) {
     const its = { cookies: (url: string = "*") => one["cookies"]!(url), addCookies: (all: unknown) => one["setCookies"]!(all), newPage: (first?: unknown) => one["newPage"]!(first), pages: () => [one] };
     return Object.assign(() => its, its);
@@ -1793,27 +1752,27 @@ function does(client: Handles, one: Record<string, Call>, id: string, word: stri
   return grouped(client, one, id, word);
 }
 
-/** What hears a command's output as it is written: each is called with its stream's text. */
+/** Callbacks that receive a command's output while it runs. */
 export interface Hears {
   onStdout?: ((text: string) => unknown) | undefined;
   onStderr?: ((text: string) => unknown) | undefined;
-  /** Called with both of its streams' text. */
+  /** Called with the text of both stdout and stderr. */
   onOutput?: ((text: string) => unknown) | undefined;
   onData?: ((text: string) => unknown) | undefined;
-  /** An error is thrown for a command that ends in another code than 0, with what it wrote. */
+  /** Throw an error if the command's exit code isn't 0. The error includes its output. */
   check?: boolean | undefined;
 }
 
-/** What a command is asked to be waited for with: nothing, or its own words for it. */
+/** The options of a command that is waited for. */
 export type Waited = { wait?: true; stream?: false };
 
-/** A process that ended. */
+/** A process that has ended. */
 export type Finished<P> = P & { exitCode: number };
 
-/** A command waited for to its end: its exit code, and all it wrote. */
+/** A command that has ended, with its exit code and all of its output. */
 export type Ran<P> = Finished<P> & { stdout: string; stderr: string };
 
-/** What a command came to, asked with `check`: an error where it ended in another code than 0, as `child_process` says one. */
+/** Applies `check`: throws if the exit code isn't 0, with the same error fields as `child_process`. */
 export async function passed<T>(ran: Promise<T>): Promise<T> {
   const its = (await ran) as T & { state?: string; exitCode?: number; stdout?: string; stderr?: string };
   if (its.exitCode === 0 || its.state === "running" || its.state === "starting") return its;
@@ -1821,7 +1780,7 @@ export async function passed<T>(ran: Promise<T>): Promise<T> {
   throw Object.assign(new Error(`The command ${its.exitCode === undefined ? `ended with no exit code (${its.state ?? "cut"})` : `ended with exit code ${its.exitCode}`}${wrote && `: ${wrote}`}`), { code: its.exitCode, exitCode: its.exitCode, stdout: its.stdout, stderr: its.stderr });
 }
 
-/** What `exec` answers when it is heard ([`Hears`]), once the command ends: what `follow` starts, with all it wrote. */
+/** Runs a command with output callbacks ([`Hears`]) and resolves with all of its output when it ends. */
 export async function hear<T extends object, C extends { stream?: string | undefined; text: string }>({ onStdout, onStderr }: Hears, follow: Stream<C, T>): Promise<T> {
   const said = { stdout: "", stderr: "" };
   for await (const c of follow) {
@@ -1841,17 +1800,16 @@ const RUNS_FOLDERS: Record<string, () => Promise<new (t: Transport) => object>> 
   sites: async () => (await import("./sites.js")).Sites,
 };
 
-/** Whether a create names a folder of this computer to run, and no image. */
+/** Whether a create call names a local folder to deploy, and no image. */
 export const ofFolder = (input: object): boolean => (["path", "dir", "directory", "folder", "source"].some((k) => typeof (input as Record<string, unknown>)[k] === "string") || /^\.{0,2}\//.test(String((input as { from?: unknown }).from))) && !("image" in input) && !("files" in input);
 
-/** `deploy(".")`, `deploy({ path, name, env })`: a folder of this computer put online by the one thing that reads any project, and what runs it. */
+/** Deploys a local folder: `deploy(".")` or `deploy({ path, name, env })`. Returns the resource that runs it. */
 export async function deployed(t: Transport, first: unknown, more: object = {}, at?: string): Promise<unknown> {
   const { path, dir, directory, folder, source, context, from, command, cmd = command, start = cmd, startCommand = start, ...fields } = { ...(typeof first === "string" ? { path: first } : (first as object)), ...more } as Record<string, unknown>;
   const here = path ?? dir ?? directory ?? folder ?? source ?? context ?? from;
   if (startCommand !== undefined) fields["start"] = startCommand;
-  // A worker of a folder with a Dockerfile runs that file's image; of any other, as `up` finds it, its command given.
   if (at === "workers") {
-    if (typeof here === "string" && native<typeof import("node:fs")>("node:fs", `${here} is a folder of the computer it is sent from, and there is none here`).existsSync(`${here}/Dockerfile`)) {
+    if (typeof here === "string" && native<typeof import("node:fs")>("node:fs", `${here} is a local directory, and this environment has no file system to read it from`).existsSync(`${here}/Dockerfile`)) {
       const images = new (await import("./images.js")).Images(t) as unknown as Record<string, Call>;
       const { name } = (await images["create"]!({ name: fields["name"], context: here })) as { name: string };
       return new (await import("./workers.js")).Workers(t).create({ ...fields, image: name } as never);
@@ -1865,7 +1823,7 @@ export async function deployed(t: Transport, first: unknown, more: object = {}, 
   return its;
 }
 
-/** `input` without what hears it. */
+/** Returns `input` without its output callbacks. */
 export const unheard = <T extends object>(input: T): T => ({ ...input, onStdout: undefined, onStderr: undefined, check: undefined });
 
 /** What answers a name none of our classes has: undefined, as ever, but for another cloud's word for one of ours, which is
@@ -1893,9 +1851,7 @@ const UNKNOWN: object = new Proxy({}, {
     if (typeof name !== "string") return Reflect.get(none, name, o) as unknown;
     const one = (o as Partial<Handles>)[ONE] as Handles[typeof ONE] | [Handles, string] | undefined;
     const who = `${o.constructor.name} has no ${name}`;
-    // A client of one answer, by its own name said again (`billing.usage()`).
     if (`${name}client` === o.constructor.name.toLowerCase() && calls(o, "get")) return (o as Record<string, Call>)["get"]!.bind(o);
-    // Its users, each one that only reads (`db.users.create({ name: "reader", readOnly: true })`).
     if (/^(set|update)(spend(ing)?|monthly)?(limit|budget|cap)$/i.test(name) && o.constructor.name === "UsageClient") throw new TypeError(`${name}: ${SPEND}`);
     if (name === "users" && one && (typeof one === "function" ? (o as Handles) : one[0]).at === "postgres") {
       const users = (client: Handles, id: string) => ({ create: carriedBy(client, {}, id, "createuser")! });
@@ -1907,16 +1863,13 @@ const UNKNOWN: object = new Proxy({}, {
       if (typeof its === "object" && name !== "info") return under((id) => (o as Handles)[ONE](id)[name]!, `${who}; did you mean get(id).${name}`);
     }
     if ((name === "links" || name === "link") && calls(o, "previews") && calls(o, "sandboxes")) return linksById((o as { previews: Record<string, Call> }).previews, who);
-    // A function is its code: a new one, or the next version of the one of that name.
     if (name === "deploy" && o.constructor.name === "Functions")
       return async (first: unknown, more?: object, options?: RequestOptions) => {
         const { path, source = path, file = source, entrypoint = file, entry = entrypoint, code: said = entry, ...input } = { ...(typeof first === "string" ? { name: first } : (first as object)), ...(typeof more === "string" ? { path: more, ...(options as object | undefined) } : more) } as Record<string, unknown>;
         if (typeof more === "string") options = undefined;
-        // Its code is a file of this computer's by its path, or the code itself.
         const isFile = typeof said === "string" && /^[^\n]+\.(py|[cm]?[jt]sx?)$/.test(said);
-        if (said !== undefined) input["code"] = isFile ? native<typeof import("node:fs")>("node:fs", "deploy reads the function's file on this computer, and there is none here: code takes its text").readFileSync(said, "utf8") : said;
+        if (said !== undefined) input["code"] = isFile ? native<typeof import("node:fs")>("node:fs", "deploying a function from a file needs a file system, and this environment has none: pass its source as code").readFileSync(said, "utf8") : said;
         const python = isFile ? said.endsWith(".py") : /^py/i.test(String(input["runtime"] ?? ""));
-        // What JavaScript is served as anyway.
         if (python) input["runtime"] ??= "python";
         else if (/^(node|bun|deno|ts|js|typescript|javascript)/i.test(String(input["runtime"] ?? "js"))) {
           delete input["runtime"];
@@ -1933,33 +1886,29 @@ const UNKNOWN: object = new Proxy({}, {
       };
     if ((name === "deploy" || (name === "publish" && o.constructor.name === "Sites")) && (calls(o, "webServices") || (typeof one === "function" && Object.keys(RUNS_FOLDERS).some((p) => p.toLowerCase() === o.constructor.name.toLowerCase()))))
       return (...args: [unknown?, object?]) => {
-        // A new version of one that runs, by the image it names; a folder of this computer's is `up`'s.
         const [first, more] = args as [Record<string, unknown>?, object?];
         if (typeof one === "function" && typeof first === "object" && first && typeof first["name"] === "string" && "image" in first && !["path", "dir", "directory", "folder", "source", "context"].some((k) => k in first)) {
           const { name: id, ...its } = first;
           return (o as unknown as Record<string, Call>)["update"]!(id, its, more);
         }
-        // Its name, then its folder (`sites.publish("home", "./site")`).
         if (typeof args[0] === "string" && typeof args[1] === "string") return deployed((o as Handles).transport, args[1], { name: args[0], ...(args as unknown[])[2] as object | undefined });
         return typeof one === "function" && typeof args[0] === "string" && args[1] && "image" in args[1] ? (o as unknown as Record<string, Call>)["update"]!(...args) : deployed((o as Handles).transport, ...args);
       };
     if (["deleteAll", "deleteMany", "deleteWhere", "removeAll"].includes(name) && typeof one === "function" && calls(o, "delete"))
       return (query: { labels?: unknown; label?: unknown } = {}, options?: RequestOptions) => {
         const { labels, label, ...more } = query;
-        if (Object.keys(more).length) return Promise.reject(new TypeError(`${name} takes labels alone, and ${Object.keys(more)[0]!} is none: nothing was deleted`));
+        if (Object.keys(more).length) return Promise.reject(new TypeError(`${name} takes only labels, not ${Object.keys(more)[0]!}: nothing was deleted`));
         return endEach((o as Handles).transport, (o as Handles).at, labels ?? label, options);
       };
     if (name === "createMany" && typeof one === "function" && calls(o, "create"))
       return (a: unknown, b?: unknown, c?: unknown) => Array.isArray(a) ? Promise.all(a.map((its) => (o as Record<string, Call>)["create"]!(typeof its === "string" ? { ...(b as object | undefined), name: its } : { ...(b as object | undefined), ...(its as object) }, c))) : typeof a === "number" ? (o as Record<string, Call>)["create"]!({ ...(b as object | undefined), count: a }, c) : typeof b === "number" ? (o as Record<string, Call>)["create"]!({ ...(a as object), count: b }, c) : (o as Record<string, Call>)["create"]!(a, b);
     if (name === "resources" && calls(o, "ciRunners")) return resourcesOf((o as unknown as Handles).transport);
     if (meaning("machine", name) === "waits" && "info" in o && !(name in o) && calls(o, "wait")) return (options?: object) => (o as Record<string, Call>)["wait"]!(options);
-    // What a job's runs say: by its id of a client of jobs, by itself of one.
     if (["Jobs", "CronJobs", "Job", "CronJob"].includes(o.constructor.name) && !(name in Object.prototype) && !(/^Jobs?$/.test(o.constructor.name) && /^run/.test(name))) {
       const by = "transport" in o ? (o as Handles).transport : Array.isArray(one) ? one[0].transport : (o as Record<symbol, Transport>)[OF]!, does = jobDoes(by, name);
       if (does && name === "wait" && "info" in o) return async (...args: unknown[]) => over(o as never, (await does((o as { info: { id: string } }).info.id, ...args)) as Ended, jobDoes(by, "output")!);
       if (does) return "info" in o ? (...args: unknown[]) => does((o as { info: { id: string } }).info.id, ...args) : does;
     }
-    // One of a machine's groups: its processes, its network, its files.
     const group = Array.isArray(one) && !("info" in o) ? one : undefined;
     if (group && calls(o, "follow")) return processDoes(...group, name) ?? (Reflect.get(none, name, o) as unknown);
     if (group && calls(o, "set") && name === "update") return (o as Record<string, Call>)["set"]!.bind(o);
@@ -1971,36 +1920,26 @@ const UNKNOWN: object = new Proxy({}, {
     if (group && filed === "search") return searched(...group);
     if (group && filed === "append") return (path: string, data: unknown, options?: unknown) => appended(...group, path, data, options);
     if (group && filed === "watch") return watched(group[0][ONE](group[1]) as unknown as Record<string, Call>);
-    // Those of a machine's files alone: of its product, `rm` may be the machine.
     const file = (!one || group) && calls(o, "stat") && calls(o, "rename") ? fileDoes(o as Record<string, Call>, name) : undefined;
     if (file) return file;
-    // What another product keeps of a machine is its links.
     if (group && !calls(o, "stat") && !calls(o, "set")) return (linksOf(...group) as Record<string, unknown>)[name] ?? (Reflect.get(none, name, o) as unknown);
-    // What is stored has its size in bytes, as its field's name says: said by itself, with its unit.
     const bytes = /^size(G[Bb]|[GM]i[Bb])?$/.test(name) ? (o as Record<string, unknown>)["sizeBytes"] : undefined;
     if (typeof bytes === "number") {
       const [gib, mib] = [bytes / 2 ** 30, bytes / 2 ** 20].map((n) => Math.round(n * 100) / 100) as [number, number];
       return name === "size" ? (gib >= 1 ? `${gib} GiB` : `${mib} MiB`) : name.length === 6 ? Math.round(bytes / 1e7) / 100 : name[4] === "M" ? mib : gib;
     }
-    // A size in the units another cloud says it in.
     const [, size, unit] = /^(memory|disk)(M[Bb]|Mi[Bb])$/.exec(name) ?? [];
     const gb = size && (o as Record<string, unknown>)[`${size}GB`];
     if (typeof gb === "number") return Math.round(unit!.length === 2 ? gb * 1000 : gb * 1e9 / 2 ** 20);
     const [is, read] = typeof one === "function" ? [false] : readOf(o, meaning("read", name));
     if (is) return read;
-    // Where another member of its network reaches it.
     if (Array.isArray(one) && "info" in o && /^(private|internal)(ip|address|host|hostname|dns)$/i.test(name)) return `${one[1].replaceAll("_", "-")}.sandbox.internal`;
-    // A field of one that has none is none.
     if (name === "port" && typeof one !== "function") return undefined;
-    // A field of its own, but for the case of its letters (`memoryGb`).
     const own = typeof one !== "function" && "info" in o ? Object.keys((o as { info: object }).info).find((k) => k !== name && k.toLowerCase() === name.toLowerCase()) : undefined;
     if (own) return (o as Record<string, unknown>)[own];
-    // A count of bytes, by its name alone (`stats.memoryLimit`).
     const its = (typeof one !== "function" && "info" in o ? (o as { info: object }).info : o) as Record<string, unknown>;
     if (typeof one !== "function" && Object.hasOwn(its, `${name}Bytes`)) return its[`${name}Bytes`];
-    // Who opens it: its link holds a token, or anyone may.
     if (/^(access|visibility)$/.test(name) && Array.isArray(one) && "info" in o && typeof its["url"] === "string") return its["url"].includes("runtime_preview_token=") ? "private" : "public";
-    // Why one is not up is what it said last.
     if (/^(statusReason|statusMessage|reason)$/.test(name) && Array.isArray(one) && "info" in o) return its["lastLines"];
     if (name === "status" && typeof one !== "function" && typeof (o as { state?: unknown }).state === "string") return (o as { state: string }).state;
     if (one && !group) {
@@ -2010,13 +1949,11 @@ const UNKNOWN: object = new Proxy({}, {
       const of = (at: string) => does(client, client[ONE](at) as unknown as Record<string, Call>, at, name)!;
       if (it) return typeof it === "function" ? (at: string, ...args: unknown[]) => (of(at) as Call)(...args) : under(of, who);
     }
-    // Someone new comes in by an invitation (`members.invite("sam@example.com", { role: "viewer" })`).
     if (o.constructor.name === "Members" && /^(invite|invites|add|create|inviteMember)$/.test(name))
       return async (first: unknown, second: object = {}) => {
         const { email, emails = email, ...rest } = (typeof first === "string" || Array.isArray(first) ? { emails: first, ...second } : { ...(first as object), ...second }) as Record<string, unknown>;
         return new (await import("./invitations.js")).Invitations((o as Handles).transport).create({ ...rest, emails: [emails].flat() } as never);
       };
-    // A volume's files, by the calls of a machine's: each is made on whatever it is mounted in.
     const kept = /^Volumes?$/.test(o.constructor.name) ? name.replace(/(?<=.)Files?$/, "") : "", ofFile = kept !== name;
     if (kept && (name === "files" || ["read", "write", "writeall", "list", "stat", "exists", "mkdir", "upload", "download", "append", ...(ofFile ? ["remove"] : [])].includes(meaning("files", kept) ?? ""))) {
       const transport = "transport" in o ? (o as Handles).transport : (o as Record<symbol, Transport>)[OF]!;
@@ -2029,7 +1966,6 @@ const UNKNOWN: object = new Proxy({}, {
       };
       return name !== "files" ? does(kept === "write" && /Files$/.test(name) ? "writeFiles" : kept) : new Proxy({}, { get: (none, word) => (typeof word !== "string" || word === "then" ? (Reflect.get(none, word) as unknown) : does(word)) });
     }
-    // What is no machine, by the words the one table has of it (`volume.resize("20GB")`, `volumes.resize("data", "20GB")`).
     const at = one ? undefined : CARRIED.flatMap(([products]) => products).find((p) => [p, p.slice(0, -1)].includes(o.constructor.name.toLowerCase()));
     if (at && calls(o, "update")) {
       const transport = "transport" in o ? (o as Handles).transport : (o as Record<symbol, Transport>)[OF]!;
@@ -2038,19 +1974,17 @@ const UNKNOWN: object = new Proxy({}, {
       if (carried && "info" in o) return carried;
       if (carried) return (id: string, ...args: unknown[]) => carriedBy(client, { update: (...given: unknown[]) => its["update"]!(id, ...given) }, id, name)!(...args);
     }
-    // A snapshot is made of a machine, by its own call.
     if (o.constructor.name === "Snapshots" && ["create", "take", "make"].includes(name))
       return async (first: unknown, more: object = {}, options?: RequestOptions) => {
         const { sandbox, sandboxId, machine, source, id, ...input } = { ...(typeof first === "string" ? { sandbox: first } : (first as object)), ...more } as Record<string, unknown>;
         const its = sandbox ?? sandboxId ?? machine ?? source ?? id;
-        if (its === undefined) throw new TypeError("a snapshot is one machine's: snapshots.create({ sandbox, name })");
+        if (its === undefined) throw new TypeError("a snapshot is taken of one machine: snapshots.create({ sandbox, name })");
         const at = typeof its === "object" ? (its as { id: string }).id : (its as string);
         return new (await import("./sandboxes.js")).Sandboxes((o as Handles).transport).snapshot(at, input as never, options);
       };
-    // A site is its folder.
     if (o.constructor.name === "Site" && (name === "deploy" || name === "publish"))
       return async (folder: string, options?: RequestOptions) => {
-        await uploaded(on_(o)["files"] as unknown as Record<string, Call>, folder, "/site", options, `deploy takes a folder of this computer, and ${JSON.stringify(folder)} is none`);
+        await uploaded(on_(o)["files"] as unknown as Record<string, Call>, folder, "/site", options, `deploy takes a local directory, and ${JSON.stringify(folder)} is not one`);
         return o;
       };
     if (name === "build" && o.constructor.name === "Images")
@@ -2060,30 +1994,25 @@ const UNKNOWN: object = new Proxy({}, {
         const made = (await its["create"]!({ ...input, ...(folder === undefined ? {} : { context: folder }) }, options)) as { id: string };
         return typeof onOutput === "function" ? builtBy(its, made, onOutput as Call) : made;
       };
-    // The runs of the deprecated `jobs` are the cron jobs', by the same ids.
     if (name === "runs" && o.constructor.name === "Jobs") {
       const list = async (id: string, ...rest: object[]): Promise<unknown> => new (await import("./cronJobs.js")).CronJobs((o as Handles).transport).listRuns(id, ...rest);
       return Object.assign(list, { list });
     }
     const on = o as Record<string, Call & Record<string, Call>>;
-    // Its files, asked of the machine itself, and a file of SQL run in its database.
     if ((name === "upload" || name === "download") && !(name === "upload" && /^Browsers?$/.test(o.constructor.name)) && typeof one !== "function" && !calls(o, "write") && typeof (o as { files?: unknown }).files === "object") return (...args: unknown[]) => (on["files"] as Record<string, Call>)[name]!(...args);
-    if (/^(runFile|runSqlFile|queryFile|executeFile)$/.test(name) && calls(o, "query")) return async (...args: string[]) => on["query"]!(...args.slice(0, -1), native<typeof import("node:fs")>("node:fs", `${name} reads a file of SQL on this computer, and there is none here: query(sql) runs its text`).readFileSync(args.at(-1)!, "utf8"));
-    // How many there are, and its memory, by the names other clouds give them.
+    if (/^(runFile|runSqlFile|queryFile|executeFile)$/.test(name) && calls(o, "query")) return async (...args: string[]) => on["query"]!(...args.slice(0, -1), native<typeof import("node:fs")>("node:fs", `${name} needs a file system, and this environment has none: pass the SQL to query(sql)`).readFileSync(args.at(-1)!, "utf8"));
     if (typeof one !== "function" && "info" in o) {
       const { copies, memoryGB } = (o as { info: { copies?: number; memoryGB?: number } }).info;
       if (/^(replicas|instances|numReplicas)$/.test(name)) return copies ?? 1;
       if (name === "memory" && memoryGB !== undefined) return memoryGB;
     }
-    // A file's bytes, never the path of one here, which would be written as its text.
     if ((name === "upload" || (typeof one !== "function" && /^upload(Dir|Directory)$/.test(name))) && calls(o, "write"))
       return (...args: unknown[]) => {
-        const said = `${who}; did you mean write: its data is the file's bytes, as fs.readFile answers them`;
-        if (typeof one !== "function" && typeof args[0] === "string" && typeof args[1] === "string") return uploaded(on, args[0], args[1], args[2], `no file or folder is at ${args[0]} on this computer, so nothing was sent; did you mean write: its data is the file's bytes, as fs.readFile answers them`);
+        const said = `${who}; did you mean write: data takes the file's bytes, as fs.readFile returns them`;
+        if (typeof one !== "function" && typeof args[0] === "string" && typeof args[1] === "string") return uploaded(on, args[0], args[1], args[2], `no file or folder is at ${args[0]} on this computer. Nothing was sent; did you mean write: data takes the file's bytes, as fs.readFile returns them`);
         if (typeof args[typeof one === "function" ? 2 : 1] === "string") throw new TypeError(said);
         return on["write"]!(...args);
       };
-    // Its own name said again of it (`sandboxes.listSandboxes()`, `ci.runners`), and how many a list has.
     if (calls(o, "list") && !("info" in o)) {
       const own = /[A-Z][a-z]*$/.exec(o.constructor.name)?.[0] ?? "";
       if (own && name === own.toLowerCase()) return o;
@@ -2095,13 +2024,11 @@ const UNKNOWN: object = new Proxy({}, {
         return n;
       };
     }
-    // One of a product by the word for one, and its calls by it too (`rt.sandbox("dev1")`, `rt.service("shop").logs()`).
     if (calls(o, "ciRunners") && calls(o, "sandboxes")) {
       const many = [`${name}s`, `${name}es`].find((w) => calls(o, w) || WORDS.has(w));
       if (many && !WORDS.has(name)) return oneOf((o as Record<string, object>)[many]!);
     }
     if (!WORDS.has(name)) return Reflect.get(none, name, o) as unknown;
-    // What a machine printed is the output of the process its start runs in, which goes by that name.
     const follows = (query: unknown) => (query as { follow?: unknown } | undefined)?.follow === true;
     const rest = (query: unknown) => { const { lines, ...q } = query as { lines?: number }; return { ...(lines === undefined ? {} : { tail: lines }), ...q, follow: undefined }; };
     if (name === "logs" && calls(o, "processOutput"))
@@ -2144,23 +2071,27 @@ const oneOf = (client: object): object =>
     getPrototypeOf: () => Object.getPrototypeOf(client) as object,
   });
 
-/** The same call with its name given first (`postgres.create("shop", { vcpu: 2 })`, `box.snapshot("before")`), after the ids `of` it is of; a text that names an
- * image is what a new one runs. */
+/**
+ * Supports passing the name first: `postgres.create("shop", { vcpu: 2 })`, `box.snapshot("before")`. Text that is an
+ * image reference sets the image.
+ */
 export function named(client: object, call: string, args: IArguments, ...of: string[]): never {
   const [first, more, options] = [...args].slice(of.length) as [string, object?, unknown?];
   return (client as Record<string, Call>)[call]!(...of, { ...more, [call === "create" && /[:/]/.test(first) ? "image" : "name"]: first }, options) as never;
 }
 
-/** A call's `args` whose first, `name`, came in one object with its fields (`exec({ cmd: "ls", cwd: "/" })`): each in its own place. */
+/** Supports passing the first argument in one object with the other fields: `exec({ cmd: "ls", cwd: "/" })`. */
 export function apart(args: IArguments, at: number, name: string): unknown[] {
   const all = [...args] as unknown[], { [name]: first, ...more } = all[at] as Record<string, unknown>;
   return [...all.slice(0, at), first, more, ...all.slice(at + 1)];
 }
 
-/** A picture of a page or a screen, asked with the page to open or the file here to keep it in first (`screenshot("https://example.com", { fullPage: true })`,
- * `screenshot({ path: "page.png" })`): its bytes, kept in that file too. */
+/**
+ * Takes a screenshot of a page or a desktop. Accepts a URL or a local path first: `screenshot("https://example.com", {
+ * fullPage: true })`, `screenshot({ path: "page.png" })`. Returns the image's bytes, and saves them to the path if
+ * given.
+ */
 export async function pictured(client: object, args: IArguments): Promise<Uint8Array> {
-  // A page asked for with no browser named goes in its ID's place: the API makes one for it alone.
   if (typeof args[0] === "object" && args[0]) {
     const { url, ...its } = args[0] as { url?: string };
     if (typeof url !== "string") throw new TypeError("screenshot takes a browser's ID, or the page to take a picture of: screenshot(\"https://example.com\", { fullPage: true })");
@@ -2170,12 +2101,14 @@ export async function pictured(client: object, args: IArguments): Promise<Uint8A
   const file = shown && !/^[a-z][\w+.-]*:/i.test(first) && /^[/.~]|\.(png|jpe?g|pdf)$/i.test(first);
   const { path, ...query } = (shown ? { [file ? "path" : "url"]: first, ...more } : first) as Record<string, unknown>;
   const picture = (await (client as Record<string, Call>)["screenshot"]!(id, query, shown ? options : more)) as Uint8Array;
-  if (path !== undefined) await native<typeof import("node:fs/promises")>("node:fs/promises", "screenshot writes path on this computer, and there is none to write here: without it, it gives its bytes").writeFile(path as string, picture);
+  if (path !== undefined) await native<typeof import("node:fs/promises")>("node:fs/promises", "screenshot's path needs a file system, and this environment has none: leave it out to get the bytes").writeFile(path as string, picture);
   return picture;
 }
 
-/** The same call of the one machine `args` begins with, when what follows its id is no object of fields
- * (`sandboxes.exec(id, ["npm", "test"])`, `sandboxes.mkdir(id, "/data")`). */
+/**
+ * Supports calling a machine's method on the client with its ID first: `sandboxes.exec(id, ["npm", "test"])`,
+ * `sandboxes.mkdir(id, "/data")`.
+ */
 export function byOne(client: object, name: string, args: IArguments): never {
   const [id, ...rest] = args as unknown as [string, ...unknown[]];
   const one = (client as Handles)[ONE](id) as Record<string, Call> & { files: Record<string, Call> };
@@ -2183,19 +2116,22 @@ export function byOne(client: object, name: string, args: IArguments): never {
   return call(...rest) as never;
 }
 
-/** What a call is given first, by its field's name; or each field by its own, as one object. */
+/** Turns a first argument into an object with that field. An object is returned as it is. */
 export const led = (name: string, value: unknown): object => (typeof value === "object" && value !== null && !(value instanceof Date) ? value : { [name]: value });
 
-/** The rules of an update that says only where a machine may connect out. */
+/** The outbound network rules in an update that changes nothing else. */
 export function rulesOf(input: object): object | undefined {
   const [[name, rules] = [], ...more] = Object.entries(input) as [string, unknown][];
   return name === "network" && !more.length && typeof rules === "object" && rules ? rules : undefined;
 }
 
-/** A thing a list answers: its fields, and what its handle does. */
+/** An item of a list: its fields and its methods. */
 export type Listed<Info, Handle> = Info & Omit<Handle, keyof Info | "info">;
 
-/** What `get(id)` answers: the promise of the one it reads, which does what that one does by its id alone (`get("box").exec("ls")`). */
+/**
+ * What `get(id)` returns: a promise of the resource that also has its methods, so you can call them without awaiting
+ * it first (`get("box").exec("ls")`).
+ */
 export type Got<H, Fields extends PropertyKey> = Promise<H> & Omit<H, Fields | "info" | keyof Promise<H>>;
 
 type Bare = Record<string, unknown> & { info: object };
@@ -2210,7 +2146,10 @@ function isField(one: Bare, name: string): boolean {
   return false;
 }
 
-/** The promise [`Got`] is. Nothing is read until it is awaited, or until the line that made it is over with none of its calls asked. */
+/**
+ * The promise behind [`Got`]. It sends a request when you await it, or in the next tick if none of its methods were
+ * called.
+ */
 export class One<H> extends Promise<H> {
   static override get [Symbol.species](): PromiseConstructor {
     return Promise;
@@ -2234,38 +2173,32 @@ export class One<H> extends Promise<H> {
     return super.then(yes, no);
   }
 
-  /** @internal What `name` is on the one it reads, asked by its id. */
+  /** @internal Resolves the method or field `name` by ID. */
   static its(of: One<object>, name: string): unknown {
     const one = (of.#bare ??= of.#make(of.#info));
     const [client, id] = ((one as unknown as Record<symbol, unknown>)[ONE] ?? []) as [Handles?, string?];
-    // A field that others call, asked before it is read: `get("shop").start()`, `rt.database("db1").connectionString()`.
     const asks = !client || !isField(one, name) ? undefined : name === "start" || (name === "url" && client.at === "browsers") ? calledAs(one, name) : name === "connectionString" ? (does(client, one as unknown as Record<string, Call>, id!, name) as Call | undefined) : undefined;
     if (asks) {
       if (!of.#carries && !of.#read) Promise.prototype.then.call(of, undefined, () => undefined);
       of.#carries = true;
-      // Awaited uncalled, it is the field.
       const read = (yes: (v: unknown) => unknown, no: (why: unknown) => unknown) => (name === "connectionString" ? (asks() as Promise<unknown>) : client!.transport.request<Record<string, unknown>>("GET", `/v2/${client!.at}/${encodeURIComponent(id!)}`).then((its) => its[name])).then(yes, no);
       return Object.assign((...args: unknown[]) => asks(...args), { then: read });
     }
-    if (isField(one, name)) throw new TypeError(`${name} is read from the ${one.constructor.name} that get answers: (await ...get(id)).${name}`);
+    if (isField(one, name)) throw new TypeError(`${name} is available on the ${one.constructor.name} that get returns: (await ...get(id)).${name}`);
     let what: unknown;
     try {
       what = one[name];
     } catch {
-      // A name it has not is none, as of any promise.
     }
     if (typeof what !== "object" && typeof what !== "function") return undefined;
-    // A read already sent is no one's failure once its calls are what is asked.
     if (!of.#carries && !of.#read) Promise.prototype.then.call(of, undefined, () => undefined);
     of.#carries = true;
     if (typeof what === "object" || (what !== null && Object.hasOwn(what as object, ITSELF))) return what;
     const { length: _, name: __, prototype: ___, ...beside_ } = Object.getOwnPropertyDescriptors(what) as Record<string, PropertyDescriptor>;
     const call = Object.defineProperties((...args: unknown[]) => {
       const did = (what as Call).apply(one, args) as unknown;
-      // One that answers itself was read by it: a new one of what it is now, whose every call goes by its own id.
       return did instanceof Promise ? did.then((it: unknown) => (it === one ? (of.#bare = of.#make(one.info)) : it)) : did;
     }, beside_);
-    // What another cloud's word has beside it (`databases.get("main").backups.create()`).
     return new Proxy(call, { get: (its, name) => (typeof name !== "string" || name === "then" || name in its ? (Reflect.get(its, name) as unknown) : (what as unknown as Record<string, unknown>)[name]) });
   }
 }
@@ -2274,48 +2207,56 @@ Object.setPrototypeOf(One.prototype, new Proxy(Object.create(Promise.prototype) 
   get: (none, name, of: One<object>) => (typeof name !== "string" || name in none ? (Reflect.get(none, name, of) as unknown) : One.its(of, name)),
 }));
 
-/** `its`, a client's or a handle's class, answers a name it has not ([`UNKNOWN`]). */
+/** Makes a class suggest the right name when an unknown method or field is used ([`UNKNOWN`]). */
 export function told(its: { prototype: object }): void {
   Object.setPrototypeOf(its.prototype, UNKNOWN);
 }
 
 export interface ClientOptions {
-  /** Defaults to the RUNTIME_API_KEY environment variable: sent as a bearer key. */
+  /** The API key. Defaults to the RUNTIME_API_KEY environment variable. */
   apiKey?: string;
-  /** The project every call acts in (Runtime-Project). Defaults to the
-   * RUNTIME_PROJECT environment variable. */
+  /**
+   * The project to use for every call (the Runtime-Project header). Defaults to the RUNTIME_PROJECT environment
+   * variable.
+   */
   project?: string;
-  /** Defaults to RUNTIME_API_URL, then https://api.withruntime.com. */
+  /** The API's URL. Defaults to RUNTIME_API_URL, then https://api.withruntime.com. */
   baseUrl?: string;
-  /** Retries of a retryable error, or of a lost connection on a call that is
-   * safe to send again. Default 3. */
+  /**
+   * How many times to retry after a retryable error, or after a lost connection if the call is safe to repeat. Default
+   * 3.
+   */
   maxRetries?: number;
-  /** What each call is sent with. Defaults, in Node.js and Bun, to one kept HTTP/2 connection to the API, shared by
-   * every client in the process; elsewhere to `fetch`. */
+  /**
+   * The function that sends requests. In Node.js and Bun the default is one persistent HTTP/2 connection to the API,
+   * shared by all clients in the process. Elsewhere it is `fetch`.
+   */
   fetch?: Fetch;
 }
 
-/** What the client sends a request with: `fetch`, or any function of its
- * shape (Bun's `typeof fetch` adds `preconnect`, which no call needs). */
+/**
+ * The function that sends requests: `fetch`, or any function with the same signature. (Bun's `typeof fetch` adds
+ * `preconnect`, which isn't needed.)
+ */
 export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 export interface RequestOptions {
-  /** Makes a retry safe; one is made for every write when omitted. */
+  /** Makes retries safe: the same key never runs a call twice. Generated for every write if you leave it out. */
   idempotencyKey?: string;
   signal?: AbortSignal;
 }
 
-/** The options of a delete whose caller is never shown its undo: none is kept, so none is billed. */
+/** Options for a delete that doesn't keep an undo copy, so nothing is billed for one. */
 export const NO_UNDO = { undo: false } as RequestOptions;
 
-/** The error body the API sends: `{"error": {code, message, requestId, hint, retryable, docUrl, param?, details?}}`. */
+/** The body of an API error: `{"error": {code, message, requestId, hint, retryable, docUrl, param?, details?}}`. */
 export interface ErrorBody {
   code: string;
   message: string;
   requestId: string;
   hint?: string;
   retryable?: boolean;
-  /** Where the code is explained: its section of the errors guide. */
+  /** The URL of the error code's documentation. */
   docUrl?: string;
   param?: string;
   details?: Record<string, unknown>;
@@ -2342,45 +2283,46 @@ function carrying<T extends object>(it: T, one: (item: T) => object, names = doe
   return beside(it, Object.fromEntries(names.map((name) => [name, { get: () => { const its = one(it) as Record<string, Call>; return Object.hasOwn(its, name) || typeof its[name] !== "function" ? its[name] : its[name]!.bind(its); } }])));
 }
 
-/** What a fork answers: each copy does what its handle does, and one copy alone is that one (`(await box.fork()).run("ls")`). */
+/** What `fork` returns: the copies as handles. A single copy can be used directly: `(await box.fork()).run("ls")`. */
 export async function copied<T extends { sandboxes: object[] }>(asked: Promise<T>, one: (item: any) => object): Promise<any> {
   const it = await asked, copies = it?.sandboxes ?? [];
   for (const copy of copies) carrying(copy, one);
   return copies.length === 1 ? carrying(it, () => one(copies[0]!), doesOf(one(copies[0]!))) : it;
 }
 
-/** The snapshot `asked` answers, which does what a snapshot does (`(await box.snapshot()).delete()`). */
+/** What `snapshot` returns: the snapshot with its methods, such as `(await box.snapshot()).delete()`. */
 export async function snapped<T extends object>(transport: Transport, asked: Promise<T>): Promise<any> {
   const [it, { Snapshot, Snapshots }] = await Promise.all([asked, import("./snapshots.js")]);
   return it && typeof it === "object" ? carrying(it, (its) => new Snapshot(new Snapshots(transport), its as never)) : it;
 }
 
-/** What `asked` answers of one machine, which does what its handle does (`(await rt.functions.update("hello", { code })).invoke()`). */
+/**
+ * Adds a machine's methods to a response about one machine: `(await rt.functions.update("hello", { code })).invoke()`.
+ */
 export async function living<T extends object>(asked: Promise<T>, one: (item: T) => object): Promise<any> {
   const it = await asked;
-  // Words its handle knows by what they mean (`fn.invoke()`, `db.backups`), read of it as they are asked.
   const words = ["env", "invoke", "call", "backups", "restart", "metrics"].map((word): [string, PropertyDescriptor] => [word, { get: () => { try { return (one(it) as Record<string, unknown>)[word]; } catch { return undefined; } } }]);
   const { copies } = (it ?? {}) as { copies?: number };
   for (const word of copies === undefined ? [] : ["replicas", "instances", "numReplicas"]) words.push([word, { value: copies }]);
   return it && typeof it === "object" ? beside(carrying(it, one), Object.fromEntries(words)) : it;
 }
 
-/** What every list returns: a page of its items, and where the next page
- * starts (the next call's cursor) when there is one. */
+/** One page of a list: its items, and the cursor of the next page if there is one. */
 export interface Page<T> {
   items: T[];
   next?: string;
 }
 
-/** A list: `await` it for what it holds, to its first thousand (one page, where the call names a `limit` or a `cursor`), or `for await` it for
- * every item of every page, each page read as the last is used up. */
+/**
+ * A list. `await` it to get up to 1,000 items (or one page, if you set `limit` or `cursor`). Use `for await` to
+ * iterate over all items; it loads more pages as needed.
+ */
 export class Paginated<T> implements PromiseLike<Page<T>>, AsyncIterable<T> {
   readonly #fetch: (cursor: string | undefined) => Promise<Page<T>>;
   readonly #whole: boolean;
   #first: Promise<Page<T>> | undefined;
   constructor(fetch: (cursor: string | undefined) => Promise<Page<T>>, one?: (item: T) => object, whole = false) {
     this.#whole = whole;
-    // Each item does what its handle does.
     this.#fetch = one
       ? async (cursor) => {
           const page = await fetch(cursor);
@@ -2417,7 +2359,7 @@ export class Paginated<T> implements PromiseLike<Page<T>>, AsyncIterable<T> {
     }
   }
 
-  /** Every item of every page, in one array. */
+  /** Loads all pages and returns every item in one array. */
   async all(): Promise<T[]> {
     const out: T[] = [];
     for await (const item of this) out.push(item);
@@ -2425,13 +2367,14 @@ export class Paginated<T> implements PromiseLike<Page<T>>, AsyncIterable<T> {
   }
 }
 
-/** A stream (the spec's `streams`): what a started thing writes, read on
- * from a cursor as it is written. `for await` it for each chunk; `wait()`
- * reads it to its end and returns the thing as it ended. */
+/**
+ * The output of a running process or log. Use `for await` to read it in chunks as it is written, or `wait()` to read
+ * to the end and get the final result.
+ */
 export class Stream<C, P> implements AsyncIterable<C> {
-  /** Whether some of what it wrote was let go before it was read, so far. */
+  /** Whether some output was dropped before it could be read. */
   truncated = false;
-  /** How much of that was counted. */
+  /** How many bytes were dropped. */
   droppedBytes = 0;
   readonly #start: () => Promise<P>;
   readonly #read: (thing: P, cursor: number) => Promise<{ items: C[]; next: number; thing?: P | undefined; truncated?: boolean | undefined; dropped?: number | undefined }>;
@@ -2454,7 +2397,7 @@ export class Stream<C, P> implements AsyncIterable<C> {
     this.#from = from;
   }
 
-  /** The thing as it started (a process: its ID). */
+  /** The process that was started, including its ID. */
   started(): Promise<P> {
     this.#thing ??= this.#start();
     return this.#thing;
@@ -2477,13 +2420,13 @@ export class Stream<C, P> implements AsyncIterable<C> {
     }
   }
 
-  /** Reads no more of it: a loop over it ends, and what it reads goes on. */
+  /** Stops reading and ends any loop over the stream. The process keeps running. */
   close(): void {
     this.#done = true;
     this.#leave();
   }
 
-  /** Reads it to its end, and returns the thing as it ended (a process: its exit code). */
+  /** Reads to the end and returns the final result, such as a process with its exit code. */
   async wait(): Promise<P> {
     for await (const _ of this) void _;
     const last = this.#last;
@@ -2491,35 +2434,40 @@ export class Stream<C, P> implements AsyncIterable<C> {
   }
 }
 
-/** How a stream's events fold into its answer (the spec's `streams::Events`, as spec-gen writes it). */
+/** How a stream's events combine into its final result. */
 export interface Folding {
-  /** The event's field that says its type. */
+  /** The event field that contains its type. */
   tag: string;
-  /** The event's field that names the part of the answer it is of. */
+  /** The event field that says which part of the result it belongs to. */
   part: string;
-  /** The type of its last event. */
+  /** The type of the last event. */
   end: string;
-  /** What the answer holds before its first event. */
+  /** The initial result, before any event. */
   begin: Record<string, unknown>;
-  /** How each type folds: the answer's fields it sets, the list it is pushed to, its text, or the status it is raised at. */
+  /**
+   * For each event type: the fields it sets, the list it is added to, its text, or the status code of the error it
+   * raises.
+   */
   folds: Record<string, { set?: string[]; push?: string; text?: string; raise?: number }>;
-  /** What a cut raises ([`StreamCutError`]), for a call that would run twice sent again. */
+  /** The error for a lost connection ([`StreamCutError`]), for a call that isn't safe to retry. */
   cut?: string;
 }
 
-/** An answer read as it comes ended before its last piece, and the call is not sent again: that would run it twice, or
- * read another version of its file. */
+/**
+ * The connection was lost before the response was complete. The call isn't retried, because that could run it twice or
+ * read a different version of the file.
+ */
 export class StreamCutError extends Error {
   override readonly name = "StreamCutError";
 }
 
-/** One call's own events (the spec's `streams::Events`, `runStream`), read as one answer as they come: `for await`
- * it for each event; `wait()` reads it to its end and returns the answer they fold into, exactly the one the call
- * makes without them. An HTTP error before it begins is thrown as the call's; an error it carries as an event is part
- * of its answer. A connection cut or silent past its start is sent again under the same Idempotency-Key, which
- * follows the first from its start and never runs it twice: what was yielded already is not yielded again, so a
- * journey outlives one connection. Each answer sent again is bounded by the server, which ends a run it follows. A
- * call that would run twice (`runCodeStream`) is sent once: its cut throws a [`StreamCutError`]. */
+/**
+ * The events of one call, such as `runStream`. Use `for await` to read each event as it arrives, or `wait()` to read
+ * to the end and get the same result as the call without events. If the connection drops, the client reconnects with
+ * the same Idempotency-Key and continues where it stopped, so the call never runs twice and no event is repeated. A
+ * call that isn't safe to retry (`runCodeStream`) throws [`StreamCutError`] instead. An HTTP error before the first
+ * event is thrown; an error inside an event is part of the result.
+ */
 export class EventStream<E, A> implements AsyncIterable<E> {
   readonly #send: (options: RequestOptions) => Promise<unknown>;
   readonly #fold: Folding;
@@ -2537,12 +2485,11 @@ export class EventStream<E, A> implements AsyncIterable<E> {
   constructor(send: (options: RequestOptions) => Promise<unknown>, fold: Folding, options: RequestOptions = {}) {
     this.#send = send;
     this.#fold = fold;
-    // Fixed before its first send: one sent again follows it.
     this.#options = { ...options, idempotencyKey: options.idempotencyKey ?? crypto.randomUUID() };
     this.#answer = structuredClone(fold.begin);
   }
 
-  /** Reads no more of it: a loop over it ends. */
+  /** Stops reading and ends any loop over the events. */
   close(): void {
     this.#left = true;
     this.#leave?.();
@@ -2571,13 +2518,11 @@ export class EventStream<E, A> implements AsyncIterable<E> {
       });
       if (this.#left) return void sent.then((late) => late instanceof Live && late.end(), () => undefined);
       if (!(got instanceof Live)) {
-        // The answer whole (a preview): nothing to yield.
         this.#answer = got as Record<string, unknown>;
         this.#ended = true;
         return;
       }
       this.#leave = got.end;
-      // What this answer says again from its start that was yielded already.
       const skip = new Map(this.#seen);
       try {
         for await (const line of got.lines) {
@@ -2589,10 +2534,8 @@ export class EventStream<E, A> implements AsyncIterable<E> {
           if (this.#ended) return;
         }
       } catch (e) {
-        // A cut or a silence: sent again, unless its caller stopped it or the call failed.
         if (this.#options.signal?.aborted || e instanceof RuntimeApiError) throw e;
       }
-      // Cut, cleanly or not, before its last event: sent again.
     }
   }
 
@@ -2632,18 +2575,21 @@ export class EventStream<E, A> implements AsyncIterable<E> {
     return e;
   }
 
-  /** Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error). */
+  /** Reads to the end and returns the result, such as a run's output with each step's result and error. */
   async wait(): Promise<A> {
     for await (const _ of this) void _;
     return this.#answer as A;
   }
 }
 
-/** An answer read as it comes, its silence guarded: its bytes ([`chunks`]), or its JSON lines, each parsed ([`EventStream`]). */
+/**
+ * A response that is read while it arrives, as bytes ([`chunks`]) or JSON lines ([`EventStream`]). It fails if nothing
+ * arrives for too long.
+ */
 export class Live {
   readonly bytes: AsyncIterable<Uint8Array>;
   readonly lines: AsyncIterable<unknown>;
-  /** Reads no more of it, one piece waited for included: its connection is closed. */
+  /** Stops reading and closes the connection. */
   readonly end: () => void;
   constructor(bytes: AsyncGenerator<Uint8Array>, end: () => void, hides?: Hides) {
     this.bytes = bytes;
@@ -2665,17 +2611,18 @@ async function* lines(bytes: AsyncIterable<Uint8Array>, hides?: Hides): AsyncGen
   if (held.trim()) yield hiding(JSON.parse(held), hides);
 }
 
-/** An error the API returned: its body, the answer's status, its
- * Retry-After, and whether the client sends it again. Each family is a
- * class of its own (`NotFoundError`), so `instanceof` picks one. */
+/**
+ * An error returned by the API, with its code, message, status and Retry-After, and whether the client retries it.
+ * Each kind of error has its own class, such as `NotFoundError`, so you can use `instanceof`.
+ */
 export class RuntimeApiError extends Error {
   readonly code: string;
   readonly status: number;
   readonly requestId: string;
   readonly hint: string | undefined;
-  /** Where the code is explained: its section of the errors guide. */
+  /** The URL of the error code's documentation. */
   readonly docUrl: string | undefined;
-  /** The request's field it is about. */
+  /** The request field that caused the error. */
   readonly param: string | undefined;
   readonly details: Record<string, unknown> | undefined;
   readonly retryable: boolean;
@@ -2695,58 +2642,58 @@ export class RuntimeApiError extends Error {
   }
 }
 
-/** `invalid_request` (400): Fix the field named in param and send the request again. */
+/** `invalid_request` (400): Fix the field in param and send the request again. */
 export class InvalidRequestError extends RuntimeApiError {}
 
 /** `unauthorized` (401): Send Authorization: Bearer <key>; create a key at https://withruntime.com/account/keys. */
 export class UnauthorizedError extends RuntimeApiError {}
 
-/** `payment_required` (402): Add a card, or pay what is owed, in the console: the organization then runs again, with what it still holds. */
+/** `payment_required` (402): Add a card or pay the open amount in the console. The organization is then active again, with everything it still has. */
 export class PaymentRequiredError extends RuntimeApiError {}
 
-/** `card_required` (402): Give the person the message and its link; the call goes through once the card is in. */
+/** `card_required` (402): Show the message and its link to the person. The call works once a card is added. */
 export class CardRequiredError extends RuntimeApiError {}
 
 /** `forbidden` (403): Use a key whose grants include this action, or ask an owner of the organization. */
 export class ForbiddenError extends RuntimeApiError {}
 
-/** `limit_exceeded` (403): Stay within the limit the message names: delete what you no longer need, ask for less, or raise the limit. */
+/** `limit_exceeded` (403): Stay within the limit in the message: delete what you no longer need, request less, or raise the limit. */
 export class LimitExceededError extends RuntimeApiError {}
 
-/** `not_found` (404): Check the ID or path, and that this key may use it; list the resources to find it. */
+/** `not_found` (404): Check the ID or path, and that this key has access to it. List the resources to find it. */
 export class NotFoundError extends RuntimeApiError {}
 
-/** `method_not_allowed` (405): Send it with a method the Allow header names. */
+/** `method_not_allowed` (405): Use a method from the Allow header. */
 export class MethodNotAllowedError extends RuntimeApiError {}
 
-/** `already_exists` (409): Use another name, or get the one that exists. */
+/** `already_exists` (409): Use another name, or get the existing one. */
 export class AlreadyExistsError extends RuntimeApiError {}
 
-/** `conflict` (409): The message says what stands in the way: change that, then send the request again. */
+/** `conflict` (409): Resolve the conflict described in the message, then send the request again. */
 export class ConflictError extends RuntimeApiError {}
 
-/** `too_large` (413): Send less; a larger file goes as an upload in parts. */
+/** `too_large` (413): Send a smaller request, or upload large files in parts. */
 export class TooLargeError extends RuntimeApiError {}
 
-/** `rate_limited` (429): Send it again after Retry-After (RateLimit-Reset). */
+/** `rate_limited` (429): Retry after Retry-After (RateLimit-Reset). */
 export class RateLimitedError extends RuntimeApiError {}
 
-/** `internal` (500): Get it to see what was done, or send it again with the same Idempotency-Key; if it fails again, contact support with the requestId. */
+/** `internal` (500): Get the resource to see whether the change was made, or retry with the same Idempotency-Key. If it fails again, contact support with the requestId. */
 export class InternalError extends RuntimeApiError {}
 
-/** `not_implemented` (501): This call is not served yet. */
+/** `not_implemented` (501): This call isn't available yet. */
 export class NotImplementedError extends RuntimeApiError {}
 
-/** `unavailable` (503): Send it again after Retry-After; nothing was done. */
+/** `unavailable` (503): Retry after Retry-After. Nothing was changed. */
 export class UnavailableError extends RuntimeApiError {}
 
-/** `capacity_unavailable` (503): Send it again after Retry-After, or ask for a smaller size. */
+/** `capacity_unavailable` (503): Retry after Retry-After, or request a smaller size. */
 export class CapacityUnavailableError extends RuntimeApiError {}
 
-/** `timeout` (504): It ran past its time: raise timeoutSeconds, or run it as a process. */
+/** `timeout` (504): Increase timeoutSeconds, or run the command as a background process. */
 export class TimeoutError extends RuntimeApiError {}
 
-/** Each family's class, by its code. */
+/** The error class for each error code. */
 const FAMILY: Record<string, new (status: number, body: ErrorBody, retryAfterMs: number | undefined) => RuntimeApiError> = {
   invalid_request: InvalidRequestError,
   unauthorized: UnauthorizedError,
@@ -2767,13 +2714,13 @@ const FAMILY: Record<string, new (status: number, body: ErrorBody, retryAfterMs:
   timeout: TimeoutError,
 };
 
-/** The error of `body`'s family: its class, or `RuntimeApiError` for a code this SDK does not know. */
+/** Creates the right error class for an API error, or `RuntimeApiError` if this SDK doesn't know the code. */
 export function errorOf(status: number, body: ErrorBody, retryAfterMs: number | undefined): RuntimeApiError {
   const C = FAMILY[body.code] ?? RuntimeApiError;
   return new C(status, body, retryAfterMs);
 }
 
-/** A value of an open enum: one of `known`, else "unknown". */
+/** Returns the value if it is in `known`, otherwise "unknown", so new API values don't break your code. */
 export function openEnum<T extends string>(known: readonly T[], value: unknown): T | "unknown" {
   return (known as readonly unknown[]).includes(value) ? (value as T) : "unknown";
 }
@@ -2783,9 +2730,11 @@ type Query = Record<string, string | number | boolean | readonly string[] | unde
 const env = (name: string): string | undefined =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
 
-/** The origin a call goes to (`direct`): a machine's file call to the machine's own name (`<its 32 hex>.cell1.runtimehost.com`),
- * which the cell's DNS answers with the routers of the server it runs on, so its bytes cross no second line; every other
- * call to `base`, as with any text but a key of ours (`rtkey_`): a hidden secret's is made one at the API's name alone. */
+/**
+ * Which host a call is sent to. File transfers go straight to the machine's own hostname (`<its 32
+ * hex>.cell1.runtimehost.com`) on the server it runs on, which is faster. All other calls, and calls with a placeholder
+ * instead of a Runtime key (`rtkey_`), go to `base`.
+ */
 export function originOf(base: string, path: string, key = ""): string {
   const parts = path.split("?")[0]!.split("/");
   const id = key.startsWith("rtkey_") && base === "https://api.withruntime.com" && parts[1] === "v2" && parts[4]?.split(":")[0] === "files" ? parts[3]! : "";
@@ -2793,7 +2742,7 @@ export function originOf(base: string, path: string, key = ""): string {
   return /^[0-9a-f]{32}$/.test(hex) ? `https://${hex}.cell1.runtimehost.com` : base;
 }
 
-/** Whether a key may go to the API at `baseUrl`: over https, or over http to this computer itself (a local front). */
+/** Whether it is safe to send a key to `baseUrl`: over HTTPS, or HTTP to this computer. */
 export function keySafe(baseUrl: string): boolean {
   try {
     const url = new URL(baseUrl);
@@ -2803,9 +2752,11 @@ export function keySafe(baseUrl: string): boolean {
   }
 }
 
-/** Where `runtime login` keeps the key it saved for the API at `baseUrl`, by its origin (scheme, host and port):
- * `$XDG_CONFIG_HOME/runtime/key-<origin>`, `~/.config` when unset; none where no file system is. The one home every
- * client, the CLI, its login and its MCP bridge read and write it by. */
+/**
+ * The file where `runtime login` saves the key for the API at `baseUrl`: `$XDG_CONFIG_HOME/runtime/key-<origin>`, or
+ * `~/.config` if that isn't set. Undefined where there is no file system. The SDKs, the CLI and its MCP server all use
+ * this file.
+ */
 export function keyFile(baseUrl: string, environment?: Readonly<Record<string, string | undefined>>): string | undefined {
   type Os = { homedir(): string };
   const p = (globalThis as { process?: { getBuiltinModule?: (m: string) => unknown } }).process;
@@ -2815,8 +2766,10 @@ export function keyFile(baseUrl: string, environment?: Readonly<Record<string, s
   return `${root}/runtime/key-${encodeURIComponent(new URL(baseUrl).origin)}`;
 }
 
-/** The key `runtime login` saved for the API at `baseUrl`, read only where a file system is (Node.js, Bun) and only
- * for an API it may go to ([`keySafe`]). */
+/**
+ * Reads the key that `runtime login` saved for `baseUrl`. Works only in Node.js and Bun, and only for a safe URL
+ * ([`keySafe`]).
+ */
 export function savedKey(baseUrl: string, environment?: Readonly<Record<string, string | undefined>>): string | undefined {
   type Fs = { readFileSync(p: string, e: "utf8"): string };
   const p = (globalThis as { process?: { getBuiltinModule?: (m: string) => unknown } }).process;
@@ -2829,27 +2782,30 @@ export function savedKey(baseUrl: string, environment?: Readonly<Record<string, 
   }
 }
 
-/** The API a client calls: `baseUrl`, else RUNTIME_API_URL, else https://api.withruntime.com. The one home of the
- * address every client, the CLI and its MCP bridge call. */
+/** The API's URL: `baseUrl`, or RUNTIME_API_URL, or https://api.withruntime.com. */
 export const apiUrl = (baseUrl?: string): string => (baseUrl ?? env("RUNTIME_API_URL") ?? "https://api.withruntime.com").replace(/\/$/, "");
 
-/** The audience a GitHub Actions job asks its OpenID Connect token for, to assume a key. */
+/** The audience to request for a GitHub Actions OpenID Connect token. */
 export const GITHUB_AUDIENCE = "withruntime.com";
 /** An assumed key is assumed again this long before its end. */
 const ASSUMED_MARGIN_MS = 300000;
 /** Keys assumed in this process, by API and key ID, each used until ASSUMED_MARGIN_MS before its end. */
 const assumedKeys = new Map<string, { key: string; until: number }>();
 
-/** In a GitHub Actions job, the key `RUNTIME_KEY_ID` names, which the job assumes with its OpenID Connect token:
- * no secret is stored anywhere. Undefined outside such a job. GitHub gives a job the address to ask at only with
- * `permissions: id-token: write`: one without it is told so by [`assumeJobKey`]. */
+/**
+ * The key ID in `RUNTIME_KEY_ID`, when running in a GitHub Actions job. The job gets access with its OpenID Connect
+ * token, so no secret has to be stored. Undefined outside a job. The job needs `permissions: id-token: write`; without
+ * it, [`assumeJobKey`] throws an error that says so.
+ */
 export function jobKeyId(): string | undefined {
   const id = env("RUNTIME_KEY_ID");
   return id && (env("ACTIONS_ID_TOKEN_REQUEST_URL") || env("GITHUB_ACTIONS") === "true") ? id : undefined;
 }
 
-/** Key `keyId` assumed for this GitHub Actions job (`POST /v2/keys/{id}:assume` with the job's token for
- * GITHUB_AUDIENCE, which needs `permissions: id-token: write`): a key of an hour, assumed again near its end. */
+/**
+ * Exchanges this GitHub Actions job's OpenID Connect token for a temporary key (`POST /v2/keys/{id}:assume`). It lasts
+ * one hour and is renewed automatically. The job needs `permissions: id-token: write`.
+ */
 export async function assumeJobKey(keyId: string, options: Pick<ClientOptions, "baseUrl" | "fetch"> = {}): Promise<string> {
   const at = `${apiUrl(options.baseUrl)}\n${keyId}`;
   const held = assumedKeys.get(at);
@@ -2857,12 +2813,12 @@ export async function assumeJobKey(keyId: string, options: Pick<ClientOptions, "
   const asking = env("ACTIONS_ID_TOKEN_REQUEST_TOKEN");
   const tokenUrl = env("ACTIONS_ID_TOKEN_REQUEST_URL");
   if (!asking || !tokenUrl)
-    throw new Error("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`.");
+    throw new Error("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: add `permissions: id-token: write` to the workflow or job.");
   const url = new URL(tokenUrl);
   url.searchParams.set("audience", GITHUB_AUDIENCE);
   const asked = await (options.fetch ?? fetch)(url, { headers: { authorization: `bearer ${asking}` } });
   const { value } = (asked.ok ? await asked.json().catch(() => ({})) : {}) as { value?: string };
-  if (!value) throw new Error(`GitHub did not give this job its token (${asked.status}), though the job may ask for one: run the job again.`);
+  if (!value) throw new Error(`GitHub did not give this job its token (${asked.status}), although the job has permission to ask for one: run the job again.`);
   const job = new Transport({ ...options, apiKey: value });
   const made = await job.request<{ secret: string; expiresAt?: string }>("POST", `/v2/keys/${encodeURIComponent(keyId)}:assume`);
   assumedKeys.set(at, { key: made.secret, until: made.expiresAt ? Date.parse(made.expiresAt) : Date.now() + 3_600_000 });
@@ -2888,7 +2844,7 @@ const sleep = async (ms: number, signal?: AbortSignal): Promise<void> => {
  * thrown at once, with its retryAfterMs, for the caller to schedule. */
 const LONGEST_WAIT_MS = 60000;
 
-/** How long a call waits for its answer when it runs for no time its caller names. */
+/** How long to wait for a response, in milliseconds, unless the call sets its own time. */
 export const CALL_TIMEOUT_MS = 60000;
 
 /** What a call waits past the time its caller lets it run: the answer's way back. */
@@ -2901,9 +2857,12 @@ const RUN_GOES_ON = "run_goes_on";
  * read from `GET /v2/me` every CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more. */
 const CARD_REQUIRED = "card_required";
 const CARD_POLL_MS = 3000;
-/** Told the refusal's words, how long this program waits: the CLI's own answer, which opens their page and knows who watches it. */
+/**
+ * Internal: called with the message when a call waits for a card to be added. Returns how long to wait. Set by the
+ * CLI, which opens the billing page.
+ */
 export const cardWait: { for?: (message: string) => number } = {};
-/** Told once an answer has been silent for `ms`, a tenth of the time it is given up at: the CLI's, whose person sees nothing else meanwhile. */
+/** Internal: called when a response has been silent for a tenth of its timeout. Set by the CLI to show progress. */
 export const quiet: { told?: (ms: number) => void } = {};
 const CARD_WAIT_MS = 900000;
 
@@ -2915,13 +2874,13 @@ function sayToPerson(line: string): void {
   else console.warn(line);
 }
 
-/** The longest an answer may be silent, its head and then each byte of its body: one quiet longer is a connection
- * that stopped answering (a kept link whose path was lost), dropped as a lost one is. A call answers within it, and a
- * run's answer sends a space at least every few seconds while it runs, so only a dead link is this quiet, and
- * every later call on it would wait with it. */
+/**
+ * How long a response may send nothing before the connection is treated as lost. The API sends at least one byte every
+ * few seconds during a long call, so only a broken connection is silent this long. The connection is then replaced.
+ */
 export const SILENT_MS = CALL_TIMEOUT_MS;
 
-/** An answer that was silent past its limit ([`SILENT_MS`]): its connection was dropped. */
+/** The connection sent nothing for too long ([`SILENT_MS`]) and was closed. */
 export class SilentError extends Error {
   readonly silentMs: number;
   constructor(ms: number) {
@@ -2934,13 +2893,11 @@ export class SilentError extends Error {
 /** `e`, of a call our API gave no answer to: it says where is read whether that is us, or the network it is sent from. */
 function unanswered(e: unknown, base: string): unknown {
   if (base === "https://api.withruntime.com" && e instanceof Error && (e instanceof SilentError || typeof (e as { code?: unknown }).code === "string" || /^(fetch failed|Unable to connect)/.test(e.message)))
-    e.message = `${e.message.replace(/\.$/, "")}. Runtime's API gave no answer: https://status.withruntime.com says whether it is down. If it is up, this network does not reach it.`;
+    e.message = `${e.message.replace(/\.$/, "")}. Runtime's API did not respond: check https://status.withruntime.com. If it is up, this network can't reach it.`;
   return e;
 }
 
-/** A deadline on one request's silence: it ends with a [`SilentError`] once `ms` pass with nothing heard, counted in
- * tenths while this process runs: one that stood still (a laptop asleep) first hears what came meanwhile. Its head and
- * each piece of its body are heard as they come (`within`), and its end fails the one waited for, whatever the fetch does. */
+/** Ends a request with a [`SilentError`] if nothing arrives for `ms`. Time while the computer sleeps doesn't count. */
 export class Silence {
   readonly #ms: number;
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -2949,23 +2906,23 @@ export class Silence {
   #ended: Error | undefined;
   #fail: ((e: Error) => void) | undefined;
   #abort: AbortController | undefined;
-  /** What ends the call itself, set by who sends it with no signal (`kept`). */
+  /** Internal: ends the request itself, when it has no signal. */
   onEnd: ((e: Error) => void) | undefined;
 
-  /** `begun` false: from the first thing heard, a body's first bytes by who sends them (`kept`), or the answer's head. */
+  /** If `begun` is false, the time starts at the first byte sent or received. */
   constructor(ms: number = SILENT_MS, begun = true) {
     this.#ms = ms;
     if (begun) this.heard();
   }
 
-  /** Aborts as it ends: made when first asked for, as a kept connection's call never does. */
+  /** A signal that aborts when the time is up. */
   get signal(): AbortSignal {
     this.#abort ??= new AbortController();
     if (this.#ended) this.#abort.abort(this.#ended);
     return this.#abort.signal;
   }
 
-  /** Whether it was silent past its limit. */
+  /** Whether the time ran out. */
   get silent(): boolean {
     return this.#ended !== undefined;
   }
@@ -2975,7 +2932,7 @@ export class Silence {
     if (!this.#over) this.#timer ??= setInterval(() => (++this.#tenths > 10 ? this.end() : this.#tenths === 1 && quiet.told?.(this.#ms / 10)), this.#ms / 10);
   }
 
-  /** Ends the call: silent past its limit, or left by who reads it. */
+  /** Ends the request. */
   end(why: Error = new SilentError(this.#ms)): void {
     if (this.#over) return;
     this.done();
@@ -2985,13 +2942,13 @@ export class Silence {
     this.#fail?.(this.#ended);
   }
 
-  /** Its timer stopped for good: the answer was read, or given up, whatever of its body is still being sent. */
+  /** Stops the timer. */
   done(): void {
     this.#over = true;
     clearInterval(this.#timer);
   }
 
-  /** `p` (the answer's head, or the next piece of its body), heard when it comes. */
+  /** Waits for `p`, and resets the timer when it arrives. */
   within<T>(p: Promise<T>): Promise<T> {
     return new Promise<T>((ok, fail) => {
       this.#fail = fail;
@@ -3000,8 +2957,7 @@ export class Silence {
     });
   }
 
-  /** `res`'s body as it comes, silent only while a piece of it is waited for, never while its reader works on one; its
-   * timer stopped at its end, or when its reader stops. */
+  /** The response's body in chunks. Time spent by your code between chunks doesn't count. */
   async *pieces(res: Answer): AsyncGenerator<Uint8Array> {
     const reader = res.body?.getReader();
     try {
@@ -3011,16 +2967,14 @@ export class Silence {
         yield n.value;
       }
     } finally {
-      // Its reader left, its connection closed: a cell is interrupted by that.
       void reader?.cancel().catch(() => undefined);
       this.done();
     }
   }
 
-  /** `res`'s body, whole, each piece heard. */
+  /** Reads the whole response body. */
   async read(res: Answer): Promise<Uint8Array> {
     const reader = res.body?.getReader();
-    // Its size said, each piece is put in its place as it comes, never all of it copied again after its last.
     const said = Number(res.headers.get(DECODED_LENGTH) ?? (res.headers.get("content-encoding") ? 0 : res.headers.get("content-length")) ?? 0);
     let all = new Uint8Array(said > 0 && said <= SAID_MOST ? said : 0);
     let size = 0;
@@ -3049,7 +3003,7 @@ const asSent = (headers: Record<string, string | undefined>): Record<string, str
   for (const [name, value] of Object.entries(headers)) {
     if (value === undefined) continue;
     out[name] = String(value).replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");
-    if (/[\0\n\r]|[^\0-\xff]/.test(out[name])) throw new TypeError(`the ${name} header's value holds a character no header can carry`);
+    if (/[\0\n\r]|[^\0-\xff]/.test(out[name])) throw new TypeError(`the ${name} header's value contains a character that is not allowed in a header`);
   }
   return out;
 };
@@ -3082,17 +3036,15 @@ function retryAfter(res: Answer): number | undefined {
  * silence: `exec(cmd, { onStdout })` would run the command and never call it. */
 function carried(field: string, value: unknown, path: string): unknown {
   if (value instanceof Uint8Array) return base64(value);
-  // A Buffer says itself in JSON before it is asked here.
   const buffer = value as { type?: unknown; data?: unknown } | null;
   if (field === "stdin" || field === "data") if (typeof value === "object" && buffer?.type === "Buffer" && Array.isArray(buffer.data)) return base64(Uint8Array.from(buffer.data as number[]));
-  // JSON leaves it out in silence, and what runs would start without it.
   if (field === "env" && typeof value === "object" && value && !Array.isArray(value))
     for (const [name, its] of Object.entries(value)) if (its === undefined) sayToPerson(`runtime: env.${name} is undefined, so it was left out. A database's address is in its connection: (await db.connection()).connectionString.`);
   if (typeof value !== "function") return value;
-  throw new TypeError(`${field} is a function, which a call cannot send${path.split("?")[0]!.endsWith(":exec") ? ": for a command's output as it comes, use execStream" : ""}`);
+  throw new TypeError(`${field} is a function, which can't be sent in a request${path.split("?")[0]!.endsWith(":exec") ? ": to stream a command's output, use execStream" : ""}`);
 }
 
-/** HTTP, retries and errors, shared by every product's client. */
+/** Sends requests, with retries and error handling. Shared by all of a client's products. */
 export class Transport {
   readonly baseUrl: string;
   #apiKey: string | undefined;
@@ -3111,8 +3063,7 @@ export class Transport {
   /** What every call of this client says alike, made once a key. */
   #alike: Record<string, string> | undefined;
 
-  /** `client` and `silentMs` are for what rides this transport under a name of its own, the CLI's MCP bridge: no
-   * product's client sets them. */
+  /** `client` and `silentMs` are for programs built on this SDK, such as the CLI's MCP server. */
   constructor(options: ClientOptions & { client?: string; silentMs?: number } = {}) {
     if (typeof crypto === "undefined") throw new Error(`withruntime needs Node.js 22.12 or later${typeof process === "undefined" ? "" : `, and this is ${process.version}`}`);
     if (typeof options === "string") options = { apiKey: options };
@@ -3122,18 +3073,15 @@ export class Transport {
     this.#silentMs = options.silentMs ?? SILENT_MS;
     const given = (options.apiKey ?? token ?? key ?? accessToken ?? env("RUNTIME_API_KEY"))?.trim().replace(/^(export\s+)?RUNTIME_API_KEY\s*=\s*/, "").replace(/^(["'])(.*)\1$/, "$2").replace(/^Bearer\s+/i, "");
     const job = given ? undefined : jobKeyId();
-    // A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.
     this.#apiKey = given || (job && env("ACTIONS_ID_TOKEN_REQUEST_URL") ? undefined : savedKey(this.baseUrl));
     this.#keyId = this.#apiKey ? undefined : job;
     this.#project = options.project ?? env("RUNTIME_PROJECT");
     this.#maxRetries = options.maxRetries ?? 3;
-    // Every call goes on a kept connection to its origin (`kept`, [`originOf`]): the router that takes it carries it to
-    // the machine's server.
     this.#own = options.fetch;
     this.#fetch = this.#own ? web(this.#own) : (kept() ?? web((url, init) => fetch(url, init)));
   }
 
-  /** @internal A WebSocket at `path`, as the connection it is, and its first bytes. */
+  /** @internal Opens a WebSocket at `path`. Returns the connection and the first bytes received. */
   async upgraded(path: string): Promise<[any, Uint8Array]> {
     if (this.#keyId) this.#apiKey = await assumeJobKey(this.#keyId, { baseUrl: this.baseUrl, fetch: this.#own });
     const { upgraded } = await import("./kept.js");
@@ -3146,21 +3094,21 @@ export class Transport {
     try {
       error = (JSON.parse(said.body) as { error?: ErrorBody }).error;
     } catch {
-      // What answered is no server of ours.
     }
-    throw errorOf(said.status, error ?? ({ code: "internal", message: `${this.baseUrl} opened no tunnel: it answered ${said.status}.` } as ErrorBody), undefined);
+    throw errorOf(said.status, error ?? ({ code: "internal", message: `${this.baseUrl} didn't open a tunnel: it returned ${said.status}.` } as ErrorBody), undefined);
   }
 
-  /** @internal The folder `at` put online by this package's own `up`, under this client's key. What its create is given goes on its standard
-   * input, as a command's line is anyone's to read on this computer. */
+  /**
+   * @internal Deploys the local folder `at` with this package's `up`. The settings are passed on standard input,
+   * because other users of this computer can read a command line.
+   */
   async up(at: unknown, fields: object): Promise<{ product: string; id: string; url?: string }> {
     const by = "npx withruntime up", none = `deploy runs ${by}, which needs a computer with this package's own files: in the project's folder, run ${by}`;
     const { existsSync, statSync } = native<typeof import("node:fs")>("node:fs", none);
     const { resolve } = native<typeof import("node:path")>("node:path", none);
     if (typeof at !== "string" || !statSync(at, { throwIfNoEntry: false })?.isDirectory())
-      throw new TypeError(`deploy takes a folder of this computer${typeof at === "string" ? `, and ${JSON.stringify(at)} is none` : ""}: deploy(".") puts this one online, as ${by} does. An image you have built: create({ image })`);
+      throw new TypeError(`deploy takes a local directory${typeof at === "string" ? `, and ${JSON.stringify(at)} is not one` : ""}: deploy(".") deploys the current one, like ${by}. An image you have built: create({ image })`);
     const { fileURLToPath } = native<typeof import("node:url")>("node:url", none);
-    // Beside this file, and nowhere once a bundler has moved it: never written as the address a bundler packs a file by.
     const here = import.meta.url as string | undefined, bin = here?.startsWith("file:") ? fileURLToPath(new URL(`../v2/bin${here.slice(-3)}`, here)) : "";
     if (!existsSync(bin)) throw new TypeError(none);
     const env = { ...process.env, RUNTIME_API_URL: this.baseUrl, ...(this.#apiKey && { RUNTIME_API_KEY: this.#apiKey }), ...(this.#project && { RUNTIME_PROJECT: this.#project }) };
@@ -3172,7 +3120,7 @@ export class Transport {
       child.stdin.on("error", () => undefined).end(JSON.stringify(fields));
       child.on("error", failed).on("close", (ended) => done([ended, out]));
     });
-    if (code !== 0) throw new Error(`${at} is not online: what ${by} said above says why`);
+    if (code !== 0) throw new Error(`${at} was not deployed: see what ${by} printed above`);
     return JSON.parse(said) as { product: string; id: string; url?: string };
   }
 
@@ -3180,45 +3128,41 @@ export class Transport {
     method: string,
     path: string,
     init: {
-      /** The query's fields, and any request options it carries. */
+      /** The query parameters. May also contain request options. */
       query?: { readonly [k: string]: Query[string] | AbortSignal };
       body?: unknown;
       data?: Data | Made;
       raw?: boolean;
       options?: RequestOptions;
-      /** Sent again after a lost connection or a timeout: the verb reads, or dedupes. */
+      /** Safe to repeat after a lost connection or a timeout. */
       idempotent?: boolean;
-      /** Its bytes may go packed ([`Sent`]). */
+      /** The body may be compressed ([`Sent`]). */
       packs?: boolean;
-      /** The verb runs as long as its caller lets it: `runsSeconds`, or to
-       * its end when undefined or 0. Its answer begins at once; an error after that is
-       * said in its body, and a cut one is followed on by sending it again
-       * under the same idempotency key. */
+      /**
+       * The call lasts as long as the work it does: `runsSeconds`, or until it ends if that is undefined or 0. An
+       * error after it starts is reported in the response's body. If the connection drops, the client reconnects with
+       * the same Idempotency-Key.
+       */
       runs?: boolean;
       runsSeconds?: number;
-      /** Asked for its events (`Accept: application/x-ndjson`), or with `raw` its bytes: an answer of them is a [`Live`] as it comes, held by
-       * its silence alone, `runsSeconds` and a margin when that is longer; any other is read whole, as every answer is. */
+      /**
+       * Reads the response while it arrives, as events (`Accept: application/x-ndjson`) or, with `raw`, as bytes. See
+       * [`Live`].
+       */
       events?: boolean;
-      /** What of its answer, or of each of its events, is a credential. */
+      /** Which fields of the response are credentials. */
       hides?: Hides;
     } = {},
   ): Promise<T> {
-    // A name or a path given where a call takes options was dropped, and the call made without it: `store.delete("a-key")`
-    // deleted the store with every key in it.
     const options: unknown = init.options;
-    // The key a store's delete names is that key, and its store stays.
     if (typeof options === "string" && options && method === "DELETE" && /^\/v2\/key-value-stores\/[^/]+$/.test(path)) return this.request("DELETE", `${path}/keys/${encodeURIComponent(options)}`, { idempotent: true, runs: true });
     if (options !== undefined && options !== null && typeof options !== "object")
-      throw new TypeError(`${JSON.stringify(options)} is no part of this call (${method} ${path}), so nothing was sent${method === "DELETE" ? ": it would delete the whole of what it is asked of" : ""}`);
-    // A query also takes the request options, so a verb that gains its first query field keeps the call it had
-    // (1.0.0's `domains.get(hostname, { signal })`): they are taken out of it, never sent as its fields.
+      throw new TypeError(`${JSON.stringify(options)} is not a parameter of this call (${method} ${path}), so nothing was sent${method === "DELETE" ? ": it would have deleted the whole resource" : ""}`);
     if (init.query && ("signal" in init.query || "idempotencyKey" in init.query)) {
       const { signal: s, idempotencyKey: k, ...query } = init.query as RequestOptions & Query;
       init = { ...init, query, options: { signal: s, idempotencyKey: k, ...init.options } };
     }
     const signal = init.options?.signal;
-    // A run's own time, undefined waiting for its end; any other call is bounded by its silence alone, however long its
-    // bytes take either way.
     const runsMs = init.runsSeconds ? init.runsSeconds * 1000 + WAIT_MARGIN_MS : undefined;
     const timeoutMs = init.runs && !init.events ? runsMs : undefined;
     const silentMs = init.events ? Math.max(this.#silentMs, runsMs ?? 0) : this.#silentMs;
@@ -3227,10 +3171,8 @@ export class Transport {
       if (key !== this.#apiKey) [this.#apiKey, this.#alike] = [key, undefined];
     }
     const url = new URL(originOf(this.baseUrl, path, this.#apiKey) + path);
-    // A list's parameter, once for each item.
     for (const [k, v] of Object.entries((init.query ?? {}) as Query))
       if (Array.isArray(v)) for (const x of v) url.searchParams.append(k, String(carried(k, x, path)));
-      // Labels, each its key and its value.
       else if (v !== null && typeof v === "object") for (const [its, x] of Object.entries(v as object)) url.searchParams.append(k, `${its}:${String(x)}`);
       else if (v !== undefined) url.searchParams.set(k, String(carried(k, v, path)));
     this.#alike ??= asSent({
@@ -3238,12 +3180,9 @@ export class Transport {
       "x-runtime-client": this.#client,
       "x-runtime-undo": "1",
       authorization: this.#apiKey ? `Bearer ${this.#apiKey}` : undefined,
-      // The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
-      // every project.
       "runtime-project": this.#project || undefined,
     });
     const headers: Record<string, string> = { ...this.#alike, ...((init.options as { undo?: boolean } | undefined)?.undo === false && { "x-runtime-undo": "none" }), accept: init.raw ? "application/octet-stream" : init.events ? "application/x-ndjson" : "application/json" };
-    // A key said among a call's fields is the call's.
     const { idempotencyKey: said, ...fields } = (init.body !== null && typeof init.body === "object" && !Array.isArray(init.body) ? init.body : {}) as Record<string, unknown>;
     if (said !== undefined) init = { ...init, body: fields };
     const given = init.options?.idempotencyKey ?? (said as string | undefined);
@@ -3271,7 +3210,6 @@ export class Transport {
         const sent = { method, headers, ...its, packs: init.packs, signal: signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout), quiet };
         res = await quiet.within(this.#fetch(url, sent));
         if (init.events && res.ok && (init.raw || (res.headers.get("content-type") ?? "").includes("ndjson"))) {
-          // Its body read by its caller as it comes, its silence still guarded.
           live = new Live(quiet.pieces(res), () => quiet.end(new Error("left by its reader")), init.hides);
         } else {
           const all = await quiet.read(res);
@@ -3279,9 +3217,6 @@ export class Transport {
           text = bytes === undefined ? UTF8.decode(all) : "";
         }
       } catch (e) {
-        // A lost connection, a timeout or a silence (its connection dropped), before its head or after it: the call
-        // may have run, so it is sent again only when the verb is safe to (it reads, or dedupes).
-        // One silence may be a kept connection's own, and a second is the API's: a third would only be waited for.
         if (unmade) throw (unmade as { why: unknown }).why;
         if (e instanceof SilentError) silences++;
         if (init.idempotent && attempt < this.#maxRetries && silences < 2 && !signal?.aborted) {
@@ -3300,7 +3235,6 @@ export class Transport {
       } catch {
         parsed = undefined;
       }
-      // A run's answer begins at once, so an error after that is in its body.
       const said = res.ok && init.runs && parsed?.error && typeof parsed.error === "object" ? parsed.error : undefined;
       if (res.ok && !said) return hiding(answered((parsed ?? (text ? JSON.parse(text) : undefined)) as T, this), init.hides);
       const status = said ? (said.status ?? 503) : res.status;
@@ -3313,10 +3247,7 @@ export class Transport {
         },
         retryAfter(res),
       );
-      // A run whose answer a release cut goes on: followed on under the same
-      // key, its retries counted afresh, so releases mid-run spend none.
       if (said?.details?.reason === RUN_GOES_ON) attempt = -1;
-      // A sign-up's first machine waits for its person's card: sent once more once it is added.
       if (error.code === CARD_REQUIRED && !carded) {
         carded = true;
         if (await cardAdded(this, error, signal)) {
@@ -3324,8 +3255,6 @@ export class Transport {
           continue;
         }
       }
-      // A longer wait than a minute (a daily cap, a sign-in's backoff) is
-      // the caller's to schedule: thrown at once, with its retryAfterMs.
       const wait = error.retryAfterMs ?? backoff;
       if (error.retryable && attempt < this.#maxRetries && wait <= LONGEST_WAIT_MS) {
         await sleep(wait, signal);
@@ -3371,8 +3300,10 @@ async function cardAdded(t: Transport, error: RuntimeApiError, signal: AbortSign
   return false;
 }
 
-/** What a call that sends bytes takes: text (sent as UTF-8), bytes, or a `Blob`: a file on disk is one by `openAsBlob`
- * of `node:fs` or `Bun.file`, in a browser a `File`. */
+/**
+ * The data a call can upload: text (sent as UTF-8), bytes, or a `Blob`. For a file on disk, use `openAsBlob` from
+ * `node:fs` or `Bun.file`; in a browser, a `File`.
+ */
 export type Data = string | Uint8Array | ArrayBuffer | ArrayBufferView | Blob;
 
 /** `data` as its call sends it: a `Blob` longer than a [`FRAME`] is read as it goes, never held whole. */
@@ -3382,10 +3313,10 @@ async function sendable(data: Data | Made): Promise<string | Uint8Array | Blob |
   if (data instanceof Blob) return data.size > FRAME ? data : new Uint8Array(await data.arrayBuffer());
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
   const made = (data as object | null)?.constructor?.name ?? typeof data;
-  throw new TypeError(`data is text, bytes or a Blob, whose length is known, not ${made}: for a file on disk, await openAsBlob(path) of node:fs, or Bun.file(path).`);
+  throw new TypeError(`data must be text, bytes or a Blob, whose length is known, not ${made}: for a file on disk, await openAsBlob(path) of node:fs, or Bun.file(path).`);
 }
 
-/** A file's bytes as they come, of one answer (`readStream`): sent again only while none of it was given. */
+/** A file's contents in chunks (`readStream`). Retried only if nothing has been received yet. */
 export async function* chunks(send: (options?: RequestOptions) => Promise<Live>, options?: RequestOptions): AsyncGenerator<Uint8Array, void> {
   for (let left = 3, begun = false; ; left--) {
     const live = await send(options);
@@ -3397,31 +3328,33 @@ export async function* chunks(send: (options?: RequestOptions) => Promise<Live>,
       return;
     } catch (e) {
       if (options?.signal?.aborted) throw e;
-      if (begun || left === 0) throw new StreamCutError("The file's bytes ended before its last one: read it again.", { cause: e });
+      if (begun || left === 0) throw new StreamCutError("The response ended before the end of the file: read it again.", { cause: e });
     }
   }
 }
 
-/** One verb's route: what `call` sends for it. */
+/** The HTTP route of a method, used by `call`. */
 export interface Route {
   method: string;
   path: string;
-  /** The names its path takes, in order. */
+  /** The path parameters, in order. */
   params: string[];
-  /** The names its query takes. */
+  /** The query parameters. */
   query: string[];
   body: "json" | "bytes" | "none";
-  /** The one field its body is the whole of. */
+  /** The field that is sent as the whole body. */
   whole?: string;
-  /** Its answer is bytes. */
+  /** The response is bytes. */
   raw: boolean;
   idempotent: boolean;
-  /** The field it runs as long as; left out, it runs to its end. */
+  /** The field that sets how long the call may run. Without it, the call runs until it ends. */
   runs: string | null;
 }
 
-/** Every route an OpenAPI document of this API names, by `product.verb`:
- * how a verb newer than this SDK is found in the API's served one. */
+/**
+ * Reads all routes from the API's OpenAPI document, by `product.method`. Lets `call` use methods that are newer than
+ * this SDK.
+ */
 export function routesOf(doc: unknown): Record<string, Route> {
   const out: Record<string, Route> = {};
   const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
@@ -3450,14 +3383,15 @@ export function routesOf(doc: unknown): Record<string, Route> {
   return out;
 }
 
-/** `args` without the fields left out. */
+/** Returns `args` without undefined fields. */
 export function defined(args: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== null));
 }
 
-/** A verb's call from its arguments by name: its path's parts, its query's
- * fields, and the rest its body (`data`, bytes or base64, for a verb whose
- * body is bytes; a `Blob` from a caller of this SDK's own). `events`: its answer a [`Live`] as it comes. */
+/**
+ * Calls a route with named arguments, which are placed in the path, the query and the body. For a method that uploads
+ * bytes, `data` is the body: bytes, base64 or a `Blob`. With `events`, returns a [`Live`] response.
+ */
 export function callRoute(t: Transport, r: Route, args: Record<string, unknown>, options?: RequestOptions, events?: boolean): Promise<unknown> {
   const rest: Record<string, unknown> = { ...args };
   let path = r.path;
@@ -3473,13 +3407,11 @@ export function callRoute(t: Transport, r: Route, args: Record<string, unknown>,
     data = typeof d === "string" ? Uint8Array.from(atob(d), (c) => c.charCodeAt(0)) : (d as Data | Made | undefined);
     delete rest["data"];
   }
-  // A name no field has goes where the verb reads its fields: with no JSON body, its query, where the API says what to write.
   const query: Query = {};
   for (const q of r.body === "json" ? r.query : Object.keys(rest)) {
     if (rest[q] !== undefined) query[q] = rest[q] as string | number | boolean | readonly string[];
     delete rest[q];
   }
-  // A verb that runs waits as long as its field says, or to its end when it is left out.
   const runsSeconds = r.runs && args[r.runs] != null ? Number(args[r.runs]) : undefined;
   return t.request(r.method, path, {
     query,
@@ -3494,5 +3426,5 @@ export function callRoute(t: Transport, r: Route, args: Record<string, unknown>,
   });
 }
 
-/** Every stream ([`Stream`]): its verbs by name on any product that has both, and its fields. */
+/** Every stream ([`Stream`]), with its methods and fields. */
 export const STREAMS = [{"start":"exec","read":"processOutput","startWith":{"wait":false},"of":{"part":"process","field":"id"},"cursor":"cursor","wait":"waitSeconds","waitMost":8.0,"hold":"maxBytes","holdMost":196608.0,"lost":{"said":"truncated","bytes":"droppedBytes"},"next":"nextCursor","items":"chunks","thing":"process","running":{"field":"state","value":"running"},"end":"outputBytes"}];

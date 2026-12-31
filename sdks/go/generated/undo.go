@@ -8,51 +8,51 @@ import (
 	"fmt"
 )
 
-// UndoCreate A delete to undo.
+// UndoCreate A deletion to undo.
 type UndoCreate struct {
-	// Token The `undo` of the delete's answer.
+	// Token The `undo` value from the delete call's response.
 	Token string `json:"token"`
 }
 
-// Format is how every verb of fmt prints it: its credential is hidden.
+// Format hides the credential when the value is printed with fmt.
 func (v UndoCreate) Format(f fmt.State, verb rune) {
 	type plain UndoCreate
 	v.Token = hidden(v.Token)
 	fmt.Fprintf(f, fmt.FormatString(f, verb), plain(v))
 }
 
-// Undone What is back.
+// Undone A restored resource.
 type Undone struct {
-	// ID Its ID, as it was.
+	// ID ID, the same as before.
 	ID string `json:"id"`
-	// Object Its kind: `sandbox`, `postgres`, `volume` and so on.
+	// Object Kind: `sandbox`, `postgres`, `volume` and so on.
 	Object string `json:"object"`
-	// Name Its name in its project.
+	// Name Name in its project.
 	Name *string `json:"name,omitzero"`
-	// State Where it is: what ran comes back `paused`.
+	// State State. Machines are restored as `paused`.
 	State string `json:"state"`
 }
 
-// UndoEnd An undo to end.
+// UndoEnd An undo period to end early.
 type UndoEnd struct {
-	// ID The ID of what was deleted.
+	// ID ID of the deleted resource.
 	ID string `json:"id"`
 }
 
-// UndoEnded An undo that is over.
+// UndoEnded An undo period that has ended.
 type UndoEnded struct {
-	// ID The ID of what was deleted.
+	// ID ID of the deleted resource.
 	ID string `json:"id"`
-	// State Always `deleted`: nothing brings it back.
+	// State Always `deleted`: it can't be restored any more.
 	State string `json:"state"`
 }
 
-// Undo Undoes one delete within 24 hours, by the token its answer held. Runtime can't open what was deleted without it.
+// Undo Undoes a deletion within 24 hours, using the token from the delete call's response. Runtime can't decrypt the deleted data without it.
 type Undo struct {
 	t *Transport
 }
 
-// Create Brings back what was deleted, with its ID and all it had written off the server, by the `undo` its delete answered. What ran comes back paused, without its memory; a volume, attached to nothing. 409 while the delete is still ending: send it again.
+// Create Restores a deleted resource, with its ID and all data that had been backed up off the server, using `undo` from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again.
 func (c *Undo) Create(ctx context.Context, in UndoCreate, opts *RequestOptions) (*Undone, error) {
 	out := new(Undone)
 	if err := c.t.Do(ctx, "POST", "/v2/undo", nil, in, Call{}, opts, out); err != nil {
@@ -61,7 +61,7 @@ func (c *Undo) Create(ctx context.Context, in UndoCreate, opts *RequestOptions) 
 	return out, nil
 }
 
-// End Makes a delete final at once: nothing brings it back, and nothing more of it is billed. 409 while the delete is still ending: send it again.
+// End Makes a deletion final immediately. It can't be restored, and billing for it ends. Returns 409 while the deletion is still in progress: try again.
 func (c *Undo) End(ctx context.Context, in UndoEnd, opts *RequestOptions) (*UndoEnded, error) {
 	out := new(UndoEnded)
 	if err := c.t.Do(ctx, "POST", "/v2/undo:end", nil, in, Call{}, opts, out); err != nil {

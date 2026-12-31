@@ -79,7 +79,7 @@ def test_timeout_is_124_with_a_note_and_a_signal_is_128_plus_n():
     runtime = FakeRuntime(done(-9, "partial", state="timed_out"))
     result = run(RuntimeCodeExecutor(runtime=runtime, timeout_seconds=5), "while True: pass")
     assert result.exit_code == 124 and result.stdout == "partial"
-    assert "ran past 5 seconds" in result.stderr
+    assert "ran for more than 5 seconds" in result.stderr
     runtime = FakeRuntime(done(-15, ""))
     assert run(RuntimeCodeExecutor(runtime=runtime), "import os; os.kill(os.getpid(), 15)").exit_code == 143
 

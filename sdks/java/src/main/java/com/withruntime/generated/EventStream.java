@@ -17,16 +17,15 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * One call's own events (the spec's {@code streams::Events}, {@code runStream}), read as one answer as they come:
- * iterate it for each event; {@link #waitFor()} reads it to its end and returns the answer they fold into, exactly
- * the one the call makes without them. An HTTP error before it begins is thrown as the call's; an error it carries as
- * an event is part of its answer. A connection cut or silent past its start is sent again under the same
- * Idempotency-Key, which follows the first from its start and never runs it twice: what was returned already is not
- * returned again, so a journey outlives one connection. A call that would run twice ({@code runCodeStream}) is sent
- * once: its cut throws a {@link CutException}. {@link #close()} stops reading it before its end.
+ * The events of one call, such as {@code runStream}. Iterate over it to read each event as it arrives, or call
+ * {@link #waitFor()} to read to the end and get the same result as the call without events. If the connection drops, the
+ * client reconnects with the same Idempotency-Key and continues where it stopped, so the call never runs twice and no
+ * event is repeated. A call that isn't safe to retry ({@code runCodeStream}) throws a {@link CutException} instead. An
+ * HTTP error before the first event is thrown; an error inside an event is part of the result. {@link #close()} stops
+ * reading before the end.
  *
- * @param <E> what each event is
- * @param <A> the answer they fold into
+ * @param <E> the type of an event
+ * @param <A> the type of the result
  */
 public final class EventStream<E, A> implements Iterable<E>, AutoCloseable {
   private final Function<String, Object> send;
@@ -51,7 +50,7 @@ public final class EventStream<E, A> implements Iterable<E>, AutoCloseable {
   /** The answer's texts so far, by their type. */
   private final Map<String, StringBuilder> text = new HashMap<>();
 
-  /** A call's events ended before its last one, and the call is not sent again, as that would run it twice. */
+  /** The connection was lost before the last event. The call isn't retried, because that could run it twice. */
   public static final class CutException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
@@ -184,14 +183,14 @@ public final class EventStream<E, A> implements Iterable<E>, AutoCloseable {
     return e;
   }
 
-  /** Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error). */
+  /** Reads to the end and returns the result, such as a run's output with each step's result and error. */
   public A waitFor() {
     for (Iterator<E> it = iterator(); it.hasNext(); ) it.next();
     text.forEach((k, t) -> answer.put(k, t.toString()));
     return decode.apply(answer);
   }
 
-  /** Stops reading it and closes its connection, which interrupts code it runs. */
+  /** Stops reading and closes the connection, which interrupts the code the call runs. */
   @Override
   public void close() {
     if (live != null) live.close();

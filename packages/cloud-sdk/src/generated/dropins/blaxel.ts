@@ -119,9 +119,9 @@ export class SandboxInstanceProcess {
     });
     return new ProcessResponse(new Process(this.#k, this.id, answer.id));
   }
-  /** @deprecated Not served on Runtime: a process is ended by kill() on the process exec answers: Runtime names a process by its id. */
+  /** @deprecated Not supported on Runtime: to end a process, call kill() on the process that exec returns; Runtime identifies processes by ID. */
   kill(..._: unknown[]): never {
-    throw new Refused("blaxel", "SandboxInstance.process.kill", "a process is ended by kill() on the process exec answers: Runtime names a process by its id");
+    throw new Refused("blaxel", "SandboxInstance.process.kill", "to end a process, call kill() on the process that exec returns; Runtime identifies processes by ID");
   }
 }
 
@@ -180,21 +180,21 @@ export class SandboxInstanceFs {
       ...(recursive !== undefined ? { recursive: recursive } : {}),
     });
   }
-  /** @deprecated Not served on Runtime: a folder is listed with the core's sandboxes.listFiles (withruntime), each entry with its type. */
+  /** @deprecated Not supported on Runtime: to list a folder, use sandboxes.listFiles from withruntime, which returns each entry's type. */
   ls(..._: unknown[]): never {
-    throw new Refused("blaxel", "SandboxInstance.fs.ls", "a folder is listed with the core's sandboxes.listFiles (withruntime), each entry with its type");
+    throw new Refused("blaxel", "SandboxInstance.fs.ls", "to list a folder, use sandboxes.listFiles from withruntime, which returns each entry's type");
   }
-  /** @deprecated Not served on Runtime: a search is a command: sandboxes.exec with grep or find. */
+  /** @deprecated Not supported on Runtime: to search files, run grep or find with sandboxes.exec. */
   grep(..._: unknown[]): never {
-    throw new Refused("blaxel", "SandboxInstance.fs.grep", "a search is a command: sandboxes.exec with grep or find");
+    throw new Refused("blaxel", "SandboxInstance.fs.grep", "to search files, run grep or find with sandboxes.exec");
   }
-  /** @deprecated Not served on Runtime: a search is a command: sandboxes.exec with grep or find. */
+  /** @deprecated Not supported on Runtime: to search files, run grep or find with sandboxes.exec. */
   find(..._: unknown[]): never {
-    throw new Refused("blaxel", "SandboxInstance.fs.find", "a search is a command: sandboxes.exec with grep or find");
+    throw new Refused("blaxel", "SandboxInstance.fs.find", "to search files, run grep or find with sandboxes.exec");
   }
-  /** @deprecated Not served on Runtime: a folder is watched with the core's sandboxes.watchFiles (withruntime; Python: sandboxes.watch_files). */
+  /** @deprecated Not supported on Runtime: to watch a folder, use sandboxes.watchFiles from withruntime (Python: sandboxes.watch_files). */
   watch(..._: unknown[]): never {
-    throw new Refused("blaxel", "SandboxInstance.fs.watch", "a folder is watched with the core's sandboxes.watchFiles (withruntime; Python: sandboxes.watch_files)");
+    throw new Refused("blaxel", "SandboxInstance.fs.watch", "to watch a folder, use sandboxes.watchFiles from withruntime (Python: sandboxes.watch_files)");
   }
 }
 

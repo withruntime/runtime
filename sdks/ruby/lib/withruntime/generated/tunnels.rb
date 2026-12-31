@@ -5,14 +5,14 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # One of the org's own computers or routers on a tunnel.
+  # One of your own computers or routers in a tunnel.
   # - +id+: Its ID.
   # - +name+: Its name, unique in the tunnel.
   # - +public_key+: Its WireGuard public key.
   # - +address+: Its address in the tunnel's subnet.
-  # - +routes+: The org's own ranges behind it that everything the org runs may reach.
+  # - +routes+: Your own IP ranges behind it that your machines can reach.
   # - +created_at+: When it was added.
-  # - +rotated_at+: When its key was last replaced.
+  # - +rotated_at+: When its key was last rotated.
   TunnelPeer = Struct.new(:id, :name, :public_key, :address, :routes, :created_at, :rotated_at, keyword_init: true) do
     include Told
 
@@ -43,8 +43,8 @@ module Withruntime
     end
   end
 
-  # The address of one thing you run in a tunnel's subnet.
-  # - +sandbox_id+: What has the address.
+  # A machine's address in a tunnel's subnet.
+  # - +sandbox_id+: The machine's ID.
   # - +address+: Its address in the subnet.
   TunnelMember = Struct.new(:sandbox_id, :address, keyword_init: true) do
     include Told
@@ -66,14 +66,14 @@ module Withruntime
     end
   end
 
-  # A WireGuard tunnel's settings, as it keeps them; its gateway's private key is kept sealed and never answered.
+  # A WireGuard tunnel's settings. The gateway's private key is stored encrypted and never returned.
   # - +subnet+: Its private IPv4 range, /16 to /24.
   # - +gateway_address+: The gateway's address in the subnet.
-  # - +endpoint+: Where peers send WireGuard: address:port.
-  # - +gateway_public_key+: The gateway's WireGuard public key; none until the gateway has made its pair.
-  # - +rate+: Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
-  # - +peers+: The org's own computers and routers on it.
-  # - +members+: The addresses in the subnet of everything in it.
+  # - +endpoint+: WireGuard endpoint for peers, as address:port.
+  # - +gateway_public_key+: The gateway's WireGuard public key. Not set until the gateway has generated it.
+  # - +rate+: Its monthly price, fixed when it was created, in US dollars (`"5.00"`).
+  # - +peers+: Your own computers and routers in the tunnel.
+  # - +members+: Your machines' addresses in the subnet.
   TunnelSettings = Struct.new(:subnet, :gateway_address, :endpoint, :gateway_public_key, :rate, :peers, :members, keyword_init: true) do
     include Told
 
@@ -104,19 +104,19 @@ module Withruntime
     end
   end
 
-  # A WireGuard tunnel from the org's own network into everything it runs.
+  # A WireGuard tunnel from your own network to your machines.
   # - +subnet+: Its private IPv4 range, /16 to /24.
   # - +gateway_address+: The gateway's address in the subnet.
-  # - +endpoint+: Where peers send WireGuard: address:port.
-  # - +gateway_public_key+: The gateway's WireGuard public key; none until the gateway has made its pair.
-  # - +rate+: Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
-  # - +peers+: The org's own computers and routers on it.
-  # - +members+: The addresses in the subnet of everything in it.
+  # - +endpoint+: WireGuard endpoint for peers, as address:port.
+  # - +gateway_public_key+: The gateway's WireGuard public key. Not set until the gateway has generated it.
+  # - +rate+: Its monthly price, fixed when it was created, in US dollars (`"5.00"`).
+  # - +peers+: Your own computers and routers in the tunnel.
+  # - +members+: Your machines' addresses in the subnet.
   # - +id+: Its ID.
   # - +object+: Always `tunnel`.
-  # - +state+: Its state: `ready` once its gateway answers.
-  # - +disabled+: Turned off: no traffic passes.
-  # - +created_at+: When it was made.
+  # - +state+: `ready` once its gateway responds.
+  # - +disabled+: Whether it is disabled, which blocks all traffic.
+  # - +created_at+: When it was created.
   Tunnel = Struct.new(:subnet, :gateway_address, :endpoint, :gateway_public_key, :rate, :peers, :members, :id, :object, :state, :disabled, :created_at, keyword_init: true) do
     include Told
 
@@ -167,11 +167,11 @@ module Withruntime
       @transport = transport
     end
 
-    # Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+    # Deprecated: always returns an empty page, because WireGuard tunnels are no longer offered.
     #
-    # @deprecated Always answers an empty page, as WireGuard tunnels are no longer offered.
+    # @deprecated Always returns an empty page, because WireGuard tunnels are no longer offered.
     def list(cursor: nil, limit: nil, **given)
-      Withruntime.deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
+      Withruntime.deprecated("Always returns an empty page, because WireGuard tunnels are no longer offered.")
       Withruntime.page(@transport.request("GET", "/v2/tunnels", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Tunnel.from(i) }
     end
   end

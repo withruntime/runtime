@@ -1,8 +1,3 @@
-/* PyTorch, as a machine with no graphics card runs it. The build that PyPI hands to Linux brings 4.7 GB of such a card's libraries, which nothing
-   here can use (29 Dec, `sentence-transformers` by pip on live: 16.4 s and 6.1 GB so, 5.3 s and 1.5 GB by PyTorch's own build for CPUs; of 287
-   strangers' Python projects 36 bring it, and 7 of those ask for that build themselves). pip asks an index it is given of every package, which
-   costs a plain install half its time again: so it is given to a project that brings PyTorch, and to no other. */
-
 import type { Setting } from "./images.js";
 
 type Read = (file: string) => string;

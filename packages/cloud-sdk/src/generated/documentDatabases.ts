@@ -11,36 +11,36 @@ import type { Run } from "./sandboxes.js";
 import type { RunEvent } from "./sandboxes.js";
 import type { Connection } from "./postgres.js";
 
-/** A command to run. */
+/** A MongoDB command to run. */
 export interface DocumentCommand {
-  /** One MongoDB command as `runCommand` takes it, its own key first: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. An ID, a date or another type JSON lacks is in extended JSON: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`. */
+  /** One MongoDB command as for `runCommand`, with the command name as the first key: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. Use extended JSON for IDs, dates and other types JSON doesn't have: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`. */
   command: any;
-  /** The database its collection is in, `test` when omitted, as in a driver. */
+  /** Database of the collection (default `test`, as in the drivers). */
   database?: string;
-  /** Seconds it may take, 45 when omitted. At least 1. At most 50. */
+  /** Timeout in seconds (default 45). At least 1. At most 50. */
   timeoutSeconds?: number;
 }
 
-/** What a command answered. */
+/** Result of a command. */
 export interface DocumentAnswer {
-  /** The documents it found or changed, or the values it told apart; types JSON lacks in extended JSON, a whole number past 2^53 too. */
+  /** Documents found or changed, or the distinct values. Types JSON doesn't have, and integers above 2^53, are in extended JSON. */
   documents: any[];
-  /** How many it counted, inserted, matched or deleted. */
+  /** Number of documents counted, inserted, matched or deleted. */
   n?: number;
-  /** How many an update changed. */
+  /** Number of documents changed by an update. */
   modified?: number;
-  /** The `_id` of each document inserted, or made by an update, in order. */
+  /** The `_id` of each document inserted or created by an update, in order. */
   insertedIds?: any[];
-  /** Whether documents past 1 MiB were left out: read on with `skip`, or by a driver. */
+  /** Whether documents beyond 1 MiB were left out. To get more, use `skip` or a driver. */
   truncated: boolean;
 }
 
 export type { MachineGetRunQuery as DocumentDatabaseGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type DocumentDatabaseGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -61,7 +61,7 @@ export { MachineFiles as DocumentDatabaseFiles } from "./machines.js";
 export { MachineProcesses as DocumentDatabaseProcesses } from "./machines.js";
 export { MachineNetwork as DocumentDatabaseNetwork } from "./machines.js";
 
-/** One of documentDatabases: A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A resource of `documentDatabases`: A document database for apps written for MongoDB. MongoDB drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), and every write is on disk before it is acknowledged. Apps on its private networks connect without a password; other clients need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class DocumentDatabase extends Machine {
   readonly #c: DocumentDatabases;
 
@@ -70,33 +70,33 @@ export class DocumentDatabase extends Machine {
     this.#c = client;
   }
 
-  /** Makes one and returns it, as `new Runtime().documentDatabases.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().documentDatabases.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<DocumentDatabase> {
     return new DocumentDatabases(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().documentDatabases.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().documentDatabases.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new DocumentDatabases(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().documentDatabases.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().documentDatabases.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new DocumentDatabases(new Transport(options)).runStream(input, options);
   }
 
-  /** Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission. */
+  /** Runs one MongoDB command and returns its documents, without a driver or connection. A paused database is resumed first. If a write fails for one document, the error says which one and how many were written. Requires the `documentDatabases:exec` permission. */
   query(command: any, input: Omit<DocumentCommand, "command"> = {}, options?: RequestOptions): Promise<DocumentAnswer> {
     return this.#c.query(this.id, { ...input, command: command } as DocumentCommand, options);
   }
 
-  /** Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a document database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(options?: RequestOptions): Promise<Connection> {
     return this.#c.connection(this.id, options);
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface DocumentDatabase {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
@@ -108,7 +108,7 @@ export interface DocumentDatabase {
   getCollection(...args: any[]): Promise<any>;
 }
 
-/** A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A document database for apps written for MongoDB. MongoDB drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), and every write is on disk before it is acknowledged. Apps on its private networks connect without a password; other clients need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class DocumentDatabases extends Machines {
   constructor(transport: Transport) {
     super(transport, "document-databases");
@@ -119,9 +119,9 @@ export class DocumentDatabases extends Machines {
     return new DocumentDatabase(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<DocumentDatabase[]>;
-  /** Creates a document database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a document database, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<DocumentDatabase>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
@@ -136,18 +136,18 @@ export class DocumentDatabases extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => new DocumentDatabase(this, info as never), { id: id });
   }
 
-  /** Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission. */
+  /** Runs one MongoDB command and returns its documents, without a driver or connection. A paused database is resumed first. If a write fails for one document, the error says which one and how many were written. Requires the `documentDatabases:exec` permission. */
   query(id: string, input: DocumentCommand, options?: RequestOptions): Promise<DocumentAnswer> {
     return this.transport.request<DocumentAnswer>("POST", `/v2/document-databases/${encodeURIComponent(id)}:query`, { body: input, options });
   }
 
-  /** Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a document database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/document-databases/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface DocumentDatabases {
   clone(id: string, ...args: any[]): Promise<any>;
   duplicate(id: string, ...args: any[]): Promise<any>;

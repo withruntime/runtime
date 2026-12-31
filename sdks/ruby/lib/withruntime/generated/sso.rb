@@ -5,10 +5,10 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # An identity provider's SAML side.
-  # - +entity_id+: Its entity ID (issuer).
-  # - +sso_url+: Where it signs a person in.
-  # - +certificates+: Its signing certificates, DER in base64: one, or two while they change.
+  # SAML settings of an identity provider.
+  # - +entity_id+: Entity ID (issuer).
+  # - +sso_url+: Sign-in URL.
+  # - +certificates+: Signing certificates, as DER in base64: one, or two during rotation.
   SsoSaml = Struct.new(:entity_id, :sso_url, :certificates, keyword_init: true) do
     include Told
 
@@ -31,10 +31,10 @@ module Withruntime
     end
   end
 
-  # A directory token as the connection holds it.
+  # A directory token, without its secret.
   # - +hint+: Its last characters.
-  # - +used+: Whether your directory has called with it.
-  # - +at+: When it was made.
+  # - +used+: Whether your directory has used it.
+  # - +at+: When it was created.
   SsoToken = Struct.new(:hint, :used, :at, keyword_init: true) do
     include Told
 
@@ -57,17 +57,17 @@ module Withruntime
     end
   end
 
-  # An organization's single sign-on.
-  # - +id+: The connection's ID, the same before anything is set.
-  # - +acs_url+: Where the provider sends a sign-in: its ACS URL.
-  # - +sp_entity_id+: Our entity ID, the provider's audience.
-  # - +scim_url+: Where your directory sends its people.
-  # - +proof+: The TXT value that proves a domain yours, at `_runtime-challenge.<domain>`.
-  # - +domain+: The email domain whose people it signs in.
-  # - +require+: Whether members sign in only through it. Owners always have another way.
-  # - +role+: The role it gives a person it signs in first.
-  # - +saml+: The identity provider.
-  # - +tokens+: Its directory's tokens, never their secrets.
+  # An organization's single sign-on settings.
+  # - +id+: Connection ID, which exists before anything is configured.
+  # - +acs_url+: ACS URL to enter at your identity provider.
+  # - +sp_entity_id+: Our entity ID, used as the audience at your identity provider.
+  # - +scim_url+: SCIM URL for your directory.
+  # - +proof+: Value of the TXT record that verifies your domain, at `_runtime-challenge.<domain>`.
+  # - +domain+: Email domain that uses this connection.
+  # - +require+: Whether members can only sign in through it. Owners always have another way.
+  # - +role+: Role for people who sign in for the first time.
+  # - +saml+: Its SAML settings.
+  # - +tokens+: Directory tokens, without their secrets.
   Sso = Struct.new(:id, :acs_url, :sp_entity_id, :scim_url, :proof, :domain, :require, :role, :saml, :tokens, keyword_init: true) do
     include Told
 
@@ -104,11 +104,11 @@ module Withruntime
     end
   end
 
-  # A single sign-on connection, whole.
-  # - +domain+: The email domain whose people it signs in. At most 253 characters.
-  # - +require+: Whether members sign in only through it. Owners always have another way. Default: false.
-  # - +role+: The role it gives a person it signs in first. Default: "developer".
-  # - +saml+: The identity provider.
+  # A complete single sign-on connection.
+  # - +domain+: Email domain that uses this connection. At most 253 characters.
+  # - +require+: Whether members can only sign in through it. Owners always have another way. Default: false.
+  # - +role+: Role for people who sign in for the first time. Default: "developer".
+  # - +saml+: Its SAML settings.
   SsoSet = Struct.new(:domain, :require, :role, :saml, keyword_init: true) do
     include Told
 
@@ -133,10 +133,10 @@ module Withruntime
     end
   end
 
-  # A new directory token, answered once.
-  # - +token+: The token, shown this once.
+  # A new directory token.
+  # - +token+: The token, shown only once.
   # - +hint+: Its last characters.
-  # - +scim_url+: Where your directory sends its people.
+  # - +scim_url+: SCIM URL for your directory.
   SsoTokenMade = Struct.new(:token, :hint, :scim_url, keyword_init: true) do
     include Told
 
@@ -163,7 +163,7 @@ module Withruntime
     end
   end
 
-  # The organization's single sign-on: its people sign in through your own identity provider (SAML), and your directory keeps them current (SCIM). Your owners set it, and nobody at Runtime can.
+  # The organization's single sign-on: members sign in through your identity provider (SAML), and your directory keeps them up to date (SCIM). Only your owners can configure it; nobody at Runtime can.
   class SsoClient
     include Told
 
@@ -173,18 +173,18 @@ module Withruntime
       @transport = transport
     end
 
-    # Gets the single sign-on: what to enter at your identity provider, the TXT value that proves your domain, and the connection, once set.
+    # Returns the single sign-on settings: the values to enter at your identity provider, the TXT record value that verifies your domain, and the connection, once configured.
     def get(**given)
       Sso.from(@transport.request("GET", "/v2/sso", query: Withruntime.fields({  }, given), idempotent: true))
     end
 
-    # Sets the organization's single sign-on, only once its domain is proved yours: until the TXT record is found it returns 409 `domain_unproved` with the record in `details.record`, and the connection in force stays as it was. Only for one who may do all an owner does. The first connection needs a plan with single sign-on (403 `plan_required`). A domain another organization signs in returns 409. With another provider or domain, each person is linked again at their next sign-in.
+    # Configures single sign-on. The domain has to be verified: until the TXT record is found, it returns 409 `domain_unproved` with the record in `details.record`, and the current connection stays unchanged. Requires all permissions of an owner. The first connection requires a plan with single sign-on (403 `plan_required`). Returns 409 if another organization uses the domain. After a change of provider or domain, each person is linked again at their next sign-in.
     def set(domain: nil, require: nil, role: nil, saml: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, domain: domain, saml: saml)
       Sso.from(@transport.request("PUT", "/v2/sso", body: Withruntime.fields({ "domain" => domain, "require" => require, "role" => role, "saml" => saml }, given), idempotency_key: idempotency_key))
     end
 
-    # Makes a token for your directory (SCIM), shown this once. The one before works until the new one is first used. Only for one who may do all an owner does; with no connection it returns 409.
+    # Creates a token for your directory (SCIM), shown only once. The previous token works until the new one is first used. Requires all permissions of an owner. Returns 409 if there is no connection.
     def token(idempotency_key: nil, **given)
       SsoTokenMade.from(@transport.request("POST", "/v2/sso:token", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key))
     end

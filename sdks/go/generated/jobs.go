@@ -10,62 +10,62 @@ import (
 	"strconv"
 )
 
-// JobSecrets Which of its org's secrets each run gets, and under which variables.
+// JobSecrets The secrets each run gets, and their environment variables.
 type JobSecrets struct {
-	// Only The secrets each run gets in their own variables, by name: each one stored, its scope admitting this job, or it is refused; [] none. At most 64 items.
+	// Only Names of the secrets each run gets, each in its own variable. A secret that doesn't exist, or whose scope excludes this job, is rejected. `[]` for none. At most 64 items.
 	Only []string `json:"only,omitzero"`
-	// Env Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
+	// Env Extra variables, each set to the value of a visible secret whose scope allows the run, whether or not it is listed in `only`: `{"WEBSITE_TOKEN": "CRON_SECRET"}`.
 	Env map[string]string `json:"env,omitzero"`
 }
 
-// JobSchedule When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two.
+// JobSchedule When a job runs: once at `at`, or repeatedly on `cron` in `timezone`. Set one of the two.
 type JobSchedule struct {
-	// At The one time it runs.
+	// At Run once at this time.
 	At *string `json:"at,omitzero"`
-	// Cron A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
+	// Cron A five-field cron expression (minute, hour, day of month, month, day of week), or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`.
 	Cron *string `json:"cron,omitzero"`
-	// Timezone The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; when omitted, UTC at a create, and the one it has at an update.
+	// Timezone IANA time zone for the cron expression (`America/Denver`), with daylight saving time applied. Defaults to UTC on create; an update keeps the current one.
 	Timezone *string `json:"timezone,omitzero"`
 }
 
-// JobSettings A job's settings: what each of its runs is made with.
+// JobSettings A job's settings, used for each run.
 type JobSettings struct {
 	// Schedule When it runs.
 	Schedule *JobSchedule `json:"schedule,omitzero"`
-	// Run The command each run runs; the run ends when it ends.
+	// Run The command to run. The run ends when it exits.
 	Run *SandboxRun `json:"run,omitzero"`
-	// Retry How a failed run is run again; never when omitted.
+	// Retry How to retry failed runs. No retries by default.
 	Retry *JobRetry `json:"retry,omitzero"`
-	// Secrets Which of its org's secrets each run gets; every one whose scope admits it when omitted.
+	// Secrets The secrets each run gets. Defaults to every secret whose scope allows it.
 	Secrets *JobSecrets `json:"secrets,omitzero"`
-	// Vcpu Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32.
+	// Vcpu vCPUs per run, 1 to 32. Defaults to 2. At least 1. At most 32.
 	Vcpu *int64 `json:"vcpu,omitzero"`
-	// MemoryGb Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0.
+	// MemoryGb Memory per run in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. A smaller value is raised to the minimum; a larger one is rejected with the nearest valid size. Defaults to 4, or 2 GB per vCPU if you set `vcpu`. At least 0.
 	MemoryGb *float64 `json:"memoryGB,omitzero"`
-	// DiskGb Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1.
+	// DiskGb Disk per run in GB (10^9 bytes), up to 8 GB per GB of memory. Each run starts from a fresh copy of the image, and a value below the image's size is raised to it. Defaults to the largest of 4 GB per GB of memory, 8 GB and the image's size. At least 1.
 	DiskGb *float64 `json:"diskGB,omitzero"`
-	// Image The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted.
+	// Image The image for each run: a name (latest version), `name:version` or ID. Defaults to Runtime's image.
 	Image *string `json:"image,omitzero"`
-	// User Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`.
+	// User The user to run as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user in the image, by name or uid (`postgres`, `1001`, `1000:0`). Defaults to the image's user, else `runtime`.
 	User *string `json:"user,omitzero"`
-	// Volumes Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item.
+	// Volumes Volumes to mount in each run, at most one, from the job's project. A run waits while the volume is attached elsewhere. At most 1 item.
 	Volumes []VolumeMount `json:"volumes,omitzero"`
-	// MaxCost The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does.
+	// MaxCost Maximum cost per run in US dollars (`"0.50"`). A run pauses when it reaches it.
 	MaxCost *string `json:"maxCost,omitzero"`
-	// Copies How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16.
+	// Copies Number of parallel runs at each scheduled time. Defaults to 1. Each is a separate machine, billed as one, with its index from 0 in `RUNTIME_TASK_INDEX` and the total in `RUNTIME_TASK_COUNT`. Failed runs are retried individually. Can't be combined with `volumes`. At least 1. At most 16.
 	Copies *int64 `json:"copies,omitzero"`
 }
 
-// JobCreate A job to create: its run is required.
+// JobCreate A job to create. `run` is required.
 type JobCreate struct {
 	JobSettings
-	// Schedule When it runs; once, now, when omitted.
+	// Schedule When it runs. Defaults to once, now.
 	Schedule *JobSchedule `json:"schedule,omitzero"`
-	// Run The command each run runs; the run ends when it ends.
+	// Run The command to run. The run ends when it exits.
 	Run SandboxRun `json:"run"`
 	// Name Its name, unique in its project.
 	Name *string `json:"name,omitzero"`
-	// Labels Labels to find it by; each run carries them.
+	// Labels Labels to filter by, also set on each run.
 	Labels map[string]string `json:"labels,omitzero"`
 }
 
@@ -78,17 +78,17 @@ type JobInfo struct {
 	Object string `json:"object"`
 	// Name Its name, unique in its project.
 	Name *string `json:"name,omitzero"`
-	// State Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`).
+	// State `scheduled` (active), `paused` (no scheduled runs), `finished` (a one-time job has run) or `error` (the last run couldn't be started; see `lastError`). A job in `error` still runs at its next scheduled time, and goes back to `scheduled` after a successful start, a resume or a schedule change.
 	State string `json:"state"`
 	// Labels Its labels.
 	Labels map[string]string `json:"labels"`
-	// NextRunAt When its next run is made, or its next retry; none when paused or finished.
+	// NextRunAt When the next run or retry starts. Not set when paused or finished.
 	NextRunAt *string `json:"nextRunAt,omitzero"`
-	// LastError Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made.
+	// LastError Why the last scheduled run couldn't be started. That run is skipped and the schedule continues; cleared when a run starts.
 	LastError *JobError `json:"lastError,omitzero"`
 	// CreatedAt When it was created.
 	CreatedAt *string `json:"createdAt,omitzero"`
-	// Revision Its revision, changed by every change to it.
+	// Revision Revision number, changed by every update.
 	Revision *int64 `json:"revision,omitzero"`
 	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
@@ -96,9 +96,9 @@ type JobInfo struct {
 
 // JobGetQuery is what Get takes in its query.
 type JobGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -115,11 +115,11 @@ func (q JobGetQuery) values() url.Values {
 
 // JobListQuery is what List takes in its query.
 type JobListQuery struct {
-	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
+	// Label Filter by label: key:value, or only the key for any value. Repeat it to require several labels.
 	Label []string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -137,12 +137,12 @@ func (q JobListQuery) values() url.Values {
 	return v
 }
 
-// Jobs Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept.
+// Jobs Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed like a sandbox; its exit code and its last 256 KiB of output are kept.
 type Jobs struct {
 	t *Transport
 }
 
-// Create Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
+// Create Creates a job. Its first run starts at its schedule's first time. Retrying with the same Idempotency-Key returns the same job.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Create(ctx context.Context, in JobCreate, opts *RequestOptions) (*Job, error) {
@@ -175,7 +175,7 @@ func (c *Jobs) List(ctx context.Context, q JobListQuery, opts *RequestOptions) (
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Jobs) ListAll(ctx context.Context, q JobListQuery, opts *RequestOptions) iter.Seq2[JobInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[JobInfo], error) {
 		q.Cursor = cursor
@@ -183,7 +183,7 @@ func (c *Jobs) ListAll(ctx context.Context, q JobListQuery, opts *RequestOptions
 	})
 }
 
-// Delete Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+// Delete Deletes a job: no more runs start, and a run in progress is ended. Its runs' records stay readable for 7 days.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Delete(ctx context.Context, id string, opts *RequestOptions) (*JobInfo, error) {
@@ -194,7 +194,7 @@ func (c *Jobs) Delete(ctx context.Context, id string, opts *RequestOptions) (*Jo
 	return out, nil
 }
 
-// Pause Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+// Pause Pauses a job: no run starts until it is resumed. A run in progress finishes.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Pause(ctx context.Context, id string, opts *RequestOptions) (*JobInfo, error) {
@@ -205,7 +205,7 @@ func (c *Jobs) Pause(ctx context.Context, id string, opts *RequestOptions) (*Job
 	return out, nil
 }
 
-// Resume Resumes a paused job: its next run is made at its schedule's next time from now.
+// Resume Resumes a paused job: its next run starts at its schedule's next time.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Resume(ctx context.Context, id string, opts *RequestOptions) (*JobInfo, error) {
@@ -216,7 +216,7 @@ func (c *Jobs) Resume(ctx context.Context, id string, opts *RequestOptions) (*Jo
 	return out, nil
 }
 
-// Update Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+// Update Changes a job's settings: those given are replaced, the rest are kept. Later runs use them; a run in progress is not changed. A new schedule's first run is at its next time.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Update(ctx context.Context, id string, in JobSettings, opts *RequestOptions) (*JobInfo, error) {
@@ -227,7 +227,7 @@ func (c *Jobs) Update(ctx context.Context, id string, in JobSettings, opts *Requ
 	return out, nil
 }
 
-// Run Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+// Run Starts a run now, outside its schedule; a paused job stays paused. Returns 409 while a run is in progress. Retrying with the same Idempotency-Key starts no other run.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (c *Jobs) Run(ctx context.Context, id string, opts *RequestOptions) (*JobInfo, error) {
@@ -238,10 +238,10 @@ func (c *Jobs) Run(ctx context.Context, id string, opts *RequestOptions) (*JobIn
 	return out, nil
 }
 
-// Job is one of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept.
+// Job is a resource of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed like a sandbox; its exit code and its last 256 KiB of output are kept.
 type Job struct {
 	c *Jobs
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *JobInfo
 }
 
@@ -268,14 +268,14 @@ func (s *Job) Refresh(ctx context.Context, q *JobGetQuery, opts *RequestOptions)
 	return nil
 }
 
-// Delete Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+// Delete Deletes a job: no more runs start, and a run in progress is ended. Its runs' records stay readable for 7 days.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Delete(ctx context.Context, opts *RequestOptions) (*JobInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Pause Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+// Pause Pauses a job: no run starts until it is resumed. A run in progress finishes.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Pause(ctx context.Context, opts *RequestOptions) error {
@@ -287,7 +287,7 @@ func (s *Job) Pause(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Resume Resumes a paused job: its next run is made at its schedule's next time from now.
+// Resume Resumes a paused job: its next run starts at its schedule's next time.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Resume(ctx context.Context, opts *RequestOptions) error {
@@ -299,7 +299,7 @@ func (s *Job) Resume(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Update Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+// Update Changes a job's settings: those given are replaced, the rest are kept. Later runs use them; a run in progress is not changed. A new schedule's first run is at its next time.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Update(ctx context.Context, in *JobSettings, opts *RequestOptions) error {
@@ -315,7 +315,7 @@ func (s *Job) Update(ctx context.Context, in *JobSettings, opts *RequestOptions)
 	return nil
 }
 
-// Run Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+// Run Starts a run now, outside its schedule; a paused job stays paused. Returns 409 while a run is in progress. Retrying with the same Idempotency-Key starts no other run.
 //
 // Deprecated: Jobs are now cron jobs, at /v2/cron-jobs. Use [Runtime.CronJobs] instead.
 func (s *Job) Run(ctx context.Context, opts *RequestOptions) error {

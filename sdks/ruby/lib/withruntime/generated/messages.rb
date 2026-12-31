@@ -5,15 +5,15 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # One entry of a session's conversation, in the order the harness wrote it.
-  # - +seq+: Its place in the conversation, from 1: the cursor that reads on after it.
+  # One entry in a session's conversation, in order.
+  # - +seq+: Sequence number, starting at 1. Use it as the cursor to read what follows.
   # - +type+: `message`, `reply`, `tool_call`, `tool_result`, `ask`, `answer`, `state` or `error`.
   # - +at+: When it was written.
-  # - +from+: Who it is from: `user`, the agent, a tool's name, or the session or key that sent it.
-  # - +text+: Its text: what was said, a tool's input or result as JSON, or an error's message.
-  # - +ref+: A tool call's or an ask's ID, which its result or answer names.
-  # - +choices+: An ask's choices.
-  # - +state+: A `state` message's new state.
+  # - +from+: The sender: `user`, the agent, a tool's name, or the session or key that sent it.
+  # - +text+: Content: the message text, a tool's input or result as JSON, or an error message.
+  # - +ref+: ID of a tool call or ask, which its result or answer refers to.
+  # - +choices+: Choices for an ask.
+  # - +state+: New state, for a `state` entry.
   Message = Struct.new(:seq, :type, :at, :from, :text, :ref, :choices, :state, keyword_init: true) do
     include Told
 
@@ -46,12 +46,12 @@ module Withruntime
     end
   end
 
-  # A session's messages after a cursor, and where its conversation is.
+  # A session's messages after a cursor, and its conversation state.
   # - +messages+: The messages, oldest first.
-  # - +next_cursor+: The cursor to read on from: the last message's `seq`, or the one sent.
+  # - +next_cursor+: Cursor for the next read: the last message's `seq`, or the cursor you sent.
   # - +state+: The conversation's state: `working`, `waiting`, `idle` or `ended`.
-  # - +waiting_on+: What it waits on, while `waiting`: an ask's ID, or a tool's name.
-  # - +account+: The model account its turns use now, by secret name.
+  # - +waiting_on+: What it is waiting for, while `waiting`: an ask's ID or a tool's name.
+  # - +account+: Name of the secret with the model account in use.
   SessionMessages = Struct.new(:messages, :next_cursor, :state, :waiting_on, :account, keyword_init: true) do
     include Told
 
@@ -96,11 +96,11 @@ module Withruntime
       SessionMessages.from(@transport.request("GET", "/v2/agent-sessions/#{Withruntime.quoted(id)}/messages", query: Withruntime.fields({ "cursor" => cursor, "waitSeconds" => wait_seconds, "limit" => limit }, given), idempotent: true))
     end
 
-    # Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # Deprecated: agents are not offered. Always returns 409 `not_supported`.
     #
-    # @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+    # @deprecated Agents are not offered. Always returns 409 `not_supported`.
     def send(id, idempotency_key: nil, **given)
-      Withruntime.deprecated("Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.")
+      Withruntime.deprecated("Agents are not offered. Always returns 409 `not_supported`.")
       Message.from(@transport.request("POST", "/v2/agent-sessions/#{Withruntime.quoted(id)}/messages", query: Withruntime.fields({  }, given), idempotency_key: idempotency_key, idempotent: true))
     end
   end

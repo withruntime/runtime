@@ -11,7 +11,7 @@ import com.withruntime.generated.Sandboxes.RegistryAuth;
 import com.withruntime.generated.Sandboxes.Stored;
 import com.withruntime.generated.Snapshots.StoredUpdate;
 
-/** What anything you run boots: a root filesystem, its environment and its start. */
+/** An image that machines boot from: a root filesystem, environment and start command. */
 public final class Images {
   final Transport t;
 
@@ -21,16 +21,16 @@ public final class Images {
 
   /** A file of an image build's context, sent inline. */
   public static final class ImageFile {
-    /** Its path in the build context, which `COPY` and `ADD` read. */
+    /** Path in the build context, for `COPY` and `ADD`. */
     public String path;
 
-    /** Its content: UTF-8 text, or base64 when `encoding` says so. */
+    /** File content: UTF-8 text, or base64 if `encoding` is `base64`. */
     public String content;
 
     /** `utf8` (the default) or `base64`. */
     public String encoding;
 
-    /** Its permission bits as a number, 0 to 511 (0777 in octal): 493 is 0755, 420 is 0644. At least 0. At most 511. */
+    /** Permission bits as a decimal number, 0 to 511 (octal 0777): 493 is 0755, 420 is 0644. At least 0. At most 511. */
     public Long mode;
 
     public ImageFile path(String v) {
@@ -73,30 +73,30 @@ public final class Images {
     }
   }
 
-  /** An image described by its packages, files and commands, rendered into a Dockerfile: `FROM` its base, its `env`, one `RUN` each for its apt, pip and npm packages, its files, then its commands in `workdir`. */
+  /** An image defined by packages, files and commands, converted to a Dockerfile: `FROM` the base, then `env`, one `RUN` each for apt, pip and npm packages, the files, and the commands in `workdir`. */
   public static final class ImageRecipe {
-    /** The image it starts from: `runtime` (the default, Runtime's own) or an OCI image, such as `python:3.12-slim`. What you make from the image runs as its base's `USER`, and as `root` when that names none, Runtime's own included: name `user: "runtime"` at its create to run as the sandbox's usual user. */
+    /** Base image: `runtime` (the default) or an OCI image such as `python:3.12-slim`. Machines created from the result run as the base's `USER`, or as `root` if it has none, which includes `runtime`: pass `user: "runtime"` at create to run as the usual sandbox user. */
     public String base;
 
-    /** Debian packages, each `name` or `name=version`. At most 500 items. */
+    /** Debian packages, as `name` or `name=version`. At most 500 items. */
     public List<String> apt;
 
-    /** Python packages, each as pip takes one: `pandas`, `numpy==2.1`, `uvicorn[standard]&gt;=0.30`. At most 500 items. */
+    /** Python packages, in pip's format: `pandas`, `numpy==2.1`, `uvicorn[standard]&gt;=0.30`. At most 500 items. */
     public List<String> pip;
 
-    /** npm packages, installed globally: `typescript`, `&#64;scope/tool&#64;1`. At most 500 items. */
+    /** npm packages to install globally: `typescript`, `&#64;scope/tool&#64;1`. At most 500 items. */
     public List<String> npm;
 
-    /** Shell commands, each run by `/bin/sh` in `workdir` after the packages and files. At most 500 items. */
+    /** Shell commands, run with `/bin/sh` in `workdir` after packages and files are added. At most 500 items. */
     public List<String> commands;
 
-    /** Environment set before the packages; `$NAME` names its base's. */
+    /** Environment variables, set before packages are installed. `$NAME` refers to the base image's variables. */
     public Map<String, String> env;
 
-    /** Files written into the image, each `path` absolute: at most 1 MiB in all. At most 256 items. */
+    /** Files to add to the image, with absolute paths. At most 1 MiB in total. At most 256 items. */
     public List<ImageFile> files;
 
-    /** Where its commands run and everything you run from it starts: `/workspace` by default. */
+    /** Working directory for `commands` and for machines created from the image. Defaults to `/workspace`. */
     public String workdir;
 
     public ImageRecipe base(String v) {
@@ -167,18 +167,18 @@ public final class Images {
     }
   }
 
-  /** What an image's build runs on: a server of its own, deleted once the build ends. */
+  /** The build machine for an image, deleted when the build ends. */
   public static final class ImageBuild {
-    /** Its vCPUs; a build server's default when omitted. At least 1. At most 8. */
+    /** Number of vCPUs. Has a default. At least 1. At most 8. */
     public Long vcpu;
 
-    /** Its memory in GB; a build server's default when omitted. At least 1. At most 16. */
+    /** Memory in GB. Has a default. At least 1. At most 16. */
     public Double memoryGB;
 
-    /** Its disk in GB: the base image, the earlier stages and the context. A build server's default when omitted, at least its image's size. At least 4. At most 32. */
+    /** Disk size in GB, which has to fit the base image, earlier stages and context. Has a default, at least the image's size. At least 4. At most 32. */
     public Double diskGB;
 
-    /** Seconds the build may run before it fails. At least 60. At most 3600. Default: 1800. */
+    /** Build timeout in seconds. At least 60. At most 3600. Default: 1800. */
     public Long timeoutSeconds;
 
     public ImageBuild vcpu(Long v) {
@@ -221,60 +221,60 @@ public final class Images {
     }
   }
 
-  /** An image to build, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. */
+  /** An image to create, from exactly one of `image`, `dockerfile`, `recipe`, `context` and `devcontainer`. */
   public static final class ImageCreate {
-    /** Its name, 1 to 128 letters, digits, `.`, `_` and `-`, a tag after it if you like (`app:v1`): each build of a name is its next version. */
+    /** A name of 1 to 128 letters, digits, `.`, `_` and `-`, with an optional tag (`app:v1`). Each build with the same name creates its next version. */
     public String name;
 
-    /** Labels to find it by. */
+    /** Labels to filter by. */
     public Map<String, String> labels;
 
-    /** An OCI image to use as it is: `python:3.12-slim`, `ghcr.io/org/app:1`. A private one takes `pullSecret`; its digest, `repo&#64;sha256:&lt;64 hex digits&gt;`, pins it. */
+    /** An OCI image to import: `python:3.12-slim`, `ghcr.io/org/app:1`. Pin a digest with `repo&#64;sha256:&lt;64 hex digits&gt;`. For a private image, set `pullSecret`. */
     public String image;
 
-    /** The secret holding the registry login that pulls a private `image`. A hidden secret with header `Authorization`, format `Basic {value}`, its value the base64 of `username:token`, as its hosts the registry's token service (`auth.docker.io` for Docker Hub, another registry's own name), and as its scope `{"none": true}`, so nothing you run carries it. Runtime signs in with it for this import alone. The caller needs the `secrets:use` permission. */
+    /** Name of the secret with the registry login for a private `image`. Create it as a hidden secret with header `Authorization`, format `Basic {value}`, the base64 of `username:token` as its value, the registry's token service as its host (`auth.docker.io` for Docker Hub, otherwise the registry's own host) and scope `{"none": true}`, so none of your machines get it. It is used for this import only. The API key needs the `secrets:use` permission. */
     public String pullSecret;
 
-    /** A private `image`'s registry login, for this pull alone, stored nowhere. */
+    /** Registry login for a private `image`. Used for this pull only and never stored. */
     public RegistryAuth registryAuth;
 
-    /** A Dockerfile: multi-stage builds, `ARG`, `COPY --from`, heredocs. `COPY` reads `files`. */
+    /** Dockerfile content. Supports multi-stage builds, `ARG`, `COPY --from` and heredocs. `COPY` reads from `files`. */
     public String dockerfile;
 
-    /** Packages, files and commands, rendered into a Dockerfile. Not with `files` or `context`. */
+    /** Packages, files and commands, converted to a Dockerfile. Can't be combined with `files` or `context`. */
     public ImageRecipe recipe;
 
-    /** The Dockerfile's build context, inline: at most 1 MiB in all. A larger one is a `context`. At most 256 items. */
+    /** Inline build context for the Dockerfile, at most 1 MiB in total. For a larger one, use `context`. At most 256 items. */
     public List<ImageFile> files;
 
-    /** A folder with its own Dockerfile, which starts `FROM` a registry's image, never `runtime`: `upload`, a folder of yours, or a public Git repository's https address ending in `.git`, then optionally `#` and a branch, tag or commit, `:` and a folder in it (`https://github.com/owner/name.git#main:web`). An uploaded folder's `.dockerignore` is read, a repository's is not. For `upload`, `PUT` the folder as one tar, gzipped or not, to the answer's `uploadTo` within 10 minutes. Needs `builds:write`. */
+    /** Build context: a folder that contains a Dockerfile. Either `upload`, or the https URL of a public Git repository ending in `.git`, optionally with `#` and a branch, tag or commit, and `:` and a subfolder (`https://github.com/owner/name.git#main:web`). For `upload`, `PUT` the folder as a tar, gzipped or not, to `uploadTo` from the response within 10 minutes. The Dockerfile's `FROM` must be a registry image, not `runtime`. `.dockerignore` applies to uploads but not to repositories. Requires `builds:write`. */
     public String context;
 
-    /** A public repository, set up as its `devcontainer.json`, its GitHub Actions job or its package files say: `owner/name`, then where you need them `#` and a branch, tag or commit, `:` and the file. */
+    /** Public repository to set up as a dev environment, from its `devcontainer.json`, GitHub Actions job or package files: `owner/name`, optionally with `#` and a branch, tag or commit, and `:` and the file. */
     public String devcontainer;
 
-    /** The Dockerfile's path in `context`; `Dockerfile` when omitted. */
+    /** Path of the Dockerfile in `context`. Defaults to `Dockerfile`. */
     public String dockerfilePath;
 
-    /** The stage to build instead of the last. */
+    /** Build stage to target. Defaults to the last. */
     public String target;
 
-    /** The Dockerfile's `ARG` values. */
+    /** Values for the Dockerfile's `ARG`s. */
     public Map<String, String> buildArgs;
 
-    /** Environment everything you run from it starts with, over the Dockerfile's `ENV`. */
+    /** Environment variables for machines created from the image. Overrides the Dockerfile's `ENV`. */
     public Map<String, String> env;
 
-    /** What everything you run from it starts at each fresh boot, in place of the Dockerfile's `ENTRYPOINT` and `CMD`. */
+    /** Start command for machines created from the image. Overrides the Dockerfile's `ENTRYPOINT` and `CMD`. */
     public MachineStart start;
 
-    /** What its build runs on. */
+    /** Size and timeout of the build machine. */
     public ImageBuild build;
 
-    /** Seconds until Runtime deletes this version, with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+    /** Delete this version permanently after this many seconds. 0 or omitted: kept until you delete it. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Whether this version's delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
+    /** Block deletes of this version (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`. */
     public Boolean deleteProtection;
 
     public ImageCreate name(String v) {
@@ -417,16 +417,16 @@ public final class Images {
 
   /** One line of an image's build log. */
   public static final class ImageLogLine {
-    /** Its number, from 1. */
+    /** Line number, starting at 1. */
     public Long seq;
 
     /** When it was written. */
     public String at;
 
-    /** `build` (the build's output) or `system` (Runtime's). */
+    /** `build` (build output) or `system` (messages from Runtime). */
     public String stream;
 
-    /** The line, without its newline. */
+    /** The line, without the newline. */
     public String text;
 
     public ImageLogLine seq(Long v) {
@@ -469,21 +469,21 @@ public final class Images {
     }
   }
 
-  /** An image's build log after a line. */
+  /** Part of an image's build log. */
   public static final class ImageLogs {
     /** The lines after `after`, in order. */
     public List<ImageLogLine> lines;
 
-    /** The last line's number: send it as `after` to read on. */
+    /** Number of the last line. Pass it as `after` to get the next lines. */
     public Long nextAfter;
 
     /** The image's state. */
     public String state;
 
-    /** Whether lines before these were dropped. */
+    /** Whether earlier lines were dropped. */
     public Boolean truncated;
 
-    /** Whether the build has ended: no line comes after these. */
+    /** Whether the build has ended and there are no more lines. */
     public Boolean done;
 
     public ImageLogs lines(List<ImageLogLine> v) {
@@ -533,7 +533,7 @@ public final class Images {
     }
   }
 
-  /** One of images: What anything you run boots: a root filesystem, its environment and its start. */
+  /** A resource of images: An image that machines boot from: a root filesystem, environment and start command. */
   public static final class Image extends Stored {
     private final transient Images own;
 
@@ -541,40 +541,40 @@ public final class Images {
       this.own = own;
     }
 
-    /** Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`). */
+    /** Returns an image by ID, name (latest version) or tag (`name:tag`). */
     public Image refresh(ImageGetQuery query) {
       take(own.get(id, query, null));
       return this;
     }
 
-    /** As {@link #refresh(ImageGetQuery)}, with the rest left out. */
+    /** As {@link #refresh(ImageGetQuery)}, without the other options. */
     public Image refresh() {
       take(own.get(id, null, null));
       return this;
     }
 
-    /** Deletes an image version, for good. Everything already started from it keeps running. */
+    /** Permanently deletes an image version. Machines created from it keep running. */
     public Image delete() {
       return own.delete(id, null);
     }
 
-    /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
+    /** Returns an image's build log after a given line. During the build it is updated every 2 seconds; afterwards, the last 256 KiB are kept. */
     public ImageLogs logs(ImageLogsQuery query) {
       return own.logs(id, query, null);
     }
 
-    /** As {@link #logs(ImageLogsQuery)}, with the rest left out. */
+    /** As {@link #logs(ImageLogsQuery)}, without the other options. */
     public ImageLogs logs() {
       return own.logs(id, null, null);
     }
 
-    /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
+    /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). */
     public Image update(StoredUpdate input) {
       take(own.update(id, input, null));
       return this;
     }
 
-    /** As {@link #update(StoredUpdate)}, with the rest left out. */
+    /** As {@link #update(StoredUpdate)}, without the other options. */
     public Image update() {
       take(own.update(id, null, null));
       return this;
@@ -583,12 +583,12 @@ public final class Images {
   }
 
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class ImageGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public ImageGetQuery wait(Double v) {
@@ -609,21 +609,21 @@ public final class Images {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class ImageListQuery {
-    /** Only those of this name. */
+    /** Filter by name. */
     public String name;
 
-    /** Only those in these states, comma-separated. */
+    /** Filter by state, comma-separated. */
     public String state;
 
-    /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+    /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
     public List<String> label;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public ImageListQuery name(String v) {
@@ -662,12 +662,12 @@ public final class Images {
     }
   }
 
-  /** What logs takes in its query. */
+  /** The query parameters of logs. */
   public static final class ImageLogsQuery {
-    /** Lines after this one. At least 0. Default: 0. */
+    /** Return lines after this one. At least 0. Default: 0. */
     public Long after;
 
-    /** At most this many lines. At least 1. At most 1000. Default: 1000. */
+    /** Maximum number of lines. At least 1. At most 1000. Default: 1000. */
     public Long limit;
 
     public ImageLogsQuery after(Long v) {
@@ -688,17 +688,17 @@ public final class Images {
     }
   }
 
-  /** Returns an image, by its ID, its name (its newest version) or one of its tags (`name:tag`). */
+  /** Returns an image by ID, name (latest version) or tag (`name:tag`). */
   public Image get(String id, ImageGetQuery query, Transport.RequestOptions opts) {
     return Stored.into(new Image(this), t.request("GET", "/v2/images/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, ImageGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, ImageGetQuery, Transport.RequestOptions)}, without the other options. */
   public Image get(String id, ImageGetQuery query) {
     return get(id, query, null);
   }
 
-  /** As {@link #get(String, ImageGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, ImageGetQuery, Transport.RequestOptions)}, without the other options. */
   public Image get(String id) {
     return get(id, null, null);
   }
@@ -708,67 +708,67 @@ public final class Images {
     return Page.of(t.request("GET", "/v2/images", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Stored.into(new Image(this), i));
   }
 
-  /** As {@link #list(ImageListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(ImageListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Stored> list(ImageListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(ImageListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(ImageListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Stored> list() {
     return list(null, null);
   }
 
-  /** Deletes an image version, for good. Everything already started from it keeps running. */
+  /** Permanently deletes an image version. Machines created from it keep running. */
   public Image delete(String id, Transport.RequestOptions opts) {
     return Stored.into(new Image(this), t.request("DELETE", "/v2/images/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Image delete(String id) {
     return delete(id, null);
   }
 
-  /** Builds an image from an OCI image or a Dockerfile on a server of its own, and returns it at once, `making`: `ready` once built, else `failed` with `error`. Its build machine paused or deleted ends the build. Each build of a name is its next version. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Builds an image from an OCI image or a Dockerfile on a separate machine, and returns immediately in state `making`. The state becomes `ready` once built, or `failed` with `error`. Pausing or deleting the build machine cancels the build. Each build with the same name creates the next version. A retry with the same Idempotency-Key returns the same image. */
   public Image create(ImageCreate input, Transport.RequestOptions opts) {
     return Stored.into(new Image(this), t.request("POST", "/v2/images", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(ImageCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(ImageCreate, Transport.RequestOptions)}, without the other options. */
   public Image create(ImageCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(ImageCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(ImageCreate, Transport.RequestOptions)}, without the other options. */
   public Image create() {
     return create(null, null);
   }
 
-  /** Returns an image's build log after a line: while it builds, what it has written so far, said every 2 seconds; once it ended, its last 256 KiB. */
+  /** Returns an image's build log after a given line. During the build it is updated every 2 seconds; afterwards, the last 256 KiB are kept. */
   public ImageLogs logs(String id, ImageLogsQuery query, Transport.RequestOptions opts) {
     return ImageLogs.of(t.request("GET", "/v2/images/" + Transport.path(id) + "/logs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #logs(String, ImageLogsQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #logs(String, ImageLogsQuery, Transport.RequestOptions)}, without the other options. */
   public ImageLogs logs(String id, ImageLogsQuery query) {
     return logs(id, query, null);
   }
 
-  /** As {@link #logs(String, ImageLogsQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #logs(String, ImageLogsQuery, Transport.RequestOptions)}, without the other options. */
   public ImageLogs logs(String id) {
     return logs(id, null, null);
   }
 
-  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). */
+  /** Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). */
   public Image update(String id, StoredUpdate input, Transport.RequestOptions opts) {
     return Stored.into(new Image(this), t.request("POST", "/v2/images/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #update(String, StoredUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, StoredUpdate, Transport.RequestOptions)}, without the other options. */
   public Image update(String id, StoredUpdate input) {
     return update(id, input, null);
   }
 
-  /** As {@link #update(String, StoredUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, StoredUpdate, Transport.RequestOptions)}, without the other options. */
   public Image update(String id) {
     return update(id, null, null);
   }

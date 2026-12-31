@@ -1,6 +1,3 @@
-/* A project's own setup as its author's Windows wrote it, read and sent as every other machine takes it. PowerShell writes a list (`pip freeze > requirements.txt`)
-   in UTF-16, where no other tool finds a name in it, and the list holds packages made for Windows alone, which end the install of all of them anywhere else
-   (29 Dec: 16 and 3 of 317 strangers' Python projects). The owner's folder stays as it is. */
 import { holdsSettings } from "./keys.js";
 
 /** Whether `bytes` say of themselves that they are UTF-16: its two bytes at their start, in the order they are written. */

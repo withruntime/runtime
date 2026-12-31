@@ -1,6 +1,3 @@
-/* The languages `up`'s own machine does not hold and that say how they are built in a file each names its own way: .NET, Elixir, Scala, Clojure,
-   Swift, Dart, Flutter, Deno, Haskell, R, Crystal, Zig and Gleam. Each is its maker's own image, its project's own build and one start. Before
-   (28 Dec), `up` had no rule for any, so of strangers' web projects in them it refused two in three within a second. */
 import { ASIDE } from "./needs.js";
 
 /** How a folder in one of them runs: its image's `lines` and its `start`, or no start where the image serves the pages it built. */
@@ -37,15 +34,10 @@ function dotnetOf(files: string[], read: Read): Built | undefined {
   const its_ = one.replace(/[^/]*$/, ""), dev = `${its_}appsettings.Development.json`;
   const only = files.includes(dev) && !files.includes(`${its_}appsettings.Production.json`) && [...read(dev).matchAll(/^(?: {2}| {4}|\t)"([\w:]+)"\s*:/gm)].some(([, k]) => !/^(Logging|AllowedHosts|DetailedErrors|ConnectionStrings|Default|Microsoft.*|LogLevel)$/.test(k!));
   const lines = [`FROM mcr.microsoft.com/dotnet/sdk:${sdk}.0`, ...(node ? [NODE] : []), "ENV DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true", "WORKDIR /app", "COPY . .",
-    // The one SDK here builds it, whichever its author's computer had; what else its file says stays.
     `RUN [ ! -f global.json ] || sed -i -z 's/\\("sdk"[^{]*{\\)[^}]*/\\1"version":"1.0.100","rollForward":"latestMajor","allowPrerelease":true/' global.json`,
-    // Run by the SDK's own runtime, it is never made one file or native code: said in its own file, as a switch at the command is its pages' WebAssembly's too.
     ...(/<(PublishAot|PublishTrimmed|PublishSingleFile|SelfContained|PublishReadyToRun|RuntimeIdentifiers?)>/.test(own + props) ? [`RUN sed -i -E 's/<(PublishAot|PublishTrimmed|PublishSingleFile|SelfContained|PublishReadyToRun|RuntimeIdentifiers?)>[^<]*</<\\1></g' ${quoted(one)} $(find . -name Directory.Build.props)`] : []),
     `RUN ${KEEPS("/root/.nuget/packages")}dotnet publish ${quoted(one)} -c Release -o /out${target ? ` -f ${target}` : ""} -p:TreatWarningsAsErrors=false -p:ErrorOnDuplicatePublishOutputFiles=false`,
-    // What it needs and only its author's own mode says is said to visitors' too, where nothing says theirs (28 Dec: it ended at its start, "Cors configuration is incomplete").
     ...(only ? ["RUN cp /out/appsettings.Development.json /out/appsettings.Production.json"] : []),
-    // Its tables, which its author makes by hand, are made before it starts: by its own migrations, where its code runs none. In the database begun
-    // beside it or in its own file alone: one of its owner's elsewhere is theirs to change.
     ...(tables ? [`RUN ${KEEPS("/root/.nuget/packages")}dotnet tool install --tool-path /tools dotnet-ef && /tools/dotnet-ef migrations bundle --project ${quoted(tables)} --startup-project ${quoted(one)} --configuration Release --force -o /out/make-tables || true`] : [])];
   return /Sdk\.BlazorWebAssembly/.test(own) ? { lines: [...lines, ...pages("/out/wwwroot")], start: PAGES } : { lines: [...lines, "WORKDIR /out"], start: `export ASPNETCORE_URLS=http://0.0.0.0:$PORT; ${tables ? `${sqlite ? "" : "env | grep -q '^ConnectionStrings__[^=]*=.*127.0.0.1.*Database=' && "}[ -x make-tables ] && ./make-tables; ` : ""}exec dotnet ${quoted(`${called}.dll`)}` };
 }
@@ -91,7 +83,6 @@ function clojureOf(files: string[], read: Read): Built | undefined {
     return { lines: ["FROM clojure:temurin-21-lein", "WORKDIR /app", "COPY . .", `RUN ${KEEPS("/root/.m2")}lein ${ring ? "ring uberjar" : "uberjar"} && cp "$(find target -name '*standalone*.jar' | head -1)" /app.jar`], start: "exec java -jar /app.jar" };
   }
   const deps = read("deps.edn"), there = (ns: string) => files.some((f) => f.endsWith(`/${ns.replaceAll(".", "/").replaceAll("-", "_")}.clj`) || f.endsWith(`/${ns.replaceAll(".", "/").replaceAll("-", "_")}.cljc`));
-  // The names that run what is in this folder and is not its author's own console.
   const runs = [...deps.matchAll(/:([\w/-]+)\s*\{([^]*?)(?=\n\s{0,4}:[\w/-]+\s*\{|$)/g)].flatMap(([, name, of]) => { const [, how, ns] = /:(main-opts\s*\[[^\]]*?"-m"\s*"|exec-fn\s+)([\w.-]+)/.exec(of!) ?? []; return ns && there(ns) && !/^(dev|test|repl|nrepl|lint|format|build)/.test(name!) ? [{ name: name!, by: how!.startsWith("exec") ? "X" : "M" }] : []; });
   const one = runs.find(({ name }) => /^(run|start|serve|server|prod|main|web|app)/.test(name)) ?? runs[0], uber = /:build\b/.test(deps) && files.includes("build.clj") && /defn uber(jar)?\b/.exec(read("build.clj"));
   if (!uber && !one) return undefined;
@@ -101,7 +92,6 @@ function clojureOf(files: string[], read: Read): Built | undefined {
 function swiftOf(files: string[], read: Read): Built | undefined {
   const text = read("Package.swift"), vapor = /vapor\/vapor/.test(text);
   if (!vapor && !/hummingbird|swift-nio/i.test(text)) return undefined;
-  // One made of what only Apple's own computers have, with nothing else said for another, is built on no server.
   if (files.some((f) => f.endsWith(".swift") && !/(^|\/)(Tests|Examples)\//.test(f) && ((code) => /^import (CryptoKit|AppKit|UIKit|SwiftUI|Cocoa|Virtualization)\b/m.test(code) && !/^\s*#if /m.test(code))(read(f)))) return undefined;
   const least = /swift-tools-version:\s*6\.(\d+)/.exec(text)?.[1];
   return { lines: [`FROM swift:6.${Math.max(2, Number(least ?? 0))}`, "WORKDIR /app", "COPY . .", `RUN ${KEEPS("/root/.cache/org.swift.swiftpm")}swift build -c release && cp "$(find -L .build/release -maxdepth 1 -type f -executable ! -name '*.so' ! -name '*Tests*' ! -name '*.xctest' | head -1)" /bin/program`],

@@ -13,7 +13,6 @@ for n in sorted(getattr(withruntime, "__all__", dir(withruntime))):
         out[n] = {"value": True}
         continue
     for m, v in inspect.getmembers(o):
-        # A record's constructor is the SDK's to call, by keyword: its fields' order is no caller's contract.
         if (m.startswith("_") and m != "__init__") or (m == "__init__" and dataclasses.is_dataclass(o)):
             continue
         if not callable(v) or inspect.isclass(v):

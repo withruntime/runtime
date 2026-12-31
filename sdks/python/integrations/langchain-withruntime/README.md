@@ -6,8 +6,7 @@
 
 Runtime sandbox integration for [Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview).
 
-[Runtime](https://withruntime.com) runs each sandbox isolated, with its own
-kernel, memory and disk. `RuntimeSandbox` is a Deep Agents sandbox backend. The
+Each [Runtime](https://withruntime.com) sandbox is isolated, with its own kernel, memory and disk. `RuntimeSandbox` is a Deep Agents sandbox backend. The
 agent's `execute`, `ls`, `read_file`, `write_file`, `edit_file`, `glob` and
 `grep` tools all run in one sandbox.
 
@@ -20,11 +19,10 @@ pip install langchain-withruntime
 This installs the Runtime SDK, [`withruntime`](https://pypi.org/project/withruntime/),
 and Deep Agents. Set `RUNTIME_API_KEY` to a key from
 https://withruntime.com/account/keys. You can also run `npx -y withruntime login`
-once on this machine. Running a sandbox needs a card: where the trial is given
-it is $0 that day, and elsewhere it starts a plan, charged that day
+once on this machine. Running a sandbox needs a card. In countries where the trial is offered, adding one costs $0 that day; elsewhere, it starts a plan, charged that day
 ([pricing](https://withruntime.com/docs/pricing)).
 
-## Use it
+## Usage
 
 ```python
 from deepagents import create_deep_agent
@@ -43,8 +41,7 @@ with Sandbox.create() as sbx:
     print(result["messages"][-1].content)
 ```
 
-Leaving the `with` block deletes the sandbox; `RuntimeSandbox` itself never
-deletes a sandbox you made. The backend also works on its own:
+Leaving the `with` block deletes the sandbox; `RuntimeSandbox` itself never deletes a sandbox you created. You can also use the backend directly:
 
 ```python
 from withruntime import Sandbox
@@ -58,13 +55,12 @@ with Sandbox.create() as sbx:
     print(backend.read("/workspace/notes.txt").file_data["content"])
 ```
 
-- `timeout_seconds` (default 1800) is the limit for a command that sets no
-  timeout of its own. A command that runs past the limit is stopped, and its
+- `timeout_seconds` (default 1800) is the timeout for commands that don't set their own. A command that runs past the limit is stopped, and its
   output says so.
 - `max_output_chars` keeps only the end of a longer output and marks it as
-  truncated. Unset (the default), the output is returned whole.
+  truncated. By default, the full output is returned.
 - `Sandbox.create()` takes the sandbox settings: `image`, `vcpu`,
-  `memory_gb`, `delete_after_seconds` (its life), `network` and more. See the
+  `memory_gb`, `delete_after_seconds` (its lifetime), `network` and more. See the
   [Python SDK guide](https://withruntime.com/docs/python).
 
 ## Deep Agents Code
@@ -77,10 +73,8 @@ dcode --sandbox runtime
 ```
 
 Each session gets a new sandbox. The sandbox is deleted when the session ends,
-whether it finished or failed, and otherwise ten minutes after its process
-stops renewing it, so a crashed session leaves nothing behind.
-`--sandbox-id <id>` attaches to a sandbox that is already running. It leaves
-that sandbox running. `RuntimeProvider` has the same lifecycle, in code:
+whether it finished or failed, or ten minutes after its process crashes.
+`--sandbox-id <id>` attaches to a sandbox that is already running. That sandbox keeps running after the session. `RuntimeProvider` does the same in code:
 
 ```python
 from langchain_withruntime import RuntimeProvider
@@ -93,10 +87,9 @@ finally:
     provider.delete(sandbox_id=backend.id)
 ```
 
-## Where it comes from
+## Migrating from 0.x
 
-`RuntimeSandbox` lives here, on the Runtime SDK `withruntime` 1.x; 0.x kept it
-as `withruntime.deepagents`, which 1.x no longer has. The package uses the
+`RuntimeSandbox` is in this package and uses the Runtime SDK, `withruntime` 1.x. In 0.x it was `withruntime.deepagents`, which 1.x removed. The package uses the
 `langchain-<provider>` name that the other Deep Agents sandbox packages use.
 
 ## Tests
@@ -108,8 +101,7 @@ RUNTIME_API_KEY=... pytest tests/integration_tests  # real sandboxes
 RUNTIME_API_KEY=... python scripts/e2e.py           # a Deep Agent with a scripted model
 ```
 
-The offline tests run LangChain's standard `SandboxIntegrationTests` against a
-stand-in sandbox. The stand-in runs on the local machine (Linux).
+The offline tests run LangChain's standard `SandboxIntegrationTests` against a fake sandbox that runs on the local machine (Linux).
 
 ## Documentation
 

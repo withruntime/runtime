@@ -6,7 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** A report to Runtime's team: a bug, a missing feature, a gap against another provider, a migration blocker, unclear docs, a price, or praise. Every report is read. */
+/** Feedback for the Runtime team: a bug, missing feature, gap compared to another provider, migration blocker, unclear docs, pricing or praise. We read all of it. */
 public final class FeedbackClient {
   final Transport t;
 
@@ -14,36 +14,36 @@ public final class FeedbackClient {
     this.t = t;
   }
 
-  /** A report to send. */
+  /** Feedback to send. */
   public static final class FeedbackCreate {
-    /** `bug`, `missing_feature`, `competitor_gap` (something another provider does better), `migration_blocker` (what stops a move to Runtime), `docs`, `pricing`, `praise` or `other`. */
+    /** `bug`, `missing_feature`, `competitor_gap` (another provider does something better), `migration_blocker` (something stops you from moving to Runtime), `docs`, `pricing`, `praise` or `other`. */
     public String kind;
 
-    /** One line. At least 1 character. At most 200 characters. */
+    /** One-line summary. At least 1 character. At most 200 characters. */
     public String summary;
 
     /** What happened, what you expected, how to reproduce. At most 8000 characters. */
     public String detail;
 
-    /** The other provider, for a gap or a migration (E2B, Daytona, Modal). At most 80 characters. */
+    /** For a gap or migration: the other provider (E2B, Daytona, Modal). At most 80 characters. */
     public String competitor;
 
-    /** The resource it is about. At most 64 characters. */
+    /** ID of the resource it is about. At most 64 characters. */
     public String resourceId;
 
     /** The requestId of the error you are reporting. At most 64 characters. */
     public String requestId;
 
-    /** The page it is about, for a report from the site. At most 300 characters. */
+    /** For feedback from the website: the page it is about. At most 300 characters. */
     public String page;
 
-    /** A page's rating: 1 helpful, -1 not. At least -1. At most 1. */
+    /** Page rating: 1 helpful, -1 not helpful. At least -1. At most 1. */
     public Long rating;
 
-    /** An address to reply to, for a report from someone not signed in. At most 254 characters. */
+    /** Email address for a reply, if you aren't signed in. At most 254 characters. */
     public String contactEmail;
 
-    /** Anything else useful, at most 16 entries of text. At most 16. */
+    /** Anything else that helps, as up to 16 text entries. At most 16. */
     public Map<String, String> context;
 
     public FeedbackCreate kind(String v) {
@@ -128,18 +128,18 @@ public final class FeedbackClient {
     }
   }
 
-  /** A report as it was received. */
+  /** Feedback that was received. */
   public static final class Feedback {
-    /** Its ID. */
+    /** Feedback ID. */
     public String id;
 
     /** Always `feedback`. */
     public String object;
 
-    /** What it is about. */
+    /** The type of feedback. */
     public String kind;
 
-    /** Its one line. */
+    /** The one-line summary. */
     public String summary;
 
     /** When it was received. */
@@ -192,12 +192,12 @@ public final class FeedbackClient {
     }
   }
 
-  /** Sends a report to Runtime's team. Quote the requestId of an error you hit; never send credentials, private files or user data. */
+  /** Sends feedback to the Runtime team. For an error, include its requestId. Don't send credentials, private files or user data. */
   public Feedback create(FeedbackCreate input, Transport.RequestOptions opts) {
     return Feedback.of(t.request("POST", "/v2/feedback", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #create(FeedbackCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(FeedbackCreate, Transport.RequestOptions)}, without the other options. */
   public Feedback create(FeedbackCreate input) {
     return create(input, null);
   }

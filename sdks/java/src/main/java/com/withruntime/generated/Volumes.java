@@ -9,7 +9,7 @@ import java.util.Map;
 import com.withruntime.generated.Sandboxes.SnapshotSchedule;
 import com.withruntime.generated.Sandboxes.Stored;
 
-/** A disk that outlives what it is attached to. */
+/** A persistent disk that is independent of the machine it is attached to. */
 public final class Volumes {
   final Transport t;
 
@@ -17,12 +17,12 @@ public final class Volumes {
     this.t = t;
   }
 
-  /** Where a new volume goes. */
+  /** Where to attach a new volume. */
   public static final class VolumeAttach {
-    /** What it is attached to, by ID or name: anything you run in its project. */
+    /** The machine to attach it to, by ID or name, in the same project. */
     public String to;
 
-    /** Where that mounts it, such as `/data`. */
+    /** Mount path, such as `/data`. */
     public String path;
 
     public VolumeAttach to(String v) {
@@ -53,7 +53,7 @@ public final class Volumes {
 
   /** A volume's settings. */
   public static final class VolumeSettings {
-    /** Its snapshots on a timer; off when omitted. */
+    /** Automatic snapshot schedule. Off by default. */
     public SnapshotSchedule snapshotSchedule;
 
     public VolumeSettings snapshotSchedule(SnapshotSchedule v) {
@@ -75,33 +75,33 @@ public final class Volumes {
     }
   }
 
-  /** A volume to create: an empty disk, formatted ext4 at its first mount. */
+  /** A volume to create: an empty disk, formatted as ext4 on first mount. */
   public static final class VolumeCreate {
-    /** Its snapshots on a timer; off when omitted. */
+    /** Automatic snapshot schedule. Off by default. */
     public SnapshotSchedule snapshotSchedule;
 
-    /** Its name in its project. Two volumes may share a name: then give its ID. */
+    /** A name. Names don't have to be unique; if two volumes share one, use the ID. */
     public String name;
 
-    /** Labels to find it by. */
+    /** Labels to filter by. */
     public Map<String, String> labels;
 
-    /** Its size in MiB, 64 to 409600 (400 GiB); 10240 (10 GiB) when omitted. An update can grow it, never shrink it. It bills its size while attached to something running, and only the bytes it holds at rest. Not with `from`, whose snapshot's size it takes. At least 64. At most 409600. Default: 10240. */
+    /** Size in MiB, 64 to 409600 (400 GiB). Defaults to 10240 (10 GiB). It can be grown later, but not shrunk. Billed for its full size while attached to a running machine, and otherwise only for the bytes stored. Can't be combined with `from`, which uses the snapshot's size. At least 64. At most 409600. Default: 10240. */
     public Long sizeMiB;
 
-    /** A snapshot of a volume (`ready`), by name or ID, to restore: the new volume holds what that volume held when the snapshot was taken, at its size. A restore is always a new volume, never an overwrite. */
+    /** Volume snapshot (`ready`) to restore, by name or ID. The new volume has the snapshot's content and size. A restore always creates a new volume and never overwrites one. */
     public String from;
 
-    /** Seconds until Runtime deletes it and what it holds, with no undo; one attached is deleted once what it is attached to ends. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+    /** Delete the volume and its data permanently after this many seconds. If it is attached then, it is deleted once what it is attached to ends. 0 or omitted: kept until you delete it. At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
+    /** Block deletes (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`. */
     public Boolean deleteProtection;
 
-    /** What to attach it to once it is made, as an update's `attachedTo` does. */
+    /** Attach it once created, as `attachedTo` in an update. */
     public VolumeAttach attach;
 
-    /** Whether it is written as fast as a CI runner's own disk: not copied off-site while attached, and a crash of its server returns it to its last snapshot; for caches you can rebuild. Set at its create alone; false when omitted, and a volume restored from its snapshot is not, unless its create says so. */
+    /** Use a scratch volume, for caches you can rebuild: writes are as fast as on a CI runner's own disk, but aren't copied off-site while attached, and if the server crashes the volume goes back to its last snapshot. Can only be set at create. Defaults to false, also when restoring a scratch volume's snapshot. */
     public Boolean scratch;
 
     public VolumeCreate snapshotSchedule(SnapshotSchedule v) {
@@ -179,12 +179,12 @@ public final class Volumes {
     }
   }
 
-  /** A volume's snapshot to keep. */
+  /** A volume snapshot to take. */
   public static final class VolumeSnapshot {
-    /** Its name: a call may name it by it, or by its ID where two share one. */
+    /** A name. If two snapshots share one, use the ID. */
     public String name;
 
-    /** Labels to find it by. */
+    /** Labels to filter by. */
     public Map<String, String> labels;
 
     public VolumeSnapshot name(String v) {
@@ -213,27 +213,27 @@ public final class Volumes {
     }
   }
 
-  /** A change to a volume: each field left out stays as it is. */
+  /** Changes to a volume. Omitted fields keep their value. */
   public static final class VolumeUpdate {
-    /** Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
+    /** Delete it permanently this many seconds from now. Send it again to restart the timer; 0 removes it (kept until you delete it). At least 0. At most 315360000. */
     public Long deleteAfterSeconds;
 
-    /** true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
+    /** If true, block deletes (409 `delete_protected`) until you set it to false. Not allowed while it has a `deleteAt`, unless you also send `deleteAfterSeconds` 0. */
     public Boolean deleteProtection;
 
-    /** A larger size in MiB, up to 409600 (400 GiB), while it is attached to nothing: what it holds stays, and its file system fills the new size at its next mount. Never smaller. At least 64. At most 409600. */
+    /** New, larger size in MiB, up to 409600 (400 GiB). The volume must be detached and can't shrink. Its data is kept, and the file system grows on the next mount. At least 64. At most 409600. */
     public Long sizeMiB;
 
-    /** Its snapshot schedule, in place of the one it has; `everySeconds` 0 turns it off. */
+    /** New automatic snapshot schedule. Set `everySeconds` to 0 to turn it off. */
     public SnapshotSchedule snapshotSchedule;
 
-    /** What to attach it to, by ID or name, at `path`: anything you run in its project, beside what that has. That runs on, or starts again from its disk with the volume mounted where a file under `path` is open. A cron job's runs each attach it. */
+    /** The machine to attach it to at `path`, by ID or name, in the same project. The machine keeps its other volumes and keeps running, or reboots from its disk if a file under `path` is open. For a cron job, each run attaches it. */
     public String attachedTo;
 
-    /** Where `attachedTo` mounts it, such as `/data`. */
+    /** Mount path in `attachedTo`, such as `/data`. */
     public String path;
 
-    /** What to detach it from, by ID or name; empty (`""`) for whatever has it. That runs on, or starts again from its disk without it where a file of the volume is open; a paused one is woken to let go of it, then pauses again. Refused where something else has it. */
+    /** The machine to detach it from, by ID or name, or `""` for whichever has it. The machine keeps running, or reboots from its disk if a file on the volume is open; a paused one is resumed briefly to release it. Fails if the volume is attached to a different machine. */
     public String detachFrom;
 
     public VolumeUpdate deleteAfterSeconds(Long v) {
@@ -297,7 +297,7 @@ public final class Volumes {
     }
   }
 
-  /** One of volumes: A disk that outlives what it is attached to. */
+  /** A resource of volumes: A persistent disk that is independent of the machine it is attached to. */
   public static final class Volume extends Stored {
     private final transient Volumes own;
 
@@ -311,40 +311,40 @@ public final class Volumes {
       return this;
     }
 
-    /** As {@link #refresh(VolumeGetQuery)}, with the rest left out. */
+    /** As {@link #refresh(VolumeGetQuery)}, without the other options. */
     public Volume refresh() {
       take(own.get(id, null, null));
       return this;
     }
 
-    /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
+    /** Deletes a volume and its data. Returns 409 if it is attached: detach it first (`detachFrom` in an update) or delete the machine. Its snapshots are kept until you delete them. */
     public Volume delete() {
       return own.delete(id, null);
     }
 
-    /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+    /** Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot. */
     public Snapshots.Snapshot snapshot(VolumeSnapshot input) {
       return own.snapshot(id, input, null);
     }
 
-    /** As {@link #snapshot(VolumeSnapshot)}, with the rest left out. */
+    /** As {@link #snapshot(VolumeSnapshot)}, without the other options. */
     public Snapshots.Snapshot snapshot() {
       return own.snapshot(id, null, null);
     }
 
-    /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
+    /** Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots. */
     public Volume update(VolumeUpdate input) {
       take(own.update(id, input, null));
       return this;
     }
 
-    /** As {@link #update(VolumeUpdate)}, with the rest left out. */
+    /** As {@link #update(VolumeUpdate)}, without the other options. */
     public Volume update() {
       take(own.update(id, null, null));
       return this;
     }
 
-    /** As {@link #update(VolumeUpdate)}, with the rest left out. */
+    /** As {@link #update(VolumeUpdate)}, without the other options. */
     public Volume update(String path) {
       take(own.update(id, new VolumeUpdate().path(path), null));
       return this;
@@ -353,21 +353,21 @@ public final class Volumes {
   }
 
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class VolumeListQuery {
-    /** Only those of this name. */
+    /** Filter by name. */
     public String name;
 
-    /** Only those in these states, comma-separated. */
+    /** Filter by state, comma-separated. */
     public String state;
 
-    /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+    /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
     public List<String> label;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public VolumeListQuery name(String v) {
@@ -406,12 +406,12 @@ public final class Volumes {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class VolumeGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public VolumeGetQuery wait(Double v) {
@@ -432,17 +432,17 @@ public final class Volumes {
     }
   }
 
-  /** Creates a volume, empty or restored from a snapshot: a persistent disk, kept when what mounts it is deleted. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a volume, empty or from a snapshot. A volume is a persistent disk that is kept when its machine is deleted. A retry with the same Idempotency-Key returns the same volume. */
   public Volume create(VolumeCreate input, Transport.RequestOptions opts) {
     return Stored.into(new Volume(this), t.request("POST", "/v2/volumes", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(VolumeCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(VolumeCreate, Transport.RequestOptions)}, without the other options. */
   public Volume create(VolumeCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(VolumeCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(VolumeCreate, Transport.RequestOptions)}, without the other options. */
   public Volume create() {
     return create(null, null);
   }
@@ -452,12 +452,12 @@ public final class Volumes {
     return Page.of(t.request("GET", "/v2/volumes", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Stored.into(new Volume(this), i));
   }
 
-  /** As {@link #list(VolumeListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(VolumeListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Stored> list(VolumeListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(VolumeListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(VolumeListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Stored> list() {
     return list(null, null);
   }
@@ -467,57 +467,57 @@ public final class Volumes {
     return Stored.into(new Volume(this), t.request("GET", "/v2/volumes/" + Transport.path(id), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, VolumeGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, VolumeGetQuery, Transport.RequestOptions)}, without the other options. */
   public Volume get(String id, VolumeGetQuery query) {
     return get(id, query, null);
   }
 
-  /** As {@link #get(String, VolumeGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, VolumeGetQuery, Transport.RequestOptions)}, without the other options. */
   public Volume get(String id) {
     return get(id, null, null);
   }
 
-  /** Deletes a volume and what it holds. One attached is refused (409): detach it first (its update's `detachFrom`), or delete what has it. Its snapshots are kept until each is deleted. */
+  /** Deletes a volume and its data. Returns 409 if it is attached: detach it first (`detachFrom` in an update) or delete the machine. Its snapshots are kept until you delete them. */
   public Volume delete(String id, Transport.RequestOptions opts) {
     return Stored.into(new Volume(this), t.request("DELETE", "/v2/volumes/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Volume delete(String id) {
     return delete(id, null);
   }
 
-  /** Keeps the volume's disk as it is now, a snapshot to restore as a new volume (`from`); one attached to anything running is taken as it runs, consistent as after a power cut. It's ready at once; its backup copy follows, usually within seconds. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot. */
   public Snapshots.Snapshot snapshot(String id, VolumeSnapshot input, Transport.RequestOptions opts) {
     return Stored.into(new Snapshots.Snapshot(new Snapshots(t)), t.request("POST", "/v2/volumes/" + Transport.path(id) + ":snapshot", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #snapshot(String, VolumeSnapshot, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #snapshot(String, VolumeSnapshot, Transport.RequestOptions)}, without the other options. */
   public Snapshots.Snapshot snapshot(String id, VolumeSnapshot input) {
     return snapshot(id, input, null);
   }
 
-  /** As {@link #snapshot(String, VolumeSnapshot, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #snapshot(String, VolumeSnapshot, Transport.RequestOptions)}, without the other options. */
   public Snapshots.Snapshot snapshot(String id) {
     return snapshot(id, null, null);
   }
 
-  /** Attaches it to something you run (`attachedTo`, at `path`) or detaches it (`detachFrom`), answered once that is done. What has it runs on through both; it starts again, on its disk as it was, only where something of it is open under `path`. Or changes its size (`sizeMiB`, larger alone), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`). A schedule sent replaces the one it has; `everySeconds` 0 turns it off, and the snapshots it made are kept. */
+  /** Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots. */
   public Volume update(String id, VolumeUpdate input, Transport.RequestOptions opts) {
     return Stored.into(new Volume(this), t.request("POST", "/v2/volumes/" + Transport.path(id) + ":update", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, without the other options. */
   public Volume update(String id, VolumeUpdate input) {
     return update(id, input, null);
   }
 
-  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, without the other options. */
   public Volume update(String id) {
     return update(id, null, null);
   }
 
-  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #update(String, VolumeUpdate, Transport.RequestOptions)}, without the other options. */
   public Volume update(String id, String path) {
     return update(id, new VolumeUpdate().path(path), null);
   }

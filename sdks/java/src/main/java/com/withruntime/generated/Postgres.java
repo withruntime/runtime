@@ -9,24 +9,24 @@ import java.util.Map;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. Apps on its private networks connect by name without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 public final class Postgres extends Machines {
   public Postgres(Transport t) {
     super(t, "/v2/postgres");
   }
 
-  /** A statement to run. */
+  /** A SQL statement to run. */
   public static final class Query {
-    /** The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it may be several statements (in Postgres, all or none); the last one's rows are answered. At least 1 character. At most 1048576 characters. */
+    /** The SQL, with placeholders `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it can contain several statements (all or nothing in Postgres); the rows of the last one are returned. At least 1 character. At most 1048576 characters. */
     public String sql;
 
-    /** Its values, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex. */
+    /** Parameter values, in order, always bound and never parsed as SQL: a list for an array, an object or list for `json` or `jsonb`, bytes as `\x` and hex. */
     public List<Object> params;
 
-    /** Seconds it may take, 45 when omitted. At least 1. At most 50. */
+    /** Timeout in seconds (default 45). At least 1. At most 50. */
     public Long timeoutSeconds;
 
-    /** The database to run it in, when not its own. */
+    /** Database to run it in. Defaults to the machine's own database. */
     public String database;
 
     public Query sql(String v) {
@@ -69,12 +69,12 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** A column of a query's rows. */
+  /** A column in a query's result. */
   public static final class QueryColumn {
-    /** Its key in each result: its name, with `_2` and so on after one already used. */
+    /** Key of the column in each row: its name, with `_2` and so on for duplicates. */
     public String name;
 
-    /** Its type in the database's own word (`int4`, `varchar`, `timestamptz`); its number where it is one of your own. */
+    /** Database type (`int4`, `varchar`, `timestamptz`), or the type's numeric ID for a type you defined. */
     public String type;
 
     public QueryColumn name(String v) {
@@ -103,18 +103,18 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** What a query answered. */
+  /** Result of a query. */
   public static final class QueryResult {
-    /** Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; decimals, and a whole number past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as the database writes it. */
+    /** Rows, as objects keyed by column. Integers, `float8`, booleans, `json` and arrays are JSON values. Decimals and integers above 2^53 are strings, so no digits are lost. Times are in ISO 8601, and everything else is formatted as the database prints it. */
     public List<Object> rows;
 
-    /** How many rows it answered or changed; left out when `truncated`. */
+    /** Number of rows returned or changed. Not set when `truncated`. */
     public Long rowCount;
 
-    /** Its columns, in order. */
+    /** Columns, in order. */
     public List<QueryColumn> columns;
 
-    /** Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole. */
+    /** Whether rows beyond 1 MiB were left out. A `select` stops there; other statements run to completion. */
     public Boolean truncated;
 
     public QueryResult rows(List<Object> v) {
@@ -157,12 +157,12 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** One statement of a transaction. */
+  /** One statement in a transaction. */
   public static final class Statement {
-    /** The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters. */
+    /** The SQL, with placeholders `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters. */
     public String sql;
 
-    /** Its values, in order, as `query` takes them. */
+    /** Parameter values, in order, as in `query`. */
     public List<Object> params;
 
     public Statement sql(String v) {
@@ -191,15 +191,15 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** Statements that all take effect, or none. */
+  /** Statements that are committed together, or not at all. */
   public static final class Transaction {
-    /** Each as its SQL alone, or with its `params`. No BEGIN and no COMMIT: they are the call's own. At least 1 item. At most 100 items. */
+    /** The statements, each as a SQL string or with `params`. Leave out BEGIN and COMMIT, which are added for you. At least 1 item. At most 100 items. */
     public List<Statement> statements;
 
-    /** Seconds they may take in all, 45 when omitted. At least 1. At most 50. */
+    /** Timeout for the whole transaction in seconds (default 45). At least 1. At most 50. */
     public Long timeoutSeconds;
 
-    /** The database to run them in, when not its own. */
+    /** Database to run them in. Defaults to the machine's own database. */
     public String database;
 
     public Transaction statements(List<Statement> v) {
@@ -235,9 +235,9 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** What each statement of a transaction answered, once all are kept. */
+  /** Results of a transaction's statements, once it is committed. */
   public static final class TransactionResult {
-    /** Each one's, in order; past 1 MiB of rows in all, `truncated`. */
+    /** One result per statement, in order. `truncated` if all rows together exceed 1 MiB. */
     public List<QueryResult> results;
 
     public TransactionResult results(List<QueryResult> v) {
@@ -259,12 +259,12 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** What a CSV brought. */
+  /** Result of a CSV import. */
   public static final class Loaded {
-    /** The table it went to. */
+    /** The table it was loaded into. */
     public String table;
 
-    /** How many rows it brought. */
+    /** Number of rows imported. */
     public Long rows;
 
     public Loaded table(String v) {
@@ -293,27 +293,27 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** How its clients connect from the internet. On its private network: by its name, with no password. */
+  /** How clients connect from the internet. On its private network, connect by its name, without a password. */
   public static final class Connection {
     /** Its ID. */
     public String id;
 
-    /** What its clients connect with, password included; none with its door closed, nor for MySQL. */
+    /** Connection string, password included. Not set if it isn't exposed to the internet, or for MySQL. */
     public String connectionString;
 
-    /** Its door's, `host:port`; none with that closed. */
+    /** Public `host:port`. Not set if it isn't exposed to the internet. */
     public String address;
 
-    /** That host. */
+    /** Host of `address`. */
     public String host;
 
-    /** That port. */
+    /** Port of `address`. */
     public Long port;
 
-    /** Who signs in. */
+    /** User name. */
     public String user;
 
-    /** Its first database. */
+    /** Default database. */
     public String database;
 
     /** Its password. */
@@ -387,7 +387,7 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+  /** A resource of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. Apps on its private networks connect by name without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
   public static final class PostgresMachine extends Sandbox {
     private final transient Postgres own;
 
@@ -396,47 +396,47 @@ public final class Postgres extends Machines {
       this.own = own;
     }
 
-    /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
+    /** Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `postgres:exec` permission. */
     public QueryResult query(Query input) {
       return own.query(id, input, null);
     }
 
-    /** As {@link #query(Query)}, with the rest left out. */
+    /** As {@link #query(Query)}, without the other options. */
     public QueryResult query(String sql) {
       return own.query(id, new Query().sql(sql), null);
     }
 
-    /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission. */
+    /** Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `postgres:exec` permission. */
     public TransactionResult transaction(Transaction input) {
       return own.transaction(id, input, null);
     }
 
-    /** As {@link #transaction(Transaction)}, with the rest left out. */
+    /** As {@link #transaction(Transaction)}, without the other options. */
     public TransactionResult transaction(List<Statement> statements) {
       return own.transaction(id, new Transaction().statements(statements), null);
     }
 
-    /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql &lt; dump.sql` or `mysql &lt; dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+    /** Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql &lt; dump.sql` or `mysql &lt; dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `postgres:exec` permission. */
     public byte[] dump(PostgresDumpQuery query) {
       return own.dump(id, query, null);
     }
 
-    /** As {@link #dump(PostgresDumpQuery)}, with the rest left out. */
+    /** As {@link #dump(PostgresDumpQuery)}, without the other options. */
     public byte[] dump() {
       return own.dump(id, null, null);
     }
 
-    /** Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission. */
+    /** Streams a CSV file of any size from the request body into a table, all or nothing, even if the upload is interrupted. If a line is invalid, the error includes its number. Sending the file again adds the rows again. Requires the `postgres:exec` permission. */
     public Loaded load(byte[] data, PostgresLoadQuery query) {
       return own.load(id, data, query, null);
     }
 
-    /** As {@link #load(byte[], PostgresLoadQuery)}, with the rest left out. */
+    /** As {@link #load(byte[], PostgresLoadQuery)}, without the other options. */
     public Loaded load(String table, byte[] data) {
       return own.load(id, data, new PostgresLoadQuery().table(table), null);
     }
 
-    /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+    /** Returns how to connect to a Postgres database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
     public Connection connection() {
       return own.connection(id, null);
     }
@@ -479,51 +479,51 @@ public final class Postgres extends Machines {
     return (PostgresMachine) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class PostgresGetRunQuery extends Machines.GetRunQuery<PostgresGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class PostgresGetQuery extends Machines.GetQuery<PostgresGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class PostgresListQuery extends Machines.ListQuery<PostgresListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class PostgresReadQuery extends Machines.ReadQuery<PostgresReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class PostgresWriteQuery extends Machines.WriteQuery<PostgresWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class PostgresProcessOutputQuery extends Machines.ProcessOutputQuery<PostgresProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class PostgresStatQuery extends Machines.StatQuery<PostgresStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class PostgresListFilesQuery extends Machines.ListFilesQuery<PostgresListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class PostgresWatchFilesQuery extends Machines.WatchFilesQuery<PostgresWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class PostgresDownloadFolderQuery extends Machines.DownloadFolderQuery<PostgresDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class PostgresUploadFolderQuery extends Machines.UploadFolderQuery<PostgresUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class PostgresWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<PostgresWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class PostgresMetricsQuery extends Machines.MetricsQuery<PostgresMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class PostgresScreenshotQuery extends Machines.ScreenshotQuery<PostgresScreenshotQuery> {}
 
-  /** What dump takes in its query. */
+  /** The query parameters of dump. */
   public static final class PostgresDumpQuery {
-    /** The one database to dump; when omitted, the one `query` runs in, and every one of yours on MySQL. */
+    /** Database to dump. Defaults to the one `query` uses or, on MySQL, all your databases. */
     public String database;
 
     public PostgresDumpQuery database(String v) {
@@ -538,18 +538,18 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** What load takes in its query. */
+  /** The query parameters of load. */
   public static final class PostgresLoadQuery {
-    /** The table its rows go to, which is there already (`orders`, `sales.orders`). */
+    /** Existing table to load into (`orders`, `sales.orders`). */
     public String table;
 
-    /** Whether its first line names the table's columns, in any order; true when omitted. false: every line is values, in the table's own order. */
+    /** Whether the first line contains column names, in any order (default true). With false, every line is data, in the table's column order. */
     public Boolean header;
 
-    /** What stands between its values, `,` when omitted; `tab` or `;` for others. */
+    /** Delimiter: `,` (default), `;` or `tab`. */
     public String delimiter;
 
-    /** The database the table is in, when not its own. */
+    /** Database of the table. Defaults to the machine's own database. */
     public String database;
 
     public PostgresLoadQuery table(String v) {
@@ -582,72 +582,72 @@ public final class Postgres extends Machines {
     }
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission. */
+  /** Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `postgres:exec` permission. */
   public QueryResult query(String id, Query input, Transport.RequestOptions opts) {
     return QueryResult.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #query(String, Query, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #query(String, Query, Transport.RequestOptions)}, without the other options. */
   public QueryResult query(String id, Query input) {
     return query(id, input, null);
   }
 
-  /** As {@link #query(String, Query, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #query(String, Query, Transport.RequestOptions)}, without the other options. */
   public QueryResult query(String id, String sql) {
     return query(id, new Query().sql(sql), null);
   }
 
-  /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission. */
+  /** Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `postgres:exec` permission. */
   public TransactionResult transaction(String id, Transaction input, Transport.RequestOptions opts) {
     return TransactionResult.of(t.request("POST", "/v2/postgres/" + Transport.path(id) + "/transaction", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #transaction(String, Transaction, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #transaction(String, Transaction, Transport.RequestOptions)}, without the other options. */
   public TransactionResult transaction(String id, Transaction input) {
     return transaction(id, input, null);
   }
 
-  /** As {@link #transaction(String, Transaction, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #transaction(String, Transaction, Transport.RequestOptions)}, without the other options. */
   public TransactionResult transaction(String id, List<Statement> statements) {
     return transaction(id, new Transaction().statements(statements), null);
   }
 
-  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql &lt; dump.sql` or `mysql &lt; dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission. */
+  /** Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql &lt; dump.sql` or `mysql &lt; dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `postgres:exec` permission. */
   public byte[] dump(String id, PostgresDumpQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/postgres/" + Transport.path(id) + "/dump", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** As {@link #dump(String, PostgresDumpQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #dump(String, PostgresDumpQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] dump(String id, PostgresDumpQuery query) {
     return dump(id, query, null);
   }
 
-  /** As {@link #dump(String, PostgresDumpQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #dump(String, PostgresDumpQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] dump(String id) {
     return dump(id, null, null);
   }
 
-  /** Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission. */
+  /** Streams a CSV file of any size from the request body into a table, all or nothing, even if the upload is interrupted. If a line is invalid, the error includes its number. Sending the file again adds the rows again. Requires the `postgres:exec` permission. */
   public Loaded load(String id, byte[] data, PostgresLoadQuery query, Transport.RequestOptions opts) {
     return Loaded.of(t.requestData("POST", "/v2/postgres/" + Transport.path(id) + "/load", query == null ? null : query.query(), data, new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #load(String, byte[], PostgresLoadQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #load(String, byte[], PostgresLoadQuery, Transport.RequestOptions)}, without the other options. */
   public Loaded load(String id, byte[] data, PostgresLoadQuery query) {
     return load(id, data, query, null);
   }
 
-  /** As {@link #load(String, byte[], PostgresLoadQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #load(String, byte[], PostgresLoadQuery, Transport.RequestOptions)}, without the other options. */
   public Loaded load(String id, String table, byte[] data) {
     return load(id, data, new PostgresLoadQuery().table(table), null);
   }
 
-  /** Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a Postgres database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   public Connection connection(String id, Transport.RequestOptions opts) {
     return Connection.of(t.request("GET", "/v2/postgres/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #connection(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #connection(String, Transport.RequestOptions)}, without the other options. */
   public Connection connection(String id) {
     return connection(id, null);
   }

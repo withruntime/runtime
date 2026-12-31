@@ -5,8 +5,8 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A delete to undo.
-  # - +token+: The `undo` of the delete's answer.
+  # A deletion to undo.
+  # - +token+: The `undo` value from the delete call's response.
   UndoCreate = Struct.new(:token, keyword_init: true) do
     include Told
 
@@ -29,11 +29,11 @@ module Withruntime
     end
   end
 
-  # What is back.
-  # - +id+: Its ID, as it was.
-  # - +object+: Its kind: `sandbox`, `postgres`, `volume` and so on.
-  # - +name+: Its name in its project.
-  # - +state+: Where it is: what ran comes back `paused`.
+  # A restored resource.
+  # - +id+: ID, the same as before.
+  # - +object+: Kind: `sandbox`, `postgres`, `volume` and so on.
+  # - +name+: Name in its project.
+  # - +state+: State. Machines are restored as `paused`.
   Undone = Struct.new(:id, :object, :name, :state, keyword_init: true) do
     include Told
 
@@ -58,8 +58,8 @@ module Withruntime
     end
   end
 
-  # An undo to end.
-  # - +id+: The ID of what was deleted.
+  # An undo period to end early.
+  # - +id+: ID of the deleted resource.
   UndoEnd = Struct.new(:id, keyword_init: true) do
     include Told
 
@@ -78,9 +78,9 @@ module Withruntime
     end
   end
 
-  # An undo that is over.
-  # - +id+: The ID of what was deleted.
-  # - +state+: Always `deleted`: nothing brings it back.
+  # An undo period that has ended.
+  # - +id+: ID of the deleted resource.
+  # - +state+: Always `deleted`: it can't be restored any more.
   UndoEnded = Struct.new(:id, :state, keyword_init: true) do
     include Told
 
@@ -101,7 +101,7 @@ module Withruntime
     end
   end
 
-  # Undoes one delete within 24 hours, by the token its answer held. Runtime can't open what was deleted without it.
+  # Undoes a deletion within 24 hours, using the token from the delete call's response. Runtime can't decrypt the deleted data without it.
   class Undo
     include Told
 
@@ -111,13 +111,13 @@ module Withruntime
       @transport = transport
     end
 
-    # Brings back what was deleted, with its ID and all it had written off the server, by the `undo` its delete answered. What ran comes back paused, without its memory; a volume, attached to nothing. 409 while the delete is still ending: send it again.
+    # Restores a deleted resource, with its ID and all data that had been backed up off the server, using `undo` from the delete call's response. A machine is restored as paused, without its memory, and a volume as detached. Returns 409 while the deletion is still in progress: try again.
     def create(token: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, token: token)
       Undone.from(@transport.request("POST", "/v2/undo", body: Withruntime.fields({ "token" => token }, given), idempotency_key: idempotency_key))
     end
 
-    # Makes a delete final at once: nothing brings it back, and nothing more of it is billed. 409 while the delete is still ending: send it again.
+    # Makes a deletion final immediately. It can't be restored, and billing for it ends. Returns 409 while the deletion is still in progress: try again.
     def end(id: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, id: id)
       UndoEnded.from(@transport.request("POST", "/v2/undo:end", body: Withruntime.fields({ "id" => id }, given), idempotency_key: idempotency_key))

@@ -6,401 +6,401 @@ import { One, told, EventStream, chunks, ONE, named, running, alike, text, Trans
 import { Machine, Machines } from "./machines.js";
 import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./previews.js";
 
-/** A secret one machine may get. */
+/** A secret for one machine. */
 export interface MachineSecret {
-  /** Its name, the variable your code reads. */
+  /** Name, which is also the environment variable your code reads. */
   name: string;
-  /** Its value, for this one alone. Left out: a stored secret, or one it has. */
+  /** Value for this machine only. Omit it to use a stored secret, or one the machine already has. */
   value?: string;
-  /** The only hosts it goes to, over HTTPS. Left out: its vendor's API, for a name such as `OPENAI_API_KEY`. */
+  /** Hosts it is sent to, over HTTPS. Defaults to the vendor's API for well-known names such as `OPENAI_API_KEY`. */
   hosts?: string[];
-  /** The header it is set in, if not where your code puts it. */
+  /** Header to set. Defaults to wherever your code puts the placeholder. */
   header?: string;
-  /** That header's value, `{value}` in it. */
+  /** Header value, containing `{value}`. */
   format?: string;
 }
 
-/** A command it starts at every fresh boot. */
+/** A command to start on every fresh boot. */
 export interface MachineStart {
-  /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
+  /** The command: a string, run by `bash -lc` (`sh -lc` in an image without bash), or a list of the program and its arguments, run without a shell. */
   cmd: string | string[];
-  /** The directory it runs in: when omitted, its image's `WORKDIR`, else its create's relative `files`', else `/` (`/app` on an app, worker or function); made when missing. */
+  /** Working directory, created if missing. Defaults to the image's `WORKDIR`, else the directory that relative `files` paths use, else `/` (`/app` on an app, worker or function). */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
-  /** Who it runs as: `root` when omitted, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). An image's start runs as its `USER`. */
+  /** The user to run as: any user in the image, by name or uid (`postgres`, `1001`, `1000:0`). Defaults to `root`; an image's own start command runs as its `USER`. */
   user?: string;
-  /** A port it listens on once ready: its first call waits until something listens there. At least 1. At most 65535. */
+  /** Readiness port: the first call waits until something listens on it. At least 1. At most 65535. */
   readyPort?: number;
-  /** A shell command that exits 0 once it is ready, run by `/bin/sh -c` in `cwd` until it does: its first call waits until it has. */
+  /** Readiness command, run with `/bin/sh -c` in `cwd` until it exits 0: the first call waits for it. */
   readyCommand?: string;
-  /** How long its check waits for `readyPort` or `readyCommand`, 1 to 300 seconds: 60 when omitted. At least 1. At most 300. */
+  /** How long to wait for `readyPort` or `readyCommand`, 1 to 300 seconds. Defaults to 60. At least 1. At most 300. */
   readyTimeoutSeconds?: number;
 }
 
-/** A door: a port in it reached from the internet. */
+/** A door: a TCP port exposed to the internet. */
 export interface Door {
-  /** The port in it. At least 1. At most 65535. */
+  /** The port inside the machine. At least 1. At most 65535. */
   port: number;
-  /** What it carries. `postgres`, for a client that names the door in its TLS hello (libpq 14+ with `sslmode=require`); `tls` (or in its Redis user name), `kafka` and `mongodb`, the same way; `opensearch` and `clickhouse`, the same over HTTPS; `mysql`, for a client that asks TLS; `ssh`; `raw`, any TCP as it is, the default (`mysql` on a MySQL). Runtime ends the TLS of all but `ssh` and `raw`, with its own certificate. `mysql`, `ssh` and `raw` have their own port; the others are on their engine's. */
+  /** The protocol. `postgres` is for clients that send SNI in the TLS handshake (libpq 14+ with `sslmode=require`), as are `tls` (or the door's name in the Redis user name), `kafka`, `mongodb`, and, over HTTPS, `opensearch` and `clickhouse`. `mysql` is for clients that use TLS. `ssh` is SSH, and `raw` is any TCP traffic, passed through unchanged. Defaults to `raw` (`mysql` on a MySQL database). Runtime terminates TLS with its own certificate for all except `ssh` and `raw`. `mysql`, `ssh` and `raw` get a dedicated port; the others use their engine's standard port. */
   protocol?: "postgres" | "tls" | "kafka" | "mongodb" | "opensearch" | "clickhouse" | "mysql" | "ssh" | "raw" | (string & {});
-  /** A `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door's name, one label of at most 56 lowercase letters, digits and `-`, unique among the organization's doors: its `address` starts with it. Its ID when omitted. At least 1 character. At most 63 characters. */
+  /** Name of a `postgres`, `tls`, `kafka`, `mongodb`, `opensearch` or `clickhouse` door: up to 56 lowercase letters, digits and `-`, unique in the organization. Its `address` starts with this name. Defaults to its ID. At least 1 character. At most 63 characters. */
   name?: string;
-  /** The addresses it admits, each a CIDR (`203.0.113.0/24`) or one address; any other client is closed before it reaches or resumes it. Anyone when omitted or []. At most 64 items. */
+  /** IP allowlist: CIDR ranges (`203.0.113.0/24`) or single addresses. Other clients are disconnected before they reach or resume the machine. Omit or pass `[]` to allow everyone. At most 64 items. */
   allow?: string[];
-  /** Where the internet reaches it, `host:port`: in its create's own answer, open once it runs. */
+  /** The public `host:port`, returned by the create call and reachable once the machine is running. */
   address?: string;
 }
 
-/** How a failed run is run again: a run that ends with an exit code other than 0, or at its timeout. */
+/** How to retry failed runs: those that exit with a non-zero code or time out. */
 export interface JobRetry {
-  /** Attempts in all for one time, the first included; 1 (no retry) when omitted. At least 1. At most 10. Default: 1. */
+  /** Maximum attempts per scheduled time, including the first. Defaults to 1 (no retries). At least 1. At most 10. Default: 1. */
   maxAttempts?: number;
-  /** Seconds from a failed attempt's end to the next. At least 0. At most 86400. Default: 30. */
+  /** Seconds to wait between a failed attempt and the next. At least 0. At most 86400. Default: 30. */
   backoffSeconds?: number;
 }
 
-/** A volume attached at a create or an update, mounted read-write in what it is attached to, one at a time; detached when that is deleted or an update names it no more, holding every write made to it, synced or not. */
+/** A volume to attach and mount read-write. A volume can be attached to one machine at a time. It is detached when the machine is deleted or an update no longer lists it, and keeps every write, synced or not. */
 export interface VolumeMount {
-  /** The volume, by name or ID, in its project. */
+  /** The volume's name or ID, in the same project. */
   volume: string;
-  /** Where it is mounted, such as `/data` or `/usr/share/nginx/html`: an absolute path, not under `/proc`, `/sys`, `/dev`, `/etc`, `/bin`, `/sbin`, `/lib` or `/boot`, nor a system folder of `/usr` (`/usr/bin`, `/usr/local/lib`). */
+  /** Absolute mount path, such as `/data` or `/usr/share/nginx/html`. Can't be under `/proc`, `/sys`, `/dev`, `/etc`, `/bin`, `/sbin`, `/lib` or `/boot`, or a system directory in `/usr` (`/usr/bin`, `/usr/local/lib`). */
   path: string;
 }
 
-/** Why a time's run was not made and will not be tried again: the answer its create got. The job waits for its next time; a run made takes it off. */
+/** Why a scheduled run couldn't be started and won't be retried. The job continues with its next scheduled time, and this is cleared when a run starts. */
 export interface JobError {
-  /** The time whose run was not made. */
+  /** The scheduled time that was skipped. */
   at: string;
-  /** The HTTP status its create was answered with. */
+  /** HTTP status of the failed create. */
   status: number;
-  /** The error's code, as any call's error names it. */
+  /** Error code. */
   code: string;
   /** What went wrong. */
   message: string;
-  /** The create's request ID, for support. */
+  /** Request ID of the failed create, for support. */
   requestId?: string;
 }
 
-/** When it runs on its own: at each time of its `cron`, or once at `at`; one of the two. */
+/** When to run: repeatedly on `cron`, or once at `at`. Set one of the two. */
 export interface Schedule {
-  /** Five-field cron (`0 * * * *`: each hour), in `timezone`, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`; numbers only, `1-5` rather than `mon-fri`. */
+  /** Five-field cron expression in `timezone` (`0 * * * *` is every hour), or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`. Use numbers for weekdays and months: `1-5`, not `mon-fri`. */
   cron?: string;
-  /** The one time it runs, instead of a cron; a time past runs at once. */
+  /** Run once at this time instead of on a cron. A time in the past runs immediately. */
   at?: string;
-  /** An IANA zone (`America/Denver`), daylight saving included, for its cron; when omitted, UTC at a create, and the one it has at an update. */
+  /** IANA time zone for the cron expression (`America/Denver`), with daylight saving time applied. Defaults to UTC on create; an update keeps the current one. */
   timezone?: string;
-  /** How a failed run is run again; never when omitted. */
+  /** How to retry failed runs. No retries by default. */
   retry?: JobRetry;
-  /** No run is made at its times while true; a cron job's pause and resume set it. A run asked for is made all the same. False when omitted. */
+  /** While true, scheduled runs are skipped; runs you start yourself still work. A cron job's pause and resume set this. Defaults to false. */
   paused?: boolean;
-  /** Volumes each run attaches and mounts, at most one, in its project; a run waits while another holds it. A cron job's create's `volumes` are these. At most 1 item. */
+  /** Volumes to mount in each run, at most one, from the same project. A run waits while the volume is attached elsewhere. Set by `volumes` when you create a cron job. At most 1 item. */
   volumes?: VolumeMount[];
-  /** Answered: when its next run is made, or its next retry; none while paused, or once its one time ran. */
+  /** Read-only. When the next run or retry starts. Not set while paused, or after a one-time schedule has run. */
   nextRunAt?: string;
-  /** Answered: why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made. */
+  /** Read-only. Why the last scheduled run couldn't be started. That run is skipped and the schedule continues; cleared when a run starts. */
   lastError?: JobError;
 }
 
-/** What a new version answers, asked by GET once its port listens, before it serves and the one before it ends. */
+/** Health check for new versions: a GET request, sent once the port is listening, that must pass before the new version receives traffic and the old one stops. */
 export interface HealthCheck {
-  /** It answers 200 to 399 once ready (`/healthz`); "" asks its port alone. At most 1024 characters. */
+  /** Path that returns a status from 200 to 399 when ready (`/healthz`). `""` checks only that the port is listening. At most 1024 characters. */
   path: string;
 }
 
-/** A command it runs once it starts: when the command ends, it stops. */
+/** A command to run once at start; the machine stops when it exits. */
 export interface SandboxRun {
-  /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash), or the program and its arguments as a list, run without a shell. */
+  /** The command: a string, run by `bash -lc` (`sh -lc` in an image without bash), or a list of the program and its arguments, run without a shell. */
   cmd: string | string[];
-  /** The directory it runs in; by default its image's `WORKDIR`, else the user's home. */
+  /** Its working directory; by default its image's `WORKDIR`, else `/app` on a web service, worker or function, else the user's home directory. */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
-  /** Seconds it may run before it is stopped (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0. */
+  /** Its timeout in seconds (`1.5` for 1,500 ms); no limit when omitted or 0. At least 0. */
   timeoutSeconds?: number;
 }
 
-/** The login of an image's registry. */
+/** Login for an image registry. */
 export interface RegistryAuth {
-  /** Its user. At least 1 character. At most 256 characters. */
+  /** User name. At least 1 character. At most 256 characters. */
   username: string;
-  /** Its password, or a token that only reads. At least 1 character. At most 8192 characters. */
+  /** Password, or a read-only token. At least 1 character. At most 8192 characters. */
   password: string;
 }
 
-/** One host's headers. */
+/** Headers for one host. */
 export interface HostHeaders {
-  /** A name, or `*.` and a name. */
+  /** A host name, or a wildcard such as `*.example.com`. */
   host: string;
-  /** Each header's name to its value, which reads as empty text. */
+  /** Header names and values. Values are write-only and read back as empty strings. */
   headers: Record<string, string>;
 }
 
-/** Where it may connect out, past the walls each one has. */
+/** Outbound network rules, on top of the isolation every machine has. */
 export interface NetworkRules {
-  /** The only places it may reach: a host, `*.` and a name for every name under it, an address (IPv6 in `[]`) or a CIDR, on every port; with `:port` on that one alone (beyond 80 and 443, one host or address, 64 at most). `*` or omitted: every public host; empty: none. At most 256, or 1,000 with `*`. A secret it is given opens its hosts too. Mail ports 465 and 587 open once your organization pays. At most 1000 items. */
+  /** Allowlist of destinations: a host, a wildcard such as `*.example.com`, an IP address (IPv6 in `[]`) or a CIDR range. Applies to every port, or to one with `:port` (ports other than 80 and 443 need a single host or address, 64 at most). `*` or omitted allows every public host; an empty list allows none. At most 256 entries, or 1,000 with `*`. The hosts of its secrets are allowed too. Mail ports 465 and 587 open once your organization is on a paid plan. At most 1000 items. */
   allowOutbound?: string[];
-  /** Places it may never reach, as in allowOutbound with no port; a deny wins over every allow. At most 256 items. */
+  /** Denylist of destinations, in the same format as allowOutbound but without ports. A deny overrides every allow. At most 256 items. */
   denyOutbound?: string[];
-  /** Headers put on its HTTPS requests to a host the rules open, as they leave it: a key it uses and never holds. Each replaces what it sent, or a secret's. At most 16 hosts, 16 headers each, 65536 bytes. */
+  /** Headers to add to outgoing HTTPS requests to allowed hosts, so code can use an API key without having access to it. Overrides the same header from the request or a secret. At most 16 hosts, 16 headers each, 65536 bytes. */
   headers?: HostHeaders[];
 }
 
-/** A public Git repository to begin with. */
+/** A public Git repository to clone. */
 export interface GitClone {
-  /** Its `https://` address. `owner/name` is GitHub's. */
+  /** Its `https://` URL, or `owner/name` for GitHub. */
   url: string;
-  /** The branch, tag or whole commit hash it is at; its default branch when omitted. */
+  /** Branch, tag or full commit hash. Defaults to the default branch. */
   ref?: string;
-  /** The folder it goes in, made when missing: the one commands run in when omitted (`/workspace` in Runtime's own image), so the next command runs in the repository. A file there already, such as one of `files`, stays as it is. */
+  /** Directory to clone into, created if missing. Defaults to the working directory (`/workspace` in Runtime's own image), so the next command runs in the repository. Existing files, such as those from `files`, are kept. */
   path?: string;
-  /** How many commits of its history come with it, 1 when omitted; 0 all. At least 0. At most 1000000. */
+  /** Number of commits to fetch (default 1), or 0 for the full history. At least 0. At most 1000000. */
   depth?: number;
 }
 
-/** Packages to install, by who installs them. */
+/** Packages to install, by package manager. */
 export interface Packages {
-  /** By apt, as root: `ffmpeg`. At most 64 items. */
+  /** Installed with apt, as root: `ffmpeg`. At most 64 items. */
   apt?: string[];
-  /** By pip: `pandas==2.2.3`. At most 64 items. */
+  /** Installed with pip: `pandas==2.2.3`. At most 64 items. */
   pip?: string[];
-  /** By npm, in the folder commands run in: `express@5`. At most 64 items. */
+  /** Installed with npm, in the working directory: `express@5`. At most 64 items. */
   npm?: string[];
 }
 
-/** Its settings: what a create sets on it. */
+/** Settings you choose when you create it. */
 export interface SandboxSettings {
-  /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
+  /** Number of vCPUs, 1 to 32. Defaults to the product's default. At least 1. At most 32. */
   vcpu?: number;
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 GB to 4 GiB per vCPU, 4 GiB when omitted. At least 0. */
+  /** Memory in GB (10^9 bytes), 1 to 8 GB per vCPU. Fractions such as `2.5` are allowed. A value below the minimum is raised to it; a value above the maximum is rejected. Defaults to 2 GB per vCPU if you set `vcpu`, else to the product's default. Max machines (`cpu: max`) have 2 GB to 4 GiB per vCPU, 4 GiB by default. At least 0. */
   memoryGB?: number;
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1. */
+  /** Disk size in GB (10^9 bytes), up to 8 GB per GB of memory. A larger disk raises the memory and vCPUs to match. Defaults to the largest of 8 GB, 4 GB per GB of memory and the image's size. At least 1. */
   diskGB?: number;
-  /** `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes. */
+  /** CPU type: `standard` (default) or `max`. Max is our fastest CPU, AMD Zen 5, up to 8 vCPUs, for CI runners and sandboxes. */
   cpu?: "standard" | "max" | (string & {});
-  /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted. */
+  /** The image to boot: a name (latest version), `name:version`, `name:tag` or ID. Defaults to Runtime's image. */
   image?: string;
-  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one that is not there, or whose scope leaves it out, is refused (a list from a key limited to what it makes is taken, that one not given). Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
+  /** The secrets it can use. `{"OPENAI_API_KEY": "sk-..."}` adds a secret for this machine only, without exposing its value inside. A list of stored secrets' names limits it to those; `[]` gives it none. A name that doesn't exist, or whose scope excludes this machine, is rejected (with a key limited to what it creates, the list is accepted and that secret is left out). If omitted, a sandbox, browser, desktop, CI runner or build gets the secrets scoped to one of its labels, and so does anything started from its snapshot or from a third-party public image: one pulled without a login, except official ones such as `python`. Everything else gets every secret whose scope allows it (as do those, if the organization stored an unlabeled secret before 28 December 2026). List `RUNTIME_ID_TOKEN_REQUEST_TOKEN` to include an identity token. Forks keep this setting; snapshots don't. At most 64 items. */
   secrets?: string[];
-  /** The command it keeps running, from each fresh boot. A wake with its memory kept does not start it again. Each end is a `<kind>.start_ended` event with its exit code and last lines. One that exits 0 has finished and is not started again, except on an app, a function, a site or a worker, which keeps its code running however it ends; one that exits with another code, or is ended by a signal, is started again after a backoff (1 s, doubling to 30 s), and given up when it can't be begun, or never ran a minute and kept ending for 30 minutes: then it is not started again until it boots fresh, or its command or files change, said by a `<kind>.start_given_up` event, while it runs on. Its image's when omitted (a built image's `ENTRYPOINT` and `CMD`). */
+  /** The command to run on every fresh boot and keep running. Resuming with memory kept doesn't start it again. Each exit sends a `<kind>.start_ended` event with its exit code and last lines of output. Exit code 0 means finished: it isn't restarted, except on an app, function, site or worker, which always restart. After any other exit code or a signal, it is restarted with a backoff (1 s, doubling to 30 s). We stop retrying when it can't be started, or never ran a minute and kept ending for 30 minutes: the machine keeps running, a `<kind>.start_given_up` event is sent, and the command starts again on the next fresh boot or when the command or files change. Defaults to the image's own (`ENTRYPOINT` and `CMD`). */
   start?: MachineStart | string;
-  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Default user for commands. `runtime` (uid 1000, with sudo), `root`, or any user in the image, by name or uid. Defaults to the image's user (an OCI image's `USER`, or root if it has none), else `runtime`. */
   user?: string;
-  /** Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+  /** TCP ports to expose to the internet, each at its own address. An allowed connection resumes a paused machine. None by default, except a database's own port; `[]` exposes none. `RUNTIME_DOOR` holds the first named door's address. At most 8 items. */
   doors?: Door[];
-  /** When it runs on its own: a fork runs its `run` at each time of its cron line, or once. That fork boots fresh over its disk as it is then, and is deleted at the command's end. Runs never overlap; times missed make one run. A failed run is run again as its `retry` says. */
+  /** Run `run` on a schedule: on a cron expression, or once. Each run is a fork that boots fresh from the current disk and is deleted when the command exits. Runs never overlap, and missed times are combined into one run. Failed runs are retried according to `retry`. */
   schedule?: Schedule | string;
-  /** A path a new version answers before it serves. */
+  /** An HTTP path that a new version must respond on before it receives traffic. */
   healthCheck?: HealthCheck | string;
-  /** How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+  /** Number of instances of a web service or worker. Each is billed as one machine. Updates replace them one at a time without dropping requests; each instance's disk is deleted with it. For a cron job, the number of parallel runs at each scheduled time, numbered from 0 in `RUNTIME_TASK_INDEX`. Can't be combined with `volumes` or `maxCost`. At least 1. At most 16. */
   copies?: number;
-  /** It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16. */
+  /** Autoscale up to this many instances. Adds instances when they are busy or requests are queued, and goes back down to `copies` when idle. At least 1. At most 16. */
   maxCopies?: number;
-  /** Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
+  /** Generate a password at create. It is available in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, and returned by the create call but not by get; forks keep it. Always on for databases. */
   makePassword?: boolean;
 }
 
-/** SandboxSettings as a call takes it. */
+/** The input form of SandboxSettings. */
 export type SandboxSettingsGiven = Omit<SandboxSettings, "secrets"> & {
-  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one that is not there, or whose scope leaves it out, is refused (a list from a key limited to what it makes is taken, that one not given). Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
+  /** The secrets it can use. `{"OPENAI_API_KEY": "sk-..."}` adds a secret for this machine only, without exposing its value inside. A list of stored secrets' names limits it to those; `[]` gives it none. A name that doesn't exist, or whose scope excludes this machine, is rejected (with a key limited to what it creates, the list is accepted and that secret is left out). If omitted, a sandbox, browser, desktop, CI runner or build gets the secrets scoped to one of its labels, and so does anything started from its snapshot or from a third-party public image: one pulled without a login, except official ones such as `python`. Everything else gets every secret whose scope allows it (as do those, if the organization stored an unlabeled secret before 28 December 2026). List `RUNTIME_ID_TOKEN_REQUEST_TOKEN` to include an identity token. Forks keep this setting; snapshots don't. At most 64 items. */
   secrets?: (MachineSecret | string)[] | Record<string, string>;
 };
 
 /** What to create. */
 export interface SandboxCreate extends SandboxSettings {
-  /** The private networks it joins, by name or ID; [] joins none. When omitted, its project's own (a sandbox, a CI runner, a build, a browser and a desktop join only those named), where all reach each other by name, no traffic billed. What starts from a sandbox's snapshot or a stranger's public image only answers there until its networks are named (`onlyAnswers`). At most 8 items. */
+  /** Private networks to join, by name or ID; `[]` joins none. Defaults to the project's network, where machines reach each other by name and traffic is free; sandboxes, CI runners, builds, browsers and desktops join only the networks you list. A machine started from a sandbox's snapshot or a third-party public image can only accept connections there until you list its networks (`onlyAnswers`). At most 8 items. */
   networks?: string[];
-  /** Volumes it attaches and mounts at its create, at most one. Detached when it is deleted, to attach to another. At most 1 item. */
+  /** Volumes to attach and mount, at most one. A volume is detached when the machine is deleted, and can then be attached to another. At most 1 item. */
   volumes?: VolumeMount[];
-  /** A command it runs once it starts. When the command ends, it is `paused` with its disk kept (exitCode says how it ended) and a call starts it again. */
+  /** A command to run once at start. When it exits, the machine is `paused` with its disk kept, `exitCode` holds the result, and the next call starts the machine again. */
   run?: SandboxRun | string;
-  /** The port it serves, on a product whose answer has a `url`. That opens it, its first call waits until something listens there, and its `PORT` is this where `env` names none. When omitted, `start.readyPort`, else the port of its image that answers HTTP, else its product's. At least 1. At most 65535. */
+  /** The HTTP port that `url` opens, for products that return a `url`. The first request waits until something listens on it, and `PORT` is set to it unless `env` sets `PORT`. Defaults to `start.readyPort`, else the image's port that serves HTTP, else the product's port. At least 1. At most 65535. */
   port?: number;
-  /** Whether anyone who has its `url` opens it, with no token, from its first moment. For an app, a site, a function, an auth server or a container; a browser and a desktop are never public. false (default): only a link with a token opens it. previews.create changes it later, by its `port` and `visibility`. */
+  /** Make `url` public, with no token needed, from the start. For apps, sites, functions, auth servers and containers; browsers and desktops can't be public. Defaults to false: only a link with a token works. Change it later with previews.create, using `port` and `visibility`. */
   public?: boolean;
-  /** Its name, unique in its project. */
+  /** A name, unique in the project. */
   name?: string;
-  /** Labels to find it by. */
+  /** Labels to filter by. */
   labels?: Record<string, string>;
-  /** How many alike to make at once, all or none. Over 1 answers `{ sandboxes: [...] }`; its `name` is then each one's, with its number (`web-1`, `web-2`). Not with `volumes`, `schedule` or `git`. At least 1. At most 100. */
+  /** Create this many identical machines at once, all or none. More than 1 returns `{ sandboxes: [...] }`, and each gets `name` with a number (`web-1`, `web-2`). Can't be combined with `volumes`, `schedule` or `git`. At least 1. At most 100. */
   count?: number;
-  /** With a name: the one of that name when there is one, else a new one. One it finds is answered as it is, with no `password`: of all else here only `deleteAfterSeconds` is taken, counted from now, never ending it sooner. */
+  /** With `name`: return the existing one with that name, or create it. An existing one is returned unchanged, without `password`; only `deleteAfterSeconds` is applied, counted from now, and never shortens its remaining time. */
   getOrCreate?: boolean;
-  /** The most it may cost in all, in US dollars (`"5.00"`): once it has cost that, it pauses. It starts again only once its maxCost is raised (`update`), and a key's per-request and spend caps count it. When omitted under a key with a per-request or spend cap, the most that key's caps leave. */
+  /** Maximum total cost in US dollars (`"5.00"`). It pauses when it reaches this and can't resume until you raise `maxCost` with an update. Counts towards the API key's per-request and spend caps. Defaults to what those caps have left, if the key has any. */
   maxCost?: string;
-  /** Idle seconds before it pauses, 60 to 86400; 0 never; its product's default when omitted (60 for a sandbox). A fork keeps its source's, except 0: a copy never pauses only when its fork asks. At least 0. At most 86400. */
+  /** Idle seconds before it pauses, 60 to 86400, or 0 to never pause. Defaults to the product's default (60 for a sandbox). Forks keep the source's value, except 0, which you have to set on the fork. At least 0. At most 86400. */
   idlePauseSeconds?: number;
-  /** What it starts as, a snapshot or an image, by ID or name. A snapshot is a running copy, disk and memory as they were; an image is as `image` takes it, and one kept with `memory` wakes. A name is a snapshot's when the project has one of that name, else an image's. Not with `image`. Running copies of a sandbox are `fork`'s. */
+  /** The snapshot or image to start from, by ID or name. A snapshot restores disk and memory as they were. An image works as in `image`, and one saved with `memory` resumes. A name refers to a snapshot if the project has one with that name, else to an image. Can't be combined with `image`. To copy a running sandbox, use `fork`. */
   from?: string;
-  /** The secret holding a private `image`'s registry login, as an images create takes it. */
+  /** Secret with the registry login for a private `image`. Same format as for images.create. */
   pullSecret?: string;
-  /** A private `image`'s registry login, for this pull alone. Stored nowhere. */
+  /** Registry login for a private `image`. Used for this pull only and never stored. */
   registryAuth?: RegistryAuth;
   /** Deprecated: SDK 1.0.x's name for `from` with a snapshot, read as `from` ([`snapshot_is_from`]). Not with `from`. */
   snapshot?: string;
-  /** Where it may connect out from its first start. When omitted, every public host; from a snapshot, or an image kept with `memory`, where its source could when that was taken. `{}` is every public host. */
+  /** Outbound network rules, applied from the first start. Defaults to every public host; from a snapshot or an image saved with `memory`, to the source's rules at that time. `{}` allows every public host. */
   network?: NetworkRules;
-  /** Environment variables for all it runs; values are never answered. At most 32, of 32768 bytes in all. A fork keeps them, a snapshot does not. */
+  /** Environment variables for every process. Values are never returned. At most 32 variables, 32768 bytes in total. Forks keep them, snapshots don't. */
   env?: Record<string, string>;
-  /** Whether a call or a preview's visitor resumes it when paused; true when omitted. false: such a call answers 409 `sandbox_paused` until its own `:resume`. A fork's copies keep it. */
+  /** Resume automatically when a call or preview visitor reaches it while paused. Defaults to true. If false, such calls return 409 `sandbox_paused` until you call `:resume`. Forks keep this setting. */
   autoWake?: boolean;
-  /** Seconds until Runtime deletes it for good. 0 or omitted: kept until deleted. An update renews it; a copy made from it sets its own. At least 0. At most 315360000. */
+  /** Delete it permanently after this many seconds. 0 or omitted: kept until you delete it. An update restarts the timer. Copies don't inherit it. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Seconds paused until it is deleted. It counts from a pause of yours or its idling, never of Runtime's; a resume ends the count, one a cap refuses too. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Delete it after it has been paused for this many seconds. Counts pauses by you or from idling, not pauses by Runtime; a resume resets the count, even one rejected by a spend cap. 0 or omitted: kept until you delete it. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
-  /** Seconds until it pauses, 60 to 86400. For a sandbox, a browser or a desktop, busy or not: its disk, memory and processes are kept, nothing is deleted, and its next call wakes it for as long again. 0 or omitted: it runs while it works. `deleteAfterSeconds` ends it for good. At least 0. At most 86400. */
+  /** Pause after this many seconds, 60 to 86400, even if busy. For sandboxes, browsers and desktops. Disk, memory and processes are kept, and the next call resumes it for the same time again. 0 or omitted: no time limit. To delete it instead, use `deleteAfterSeconds`. At least 0. At most 86400. */
   timeoutSeconds?: number;
-  /** Text files written in it before its first call, each path to its text. A path is absolute, or under its code's folder (`/app` of an app, worker or function, `/site` of a site, else where its commands start); at most 256, and 4 MiB in all. An app's, a worker's or a function's program starts again on them first. Binary files and big trees go by write and uploadFolder. At most 256. */
+  /** Text files to write before the first call, as a map of path to content. Relative paths resolve to the code directory (`/app` for an app, worker or function, `/site` for a site, else the working directory). At most 256 files, 4 MiB in total. Apps, workers and functions restart with them first. For binary files and large trees, use write and uploadFolder. At most 256. */
   files?: Record<string, string>;
-  /** A public Git repository a sandbox or dev environment begins with: `octocat/Hello-World` on GitHub, or an `https://` address. It is in the folder commands run in. One that can't be brought is refused, nothing made; one `getOrCreate` finds takes it only in an empty folder. Not with `start`, `run` or `schedule`. */
+  /** Public Git repository to clone into the working directory. `octocat/Hello-World` on GitHub, or an `https://` URL. For sandboxes and dev environments. If the clone fails, the create fails and nothing is created. With `getOrCreate`, an existing machine gets it only if the directory is empty. Can't be combined with `start`, `run` or `schedule`. */
   git?: GitClone | string;
-  /** A public repository set up to work in: `owner/name`. Set up as its `devcontainer.json`, GitHub Actions job or package files say, in the folder commands run in. `#` takes a branch, tag or commit, `:` one of its several files: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds its image, kept a day, billed as any; later ones start from it. Not with `image` or `from`. */
+  /** Public repository to set up as a dev environment: `owner/name`. We use its `devcontainer.json`, GitHub Actions job or package files, and put it in the working directory. Add `#` for a branch, tag or commit and `:` for a specific file: `owner/name#main:.devcontainer/api/devcontainer.json`. The first create builds an image, kept for a day and billed like any other; later creates start from it. Can't be combined with `image` or `from`. */
   devcontainer?: string;
-  /** Packages a sandbox or dev environment begins with: `{ "pip": ["numpy"] }`. Not with `start`, `run` or `schedule`. */
+  /** Packages to install: `{ "pip": ["numpy"] }`. For sandboxes and dev environments. Can't be combined with `start`, `run` or `schedule`. */
   packages?: Packages;
-  /** Commands a sandbox or dev environment runs once before its create answers: `["npm ci"]`; one that fails refuses it. They, `packages` and `git` have 50 seconds in all. At most 64 items. */
+  /** Commands to run before the create returns: `["npm ci"]`. For sandboxes and dev environments. If one fails, the create fails. `setup`, `packages` and `git` share a 50-second limit. At most 64 items. */
   setup?: string[];
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. False when omitted. Not with `deleteAfterSeconds`: only its organization's close deletes it. What is made from it sets its own. */
+  /** Block deletes (409 `delete_protected`) until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`. Only closing the organization still deletes it. Copies don't inherit it. */
   deleteProtection?: boolean;
-  /** Days of its disk's history kept, to restore or branch it to any second inside them; 0 keeps none. Its product's default when omitted. At most its plan's `restoreHistoryDays` limit. What is kept bills as stored bytes. A fork's copies keep its source's. At least 0. */
+  /** Days of disk history to restore or branch from. Any second within them can be used; 0 keeps none. Defaults to the product's default, up to your plan's `restoreHistoryDays` limit. History is billed as stored bytes. Forks keep the source's value. At least 0. */
   restoreHistoryDays?: number;
 }
 
-/** SandboxCreate as a call takes it. */
+/** The input form of SandboxCreate. */
 export type SandboxCreateGiven = Omit<SandboxCreate, "secrets"> & {
-  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one that is not there, or whose scope leaves it out, is refused (a list from a key limited to what it makes is taken, that one not given). Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
+  /** The secrets it can use. `{"OPENAI_API_KEY": "sk-..."}` adds a secret for this machine only, without exposing its value inside. A list of stored secrets' names limits it to those; `[]` gives it none. A name that doesn't exist, or whose scope excludes this machine, is rejected (with a key limited to what it creates, the list is accepted and that secret is left out). If omitted, a sandbox, browser, desktop, CI runner or build gets the secrets scoped to one of its labels, and so does anything started from its snapshot or from a third-party public image: one pulled without a login, except official ones such as `python`. Everything else gets every secret whose scope allows it (as do those, if the organization stored an unlabeled secret before 28 December 2026). List `RUNTIME_ID_TOKEN_REQUEST_TOKEN` to include an identity token. Forks keep this setting; snapshots don't. At most 64 items. */
   secrets?: (MachineSecret | string)[] | Record<string, string>;
 };
 
-/** Its start as it runs it, and how it went in this life. */
+/** Its start command, and its status since the last fresh boot. */
 export interface MachineStartState extends MachineStart {
-  /** Where its command came from: `create` (its create named it), `image` (its image's: a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's own); none for one made before 3 Dec 2026. */
+  /** Where its command came from: `create` (set on create), `image` (a built image's `ENTRYPOINT` and `CMD`), or `product` (its product's default); none for one created before 3 Dec 2026. */
   from?: "create" | "image" | "product" | (string & {});
-  /** `running` (kept running: started again whenever it fails), `exited` (it exited 0: finished, not started again), or `given_up` (when it can't be begun, or never ran a minute and kept ending for 30 minutes: `lastLines` says why; begun again by a fresh boot, another command or changed files); none until its server says, and while it is paused. */
+  /** `running` (kept running: restarted whenever it fails), `exited` (it exited 0: finished, not restarted), or `given_up` (when it can't be started, or never ran a minute and kept ending for 30 minutes: see `lastLines`; restarted by a fresh boot, another command or changed files); none until its server reports it, and while it is paused. */
   state?: "running" | "exited" | "given_up" | (string & {});
-  /** The process it runs in now, by the ID processOutput and listProcesses take: another each time it is started again; none until its server says. */
+  /** The ID of its current process, for processOutput and listProcesses: a new one after each restart; none until its server reports it. */
   processId?: string;
-  /** How many times it ended since its last fresh boot or change of its command. */
+  /** How many times it has ended since its last fresh boot or command change. */
   ends?: number;
-  /** The exit code of its last end; none when a signal ended it. */
+  /** Its last exit code; none when a signal ended it. */
   exitCode?: number;
-  /** The last lines of output of its last end, stdout and stderr together, at most 20. */
+  /** The last lines of output (stdout and stderr, up to 20) from the last time it exited. */
   lastLines?: string;
 }
 
-/** How an update's wait for its start's ready check (`start.readyPort`, `start.readyCommand`) went. */
+/** Result of the readiness check (`start.readyPort`, `start.readyCommand`) after an update. */
 export interface MachineReady {
-  /** `ready` (the check passed), `timeout` (not within `readyTimeoutSeconds`), or `not_running`: It did not stay running. After an update, the version before it keeps serving where there is one. */
+  /** `ready` (the check passed), `timeout` (it didn't pass within `readyTimeoutSeconds`) or `not_running` (the command exited). If the check fails after an update, the previous version, if there is one, keeps serving. */
   state: "ready" | "timeout" | "not_running" | (string & {});
-  /** How long it waited, in milliseconds. */
+  /** Time waited, in milliseconds. */
   waitedMs: number;
 }
 
-/** Snapshots on a timer. One asleep stays asleep. */
+/** An automatic snapshot schedule. Taking one doesn't resume a paused machine. */
 export interface SnapshotSchedule {
-  /** `0 3 * * *`: 03:00 each night. An hour apart at least. */
+  /** Cron expression: `0 3 * * *` is 03:00 every night. At least an hour apart. */
   cron?: string;
-  /** The cron's (`Europe/Paris`); UTC when omitted. */
+  /** Time zone for `cron` (`Europe/Paris`). Defaults to UTC. */
   timezone?: string;
-  /** In place of `cron`, 3600 (an hour) to 31536000 (a year); 0 turns it off. At least 0. At most 31536000. */
+  /** Interval in seconds, instead of `cron`: 3600 (an hour) to 31536000 (a year). 0 turns the schedule off. At least 0. At most 31536000. */
   everySeconds?: number;
-  /** The newest it made that are kept, 1 to 365. Omitted: 7, or as before in an update. At least 1. At most 365. */
+  /** How many of the latest scheduled snapshots to keep, 1 to 365. Defaults to 7; an update keeps the current value. At least 1. At most 365. */
   keep?: number;
-  /** When the next is made. */
+  /** When the next snapshot is taken. */
   nextAt?: string;
 }
 
-/** A time limit in 1.0's words (its `timeoutSeconds`, `onTimeout`, moved by its `:extend`), read-only: one v2 sets only pauses. */
+/** A time limit as in 1.0 (its `timeoutSeconds`, `onTimeout`, extended by `:extend`), read-only: one set by v2 only pauses. */
 export interface V1Limit {
-  /** When it ends this run; none while it is not running. */
+  /** When the limit is reached. Not set while it isn't running. */
   endsAt?: string;
-  /** What its end does: `pause` or `delete`. */
+  /** What happens at the limit: `pause` or `delete`. */
   onEnd: "pause" | "delete" | (string & {});
 }
 
-/** It, as it is now. */
+/** Its current state. */
 export interface SandboxInfo extends SandboxSettings {
   /** Its ID. */
   id: string;
-  /** The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits. */
+  /** Names of the secrets it can use, stored or its own; `[]` for none. Not set, or only its own secrets, when it gets every stored secret whose scope allows it. */
   secrets?: string[];
-  /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
+  /** Its schedule, if it has one: when it runs, whether it is paused, the next run, and why the last run couldn't be started. */
   schedule?: Schedule;
-  /** The path each new version answers before it serves; none when its port alone says it is ready. */
+  /** The health check for new versions. Not set when only the port is checked. */
   healthCheck?: HealthCheck;
-  /** The command its create's `run` named: once it ran, `endedAt` and `exitCode` beside it say how it ended, and a resume never runs it again (a cron job's runs at each of its times); its variables' names alone. */
+  /** The `run` command from its create call. After it exits, `endedAt` and `exitCode` are set, and a resume doesn't run it again (a cron job runs it at each scheduled time). Only the names of its environment variables are returned. */
   run?: SandboxRun;
-  /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
+  /** The kind of product: `sandbox` for a sandbox, `app` for an app, and so on. */
   object: "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
-  /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused`, `finished` once its one time ran, or `error` when its last time made no run (`schedule.lastError` says why); only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+  /** State of the machine, not of its `run` command, which has exited once `endedAt` is set. For a cron job, the state of its schedule: `scheduled`, `paused`, `finished` (a one-time schedule has run) or `error` (the last run couldn't be started; see `schedule.lastError`). Only cron jobs are `scheduled` or `finished`. */
   state: "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;
   /** When it was created. */
   createdAt?: string;
-  /** When it was deleted: a delete's answer alone. */
+  /** When it was deleted. Only returned by the delete call. */
   deletedAt?: string;
-  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
   undo?: string;
-  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
   undoUntil?: string;
-  /** Its revision, changed by every change to it: what an update's If-Match names. */
+  /** Revision number, changed by every update. Use it in `If-Match`. */
   revision?: number;
-  /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
+  /** Idle seconds before it pauses; 0 means never. Default: 60. */
   idlePauseSeconds?: number;
-  /** Days of its disk's history kept off-site; 0 none. Default: 0. */
+  /** Days of disk history kept off-site; 0 for none. Default: 0. */
   restoreHistoryDays?: number;
-  /** The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored. */
+  /** The point in time its disk was restored or branched to: the requested `at`, or the latest complete second before it if the disk was changing faster than it was copied off-site. Not set if never restored. */
   restoredTo?: string;
-  /** The most it may cost in all, in US dollars; none when it has no such cap. */
+  /** Maximum total cost in US dollars, if set. */
   maxCost?: string;
-  /** What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID. */
+  /** Cost so far in US dollars, counted towards `maxCost`. Only set with a `maxCost`; for other machines, use `usage.export` with the ID. */
   spent?: string;
-  /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */
+  /** Whether a call resumes it when paused. If false, only a resume call does, and other calls return 409 `sandbox_paused`. Default: true. */
   autoWake?: boolean;
-  /** Its run's exit code, once its run ended; none for one a signal or its timeout ended. */
+  /** Exit code of `run`, once it has exited. Not set if a signal or its timeout ended it. */
   exitCode?: number;
-  /** When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`. */
+  /** When `run` exited. Stays set afterwards. To wait for it, use getRun's `wait`. */
   endedAt?: string;
-  /** The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it. */
+  /** The last lines of `run`'s output (stdout and stderr, up to 20 lines or 4 KiB), once it has exited. Reading them doesn't resume the machine. */
   lastLines?: string;
-  /** When its pause began (or its run ended), while it is paused. */
+  /** When it was paused (or its `run` exited), while it is paused. */
   pausedAt?: string;
-  /** The command it starts, where it came from, and how it went in this life, when it has one. */
+  /** Its start command, if any: where it came from, and its status since the last boot. */
   start?: MachineStartState;
-  /** An update's answer alone, for one with `files` and a start with a ready check: how its wait went. */
+  /** Readiness check result. Only returned by an update with `files`, when the start command has a readiness check. */
   ready?: MachineReady;
-  /** `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each. */
+  /** If `true`, it accepts connections on the project's private network but can't open any, because its image may be third-party code and no `networks` were set at create. List `networks` at create to give it access to them. */
   onlyAnswers?: boolean;
-  /** After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost. */
+  /** After an update of `image`: an image with the previous version's disk, saved once that version finished its last request. Kept for 7 days (extend it with an images update) and billed as disk. Update to this image to roll back, or delete it to stop the cost. */
   previousImage?: string;
-  /** What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it. */
+  /** Settings that couldn't be applied, each with the reason: for example, a size it can't grow to, or files that couldn't be written. The requested change is kept until you send another. */
   refused?: Record<string, string>;
-  /** The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. In a database's, `user` is who signs in with it. A database's `connection` answers it again. */
+  /** The generated password (`makePassword`). Returned by create, and by a `getOrCreate` that finds an existing one, if the API key can run commands in it; never by get. For a database, `user` is the matching user name, and `connection` returns the password again. */
   password?: string;
-  /** Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it. */
+  /** Returned with `password` for databases other than MySQL that are exposed to the internet: the full connection string, password included. */
   connectionString?: string;
-  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port. */
+  /** URL that opens it, for products that serve a port: 8080 for an app, site or function, 80 for a container, 6080 for a desktop, 9222 for a browser's DevTools. Valid for a day, or until the calling key expires if sooner; a `public` one is a permanent plain URL. Not returned in lists, for keys that can't share ports, or if the link couldn't be signed. To share another port, use previews.create. */
   url?: string;
-  /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
+  /** A browser's DevTools WebSocket URL, including its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
   cdpUrl?: string;
-  /** When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted. */
+  /** When it will be deleted permanently (from `deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused). Not set: kept until you delete it. */
   deleteAt?: string;
-  /** Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept. */
+  /** Seconds it can stay paused, by you or from idling, before it is deleted. Not set: kept. */
   deletePausedAfterSeconds?: number;
-  /** Its snapshots on a timer. */
+  /** Its automatic snapshot schedule. */
   snapshotSchedule?: SnapshotSchedule;
-  /** Seconds it runs before it pauses, from each wake; none on one with no time limit. */
+  /** Seconds it runs after each resume before it pauses. Not set without a time limit. */
   timeoutSeconds?: number;
-  /** When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit. */
+  /** When its time limit pauses it, with disk and memory kept. Not set while it isn't running, or without a time limit. */
   pausesAt?: string;
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
+  /** Whether deletes are blocked (409 `delete_protected`) until an update turns this off. */
   deleteProtection?: boolean;
-  /** Where it may connect out, as it stands, in its create's answer, its fork's and its get's: what its create named, else what it was copied from had, else every public host; an organization's first sandbox before its card reaches nothing. */
+  /** Current outbound network rules, returned by create, fork and get: the ones you set, else those of the source it was copied from, else every public host. An organization's first sandbox, before a card is added, has no outbound access. */
   network?: NetworkRules;
-  /** Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit. */
+  /** Its time limit as in 1.0, read-only, which a v1 call may have set to delete it; none without a time limit. */
   v1Limit?: V1Limit;
 }
 
@@ -412,181 +412,181 @@ export interface Terminal {
   rows: number;
 }
 
-/** A command to run: to its end, or started and answered at once (`wait: false`). */
+/** A command to run. The call waits for it to exit, or returns immediately with `wait: false`. */
 export interface ExecRequest {
-  /** The command: text, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, run without a shell (`["npm", "test"]`). */
+  /** The command: a string, run by `bash -lc` (`sh -lc` in an image without bash; `"npm test"`), or a list, run without a shell (`["npm", "test"]`). */
   cmd: string | string[];
-  /** The directory it runs in (only `runCode` in bash keeps a `cd`); by default its image's `WORKDIR`, else the user's home. */
+  /** Working directory (a `cd` persists only in bash `runCode`). Defaults to the image's `WORKDIR`, else `/app` on a web service, worker or function, else the user's home directory. */
   cwd?: string;
   /** Environment variables to add. */
   env?: Record<string, string>;
-  /** Bytes sent to its standard input, in base64; not with stdinText. */
+  /** Bytes to send to stdin, in base64. Can't be combined with stdinText. */
   stdin?: string | Uint8Array;
-  /** Text sent to its standard input; not with stdin. */
+  /** Text to send to stdin. Can't be combined with stdin. */
   stdinText?: string;
-  /** Seconds it may run before it is stopped (`1.5` for 1,500 ms); it runs to its end when omitted or 0. At least 0. */
+  /** Timeout in seconds (`1.5` for 1,500 ms). No timeout when omitted or 0. At least 0. */
   timeoutSeconds?: number;
-  /** Answer as NDJSON events while it runs (start, stdout, stderr, exit), as `Accept: application/x-ndjson` does. */
+  /** Stream NDJSON events while it runs (start, stdout, stderr, exit), like `Accept: application/x-ndjson`. */
   stream?: boolean;
-  /** Wait for its end and its output. False returns it at once, running: then processOutput, writeProcess and signalProcess. Default: true. */
+  /** Wait for it to exit and return its output. If false, returns immediately while it runs: use processOutput, writeProcess and signalProcess. Default: true. */
   wait?: boolean;
-  /** Keep its standard input open for writeProcess; not with stdin, and not with a wait for its end. */
+  /** Keep stdin open for writeProcess. Requires `wait: false`, and can't be combined with stdin. */
   stdinOpen?: boolean;
-  /** How processOutput answers its output. Default: "utf8". */
+  /** Encoding of processOutput's output. Default: "utf8". */
   outputEncoding?: "utf8" | "base64" | (string & {});
-  /** Run it on a terminal of this size; not with a wait for its end. */
+  /** Run it in a terminal (PTY) of this size. Requires `wait: false`. */
   pty?: Terminal;
-  /** Who it runs as: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`); its own `user` when omitted. */
+  /** The user it runs as: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`); its own `user` when omitted. */
   user?: string;
 }
 
-/** A cell to run. */
+/** Code to run. */
 export interface RunCode {
   /** The code. At most 1048576 characters. */
   code: string;
-  /** Its language: `python`, `javascript`, `typescript` or `bash`. Default: "python". */
+  /** Language: `python`, `javascript`, `typescript` or `bash`. Default: "python". */
   language?: "python" | "javascript" | "typescript" | "bash" | (string & {});
-  /** The context it runs in, each its own kernel and state for each language, started on its first cell (`a-z`, `0-9`, `-`, at most 63); `default` when omitted. At least 1 character. At most 63 characters. */
+  /** Context to run in (default `default`). Each context has its own kernel and state per language, started on first use. Up to 63 characters: `a-z`, `0-9`, `-`. At least 1 character. At most 63 characters. */
   context?: string;
-  /** Seconds until it is interrupted, its context kept, its wait for the cell before included: 1 to 50, 45 when omitted; up to 3600 for its events (`Accept: application/x-ndjson`). At least 1. At most 3600. */
+  /** Timeout in seconds, including waiting for an earlier cell: 1 to 50 (default 45), or up to 3600 when streaming (`Accept: application/x-ndjson`). The code is interrupted, but its context is kept. At least 1. At most 3600. */
   timeoutSeconds?: number;
 }
 
-/** A file a step reads. */
+/** A file to read. */
 export interface RunRead {
-  /** Its path in it. */
+  /** Path of the file. */
   path: string;
 }
 
-/** A file a step writes, whole. */
+/** A file to write, replacing any existing content. */
 export interface RunWrite {
-  /** Its path in it; its folders are made. */
+  /** Path of the file. Missing directories are created. */
   path: string;
-  /** Its bytes as UTF-8 text; not with `data`. */
+  /** Content as UTF-8 text. Use this or `data`. */
   text?: string;
-  /** Its bytes, in base64; not with `text`. */
+  /** Content in base64. Use this or `text`. */
   data?: string;
-  /** Its mode, in octal (`644`). */
+  /** File mode in octal (`644`). */
   mode?: string;
 }
 
-/** A screen's picture, as it is asked for. */
+/** Options for a screenshot. */
 export interface Screenshot {
-  /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
+  /** `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png". */
   format?: "png" | "jpeg" | "pdf" | (string & {});
-  /** A jpeg's quality. At least 1. At most 100. Default: 80. */
+  /** JPEG quality. At least 1. At most 100. Default: 80. */
   quality?: number;
-  /** A browser's alone: the page it opens first. At most 8192 characters. */
+  /** Browsers only: open this URL first. At most 8192 characters. */
   url?: string;
-  /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
+  /** Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum. */
   fullPage?: boolean;
-  /** That part: `x,y,width,height`. At most 40 characters. */
+  /** Capture only this area: `x,y,width,height`. At most 40 characters. */
   region?: string;
 }
 
-/** One step of the mouse, the keyboard or a page. */
+/** One mouse, keyboard or page action. */
 export interface Action {
-  /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` the chords in `keys`, `keyDown` holds them to `keyUp`; a browser's `goto` opens `url`, loaded; `evaluate` answers `expression` in it as `value`; `viewport` sizes its page; `cookies` answers its page's (`url`'s; all at `*`), `setCookies` sets them; `upload` puts `files` in its field; `select` chooses `options`; `check`, `uncheck` a box. */
+  /** `move` to `x`,`y`; `click` there, or on a page's `selector`, `text` or `role`; `scroll` by `dx`,`dy`; `key` presses `keys`, `keyDown` holds them until `keyUp`. Browsers only: `goto` loads `url`; `evaluate` returns the `value` of `expression`; `viewport` resizes the page; `cookies` returns the page's cookies (`url`'s, or all with `*`), `setCookies` sets them; `upload` sets `files` on a file input; `select` chooses `options`; `check` and `uncheck` a checkbox. */
   type: "move" | "click" | "mouseDown" | "mouseUp" | "drag" | "scroll" | "type" | "key" | "keyDown" | "keyUp" | "wait" | "goto" | "evaluate" | "viewport" | "cookies" | "setCookies" | "upload" | "select" | "check" | "uncheck" | (string & {});
-  /** From the left. At least 0. At most 16384. */
+  /** Pixels from left. At least 0. At most 16384. */
   x?: number;
-  /** From the top. At least 0. At most 16384. */
+  /** Pixels from top. At least 0. At most 16384. */
   y?: number;
-  /** A drag's end. At least 0. At most 16384. */
+  /** End of a drag. At least 0. At most 16384. */
   toX?: number;
-  /** A drag's end. At least 0. At most 16384. */
+  /** End of a drag. At least 0. At most 16384. */
   toY?: number;
-  /** Its button. Default: "left". */
+  /** Mouse button. Default: "left". */
   button?: "left" | "middle" | "right" | "back" | "forward" | (string & {});
-  /** 2 a double click. At least 1. At most 3. Default: 1. */
+  /** 2 for a double click. At least 1. At most 3. Default: 1. */
   count?: number;
-  /** Clicks right. At least -100. At most 100. */
+  /** Scroll right. At least -100. At most 100. */
   dx?: number;
-  /** Clicks down. At least -100. At most 100. */
+  /** Scroll down. At least -100. At most 100. */
   dy?: number;
-  /** By CSS (`#email`), waited for 10 s. */
+  /** CSS selector (`#email`), waited for up to 10 s. */
   selector?: string;
-  /** Or by role (`button`) and `name`. */
+  /** Or by ARIA role (`button`) and `name`. */
   role?: string;
-  /** What `role`'s says. */
+  /** Accessible name for `role`. */
   name?: string;
-  /** Replace its text. */
+  /** Replace the existing text. */
   clear?: boolean;
-  /** What to type or `click` (`Save`). At most 8192 characters. */
+  /** Text to type or `click` (`Save`). At most 8192 characters. */
   text?: string;
-  /** A `key`'s chords in turn (`ctrl+l Enter`); a `click`'s or `scroll`'s modifiers held (`shift`). At most 1000 characters. */
+  /** Keys to press in order (`ctrl+l Enter`), or modifiers held for a `click` or `scroll` (`shift`). At most 1000 characters. */
   keys?: string;
-  /** How long. At least 0. At most 10000. */
+  /** How long to wait. At least 0. At most 10000. */
   ms?: number;
-  /** Ms a desktop's `move` glides or `type` takes. At least 1. At most 20000. */
+  /** Duration in ms of a desktop's `move` or `type`. At least 1. At most 20000. */
   over?: number;
-  /** A page's address. At most 8192 characters. */
+  /** URL of a page. At most 8192 characters. */
   url?: string;
-  /** A `viewport`'s; 0: its own. At least 0. At most 4096. */
+  /** Width for `viewport`; 0 resets it. At least 0. At most 4096. */
   width?: number;
-  /** Its height. At least 0. At most 4096. */
+  /** Height. At least 0. At most 4096. */
   height?: number;
-  /** As a phone. */
+  /** Emulate a phone. */
   mobile?: boolean;
-  /** Its picture's. At least 1. At most 4. */
+  /** Pixel ratio. At least 1. At most 4. */
   scale?: number;
   /** `[{ name, value, domain }]`. */
   cookies?: any;
-  /** Paths in the machine. */
+  /** Paths on the machine. */
   files?: string[];
   /** By value or label. */
   options?: string[];
-  /** JavaScript; promises awaited. At most 65536 characters. */
+  /** JavaScript. Promises are awaited. At most 65536 characters. */
   expression?: string;
 }
 
-/** Steps, run in order as one call. */
+/** Actions to run in order in one call. */
 export interface ActRequest {
-  /** In order, to the first that fails. At least 1 item. At most 100 items. */
+  /** Run in order, stopping at the first failure. At least 1 item. At most 100 items. */
   actions: Action[];
 }
 
-/** One step: the call's name and its own input, exactly one of these. */
+/** One step: exactly one of these calls, with its input. */
 export interface RunStep {
-  /** A command, as exec takes it; its text alone is its `cmd`. */
+  /** Run a command, with the same input as exec, or only the command as a string. */
   exec?: ExecRequest | string;
-  /** Code, as runCode takes it; its text alone is its `code`. */
+  /** Run code, with the same input as runCode, or only the code as a string. */
   runCode?: RunCode | string;
-  /** A file's bytes, as read takes it; its text alone is its `path`. */
+  /** Read a file, with the same input as read, or only the path as a string. */
   read?: RunRead | string;
-  /** A file written, as write takes it. */
+  /** Write a file, with the same input as write. */
   write?: RunWrite;
-  /** The screen, as screenshot takes it. */
+  /** Take a screenshot, with the same input as screenshot. */
   screenshot?: Screenshot;
-  /** Mouse and keyboard steps, as act takes them. */
+  /** Mouse and keyboard steps, with the same input as act. */
   act?: ActRequest;
 }
 
-/** A run: a create's settings, then its steps. */
+/** A run: the settings of a create, and steps to run on the new machine. */
 export interface RunRequest extends SandboxCreate {
-  /** The calls to make on it, in order, at most 64: each one field, the call's name, and its own input (`{"read": {"path": "out.json"}}`), or the text of its first field (`{"exec": "npm test"}`). Anything but these calls is a command in an `exec` step. At least 1 item. At most 64 items. */
+  /** Calls to make, in order, at most 64. Each is an object with one field, the call's name, and its input (`{"read": {"path": "out.json"}}`) or the value of its first field (`{"exec": "npm test"}`). For anything other than these calls, run a command in an `exec` step. At least 1 item. At most 64 items. */
   steps: RunStep[];
-  /** Keep it once its steps have run, its `id` in the answer; deleted otherwise, whatever its steps did. Default: false. */
+  /** Keep the machine after the steps finish, and return its `id`. By default it is always deleted, even if a step fails. Default: false. */
   keep?: boolean;
-  /** Answer the plan: what it would make and each step as it would send it, and make, run and delete nothing. Default: false. */
+  /** Preview only: return what would be created and the steps as they would be sent, without creating, running or deleting anything. Default: false. */
   preview?: boolean;
 }
 
-/** RunRequest as a call takes it. */
+/** The input form of RunRequest. */
 export type RunRequestGiven = Omit<RunRequest, "secrets"> & {
-  /** The secrets it may get: `{"OPENAI_API_KEY": "sk-..."}` adds one for it alone, its value never in it; a list, of stored ones' names, is all it gets, [] none. A stored one that is not there, or whose scope leaves it out, is refused (a list from a key limited to what it makes is taken, that one not given). Omitted: a sandbox, browser, desktop, CI runner or build gets those scoped to a label it carries, as does what starts from its snapshot or from a stranger's public image: one pulled with no login, but not the official ones such as `python`; all else every one its scope admits (all of those too, if its organization stored an unlabeled one before 28 December 2026). `RUNTIME_ID_TOKEN_REQUEST_TOKEN` gives them an identity token. A fork keeps it; a snapshot does not. At most 64 items. */
+  /** The secrets it can use. `{"OPENAI_API_KEY": "sk-..."}` adds a secret for this machine only, without exposing its value inside. A list of stored secrets' names limits it to those; `[]` gives it none. A name that doesn't exist, or whose scope excludes this machine, is rejected (with a key limited to what it creates, the list is accepted and that secret is left out). If omitted, a sandbox, browser, desktop, CI runner or build gets the secrets scoped to one of its labels, and so does anything started from its snapshot or from a third-party public image: one pulled without a login, except official ones such as `python`. Everything else gets every secret whose scope allows it (as do those, if the organization stored an unlabeled secret before 28 December 2026). List `RUNTIME_ID_TOKEN_REQUEST_TOKEN` to include an identity token. Forks keep this setting; snapshots don't. At most 64 items. */
   secrets?: (MachineSecret | string)[] | Record<string, string>;
 };
 
-/** What a run made, as it was when the run ended. */
+/** The machine a run created, as of the end of the run. */
 export interface RunMachine {
-  /** Its ID; none in a preview. */
+  /** ID. Not set in a preview. */
   id?: string;
-  /** Its product's kind. */
+  /** Product kind. */
   object?: string;
-  /** `running`, or `deleted` once the run deleted it. */
+  /** `running`, or `deleted` once the run has deleted it. */
   state?: string;
-  /** The link that opens its port, when it serves one, while it is kept. */
+  /** URL of its port, if it serves one and is kept. */
   url?: string;
 }
 
@@ -596,115 +596,115 @@ export interface Process {
   id: string;
   /** Always `process`. */
   object: "process" | (string & {});
-  /** Where it is. */
+  /** Current state. */
   state: "running" | "exited" | "killed" | "timed_out" | (string & {});
-  /** Its exit code once it exited; negative when a signal ended it. */
+  /** Exit code, once it has exited. Negative if a signal ended it. */
   exitCode?: number;
-  /** Why it ended, when its time ran out, its machine's memory was full while it ran (when, and the program the kernel ended), or it failed with no room left on the machine's disk. */
+  /** Why it ended, if it timed out, the machine ran out of memory while it ran (with the time and the process the kernel killed), or it failed because the disk was full. */
   reason?: string;
-  /** The command it runs. */
+  /** The command. */
   command: string;
-  /** The directory it runs in. */
+  /** Working directory. */
   cwd?: string;
-  /** It runs on a terminal. */
+  /** Whether it runs in a terminal (PTY). */
   pty: boolean;
-  /** Its standard input is open for writeProcess. */
+  /** Whether stdin is open for writeProcess. */
   stdinOpen: boolean;
-  /** Bytes of input it has taken. */
+  /** Bytes of input received. */
   stdinOffset: number;
-  /** How its output is answered. */
+  /** Encoding of its output. */
   outputEncoding: "utf8" | "base64" | (string & {});
   /** When it started. */
   startedAt: string;
   /** When it ended. */
   endedAt?: string;
-  /** Seconds it may run before it is killed. */
+  /** Timeout in seconds. */
   timeoutSeconds?: number;
-  /** Bytes of output it has written: the cursor past its last. */
+  /** Total bytes of output written, which is also the cursor after the last byte. */
   outputBytes: number;
-  /** The oldest byte of its output still kept. */
+  /** Offset of the oldest output byte still kept. */
   firstOffset: number;
-  /** What it wrote to standard output, as UTF-8: given once an exec waited for its end. */
+  /** What it wrote to standard output, as UTF-8: only when an exec waited for it to end. */
   stdout?: string;
-  /** What it wrote to standard error, as UTF-8: given once an exec waited for its end. */
+  /** What it wrote to standard error, as UTF-8: only when an exec waited for it to end. */
   stderr?: string;
-  /** stdout holds only part of what it wrote (its first 1 MiB). */
+  /** Whether stdout is truncated to its first 1 MiB. */
   stdoutTruncated?: boolean;
-  /** stderr holds only part of what it wrote (its first 1 MiB). */
+  /** Whether stderr is truncated to its first 1 MiB. */
   stderrTruncated?: boolean;
-  /** How long it ran, in seconds, to the millisecond, once it ended. */
+  /** How long it ran, in seconds with millisecond precision, once it has ended. */
   durationSeconds?: number;
-  /** The environment variables its call added, while it runs. Given by listProcesses alone. */
+  /** Environment variables set by its exec call, while it runs. Only returned by listProcesses. */
   env?: Record<string, string>;
 }
 
-/** A value, in each form it was given. */
+/** A value, in each format it is available in. */
 export interface CodeForms {
-  /** As plain text (`text/plain`). */
+  /** Plain text (`text/plain`). */
   text?: string;
-  /** As HTML (`text/html`): a table, for a `DataFrame`. */
+  /** HTML (`text/html`), such as a table for a `DataFrame`. */
   html?: string;
-  /** As Markdown (`text/markdown`). */
+  /** Markdown (`text/markdown`). */
   markdown?: string;
-  /** As JSON text (`application/json`). */
+  /** JSON text (`application/json`). */
   json?: string;
-  /** As a PNG image (`image/png`): a chart. */
+  /** PNG image (`image/png`), such as a chart. */
   png?: string;
-  /** As a JPEG image (`image/jpeg`). */
+  /** JPEG image (`image/jpeg`). */
   jpeg?: string;
-  /** As an SVG image (`image/svg+xml`). */
+  /** SVG image (`image/svg+xml`). */
   svg?: string;
-  /** As LaTeX (`text/latex`). */
+  /** LaTeX (`text/latex`). */
   latex?: string;
 }
 
-/** One value a cell returned or displayed, in each form it gave. */
+/** A value the code returned or displayed, in each available format. */
 export interface CodeResult extends CodeForms {
-  /** The cell's own value (its last expression), rather than a display. */
+  /** Whether this is the value of the last expression, rather than displayed output. */
   main: boolean;
 }
 
-/** The exception a cell raised. */
+/** An exception raised by the code. */
 export interface CodeError {
-  /** Its name (`ZeroDivisionError`). */
+  /** Exception name (`ZeroDivisionError`). */
   name: string;
-  /** Its message; of an `ExitCode` (a bash cell that failed, or one that ended its shell or its Node), the exit code. */
+  /** Message. For an `ExitCode` (a bash cell that failed, or code that ended its shell or Node.js process), the exit code. */
   value: string;
-  /** Its traceback, as text. */
+  /** Traceback, as text. */
   traceback: string;
 }
 
-/** A cell that ran. */
+/** Result of running code. */
 export interface CodeRun {
   /** The context it ran in. */
   context: string;
-  /** Its language. */
+  /** Language. */
   language: "python" | "javascript" | "typescript" | "bash" | (string & {});
-  /** `ok`; `error`, an exception (`error`); `timeout`, interrupted at its time, its context kept. */
+  /** `ok`, `error` (it raised an exception, see `error`) or `timeout` (it was interrupted; its context is kept). */
   status: "ok" | "error" | "timeout" | (string & {});
-  /** Its number in its context, as a notebook counts cells. */
+  /** Execution count in its context, as in a notebook. */
   executionCount?: number;
-  /** What it printed. */
+  /** Standard output. */
   stdout: string;
-  /** What it wrote to standard error. */
+  /** Standard error. */
   stderr: string;
-  /** The values it returned and displayed, in order. */
+  /** Values returned and displayed, in order. */
   results: CodeResult[];
-  /** The exception it raised. */
+  /** The exception raised. */
   error?: CodeError;
-  /** Whether its context's kernel was started for it: its first cell, or one after the kernel ended. */
+  /** Whether a new kernel was started: for the first cell in a context, or after the kernel ended. */
   started: boolean;
-  /** How long it ran, in seconds. */
+  /** Duration in seconds. */
   durationSeconds: number;
 }
 
-/** A file's bytes as a step answers them. */
+/** File content returned by a step. */
 export interface RunBytes {
-  /** As text, when they are UTF-8 with no NUL character. */
+  /** Content as text, if it is valid UTF-8 without NUL characters. */
   text?: string;
-  /** In base64, when they are not text. */
+  /** Content in base64, if it isn't text. */
   data?: string;
-  /** Their media type (`image/png`). */
+  /** Media type (`image/png`). */
   contentType?: string;
 }
 
@@ -714,9 +714,9 @@ export interface FileWritten {
   path: string;
   /** Its size in bytes, after the write. */
   size: number;
-  /** Its SHA-256 in hex: given for a file written whole. */
+  /** SHA-256 in hex. Only for a file written in full. */
   sha256?: string;
-  /** Where the bytes were written: given for a write at an offset. */
+  /** Offset of the write. Only for a write at an offset. */
   offset?: number;
 }
 
@@ -736,189 +736,189 @@ export interface ScreenSize {
   height: number;
 }
 
-/** The screen after an act. */
+/** State of the screen after an act. */
 export interface Acted {
-  /** Where the mouse is. */
+  /** Mouse position. */
   cursor: Point;
-  /** The screen's size. */
+  /** Screen size. */
   screen: ScreenSize;
-  /** Its page's address. */
+  /** URL of the page. */
   url?: string;
-  /** Its title. */
+  /** Page title. */
   title?: string;
-  /** What its last `evaluate` or `cookies` gave, as JSON; none: nothing. */
+  /** Result of the last `evaluate` or `cookies`, as JSON. Not set if there was none. */
   value?: any;
 }
 
-/** One step's answer: the call's name and exactly that call's answer. */
+/** Result of one step: the name of the call with its response. */
 export interface RunAnswer {
-  /** exec's answer: the process, its exit code and its output. */
+  /** Response of exec: the process, its exit code and its output. */
   exec?: Process;
-  /** runCode's answer. */
+  /** Response of runCode. */
   runCode?: CodeRun;
-  /** read's answer: the file's bytes. */
+  /** Response of read: the file's content. */
   read?: RunBytes;
-  /** write's answer. */
+  /** Response of write. */
   write?: FileWritten;
-  /** screenshot's answer: the image's bytes. */
+  /** Response of screenshot: the image. */
   screenshot?: RunBytes;
-  /** act's answer. */
+  /** Response of act. */
   act?: Acted;
 }
 
-/** A step's error: the call's own, as that call answers it. */
+/** Error of a step, as returned by the call. */
 export interface RunError {
-  /** The step, from 0; none for the run's own (its create's). */
+  /** Index of the step, starting at 0. Not set if the create itself failed. */
   step?: number;
-  /** The error's code, as the call answered it. */
+  /** Error code. */
   code: string;
-  /** Why. */
+  /** Error message. */
   message: string;
-  /** The call's request id. */
+  /** Request ID of the call. */
   requestId?: string;
 }
 
-/** A run's answer: what it made and each step's answer, in order. */
+/** Result of a run: the machine it created and the result of each step, in order. */
 export interface Run {
   /** Always `run`. */
   object: string;
-  /** What it made; none when its create failed (its `error` says why). */
+  /** The machine it created. Not set if the create failed (see `error`). */
   machine?: RunMachine;
-  /** Each step that ran, in order: an object of one field, the call's name and that call's answer (a file's bytes as `text`, or base64 in `data` when not UTF-8). A step after a call's error is not run. A create's own `run` is one `exec` step while it runs too: its `state`, its `id` to follow it by, and all it has printed so far in `stdout`. */
+  /** Results of the steps that ran, in order. Each is an object with one field, the call's name, and that call's response (file content is in `text`, or base64 in `data` if it isn't UTF-8). Steps after an error don't run. For a create with `run`, this has one `exec` step, also while it is running: its `state`, its `id` to follow it with, and the output so far in `stdout`. */
   steps: RunAnswer[];
-  /** The call's error that stopped the run, naming its step; none when every step answered. */
+  /** The error that stopped the run, with the step's index. Not set if every step succeeded. */
   error?: RunError;
-  /** True for a preview: nothing was made, run or deleted, and `steps` are the calls as they would be sent. */
+  /** True for a preview: nothing was created, run or deleted, and `steps` are the calls that would be sent. */
   preview?: boolean;
-  /** When its last step answered; none while it runs (read it again with `wait` for its end). */
+  /** When the last step finished. Not set while it is running (read it again with `wait` to wait for the end). */
   endedAt?: string;
 }
 
-/** One event of a run asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `machine` once it is made, `stdout` and `stderr` as a step's command writes them, `step` with each step's answer (the call's name and exactly that call's answer, as in `steps`), then `end` with what it made as the run left it; `error` for a call's error, then `end`. */
+/** One event of a streamed run (`Accept: application/x-ndjson`), as one JSON object per line: `machine` once it is created, `stdout` and `stderr` as a command prints them, `step` with the result of each step (in the same format as in `steps`), then `end` with the final state of the machine. If a call fails: `error`, then `end`. */
 export interface RunEvent extends RunAnswer {
   /** `machine`, `stdout`, `stderr`, `step`, `end` or `error`. */
   type: "machine" | "stdout" | "stderr" | "step" | "end" | "error" | (string & {});
-  /** `stdout`, `stderr`, `step` and `error`: the step, from 0. */
+  /** For `stdout`, `stderr`, `step` and `error`: index of the step, starting at 0. */
   step?: number;
-  /** `stdout` and `stderr`: the output, as text. */
+  /** For `stdout` and `stderr`: the output, as text. */
   data?: string;
-  /** `machine` and `end`: what it made. */
+  /** For `machine` and `end`: the machine. */
   machine?: RunMachine;
-  /** `error`: the call's error. */
+  /** For `error`: the call's error. */
   error?: RunError;
-  /** `end`: when its last step answered, as the run's own `endedAt`. */
+  /** For `end`: when the last step finished, the same as the run's `endedAt`. */
   endedAt?: string;
 }
 
-/** A failed read of an exec's events: the error the API would have answered, and where to follow on from. */
+/** An error while streaming exec events, with the cursor to continue from. */
 export interface ExecEventError {
-  /** The error's code. */
+  /** Error code. */
   code: string;
   /** What went wrong. */
   message?: string;
-  /** The status the API answered. */
+  /** HTTP status code. */
   status?: number;
   /** The process. */
   processId?: string;
-  /** The cursor to follow its output on from (processOutput). */
+  /** Cursor to continue reading output from, with processOutput. */
   cursor?: number;
 }
 
-/** One event of an exec asked for its events (`stream: true`, or `Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as the output comes, `truncated` when output was dropped before it was read, and `exit`; or `continue` (follow on with processOutput from `cursor`) or `error`. */
+/** An event from a streamed exec (`stream: true`, or `Accept: application/x-ndjson`), one JSON object per line: `start`, then `stdout` and `stderr` as output arrives, `truncated` if output was dropped before you read it, and `exit`; or `continue` (keep reading with processOutput from `cursor`) or `error`. */
 export interface ExecEvent {
   /** `start`, `stdout`, `stderr`, `truncated`, `exit`, `continue` or `error`. */
   type: "start" | "stdout" | "stderr" | "truncated" | "exit" | "continue" | "error" | (string & {});
-  /** The process: `start` and `continue`. */
+  /** `start` and `continue`: the process ID. */
   processId?: string;
-  /** `start`: this Idempotency-Key ran it before, and these are that run's events again. */
+  /** `start`: true if this Idempotency-Key was used before and these are the original run's events, replayed. */
   replayed?: boolean;
   /** `stdout` and `stderr`: the output, as text. */
   data?: string;
   /** `stdout` and `stderr`: the output's bytes, in base64, with outputEncoding `base64`. */
   base64?: string;
-  /** `stdout` and `stderr`: where in the process's output these bytes start. */
+  /** `stdout` and `stderr`: offset of these bytes in the process's output. */
   offset?: number;
-  /** `stdout` and `stderr`: when the first of it was written. */
+  /** `stdout` and `stderr`: when the first byte was written. */
   at?: string;
-  /** `truncated`: how many bytes were dropped. */
+  /** `truncated`: number of bytes dropped. */
   droppedBytes?: number;
-  /** `truncated`: where the output read on from. */
+  /** `truncated`: offset at which the output continues. */
   resumeAt?: number;
-  /** `exit`: its exit code. */
+  /** `exit`: the exit code. */
   exitCode?: number;
-  /** `exit`: how it ended. */
+  /** `exit`: the final state. */
   state?: "running" | "exited" | "killed" | "timed_out" | (string & {});
-  /** `exit`: it was stopped at its timeout. */
+  /** `exit`: whether it was stopped by its timeout. */
   timedOut?: boolean;
-  /** `exit`: how long it ran. */
+  /** `exit`: how long it ran, in seconds. */
   durationSeconds?: number;
-  /** `exit`: why it ended, when its time ran out or its machine's memory or disk was full. */
+  /** `exit`: why it ended, if it timed out or the machine ran out of memory or disk space. */
   reason?: string;
-  /** `continue`: the cursor to follow its output on from (processOutput). */
+  /** `continue`: cursor to continue reading output from, with processOutput. */
   cursor?: number;
-  /** `error`: what failed. */
+  /** `error`: the error. */
   error?: ExecEventError;
 }
 
-/** Some of a process's output. */
+/** A chunk of a process's output. */
 export interface OutputChunk {
-  /** Where it starts in the process's output. */
+  /** Offset in the process's output. */
   offset: number;
-  /** When the first of it was written. */
+  /** When its first byte was written. */
   at?: string;
-  /** The stream it was written to. */
+  /** `stdout` or `stderr`. */
   stream: "stdout" | "stderr" | (string & {});
-  /** It, as text. */
+  /** The output as text. */
   text: string;
-  /** It, as bytes, when the process answers base64. */
+  /** The output as bytes, if the output encoding is `base64`. */
   base64?: string;
 }
 
 /** A process's output after a cursor. */
 export interface ProcessOutput {
-  /** The output, in the order it was written. */
+  /** The output, in order. */
   chunks: OutputChunk[];
-  /** The cursor to read on from. */
+  /** Cursor for the next read. */
   nextCursor: number;
-  /** Output past the cursor was dropped before it was read. */
+  /** Whether output after the cursor was dropped before you read it. */
   truncated: boolean;
-  /** How many bytes were dropped. */
+  /** Number of bytes dropped. */
   droppedBytes: number;
   /** The process. */
   process?: Process;
-  /** False when a read by `level` ran out of time before its end. */
+  /** False if a read with `level` timed out before reaching the end. */
   complete?: boolean;
 }
 
-/** Input to send a process. */
+/** Input to send to a process. */
 export interface ProcessInput {
-  /** Bytes, in base64; not with text. */
+  /** Bytes, in base64. Can't be combined with text. */
   data?: string;
-  /** Text; not with data. */
+  /** Text. Can't be combined with data. */
   text?: string;
-  /** Bytes of input sent before these (its stdinOffset): a resend is then never taken twice. They go after every other write when omitted. */
+  /** Number of input bytes sent before these (the process's stdinOffset), so a retry is never applied twice. If omitted, the input is appended. */
   offset?: number;
-  /** Close its input after these (^D on a terminal). */
+  /** Close stdin after this input (^D in a terminal). */
   eof?: boolean;
 }
 
-/** Input a process took. */
+/** Input received by a process. */
 export interface ProcessWritten {
-  /** Bytes of input it has taken in all. */
+  /** Total bytes of input received. */
   offset: number;
   /** The process. */
   process?: Process;
 }
 
-/** A signal to send a process: SIGKILL to all it started, but what began a session of its own; any other to its process group. */
+/** A signal to send to a process. SIGKILL goes to everything it started, except processes in a new session; other signals go to its process group. */
 export interface ProcessSignal {
-  /** The signal; SIGTERM when omitted. */
+  /** The signal. Defaults to SIGTERM. */
   signal?: "SIGINT" | "SIGTERM" | "SIGHUP" | "SIGQUIT" | "SIGUSR1" | "SIGUSR2" | "SIGKILL" | (string & {});
 }
 
 /** Its processes, newest first. */
 export interface ProcessList {
-  /** Each process. */
+  /** The processes. */
   items: Process[];
 }
 
@@ -926,27 +926,27 @@ export interface ProcessList {
 export interface FileRemove {
   /** Its path. */
   path: string;
-  /** A directory with its contents; refused for a directory with contents when omitted. */
+  /** Delete a directory with its contents. If omitted, deleting a non-empty directory fails. */
   recursive?: boolean;
 }
 
-/** A file, a link or a directory removed. */
+/** A removed file, link or directory. */
 export interface FileRemoved {
   /** Its path. */
   path: string;
-  /** It was there and is removed; false when it was missing. */
+  /** True if it was deleted, false if it didn't exist. */
   removed: boolean;
 }
 
-/** A path in it: what is there, if anything. */
+/** Information about a path. */
 export interface FileInfo {
   /** Its path. */
   path: string;
-  /** Something is there. */
+  /** Whether the path exists. */
   exists: boolean;
-  /** Its last part. */
+  /** File name (the last path segment). */
   name?: string;
-  /** What it is: `file`, `directory`, `symlink` or `other`. */
+  /** `file`, `directory`, `symlink` or `other`. */
   type?: "file" | "directory" | "symlink" | "other" | (string & {});
   /** Its size in bytes. */
   size?: number;
@@ -958,115 +958,115 @@ export interface FileInfo {
   uid?: number;
   /** Its group's ID. */
   gid?: number;
-  /** Where a link points. */
+  /** The target of a symlink. */
   symlinkTarget?: string;
-  /** A file's SHA-256 in hex, read from its bytes: given when asked (`sha256=true`). */
+  /** SHA-256 of the file in hex. Only with `sha256=true`. */
   sha256?: string;
 }
 
-/** What a directory holds, in path order. */
+/** The entries of a directory, sorted by path. */
 export interface FileList {
-  /** Each entry. */
+  /** The entries. */
   items: FileInfo[];
-  /** There were more entries than limit. */
+  /** Whether there are more entries than `limit`. */
   truncated: boolean;
 }
 
-/** One change under a watched folder, one JSON object a line, in the order they came: `start` once the watch is on, then each change; `truncated` when more came than could be kept; `error` when it can watch no more. */
+/** One change under a watched folder, one JSON object per line, in order: `start` once the watch is active, then each change; `truncated` when there were more than could be buffered; `error` when it can no longer watch. */
 export interface FileEvent {
-  /** `start`; `create`: made, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, the watch going on; `error`, the last. */
+  /** `start`; `create`: created, or moved here; `write`: its bytes changed; `remove`; `rename`: moved from here; `chmod`: its mode, owner or times changed; `truncated`: changes were lost, so list the folder again, and the watch continues; `error`, the last event. */
   type: "start" | "create" | "write" | "remove" | "rename" | "chmod" | "truncated" | "error" | (string & {});
-  /** The path changed; `start`: the folder watched. */
+  /** The path that changed; `start`: the watched folder. */
   path?: string;
   /** `error`: why the watch ended. */
   error?: ExecEventError;
 }
 
-/** A folder unpacked. */
+/** A completed folder upload. */
 export interface FolderUnpacked {
   /** The folder. */
   path: string;
-  /** The archive's bytes tar took. */
+  /** Total archive bytes received. */
   received: number;
 }
 
-/** A folder upload to begin: a tar archive sent in parts, unpacked into a folder as they arrive. */
+/** Starts a folder upload: a tar archive sent in chunks and unpacked as they arrive. */
 export interface FolderUploadBegin {
-  /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
+  /** Destination folder, such as `/workspace/app`, created with its parents. Relative paths resolve as in a command. */
   path: string;
-  /** The archive is gzip-compressed (`.tar.gz`). Default: false. */
+  /** Whether the archive is gzip-compressed (`.tar.gz`). Default: false. */
   gzip?: boolean;
-  /** Who unpacks it: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`); its own `user` when omitted. */
+  /** The user it unpacks as: `runtime` (uid 1000, passwordless sudo), `root`, or any user of its image, by name or uid (`1001`, `1000:0`); its own `user` when omitted. */
   user?: string;
 }
 
-/** A folder upload begun: its parts go to it in order, then its commit. */
+/** A folder upload in progress. Send its chunks in order, then commit it. */
 export interface FolderUpload {
-  /** Its ID, which its parts, its commit and its abort name. */
+  /** Upload ID, used to send chunks, commit and abort. */
   uploadId: string;
-  /** The folder it unpacks into. */
+  /** The destination folder. */
   path: string;
-  /** The archive is gzip-compressed. */
+  /** Whether the archive is gzip-compressed. */
   gzip: boolean;
-  /** The most bytes a part should carry. */
+  /** Maximum bytes per chunk. */
   chunkBytes: number;
 }
 
-/** A folder upload's part taken. */
+/** A received folder upload chunk. */
 export interface FolderUploadReceived {
-  /** The archive's bytes tar has taken so far: the next part's offset. */
+  /** Archive bytes received so far, which is the next chunk's offset. */
   received: number;
 }
 
-/** A folder upload ended unfinished. */
+/** An aborted folder upload. */
 export interface FolderUploadAborted {
-  /** Always true: tar was stopped; what it unpacked stays. */
+  /** Always true. Files already unpacked are kept. */
   aborted: boolean;
 }
 
-/** A directory to make. */
+/** A directory to create. */
 export interface FileMkdir {
   /** Its path. */
   path: string;
-  /** Its parents are made too; true when omitted. */
+  /** Whether to create its parents too; true when omitted. */
   parents?: boolean;
 }
 
-/** A directory made. */
+/** A created directory. */
 export interface FileMade {
   /** Its path. */
   path: string;
-  /** It was made; false when it was there already. */
+  /** Whether it was created; false when it already existed. */
   created: boolean;
 }
 
 /** A file, a link or a directory to move. */
 export interface FileRename {
-  /** Where it is. */
+  /** Current state. */
   from: string;
-  /** Where it goes. */
+  /** Its new path. */
   to: string;
-  /** Replace what is at `to`; refused 409 when something is there and this is omitted. */
+  /** Replace what is at `to`; when omitted, returns 409 if something is there. */
   overwrite?: boolean;
-  /** The file's SHA-256 in hex: only a file whose bytes hash to it moves. With it, a rename sent again after it moved returns the same answer. */
+  /** The file's SHA-256 in hex: only a file with this hash is moved. With it, retrying a rename that succeeded returns the same response. */
   sha256?: string;
-  /** The file's size in bytes: only a file of this size moves. A part never written reads as zeros, so sha256 is what proves every byte came. At least 0. */
+  /** The file's size in bytes: only a file of this size is moved. A part never written reads as zeros, so only sha256 proves every byte arrived. At least 0. */
   size?: number;
 }
 
-/** A file, a link or a directory moved. */
+/** A moved file, link or directory. */
 export interface FileRenamed {
-  /** Where it was. */
+  /** Its old path. */
   from: string;
-  /** Where it is now. */
+  /** Its new path. */
   to: string;
-  /** Its size in bytes: given for a move checked by sha256. */
+  /** Size in bytes. Only for a move verified with sha256. */
   size?: number;
-  /** Its SHA-256 in hex: given for a move checked by sha256. */
+  /** SHA-256 in hex. Only for a move verified with sha256. */
   sha256?: string;
 }
 
-/** A file link to make: an expiring address for one file of it (or, with `archive`, a folder) that anyone may open with no API key. */
+/** A file link to create: an expiring URL for one file (or, with `archive`, a folder) that works without an API key. */
 export interface FileLinkCreate {
   /** The file's absolute path in it. */
   path: string;
@@ -1074,11 +1074,11 @@ export interface FileLinkCreate {
   method?: "GET" | "PUT" | (string & {});
   /** How long the link works, in seconds. At least 60. At most 604800. Default: 3600. */
   expiresInSeconds?: number;
-  /** Download as this name. Without it a picture, video, sound or plain text shows in the browser. */
+  /** Download with this file name. If omitted, images, video, audio and plain text open in the browser. */
   filename?: string;
-  /** PUT only: the largest body the link takes, in bytes; 5 GiB by default and at most. At least 0. At most 5368709120. */
+  /** PUT only: maximum upload size in bytes. 5 GiB by default, which is also the maximum. At least 0. At most 5368709120. */
   maxBytes?: number;
-  /** False refuses a paused one, 409 `sandbox_paused`; else it is woken. */
+  /** Resume it if paused. If false, returns 409 `sandbox_paused` instead. */
   wake?: boolean;
   /** GET only: `path` is a folder, downloaded as a `.tar.gz`. Default: false. */
   archive?: boolean;
@@ -1086,79 +1086,79 @@ export interface FileLinkCreate {
 
 /** A file link. */
 export interface FileLink {
-  /** Its address, opened with no key: GET to download, PUT the file's bytes to upload. */
+  /** The URL, usable without an API key: GET to download, or PUT the file's bytes to upload. */
   url: string;
   /** `GET` or `PUT`. */
   method: "GET" | "PUT" | (string & {});
   /** The file's path. */
   path: string;
-  /** The ID of what it belongs to. */
+  /** The ID of the machine it belongs to. */
   sandboxId: string;
-  /** When it stops working. */
+  /** When it expires. */
   expiresAt: string;
-  /** The name it downloads as. */
+  /** File name used for the download. */
   filename?: string;
-  /** The largest body an upload link takes. */
+  /** Maximum upload size in bytes, for an upload link. */
   maxBytes?: number;
-  /** It downloads a folder as a `.tar.gz`. */
+  /** Whether it downloads a folder as a `.tar.gz`. */
   archive?: boolean;
 }
 
-/** Its file links ended. */
+/** Revoked file links. */
 export interface FileLinksRevoked {
-  /** The ID of what it belongs to. */
+  /** The ID of the machine it belongs to. */
   sandboxId: string;
-  /** When they ended: every link made before it. */
+  /** Every link created before this time is revoked. */
   revokedAt: string;
 }
 
-/** Where it may connect out. */
+/** Where it may connect. */
 export interface SandboxNetwork extends NetworkRules {
   /** Its ID. */
   id: string;
 }
 
-/** Its CPU and memory as its host measures them, so reading them does not wake it or keep it awake. Either the current reading (over the host's last 5 seconds, with disk and pressure) or one step of a window (averaged over the time it ran in it). */
+/** CPU and memory usage, measured on the host, so reading it doesn't resume the machine or keep it awake. Either the current reading (over the last 5 seconds, with disk and pressure) or one step of a time window (averaged over the time it ran). */
 export interface MetricPoint {
-  /** When it was read; for a step, where the step starts. */
+  /** Time of the reading, or the start of the step. */
   at: string;
-  /** Its CPU, as a percent of all its vCPUs (0 to 100). */
+  /** CPU usage as a percentage of all its vCPUs (0 to 100). */
   cpuPercent: number;
-  /** The same as a number of cores. */
+  /** CPU usage in cores. */
   cpuCores?: number;
-  /** Its busiest minute, as a percent of all its vCPUs. */
+  /** CPU usage in the busiest minute, as a percentage of all its vCPUs. */
   cpuPeakPercent?: number;
-  /** Percent of the last 10 seconds some task of it waited for a CPU. */
+  /** Percentage of the last 10 seconds in which a task waited for CPU (PSI). */
   cpuWaitPercent?: number;
-  /** Percent of the last 10 seconds some task of it waited for memory. */
+  /** Percentage of the last 10 seconds in which a task waited for memory (PSI). */
   memoryStallPercent?: number;
-  /** Memory it holds, in bytes: its resident memory on its host. */
+  /** Memory usage in bytes (resident memory on the host). */
   memoryBytes: number;
-  /** The most memory it has held, in bytes; for a step, its highest minute's average. */
+  /** Peak memory in bytes; for a step, the highest one-minute average. */
   memoryPeakBytes?: number;
-  /** How many measures it is made of: two reads for the reading now; for a step, its host's readings in it, one every 2 seconds while it ran. */
+  /** Number of samples: two for the current reading; for a step, one every 2 seconds while it ran. */
   samples: number;
-  /** Bytes its disks read a second. */
+  /** Disk bytes read per second. */
   diskReadBytesPerSecond?: number;
-  /** Bytes its disks wrote a second. */
+  /** Disk bytes written per second. */
   diskWriteBytesPerSecond?: number;
-  /** Reads its disks completed a second. */
+  /** Disk reads per second. */
   diskReadOpsPerSecond?: number;
-  /** Writes its disks completed a second. */
+  /** Disk writes per second. */
   diskWriteOpsPerSecond?: number;
 }
 
-/** Its CPU and memory over a time window, in steps, and its current reading (with disk and pressure) while it runs. Steps are returned in every state. Ranges: `15m` and `1h`, in 60-second steps. Defaults to `1h`. */
+/** CPU and memory usage over a time window, in steps, plus the current reading (with disk and pressure) while it runs. Steps are returned in every state. Ranges: `15m` and `1h`, in 60-second steps. Defaults to `1h`. */
 export interface MetricsBase {
   /** Its state. */
   state: "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {});
-  /** The window asked for. */
+  /** The requested time window. */
   range: "15m" | "1h" | (string & {});
-  /** The window's step, in seconds. */
+  /** Step length, in seconds. */
   stepSeconds: number;
-  /** Where the window starts: the start of the step that holds the range's start. */
+  /** Start of the window, aligned to a step. */
   since: string;
-  /** Where it ends: now. */
+  /** End of the window: now. */
   until: string;
   /** Its vCPUs. */
   vcpu: number;
@@ -1166,9 +1166,9 @@ export interface MetricsBase {
   memoryLimitBytes: number;
   /** Its disk, in bytes. */
   diskLimitBytes: number;
-  /** The reading taken now, or where its host takes none on asking, its newest measured minute of the last 3 minutes; none when it is not running, or has no such minute (made or woken within about a minute). */
+  /** The current reading, or the newest complete minute of the last 3 if a live reading isn't available. Not set when it isn't running, or was created or resumed less than about a minute ago. */
   latest?: MetricPoint;
-  /** The window's steps, oldest first, each averaged over the time it ran in it. Steps in which it did not run are omitted. A minute appears about a minute after it ends; `latest` holds the current reading. */
+  /** The steps, oldest first, each averaged over the time it ran. Steps in which it didn't run are omitted. A minute appears about a minute after it ends; `latest` has the current reading. */
   points: MetricPoint[];
 }
 
@@ -1178,59 +1178,59 @@ export interface SandboxMetrics extends MetricsBase {
   id: string;
 }
 
-/** Copies of it to make, as it is now. */
+/** A fork: copies of a machine in its current state. */
 export interface ForkRequest {
-  /** How many copies to make. At least 1. At most 100. Default: 1. */
+  /** Number of copies. At least 1. At most 100. Default: 1. */
   count?: number;
-  /** Its name, for a fork of one. */
+  /** The copy's name, when forking one. */
   name?: string;
-  /** Labels each copy gets. */
+  /** Labels for each copy. */
   labels?: Record<string, string>;
-  /** The secrets each copy gets, by name: only these, never one its source may not use; its source's when omitted. At most 64 items. */
+  /** Secrets each copy can use, by name; can't include one the source can't use. Defaults to the source's. At most 64 items. */
   secrets?: string[];
-  /** The most each may cost in all, in US dollars (`"5.00"`): once one has cost that it pauses. When omitted, the least of its key's caps and its source's maxCost. */
+  /** Maximum total cost of each copy in US dollars (`"5.00"`); a copy pauses when it reaches it. Defaults to the lowest of the API key's caps and the source's maxCost. */
   maxCost?: string;
-  /** Seconds with nothing happening before each pauses, 60 to 86400; 0 never. When omitted, its source's, or its product's default (60 for a sandbox) where that is 0. At least 0. At most 86400. */
+  /** Idle seconds before each copy pauses, 60 to 86400, or 0 to never pause. Defaults to the source's value, or to the product's default (60 for a sandbox) if that is 0. At least 0. At most 86400. */
   idlePauseSeconds?: number;
-  /** The vCPUs each copy runs, at most its source's, the default. With fewer, only this many are online (`nproc` says it) and billed. Its memory is its source's; a number with under 1 or over 8 GB of it per vCPU is refused, naming those that fit. At least 1. At most 32. */
+  /** vCPUs per copy, up to the source's number (the default). With fewer, only that many are online (as `nproc` shows) and billed. Memory stays the same as the source's, so a number that gives less than 1 or more than 8 GB per vCPU is rejected with the valid values. At least 1. At most 32. */
   vcpu?: number;
-  /** Seconds until Runtime deletes each copy, with no undo. 0 or omitted: kept, whatever its source's. At least 0. At most 315360000. */
+  /** Delete each copy permanently after this many seconds. 0 or omitted: kept, regardless of the source's setting. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off; false when omitted, whatever its source's. Not with `deleteAfterSeconds`. */
+  /** Block deletes (409 `delete_protected`) until an update turns this off. Defaults to false, regardless of the source's setting. Can't be combined with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
-  /** A past second, or how long ago (`1h`): each copy is its source's disk alone as it was then, booted fresh. Any second its history keeps (`restoreHistoryDays`), else 409 `history_unavailable` naming the earliest and latest. When omitted, its memory and disk as they are now. */
+  /** Fork from a point in time, as a timestamp or how long ago (`1h`): each copy boots fresh from the source's disk at that second. Must be within its history (`restoreHistoryDays`), else 409 `history_unavailable` with the earliest and latest times. If omitted, copies its current memory and disk. */
   at?: string;
-  /** Where each may connect out from its first moment; as its source when omitted. No `headers`: set them on the copy. */
+  /** Outbound network rules for each copy, applied from the start. Defaults to the source's. `headers` aren't allowed here: set them on the copy. */
   network?: NetworkRules;
-  /** The private networks each joins from its first moment, by name or ID; [] none; its source's when omitted. At most 8 items. */
+  /** Private networks each copy joins, by name or ID; `[]` for none. Defaults to the source's. At most 8 items. */
   networks?: string[];
 }
 
-/** The copies a fork made, each running. */
+/** The copies created by a fork, all running. */
 export interface Forked {
-  /** The copies, in the order made. */
+  /** The copies, in creation order. */
   sandboxes: SandboxInfo[];
 }
 
 /** What to restore it to. */
 export interface RestoreRequest {
-  /** A snapshot of it, or a past second or how long ago (`1h`) its history keeps; else 409 `history_unavailable`, `details` its span. */
+  /** One of its snapshots, a timestamp, or how long ago (`1h`), within its history; else 409 `history_unavailable`, with the available range in `details`. */
   at: string;
 }
 
-/** A snapshot of it to take. */
+/** A snapshot to take. */
 export interface SnapshotRequest {
-  /** Its name, unique among the project's snapshots. */
+  /** A name, unique among the project's snapshots. */
   name?: string;
-  /** Labels to find it by. */
+  /** Labels to filter by. */
   labels?: Record<string, string>;
-  /** Keeps its disk, synced, as the next version of the image of this name (`name:1`, `name:2`, ...) in place of a snapshot: an image new ones are created from, each booting fresh over a disk of its own. `name` is ignored. */
+  /** Save the disk, synced, as the next version of the image with this name (`name:1`, `name:2`, ...) instead of a snapshot. New machines created from the image boot fresh with their own disk. `name` is ignored. */
   image?: string;
-  /** With `image`, true keeps its memory in that version too, billed as stored: a create naming it as `from` wakes with its programs running, one naming it as `image` boots fresh. False when omitted; a snapshot always keeps its memory. */
+  /** With `image`: also save the memory, billed as stored bytes. Creating with it as `from` resumes with its processes running; as `image`, it boots fresh. Defaults to false. Snapshots always include memory. */
   memory?: boolean;
-  /** Seconds until Runtime deletes the snapshot (or, with image, that image version), with no undo. 0 or omitted: kept until deleted. At least 0. At most 315360000. */
+  /** Delete the snapshot (or, with `image`, the image version) permanently after this many seconds. 0 or omitted: kept until you delete it. At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Whether the snapshot's (or, with image, that image version's) delete is refused (409 `delete_protected`) until an update turns this off; false when omitted. Not with `deleteAfterSeconds`. */
+  /** Block deletes of the snapshot (or, with `image`, the image version) with 409 `delete_protected` until an update turns this off. Defaults to false. Can't be combined with `deleteAfterSeconds`. */
   deleteProtection?: boolean;
 }
 
@@ -1240,168 +1240,168 @@ export interface Stored {
   id: string;
   /** Its kind: `snapshot`, `image` or `volume`. */
   object: "snapshot" | "image" | "volume" | (string & {});
-  /** Its name in its project. */
+  /** Its name. */
   name?: string;
-  /** Where it is. */
+  /** Current state. */
   state: "making" | "ready" | "failed" | "deleted" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;
-  /** What it was made to hold, in bytes. */
+  /** Capacity in bytes. */
   sizeBytes: number;
-  /** What it holds now, in bytes: 0 until it is first counted, a few minutes after it is `ready`. */
+  /** Bytes stored now. 0 until first measured, a few minutes after it is `ready`. */
   storedBytes: number;
-  /** What it was made from (what a snapshot was taken of, an image's base), if anything. */
+  /** The ID of its source, if any: the machine or volume a snapshot was taken of, or an image's base. */
   parentId?: string;
-  /** What it is attached to now, if any. */
+  /** The ID of what it is attached to, if anything. */
   attachedTo?: string;
-  /** A volume's attach or detach still under way when its update answered: `attaching`, not mounted yet, so what is written at its path now is not on it; `detaching`, not let go yet. */
+  /** Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet. */
   moving?: "attaching" | "detaching" | (string & {});
-  /** When it was made. */
+  /** When it was created. */
   createdAt?: string;
-  /** An image's version of its name: each build or keep of a name is its next. */
+  /** An image's version number. Each build or save under the same name adds one. */
   version?: number;
-  /** Where to `PUT` the tar of an image created with `context: "upload"`, while its build waits for it. */
+  /** URL to `PUT` the build context to, as a tar, for an image created with `context: "upload"`. Set while the build waits for it. */
   uploadTo?: string;
   /** An image's tags, each `name:tag`. */
   tags?: string[];
-  /** An image's own `ENTRYPOINT`, as its config names it: what Docker's `run IMAGE ARGS` puts its arguments after. */
+  /** An image's `ENTRYPOINT`, from its config. */
   entrypoint?: string[];
-  /** An image's own `CMD`, as its config names it: the arguments its `ENTRYPOINT` gets when none are given. */
+  /** An image's `CMD`, from its config. */
   cmd?: string[];
-  /** Why an image's build failed. */
+  /** Why the image build failed. */
   error?: string;
-  /** The setup command of its repository that failed, on an image that is there all the same. */
+  /** The repository setup command that failed. The image was still created. */
   setupError?: string;
   /** When it was deleted. */
   deletedAt?: string;
-  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
   undo?: string;
-  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
   undoUntil?: string;
-  /** When Runtime deletes it (`deleteAfterSeconds`), with no undo; none: kept until deleted. */
+  /** When it will be deleted permanently (`deleteAfterSeconds`). Not set: kept until you delete it. */
   deleteAt?: string;
-  /** Once `deleteAt` has passed, what its delete waits for: what this is attached to, by its ID. It is deleted as soon as it no longer is. */
+  /** Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached. */
   deleteWaitsFor?: string;
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
+  /** Whether deletes are blocked (409 `delete_protected`) until an update turns this off. */
   deleteProtection?: boolean;
-  /** A volume's snapshot schedule; none: off. */
+  /** A volume's automatic snapshot schedule. Not set when off. */
   snapshotSchedule?: SnapshotSchedule;
 }
 
-/** A change to its settings: each field left out stays as it is. */
+/** Settings to change. Omitted fields keep their value. */
 export interface MachineUpdate {
   /** Its name, unique in its project. */
   name?: string;
-  /** Its labels, in place of its own; those under `runtime.` are kept. */
+  /** New labels, replacing the current ones except those that start with `runtime.`. */
   labels?: Record<string, string>;
-  /** Seconds with nothing happening before it pauses, 60 to 86400; 0 never. Nothing happening: almost no CPU, nothing sent, no API call, door or outbound connection open. */
+  /** Idle seconds before it pauses, 60 to 86400, or 0 to never pause. Idle means almost no CPU use, no traffic sent, no API call in progress and no open door or outbound connection. */
   idlePauseSeconds?: number;
-  /** Its vCPUs, grown while it runs; a running one's vCPUs only grow. One out of 1 to 8 GB of memory per vCPU is refused, naming the nearest. At least 1. At most 32. */
+  /** Number of vCPUs. Applied while it runs; a running machine's vCPUs can only be increased. Must leave 1 to 8 GB of memory per vCPU, or it is rejected with the nearest valid value. At least 1. At most 32. */
   vcpu?: number;
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU, grown while it runs; a running one's only grows. At least 0. */
+  /** Memory in GB (10^9 bytes), 1 to 8 GB per vCPU. Applied while it runs; a running machine's memory can only be increased. At least 0. */
   memoryGB?: number;
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of memory; grown while it runs, its file system with it; a disk only grows. Where that could not be, its answer's `refused.diskGB` says why, and it grows at its next wake. At least 1. */
+  /** Disk size in GB (10^9 bytes), up to 8 GB per GB of memory. The disk and file system grow while it runs, and can't shrink. If that isn't possible right now, `refused.diskGB` says why and the disk grows on the next resume. At least 1. */
   diskGB?: number;
-  /** Who its commands run as from now when a call names no `user`, as a create's `user`. Running ones keep theirs. */
+  /** The default user for new commands, as `user` at create. Running commands aren't affected. */
   user?: string;
-  /** Environment variables to set, each over its own value, the others kept: each process, command and terminal started after the answer has them (a paused one's, from its wake); processes already running keep what they started with. At most 32 variables and 32768 bytes of names and values in all, as a create's; values are never answered. */
+  /** Environment variables to add or change; the others are kept. They apply to processes, commands and terminals started after this call (or after the next resume, if paused), not to running processes. At most 32 variables and 32768 bytes in total; values are never returned. */
   env?: Record<string, string>;
-  /** Names of environment variables to take out, the same way: gone from the next process it starts; processes already running keep them. */
+  /** Names of environment variables to remove. Applies to new processes; running processes keep them. */
   removeEnv?: string[];
-  /** The most it may cost in all, in US dollars (`"5.00"`), in place of its own: one paused at its old maxCost wakes at its next call under a higher one. */
+  /** New maximum total cost in US dollars (`"5.00"`). If it was paused by its old maxCost, raising it lets the next call resume it. */
   maxCost?: string;
-  /** Whether a call that reaches it paused (an exec, a file, a terminal, a preview's visitor) resumes it from now. false: such a call answers 409 `sandbox_paused` and it stays paused until its own `:resume`. */
+  /** Resume automatically when a call (exec, file, terminal or preview visitor) reaches it while paused. If false, such calls return 409 `sandbox_paused` until you call `:resume`. */
   autoWake?: boolean;
-  /** Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000. */
+  /** Delete it permanently this many seconds from now. Send it again to restart the timer; 0 removes it (kept until you delete it). At least 0. At most 315360000. */
   deleteAfterSeconds?: number;
-  /** Deletes it once paused so long. Seconds, counted from a pause of yours or of its own idling, never one Runtime makes; a resume ends the count, one that a spending cap refuses too. On a paused one, from now; 0: kept until deleted. At least 0. At most 315360000. */
+  /** Delete it after it has been paused for this many seconds. Counts pauses by you or from idling, not pauses by Runtime; a resume resets the count, even one rejected by a spend cap. If it is paused now, counts from now. 0: kept until you delete it. At least 0. At most 315360000. */
   deletePausedAfterSeconds?: number;
-  /** Its snapshots on a timer (`{ "cron": "0 3 * * *", "keep": 7 }`). A database keeps its history instead. */
+  /** Automatic snapshot schedule (`{ "cron": "0 3 * * *", "keep": 7 }`). Databases use disk history instead. */
   snapshotSchedule?: SnapshotSchedule;
-  /** Seconds from now until it pauses, 60 to 86400; 0 never. For a sandbox, a browser or a desktop, busy or not, its disk and memory kept; from its next wake while it is paused. At least 0. At most 86400. */
+  /** Pause this many seconds from now, 60 to 86400, even if busy; 0 removes the limit. For sandboxes, browsers and desktops. Disk and memory are kept. If it is paused, counts from the next resume. At least 0. At most 86400. */
   timeoutSeconds?: number;
-  /** Seconds later it ends. Its time limit pauses it that much later, at most 86400 from now, and the `deleteAt` it was given is that much later too. One with neither goes on with none. Not with `timeoutSeconds`. At least 1. At most 86400. */
+  /** Extend its time limit by this many seconds, up to 86400 from now, and its `deleteAt` by the same amount. Has no effect if it has neither. Can't be combined with `timeoutSeconds`. At least 1. At most 86400. */
   extendSeconds?: number;
-  /** Text files to write in it before it answers, over what is there, each path to its text, as a create's `files`. An app's, a worker's or a function's program then starts again, once, on them, and it answers once its port serves again, or within 60 seconds. At most 256. */
+  /** Text files to write, as a map of path to content, overwriting existing ones, as `files` at create. Apps, workers and functions then restart once, and the call returns when the port is serving again, or within 60 seconds. At most 256. */
   files?: Record<string, string>;
-  /** true ends its start and begins it again, once, after all else this update changes is in it. It answers as a create does, or within 60 seconds, its `start` saying how it runs. A start that finished runs again. A paused one restarts at its wake. Refused on one with no `start`, and on a site. */
+  /** If true, restart its start command once, after the other changes in this update are applied. Returns when it is ready, or within 60 seconds, with its status in `start`. Also runs a start command that has finished. If paused, it restarts on the next resume. Not allowed without a `start`, or on a site. */
   restart?: boolean;
-  /** true makes it a new password, shown in this answer: its start begins again on it, a paused one woken for it, and the old one is refused from then on. */
+  /** If true, generate a new password and return it. The machine is resumed if paused, and its start command restarts with the new password; the old one stops working. */
   makePassword?: boolean;
-  /** Whether anyone who has its `url` opens it, with no token, as its create's `public`; false asks for a link's token again. */
+  /** Make `url` public, as `public` at create; false requires a token again. */
   public?: boolean;
-  /** As its create's `healthCheck`, from its next version on. */
+  /** As `healthCheck` at create. Applies from the next version. */
   healthCheck?: HealthCheck | string;
-  /** As its create's `copies`. At least 1. At most 16. */
+  /** As `copies` at create. At least 1. At most 16. */
   copies?: number;
-  /** As its create's `maxCopies`; the same as `copies` keeps their number fixed. At least 1. At most 16. */
+  /** As `maxCopies` at create. Set it equal to `copies` to turn off autoscaling. At least 1. At most 16. */
   maxCopies?: number;
-  /** true, alone: a web service, a worker or a container goes back to the version before its last new `image`, its disk, `start` and `env` as they ran. Again, it goes forward. */
+  /** If true, roll a web service, worker or container back to the version before its last `image` update, with that version's disk, `start` and `env`. Calling it again rolls forward. Can't be combined with other fields. */
   rollback?: boolean;
-  /** true refuses its delete (409 `delete_protected`) until an update sends false; while true, its time limit pauses it instead of deleting it. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0. */
+  /** If true, block deletes (409 `delete_protected`) until you set it to false; its time limit then pauses it instead of deleting it. Not allowed while it has a `deleteAt`, unless you also send `deleteAfterSeconds` 0. */
   deleteProtection?: boolean;
-  /** Its start in place of its own (`lockdefines`: every create setting changeable by update), as a create names it; its answer's `start.from` says `create`, a start its owner named. Taken at its next fresh boot (a restart, a move, a wake from its disk): a running one keeps the start it runs until then. */
+  /** New start command, as `start` at create. Applies from the next fresh boot (a restart, a move, or a resume from disk); until then the current one keeps running. `start.from` is then `create`. */
   start?: MachineStart | string;
-  /** The secrets it may get, as a create's: a map adds (`NAME: value`, or null for a stored one), a list takes the place of all, one of its own named alone keeping its value; [] none. A stored one it had not, not there or left out by its scope, is refused (a list from a key limited to what it makes is taken, that one not given). A running one holds the change within 5 seconds. At most 64 items. */
+  /** The secrets it can use, as `secrets` at create. A map adds secrets (`NAME: value`, or null for a stored one). A list replaces all of them; a name on its own keeps the value it already has here, and `[]` removes all. Adding a stored secret that doesn't exist, or whose scope excludes this machine, is rejected (with a key limited to what it creates, the list is accepted and that secret is left out). Applies to a running machine within 5 seconds. At most 64 items. */
   secrets?: string[];
-  /** Its doors, at most 8, in place of its own: a door asked again by its port (and a named one's name) keeps its address, its protocol and allowlist set as asked; each of its doors not asked is closed. [] closes them all. At most 8 items. */
+  /** The full list of doors, at most 8, replacing the current ones. A door with the same port (and name, if it has one) keeps its address and gets the new protocol and allowlist. Doors not listed are closed; `[]` closes all. At most 8 items. */
   doors?: Door[];
-  /** Days of its disk's history kept from now, to restore or branch it to any second inside them, at most its plan's `restoreHistoryDays` limit (more is refused 403 `limit_exceeded`). Fewer lets go at once what falls outside them; more keeps longer only what is still kept, never bringing back what is gone. 0 keeps none. At least 0. */
+  /** Days of disk history to keep from now on, up to your plan's `restoreHistoryDays` limit (above it: 403 `limit_exceeded`). Lowering it deletes older history immediately; raising it doesn't bring back deleted history. 0 keeps none. At least 0. */
   restoreHistoryDays?: number;
-  /** Its schedule: the times it names (`cron`, in the `timezone` it has unless another is named, or `at`) in place of its own, and its `retry`, `paused` and `volumes` when named, the rest as they are (`paused: true` makes no more runs). Its next run is at its next time from now. */
+  /** Changes to its schedule. `cron` or `at` replaces the current times (`timezone` is kept unless you set it); `retry`, `paused` and `volumes` change only if set. `paused: true` stops scheduled runs. The next run is the next scheduled time from now. */
   schedule?: Schedule;
-  /** A cron job's command, which each run made from then on runs; one in flight runs as it was made. Refused 400 on anything but a cron job. */
+  /** New command for a cron job, used from the next run; a run in progress isn't affected. Returns 400 for anything but a cron job. */
   run?: SandboxRun | string;
-  /** A web service's, a worker's or a container's new version, by name (its newest version), `name:version` or ID: started beside the one that runs, which serves until this one is ready. The disk before it is kept 7 days as `previousImage`, billed as disk for the bytes it holds until you delete it as an image; an update to that brings it back. A cron job's: what each run boots from then on. Refused on anything else. */
+  /** Deploy a new image to a web service, worker or container: a name (latest version), `name:version` or ID. It starts next to the current version, which keeps serving until the new one is ready. The previous disk is kept for 7 days as `previousImage` and billed as disk until you delete that image; update to it to roll back. For a cron job, the image used from the next run. Not allowed for other products. */
   image?: string;
-  /** The secret holding a private `image`'s registry login, as an images create takes it. */
+  /** Name of the secret with the registry login for a private `image`, in the same format as for images.create. */
   pullSecret?: string;
-  /** As its create's `registryAuth`. */
+  /** As `registryAuth` at create. */
   registryAuth?: RegistryAuth;
-  /** Its volumes in place of its own, as a create names them; [] detaches them all. A running one runs on, or starts again from its disk with them where a file under their paths is open. A paused one has the new ones as it wakes, and is refused 409 for one it is to let go of until it is woken. One it detaches is free to delete or attach elsewhere once its last write is kept. At most 1 item. */
+  /** The full list of volumes, replacing the current ones, as `volumes` at create; `[]` detaches all. A running machine keeps running, or reboots from its disk if a file under a mount path is open. A paused machine gets new volumes when it resumes; detaching one returns 409 until you resume it. A detached volume can be deleted or attached elsewhere once its last write is saved. At most 1 item. */
   volumes?: VolumeMount[];
 }
 
-/** MachineUpdate as a call takes it. */
+/** The input form of MachineUpdate. */
 export type MachineUpdateGiven = Omit<MachineUpdate, "secrets"> & {
-  /** The secrets it may get, as a create's: a map adds (`NAME: value`, or null for a stored one), a list takes the place of all, one of its own named alone keeping its value; [] none. A stored one it had not, not there or left out by its scope, is refused (a list from a key limited to what it makes is taken, that one not given). A running one holds the change within 5 seconds. At most 64 items. */
+  /** The secrets it can use, as `secrets` at create. A map adds secrets (`NAME: value`, or null for a stored one). A list replaces all of them; a name on its own keeps the value it already has here, and `[]` removes all. Adding a stored secret that doesn't exist, or whose scope excludes this machine, is rejected (with a key limited to what it creates, the list is accepted and that secret is left out). Applies to a running machine within 5 seconds. At most 64 items. */
   secrets?: (MachineSecret | string)[] | Record<string, string>;
 };
 
-/** One event of a cell asked for its events (`Accept: application/x-ndjson`), one JSON object a line: `start`, then `stdout` and `stderr` as it prints and `result` for each value it returns or displays, then `end`; or `error`. */
+/** One event of streamed code (`Accept: application/x-ndjson`), as one JSON object per line: `start`, then `stdout` and `stderr` as it prints and `result` for each value returned or displayed, then `end` or `error`. */
 export interface CodeEvent extends CodeForms {
   /** `start`, `stdout`, `stderr`, `result`, `end` or `error`. */
   type: "start" | "stdout" | "stderr" | "result" | "end" | "error" | (string & {});
-  /** `start`: the context it runs in. */
+  /** For `start`: the context. */
   context?: string;
-  /** `start`: its language. */
+  /** For `start`: the language. */
   language?: "python" | "javascript" | "typescript" | "bash" | (string & {});
-  /** `start`: whether its context's kernel was started for it. */
+  /** For `start`: whether a new kernel was started. */
   started?: boolean;
-  /** `stdout` and `stderr`: what it printed, as text. */
+  /** For `stdout` and `stderr`: the output, as text. */
   data?: string;
-  /** `result`: whether the value, whose forms are beside this, is the cell's own rather than a display. */
+  /** For `result`: whether it is the value of the last expression, rather than displayed output. */
   main?: boolean;
-  /** `end`: how it ended, as a run's `status`. */
+  /** For `end`: the same as `status` in a run's result. */
   status?: "ok" | "error" | "timeout" | (string & {});
-  /** `end`: its number in its context, as a notebook counts cells. */
+  /** For `end`: execution count in its context, as in a notebook. */
   executionCount?: number;
-  /** `end`: how long it ran, in seconds. */
+  /** For `end`: duration in seconds. */
   durationSeconds?: number;
-  /** `end`: the exception it raised. */
+  /** For `end`: the exception raised. */
   error?: CodeError;
-  /** `error`: the code of the API's error that kept it from its end. */
+  /** For `error`: code of the API error that stopped it. */
   code?: string;
-  /** `error`: what went wrong. */
+  /** For `error`: the error message. */
   message?: string;
 }
 
 export type { MachineGetRunQuery as SandboxGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type SandboxGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -1422,7 +1422,7 @@ export { MachineFiles as SandboxFiles } from "./machines.js";
 export { MachineProcesses as SandboxProcesses } from "./machines.js";
 export { MachineNetwork as SandboxNetworkCalls } from "./machines.js";
 
-/** A sandbox's previews. */
+/** The previews of a sandbox. */
 export class SandboxPreviews {
   static {
     told(this);
@@ -1439,13 +1439,13 @@ export class SandboxPreviews {
     return [this.#c, this.#id];
   }
 
-  /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
+  /** Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites. */
   create(port: number, input: Omit<PreviewCreate, "port"> = {}, options?: RequestOptions): Promise<Preview> {
     return this.#c.create(this.#id, { ...input, port: port } as PreviewCreate, options);
   }
 }
 
-/** One of sandboxes: A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
+/** A resource of `sandboxes`: A Linux sandbox with its own kernel, memory and disk, isolated from other customers. When idle, it pauses with its memory kept, and resumes where it left off. A paused sandbox keeps its memory and disk until you delete it, however old it is. For every 30 days it stays paused, counted from `pausedAt`, the organization gets a `sandbox.still_paused` event. */
 export class Sandbox extends Machine {
   readonly previews: SandboxPreviews;
 
@@ -1454,23 +1454,23 @@ export class Sandbox extends Machine {
     this.previews = new SandboxPreviews(new Previews(client.transport), info.id);
   }
 
-  /** Makes one and returns it, as `new Runtime().sandboxes.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().sandboxes.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<Sandbox> {
     return new Sandboxes(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().sandboxes.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().sandboxes.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Sandboxes(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().sandboxes.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().sandboxes.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Sandboxes(new Transport(options)).runStream(input, options);
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Sandbox {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
@@ -1505,7 +1505,7 @@ export interface Sandbox {
   openSession(name?: string | { name?: string }): Promise<ShellSession>;
 }
 
-/** A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. Its life: running, then idle, then paused, until you delete it. A paused sandbox is kept with its memory and disk until it is deleted: nothing deletes it for its age. Every 30 days a sandbox stays paused, counted from its `pausedAt`, a `sandbox.still_paused` event is written for its organization. */
+/** A Linux sandbox with its own kernel, memory and disk, isolated from other customers. When idle, it pauses with its memory kept, and resumes where it left off. A paused sandbox keeps its memory and disk until you delete it, however old it is. For every 30 days it stays paused, counted from `pausedAt`, the organization gets a `sandbox.still_paused` event. */
 export class Sandboxes extends Machines {
   constructor(transport: Transport) {
     super(transport, "sandboxes");
@@ -1516,9 +1516,9 @@ export class Sandboxes extends Machines {
     return new Sandbox(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<Sandbox[]>;
-  /** Creates a sandbox, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a sandbox, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<Sandbox>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
@@ -1534,7 +1534,7 @@ export class Sandboxes extends Machines {
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Sandboxes {
   clone(id: string, ...args: any[]): Promise<any>;
   duplicate(id: string, ...args: any[]): Promise<any>;

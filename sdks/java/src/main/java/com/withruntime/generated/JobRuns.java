@@ -16,7 +16,7 @@ public final class JobRuns {
     this.t = t;
   }
 
-  /** One run of a job: a fresh copy of it made at one of its times, deleted when its command ended. */
+  /** One run of a job: a fresh machine, deleted when its command exits. */
   public static final class JobRun {
     /** Its ID. */
     public String id;
@@ -27,43 +27,43 @@ public final class JobRuns {
     /** Its job's ID. */
     public String job;
 
-    /** Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
+    /** `starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start. */
     public String state;
 
-    /** The time it is for: its schedule's, or when it was asked for. */
+    /** The scheduled time, or when it was started manually. */
     public String at;
 
-    /** Its attempt at that time, from 1. */
+    /** Attempt number for that time, starting at 1. */
     public Long attempt;
 
-    /** Which of its job's `copies` it is, from 0; none for a job of one. */
+    /** Index among the job's parallel `copies`, starting at 0. Not set for a job with one. */
     public Long index;
 
-    /** Someone asked for it (`run`), rather than its schedule. */
+    /** Whether it was started manually (`run`) rather than by the schedule. */
     public Boolean manual;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
-    /** When its command started, as its server said it; none until then, nor when its end was the first word of it. */
+    /** When its command started. Not set before that, or if only the end was reported. */
     public String startedAt;
 
-    /** How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness. */
+    /** Start delay in milliseconds: `startedAt` minus `at`. */
     public Long lateMs;
 
-    /** When its command ended. */
+    /** When its command exited. */
     public String endedAt;
 
-    /** Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end. */
+    /** Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first. */
     public Long exitCode;
 
-    /** It ended with exit code 0. */
+    /** Whether it exited with code 0. */
     public Boolean succeeded;
 
-    /** How many bytes its command wrote, stdout and stderr together. */
+    /** Bytes written to stdout and stderr. */
     public Long outputBytes;
 
-    /** The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there. */
+    /** The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory. */
     public String lastLines;
 
     public JobRun id(String v) {
@@ -157,7 +157,7 @@ public final class JobRuns {
     }
 
     private JobRuns on() {
-      if (on == null) throw new IllegalStateException("This JobRun came from no call: get it by its id first");
+      if (on == null) throw new IllegalStateException("This JobRun isn't connected to a client: get it by its id first");
       return on;
     }
 
@@ -173,7 +173,7 @@ public final class JobRuns {
     }
 
     /**
-     * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+     * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
      *
      * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
      */
@@ -238,21 +238,21 @@ public final class JobRuns {
     }
   }
 
-  /** A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept. */
+  /** A run's output after a cursor, stdout and stderr interleaved in order. The last 256 KiB are kept. */
   public static final class JobRunOutput {
-    /** The output, in the order it was written. */
+    /** The output, in order. */
     public List<OutputChunk> chunks;
 
-    /** The cursor to read on from. */
+    /** Cursor for the next read. */
     public Long nextCursor;
 
-    /** Output before what is kept was dropped, past the cursor. */
+    /** Whether output after the cursor was dropped because only the last 256 KiB are kept. */
     public Boolean truncated;
 
-    /** The run ended and nothing is left past the next cursor. */
+    /** Whether the run has ended and there is no more output. */
     public Boolean complete;
 
-    /** The run it is of, by ID: a cursor is that run's alone. */
+    /** The run's ID. A cursor is only valid for the same run. */
     public String run;
 
     public JobRunOutput chunks(List<OutputChunk> v) {
@@ -302,18 +302,18 @@ public final class JobRuns {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class JobRunListQuery {
     /** Its job, by ID. */
     public String job;
 
-    /** `newest` first, or `oldest` first. Default: "oldest". */
+    /** Sort order: `newest` or `oldest` first. Default: "oldest". */
     public String order;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public JobRunListQuery job(String v) {
@@ -346,12 +346,12 @@ public final class JobRuns {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class JobRunGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public JobRunGetQuery wait(Double v) {
@@ -372,21 +372,21 @@ public final class JobRuns {
     }
   }
 
-  /** What output takes in its query. */
+  /** The query parameters of output. */
   public static final class JobRunOutputQuery {
-    /** Output after this byte. At least 0. Default: 0. */
+    /** Return output after this byte offset. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+    /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
     public Long tail;
 
-    /** Only lines this bad or worse. */
+    /** Only lines with at least this log level. */
     public String level;
 
-    /** Only lines that hold this text, in capitals or not. */
+    /** Only lines that contain this text (case-insensitive). */
     public String search;
 
-    /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
+    /** Maximum number of bytes. At least 1. At most 262144. Default: 65536. */
     public Long maxBytes;
 
     public JobRunOutputQuery cursor(Long v) {
@@ -446,7 +446,7 @@ public final class JobRuns {
   }
 
   /**
-   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
    *
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use {@link Kit#cronJobs} instead.
    */

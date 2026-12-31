@@ -15,13 +15,13 @@ import com.withruntime.generated.Postgres.TransactionResult;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, with its own disk and every commit on disk before it is acknowledged. Apps on its private networks connect as root without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 public final class Mysql extends Machines {
   public Mysql(Transport t) {
     super(t, "/v2/mysql");
   }
 
-  /** One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+  /** A resource of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, with its own disk and every commit on disk before it is acknowledged. Apps on its private networks connect as root without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
   public static final class MySQL extends Sandbox {
     private final transient Mysql own;
 
@@ -30,37 +30,37 @@ public final class Mysql extends Machines {
       this.own = own;
     }
 
-    /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission. */
+    /** Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `mysql:exec` permission. */
     public QueryResult query(Query input) {
       return own.query(id, input, null);
     }
 
-    /** As {@link #query(Query)}, with the rest left out. */
+    /** As {@link #query(Query)}, without the other options. */
     public QueryResult query(String sql) {
       return own.query(id, new Query().sql(sql), null);
     }
 
-    /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission. */
+    /** Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `mysql:exec` permission. */
     public TransactionResult transaction(Transaction input) {
       return own.transaction(id, input, null);
     }
 
-    /** As {@link #transaction(Transaction)}, with the rest left out. */
+    /** As {@link #transaction(Transaction)}, without the other options. */
     public TransactionResult transaction(List<Statement> statements) {
       return own.transaction(id, new Transaction().statements(statements), null);
     }
 
-    /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql &lt; dump.sql` or `mysql &lt; dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission. */
+    /** Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql &lt; dump.sql` or `mysql &lt; dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `mysql:exec` permission. */
     public byte[] dump(MySQLDumpQuery query) {
       return own.dump(id, query, null);
     }
 
-    /** As {@link #dump(MySQLDumpQuery)}, with the rest left out. */
+    /** As {@link #dump(MySQLDumpQuery)}, without the other options. */
     public byte[] dump() {
       return own.dump(id, null, null);
     }
 
-    /** Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+    /** Returns how to connect to a MySQL database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
     public Connection connection() {
       return own.connection(id, null);
     }
@@ -103,51 +103,51 @@ public final class Mysql extends Machines {
     return (MySQL) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class MySQLGetRunQuery extends Machines.GetRunQuery<MySQLGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class MySQLGetQuery extends Machines.GetQuery<MySQLGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class MySQLListQuery extends Machines.ListQuery<MySQLListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class MySQLReadQuery extends Machines.ReadQuery<MySQLReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class MySQLWriteQuery extends Machines.WriteQuery<MySQLWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class MySQLProcessOutputQuery extends Machines.ProcessOutputQuery<MySQLProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class MySQLStatQuery extends Machines.StatQuery<MySQLStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class MySQLListFilesQuery extends Machines.ListFilesQuery<MySQLListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class MySQLWatchFilesQuery extends Machines.WatchFilesQuery<MySQLWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class MySQLDownloadFolderQuery extends Machines.DownloadFolderQuery<MySQLDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class MySQLUploadFolderQuery extends Machines.UploadFolderQuery<MySQLUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class MySQLWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<MySQLWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class MySQLMetricsQuery extends Machines.MetricsQuery<MySQLMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class MySQLScreenshotQuery extends Machines.ScreenshotQuery<MySQLScreenshotQuery> {}
 
-  /** What dump takes in its query. */
+  /** The query parameters of dump. */
   public static final class MySQLDumpQuery {
-    /** The one database to dump; when omitted, the one `query` runs in, and every one of yours on MySQL. */
+    /** Database to dump. Defaults to the one `query` uses or, on MySQL, all your databases. */
     public String database;
 
     public MySQLDumpQuery database(String v) {
@@ -162,57 +162,57 @@ public final class Mysql extends Machines {
     }
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission. */
+  /** Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `mysql:exec` permission. */
   public QueryResult query(String id, Query input, Transport.RequestOptions opts) {
     return QueryResult.of(t.request("POST", "/v2/mysql/" + Transport.path(id) + ":query", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #query(String, Query, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #query(String, Query, Transport.RequestOptions)}, without the other options. */
   public QueryResult query(String id, Query input) {
     return query(id, input, null);
   }
 
-  /** As {@link #query(String, Query, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #query(String, Query, Transport.RequestOptions)}, without the other options. */
   public QueryResult query(String id, String sql) {
     return query(id, new Query().sql(sql), null);
   }
 
-  /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission. */
+  /** Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `mysql:exec` permission. */
   public TransactionResult transaction(String id, Transaction input, Transport.RequestOptions opts) {
     return TransactionResult.of(t.request("POST", "/v2/mysql/" + Transport.path(id) + "/transaction", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #transaction(String, Transaction, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #transaction(String, Transaction, Transport.RequestOptions)}, without the other options. */
   public TransactionResult transaction(String id, Transaction input) {
     return transaction(id, input, null);
   }
 
-  /** As {@link #transaction(String, Transaction, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #transaction(String, Transaction, Transport.RequestOptions)}, without the other options. */
   public TransactionResult transaction(String id, List<Statement> statements) {
     return transaction(id, new Transaction().statements(statements), null);
   }
 
-  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql &lt; dump.sql` or `mysql &lt; dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission. */
+  /** Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql &lt; dump.sql` or `mysql &lt; dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `mysql:exec` permission. */
   public byte[] dump(String id, MySQLDumpQuery query, Transport.RequestOptions opts) {
     return t.requestBytes("GET", "/v2/mysql/" + Transport.path(id) + "/dump", query == null ? null : query.query(), null, new Transport.Call(true, null), opts);
   }
 
-  /** As {@link #dump(String, MySQLDumpQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #dump(String, MySQLDumpQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] dump(String id, MySQLDumpQuery query) {
     return dump(id, query, null);
   }
 
-  /** As {@link #dump(String, MySQLDumpQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #dump(String, MySQLDumpQuery, Transport.RequestOptions)}, without the other options. */
   public byte[] dump(String id) {
     return dump(id, null, null);
   }
 
-  /** Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a MySQL database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   public Connection connection(String id, Transport.RequestOptions opts) {
     return Connection.of(t.request("GET", "/v2/mysql/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #connection(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #connection(String, Transport.RequestOptions)}, without the other options. */
   public Connection connection(String id) {
     return connection(id, null);
   }

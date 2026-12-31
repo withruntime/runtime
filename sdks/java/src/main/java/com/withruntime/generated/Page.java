@@ -6,8 +6,7 @@ package com.withruntime.generated;
 import java.util.List;
 import java.util.function.Function;
 
-/** What every list returns: a page of its items, and where the next page starts (the next call's
- * cursor) when there is one. */
+/** One page of a list: its items, and the cursor of the next page if there is one. */
 public final class Page<T> {
   public final List<T> items;
   /** Null on the last page. */

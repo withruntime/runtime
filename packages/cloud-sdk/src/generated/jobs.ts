@@ -8,61 +8,61 @@ import type { VolumeMount } from "./sandboxes.js";
 import type { SandboxRun } from "./sandboxes.js";
 import type { JobError } from "./sandboxes.js";
 
-/** Which of its org's secrets each run gets, and under which variables. */
+/** The secrets each run gets, and their environment variables. */
 export interface JobSecrets {
-  /** The secrets each run gets in their own variables, by name: each one stored, its scope admitting this job, or it is refused; [] none. At most 64 items. */
+  /** Names of the secrets each run gets, each in its own variable. A secret that doesn't exist, or whose scope excludes this job, is rejected. `[]` for none. At most 64 items. */
   only?: string[];
-  /** Variables each holding the value of one of the org's visible secrets whose scope admits the run, by the secret's name, `only` or not: `{"WEBSITE_TOKEN": "CRON_SECRET"}`. */
+  /** Extra variables, each set to the value of a visible secret whose scope allows the run, whether or not it is listed in `only`: `{"WEBSITE_TOKEN": "CRON_SECRET"}`. */
   env?: Record<string, string>;
 }
 
-/** When a job runs: once, at `at`; or at each time of its `cron` in its `timezone`. One of the two. */
+/** When a job runs: once at `at`, or repeatedly on `cron` in `timezone`. Set one of the two. */
 export interface JobSchedule {
-  /** The one time it runs. */
+  /** Run once at this time. */
   at?: string;
-  /** A cron expression of five fields (minute, hour, day of month, month, day of week), as cron reads them, or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`. */
+  /** A five-field cron expression (minute, hour, day of month, month, day of week), or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`. */
   cron?: string;
-  /** The IANA timezone its cron's times are in (`America/Denver`), daylight saving included; when omitted, UTC at a create, and the one it has at an update. */
+  /** IANA time zone for the cron expression (`America/Denver`), with daylight saving time applied. Defaults to UTC on create; an update keeps the current one. */
   timezone?: string;
 }
 
-/** A job's settings: what each of its runs is made with. */
+/** A job's settings, used for each run. */
 export interface JobSettings {
   /** When it runs. */
   schedule?: JobSchedule;
-  /** The command each run runs; the run ends when it ends. */
+  /** The command to run. The run ends when it exits. */
   run?: SandboxRun;
-  /** How a failed run is run again; never when omitted. */
+  /** How to retry failed runs. No retries by default. */
   retry?: JobRetry;
-  /** Which of its org's secrets each run gets; every one whose scope admits it when omitted. */
+  /** The secrets each run gets. Defaults to every secret whose scope allows it. */
   secrets?: JobSecrets;
-  /** Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32. */
+  /** vCPUs per run, 1 to 32. Defaults to 2. At least 1. At most 32. */
   vcpu?: number;
-  /** Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0. */
+  /** Memory per run in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. A smaller value is raised to the minimum; a larger one is rejected with the nearest valid size. Defaults to 4, or 2 GB per vCPU if you set `vcpu`. At least 0. */
   memoryGB?: number;
-  /** Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
+  /** Disk per run in GB (10^9 bytes), up to 8 GB per GB of memory. Each run starts from a fresh copy of the image, and a value below the image's size is raised to it. Defaults to the largest of 4 GB per GB of memory, 8 GB and the image's size. At least 1. */
   diskGB?: number;
-  /** The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+  /** The image for each run: a name (latest version), `name:version` or ID. Defaults to Runtime's image. */
   image?: string;
-  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
+  /** The user to run as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user in the image, by name or uid (`postgres`, `1001`, `1000:0`). Defaults to the image's user, else `runtime`. */
   user?: string;
-  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item. */
+  /** Volumes to mount in each run, at most one, from the job's project. A run waits while the volume is attached elsewhere. At most 1 item. */
   volumes?: VolumeMount[];
-  /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
+  /** Maximum cost per run in US dollars (`"0.50"`). A run pauses when it reaches it. */
   maxCost?: string;
-  /** How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16. */
+  /** Number of parallel runs at each scheduled time. Defaults to 1. Each is a separate machine, billed as one, with its index from 0 in `RUNTIME_TASK_INDEX` and the total in `RUNTIME_TASK_COUNT`. Failed runs are retried individually. Can't be combined with `volumes`. At least 1. At most 16. */
   copies?: number;
 }
 
-/** A job to create: its run is required. */
+/** A job to create. `run` is required. */
 export interface JobCreate extends JobSettings {
-  /** When it runs; once, now, when omitted. */
+  /** When it runs. Defaults to once, now. */
   schedule?: JobSchedule;
-  /** The command each run runs; the run ends when it ends. */
+  /** The command to run. The run ends when it exits. */
   run: SandboxRun;
   /** Its name, unique in its project. */
   name?: string;
-  /** Labels to find it by; each run carries them. */
+  /** Labels to filter by, also set on each run. */
   labels?: Record<string, string>;
 }
 
@@ -74,45 +74,45 @@ export interface JobInfo extends JobSettings {
   object: "job" | (string & {});
   /** Its name, unique in its project. */
   name?: string;
-  /** Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`). */
+  /** `scheduled` (active), `paused` (no scheduled runs), `finished` (a one-time job has run) or `error` (the last run couldn't be started; see `lastError`). A job in `error` still runs at its next scheduled time, and goes back to `scheduled` after a successful start, a resume or a schedule change. */
   state: "scheduled" | "paused" | "finished" | "deleted" | "error" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;
-  /** When its next run is made, or its next retry; none when paused or finished. */
+  /** When the next run or retry starts. Not set when paused or finished. */
   nextRunAt?: string;
-  /** Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made. */
+  /** Why the last scheduled run couldn't be started. That run is skipped and the schedule continues; cleared when a run starts. */
   lastError?: JobError;
   /** When it was created. */
   createdAt?: string;
-  /** Its revision, changed by every change to it. */
+  /** Revision number, changed by every update. */
   revision?: number;
   /** When it was deleted. */
   deletedAt?: string;
 }
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type JobGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type JobListQuery = {
-  /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+  /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
   label?: string[];
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** One of jobs: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. */
+/** A resource of `jobs`: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed like a sandbox; its exit code and its last 256 KiB of output are kept. */
 export class Job {
   static {
     told(this);
   }
   readonly #c: Jobs;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: JobInfo;
 
   constructor(client: Jobs, info: JobInfo) {
@@ -125,7 +125,7 @@ export class Job {
     return this.#c.transport;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
@@ -135,52 +135,52 @@ export class Job {
     return this.info.schedule;
   }
 
-  /** How a failed run is run again; never when omitted. */
+  /** How to retry failed runs. No retries by default. */
   get retry(): JobRetry | undefined {
     return this.info.retry;
   }
 
-  /** Which of its org's secrets each run gets; every one whose scope admits it when omitted. */
+  /** The secrets each run gets. Defaults to every secret whose scope allows it. */
   get secrets(): JobSecrets | undefined {
     return this.info.secrets;
   }
 
-  /** Each run's vCPUs, 1 to 32; a job's default (2) when omitted. At least 1. At most 32. */
+  /** vCPUs per run, 1 to 32. Defaults to 2. At least 1. At most 32. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }
 
-  /** Each run's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells: a size under them is raised to the nearest in them, one over them refused naming the nearest. When omitted, 2 GB per vCPU it names, else a job's default (4). At least 0. */
+  /** Memory per run in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. A smaller value is raised to the minimum; a larger one is rejected with the nearest valid size. Defaults to 4, or 2 GB per vCPU if you set `vcpu`. At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
 
-  /** Each run's disk in GB (10^9 bytes), at most 8 GB per GB of its memory, over a fresh copy of its image: one under its image's size is raised to it. When omitted, 4 GB per GB of its memory and at least 8 GB, or its image's size, whichever is larger. At least 1. */
+  /** Disk per run in GB (10^9 bytes), up to 8 GB per GB of memory. Each run starts from a fresh copy of the image, and a value below the image's size is raised to it. Defaults to the largest of 4 GB per GB of memory, 8 GB and the image's size. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
 
-  /** The image each run boots, by name (its newest version), `name:version` or ID; Runtime's default image when omitted. */
+  /** The image for each run: a name (latest version), `name:version` or ID. Defaults to Runtime's image. */
   get image(): string | undefined {
     return this.info.image;
   }
 
-  /** Who its command runs as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user its image holds, by name or uid (`postgres`, `1001`, `1000:0`). Its image's when omitted, else `runtime`. */
+  /** The user to run as: `runtime` (uid 1000, with passwordless sudo), `root`, or any user in the image, by name or uid (`postgres`, `1001`, `1000:0`). Defaults to the image's user, else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
 
-  /** Volumes each run attaches and mounts, at most one, in the job's project; a run waits while anything else holds it. At most 1 item. */
+  /** Volumes to mount in each run, at most one, from the job's project. A run waits while the volume is attached elsewhere. At most 1 item. */
   get volumes(): VolumeMount[] | undefined {
     return this.info.volumes;
   }
 
-  /** The most one run may cost, in US dollars (`"0.50"`): a run pauses once it has cost that, as anything at its maxCost does. */
+  /** Maximum cost per run in US dollars (`"0.50"`). A run pauses when it reaches it. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
   }
 
-  /** How many runs it makes at once at each of its times, one when omitted: each a machine of its own, billed as one, with its number from 0 in `RUNTIME_TASK_INDEX` and how many in `RUNTIME_TASK_COUNT`. One that fails is run again alone. Not with `volumes`. At least 1. At most 16. */
+  /** Number of parallel runs at each scheduled time. Defaults to 1. Each is a separate machine, billed as one, with its index from 0 in `RUNTIME_TASK_INDEX` and the total in `RUNTIME_TASK_COUNT`. Failed runs are retried individually. Can't be combined with `volumes`. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
   }
@@ -195,7 +195,7 @@ export class Job {
     return this.info.name;
   }
 
-  /** Where it is: `scheduled` (its runs are made at their times), `paused` (none is), `finished` (its one time ran), `error` (its last time made no run: `lastError` says why. It is still tried at its next time, and a run made, a resume or a change to its schedule takes it back to `scheduled`). */
+  /** `scheduled` (active), `paused` (no scheduled runs), `finished` (a one-time job has run) or `error` (the last run couldn't be started; see `lastError`). A job in `error` still runs at its next scheduled time, and goes back to `scheduled` after a successful start, a resume or a schedule change. */
   get state(): "scheduled" | "paused" | "finished" | "deleted" | "error" | (string & {}) {
     return this.info.state;
   }
@@ -205,12 +205,12 @@ export class Job {
     return this.info.labels;
   }
 
-  /** When its next run is made, or its next retry; none when paused or finished. */
+  /** When the next run or retry starts. Not set when paused or finished. */
   get nextRunAt(): string | undefined {
     return this.info.nextRunAt;
   }
 
-  /** Why its last time's run was not made, when it was refused: that time failed and it waits for its next; none once a run is made. */
+  /** Why the last scheduled run couldn't be started. That run is skipped and the schedule continues; cleared when a run starts. */
   get lastError(): JobError | undefined {
     return this.info.lastError;
   }
@@ -220,7 +220,7 @@ export class Job {
     return this.info.createdAt;
   }
 
-  /** Its revision, changed by every change to it. */
+  /** Revision number, changed by every update. */
   get revision(): number | undefined {
     return this.info.revision;
   }
@@ -231,7 +231,7 @@ export class Job {
   }
 
   /**
-   * Makes one and returns it, as `new Runtime().jobs.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names.
+   * Creates one and returns it. Same as `new Runtime().jobs.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   static async create(input: JobCreate, options: ClientOptions & RequestOptions = {}): Promise<Job> {
@@ -248,7 +248,7 @@ export class Job {
   }
 
   /**
-   * Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+   * Deletes a job: no more runs start, and a run in progress is ended. Its runs' records stay readable for 7 days.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   delete(options?: RequestOptions): Promise<JobInfo> {
@@ -256,7 +256,7 @@ export class Job {
   }
 
   /**
-   * Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+   * Pauses a job: no run starts until it is resumed. A run in progress finishes.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   async pause(options?: RequestOptions): Promise<this> {
@@ -265,7 +265,7 @@ export class Job {
   }
 
   /**
-   * Resumes a paused job: its next run is made at its schedule's next time from now.
+   * Resumes a paused job: its next run starts at its schedule's next time.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   async resume(options?: RequestOptions): Promise<this> {
@@ -274,7 +274,7 @@ export class Job {
   }
 
   /**
-   * Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+   * Changes a job's settings: those given are replaced, the rest are kept. Later runs use them; a run in progress is not changed. A new schedule's first run is at its next time.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   async update(input: JobSettings = {}, options?: RequestOptions): Promise<this> {
@@ -283,7 +283,7 @@ export class Job {
   }
 
   /**
-   * Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+   * Starts a run now, outside its schedule; a paused job stays paused. Returns 409 while a run is in progress. Retrying with the same Idempotency-Key starts no other run.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   async run(options?: RequestOptions): Promise<this> {
@@ -291,14 +291,14 @@ export class Job {
     return this;
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
 
-/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed as a sandbox is; its exit code and its last 256 KiB of output are kept. */
+/** Deprecated: jobs are now cron jobs, at /v2/cron-jobs. A command run fresh, once or on a cron schedule in a timezone. Each run boots fresh at its time, is deleted when its command ends, and is billed like a sandbox; its exit code and its last 256 KiB of output are kept. */
 export class Jobs {
   static {
     told(this);
@@ -309,7 +309,7 @@ export class Jobs {
   }
 
   /**
-   * Creates a job. Its first run is made at its schedule's first time. Asked again with the same Idempotency-Key, it returns the same job.
+   * Creates a job. Its first run starts at its schedule's first time. Retrying with the same Idempotency-Key returns the same job.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   async create(input: JobCreate, options?: RequestOptions): Promise<Job> {
@@ -337,7 +337,7 @@ export class Jobs {
   }
 
   /**
-   * Deletes a job: no run is made from then on, and a run in flight is ended. Its runs' records stay readable for 7 days.
+   * Deletes a job: no more runs start, and a run in progress is ended. Its runs' records stay readable for 7 days.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   delete(id: string, options?: RequestOptions): Promise<JobInfo> {
@@ -345,7 +345,7 @@ export class Jobs {
   }
 
   /**
-   * Pauses a job: no run is made at its times until it is resumed. A run in flight runs to its end.
+   * Pauses a job: no run starts until it is resumed. A run in progress finishes.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   pause(id: string, options?: RequestOptions): Promise<JobInfo> {
@@ -353,7 +353,7 @@ export class Jobs {
   }
 
   /**
-   * Resumes a paused job: its next run is made at its schedule's next time from now.
+   * Resumes a paused job: its next run starts at its schedule's next time.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   resume(id: string, options?: RequestOptions): Promise<JobInfo> {
@@ -361,7 +361,7 @@ export class Jobs {
   }
 
   /**
-   * Changes a job's settings: each one named replaces its own, the rest are kept. Runs made from then on use them; one in flight runs as it was made. A new schedule's next run is at its next time from now.
+   * Changes a job's settings: those given are replaced, the rest are kept. Later runs use them; a run in progress is not changed. A new schedule's first run is at its next time.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   update(id: string, input: JobSettings = {}, options?: RequestOptions): Promise<JobInfo> {
@@ -369,7 +369,7 @@ export class Jobs {
   }
 
   /**
-   * Makes a run now, beside its schedule; a paused job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more.
+   * Starts a run now, outside its schedule; a paused job stays paused. Returns 409 while a run is in progress. Retrying with the same Idempotency-Key starts no other run.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   run(id: string, options?: RequestOptions): Promise<JobInfo> {
@@ -378,7 +378,7 @@ export class Jobs {
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Job {
   readonly nextRun: any;
   readonly nextRunTime: any;

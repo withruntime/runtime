@@ -8,11 +8,11 @@ import { Paginated, told } from "./runtime.js";
 export interface EgressIpSettings {
   /** 4 or 6. */
   family: number;
-  /** Its monthly price when it was reserved, in US dollars (`"5.00"`); it does not change. */
+  /** Its monthly price, fixed when it was reserved, in US dollars (`"5.00"`). */
   rate: string;
 }
 
-/** A static egress IP, no longer offered: `GET /v2/egress-ips` always answers an empty page. */
+/** A static egress IP, no longer offered: `GET /v2/egress-ips` always returns an empty page. */
 export interface EgressIp extends EgressIpSettings {
   /** Its ID. */
   id: string;
@@ -20,17 +20,17 @@ export interface EgressIp extends EgressIpSettings {
   object: "ip" | (string & {});
   /** The address. */
   address: string;
-  /** Its state: `ready` once what you run sends from it. */
+  /** `ready` once your machines use it for outbound traffic. */
   state: "making" | "ready" | "deleted" | (string & {});
-  /** Turned off: what you run sends from the shared addresses. */
+  /** Whether it is disabled, so your machines use the shared addresses. */
   disabled: boolean;
   /** When it was reserved. */
   createdAt: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type EgressIpListQuery = {
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
@@ -45,8 +45,8 @@ export class EgressIps {
   }
 
   /**
-   * Deprecated: always answers an empty page, as static egress IPs are no longer offered.
-   * @deprecated Always answers an empty page, as static egress IPs are no longer offered.
+   * Deprecated: always returns an empty page, because static egress IPs are no longer offered.
+   * @deprecated Always returns an empty page, because static egress IPs are no longer offered.
    */
   list(query: EgressIpListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<EgressIp> {
     return new Paginated<EgressIp>((cursor) => this.transport.request<Page<EgressIp>>("GET", `/v2/egress-ips`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);

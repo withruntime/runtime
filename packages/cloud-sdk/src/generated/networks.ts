@@ -4,17 +4,17 @@
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
 import { One, Paginated, told, named, NO_UNDO, Transport } from "./runtime.js";
 
-/** A private network to make. */
+/** A private network to create. */
 export interface NetworkCreate {
   /** Its name, unique among the org's networks. At most 256 characters. */
   name: string;
-  /** What is in it, by name or ID, a name being one in the project it acts in; none when omitted. */
+  /** Members, by name or ID; names are looked up in the current project. Empty by default. */
   members?: string[];
 }
 
-/** A private network's settings, as it keeps them. */
+/** A private network's settings. */
 export interface NetworkSettings {
-  /** What is in it, by ID. */
+  /** IDs of its members. */
   members?: string[];
 }
 
@@ -26,47 +26,47 @@ export interface NetworkInfo extends NetworkSettings {
   object: "network" | (string & {});
   /** Its name. */
   name: string;
-  /** Its state: `ready` once every member's host serves it. */
+  /** `ready` once it works on every member. */
   state: "making" | "ready" | "deleted" | (string & {});
-  /** When it was made. */
+  /** When it was created. */
   createdAt: string;
   /** When it was deleted. */
   deletedAt?: string;
 }
 
-/** A change to a private network: each field left out stays as it is. */
+/** Changes to a private network. Omitted fields keep their value. */
 export interface NetworkUpdate {
   /** Its name, unique among the org's networks. At most 256 characters. */
   name?: string;
-  /** What is in it, by name or ID, a name being one in the project it acts in, in place of what was. */
+  /** The full list of members, by name or ID, replacing the current ones; names are looked up in the current project. */
   members?: string[];
-  /** What joins it, beside what is in it, by name or ID. */
+  /** Members to add, by name or ID. */
   addMembers?: string[];
-  /** What leaves it, by name or ID. */
+  /** Members to remove, by name or ID. */
   removeMembers?: string[];
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type NetworkListQuery = {
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type NetworkGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** One of networks: A private network: its members reach each other by name, over TCP. */
+/** A resource of `networks`: A private network, where members can reach each other by name over TCP. */
 export class Network {
   static {
     told(this);
   }
   readonly #c: Networks;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: NetworkInfo;
 
   constructor(client: Networks, info: NetworkInfo) {
@@ -74,12 +74,12 @@ export class Network {
     this.info = info;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
 
-  /** What is in it, by ID. */
+  /** IDs of its members. */
   get members(): string[] | undefined {
     return this.info.members;
   }
@@ -94,12 +94,12 @@ export class Network {
     return this.info.name;
   }
 
-  /** Its state: `ready` once every member's host serves it. */
+  /** `ready` once it works on every member. */
   get state(): "making" | "ready" | "deleted" | (string & {}) {
     return this.info.state;
   }
 
-  /** When it was made. */
+  /** When it was created. */
   get createdAt(): string {
     return this.info.createdAt;
   }
@@ -109,36 +109,36 @@ export class Network {
     return this.info.deletedAt;
   }
 
-  /** Makes one and returns it, as `new Runtime().networks.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().networks.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: NetworkCreate, options: ClientOptions & RequestOptions = {}): Promise<Network> {
     return new Networks(new Transport(options)).create(input, options);
   }
 
-  /** Returns a private network and what is in it. */
+  /** Returns a private network and its members. */
   async refresh(query: NetworkGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */
+  /** Renames a private network or changes its members. A removed member can't open new connections to the others. */
   async update(input: NetworkUpdate = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, input, options);
     return this;
   }
 
-  /** Deletes a private network: its members reach each other through it no more. Each keeps its address. */
+  /** Deletes a private network. Its members can no longer reach each other through it, but keep their addresses. */
   delete(options?: RequestOptions): Promise<NetworkInfo> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
 
-/** A private network: its members reach each other by name, over TCP. */
+/** A private network, where members can reach each other by name over TCP. */
 export class Networks {
   static {
     told(this);
@@ -148,18 +148,18 @@ export class Networks {
     this.transport = transport;
   }
 
-  /** Makes a private network of what is named (each project has its own already, which what it runs joins when made): each member reaches the others at `<id>.sandbox.internal` or by their own names (`db`, `db.sandbox.internal`, its own project's first), over TCP, from its own address for life. A key held to part of the org names only ones it reaches, and its network is its project's. Asked again with the same Idempotency-Key, it returns the same network. */
+  /** Creates a private network with the given members. (Each project already has one for its services and databases.) Members can reach each other over TCP at `<id>.sandbox.internal` or by name (`db`, `db.sandbox.internal`; names in the same project come first), and each keeps the same address for life. A key limited to a project creates the network in that project, and can only add machines it has access to. A retry with the same Idempotency-Key returns the same network. */
   async create(input: NetworkCreate, options?: RequestOptions): Promise<Network> {
     if (typeof input === "string") return named(this, "create", arguments);
     return new Network(this, await this.transport.request<NetworkInfo>("POST", `/v2/networks`, { body: input, options, idempotent: true }));
   }
 
-  /** Lists the org's private networks the key reaches every member of, by name. */
+  /** Lists the organization's private networks by name, if the key has access to every member. */
   list(query: NetworkListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<NetworkInfo, Network>> {
     return new Paginated<Listed<NetworkInfo, Network>>((cursor) => this.transport.request<Page<Listed<NetworkInfo, Network>>>("GET", `/v2/networks`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Network(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Returns a private network and what is in it. */
+  /** Returns a private network and its members. */
   get(id: string): Got<Network, keyof NetworkInfo>;
   get(id: string, query?: NetworkGetQuery & RequestOptions, options?: RequestOptions): Promise<Network>;
   get(id: string, query: NetworkGetQuery & RequestOptions = {}, options?: RequestOptions): any {
@@ -167,18 +167,18 @@ export class Networks {
     return arguments.length > 1 ? read() : new One(read, (info) => new Network(this, info as never), { id: id });
   }
 
-  /** Renames a private network or replaces its members; one taken out reaches none of it from its next connection. */
+  /** Renames a private network or changes its members. A removed member can't open new connections to the others. */
   update(id: string, input: NetworkUpdate = {}, options?: RequestOptions): Promise<NetworkInfo> {
     return this.transport.request<NetworkInfo>("POST", `/v2/networks/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Deletes a private network: its members reach each other through it no more. Each keeps its address. */
+  /** Deletes a private network. Its members can no longer reach each other through it, but keep their addresses. */
   delete(id: string, options?: RequestOptions): Promise<NetworkInfo> {
     return this.transport.request<NetworkInfo>("DELETE", `/v2/networks/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Network {
   readonly time: Network["createdAt"];
   readonly timestamp: Network["createdAt"];

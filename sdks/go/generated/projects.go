@@ -10,21 +10,21 @@ import (
 	"strconv"
 )
 
-// ProjectLimits A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's.
+// ProjectLimits Limits for one project, which can only be lower than the organization's plan limits, with the same names and units as on the price card. Both apply. Limits that aren't set are the organization's.
 type ProjectLimits struct {
-	// RunningVcpu The most vCPUs everything in it runs at once. At least 0.
+	// RunningVcpu Maximum total vCPUs running at once. At least 0.
 	RunningVcpu *int64 `json:"runningVcpu,omitzero"`
-	// RunningMemoryGib The most memory everything in it holds at once, in GB (10^9 bytes). At least 0.
+	// RunningMemoryGib Maximum total memory in use at once, in GB (10^9 bytes). At least 0.
 	RunningMemoryGib *int64 `json:"runningMemoryGib,omitzero"`
-	// MachineVcpu The most vCPUs any one thing in it has. At least 0.
+	// MachineVcpu Maximum vCPUs per machine. At least 0.
 	MachineVcpu *int64 `json:"machineVcpu,omitzero"`
-	// MachineMemoryGib The most memory any one thing in it has, in GB (10^9 bytes). At least 0.
+	// MachineMemoryGib Maximum memory per machine, in GB (10^9 bytes). At least 0.
 	MachineMemoryGib *int64 `json:"machineMemoryGib,omitzero"`
-	// NewMachinesPerSecond The most it starts a second. At least 0.
+	// NewMachinesPerSecond Maximum starts per second. At least 0.
 	NewMachinesPerSecond *int64 `json:"newMachinesPerSecond,omitzero"`
 }
 
-// ProjectInfo A project: where everything you run, its storage, addresses and keys sit.
+// ProjectInfo A project, which contains machines, storage, addresses and keys.
 type ProjectInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
@@ -32,15 +32,15 @@ type ProjectInfo struct {
 	Object string `json:"object"`
 	// Name Its name, unique in the organization.
 	Name string `json:"name"`
-	// Default Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone.
+	// Default Whether it is the organization's default project, used by calls that don't name a project, unless the caller has access to only one other project.
 	Default bool `json:"default"`
-	// CreatedAt When it was made.
+	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
-	// State `active`; `deleted` once deleted: a delete's answer.
+	// State `active`, or `deleted` in the delete call's response.
 	State string `json:"state"`
 	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
-	// Limits Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's.
+	// Limits Project limits, set lower than the organization's plan limits. Limits that aren't set are the organization's.
 	Limits ProjectLimits `json:"limits"`
 }
 
@@ -48,17 +48,17 @@ type ProjectInfo struct {
 type ProjectCreate struct {
 	// Name Its name, unique in the organization. At least 1 character. At most 64 characters.
 	Name string `json:"name"`
-	// Limits Its own limits ([`ProjectLimits`]); none, its organization's.
+	// Limits Project limits ([`ProjectLimits`]). Defaults to the organization's.
 	Limits *ProjectLimits `json:"limits,omitzero"`
 }
 
-// ProjectLimitsSet A project's own limits, set.
+// ProjectLimitsSet New limits for a project.
 type ProjectLimitsSet struct {
-	// Limits Its limits, the whole set: each one given is set, each one left out is its organization's again.
+	// Limits The full set of limits. Limits you leave out go back to the organization's.
 	Limits ProjectLimits `json:"limits"`
 }
 
-// Rename A new name; everything else stays as it is.
+// Rename A new name.
 type Rename struct {
 	// Name Its name. At least 1 character. At most 64 characters.
 	Name string `json:"name"`
@@ -66,9 +66,9 @@ type Rename struct {
 
 // ProjectListQuery is what List takes in its query.
 type ProjectListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -85,9 +85,9 @@ func (q ProjectListQuery) values() url.Values {
 
 // ProjectGetQuery is what Get takes in its query.
 type ProjectGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -102,7 +102,7 @@ func (q ProjectGetQuery) values() url.Values {
 	return v
 }
 
-// Projects A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone.
+// Projects A project contains machines, storage, addresses and keys. Every organization has a default project, used by calls that don't name one, unless the caller has access to only one other project.
 type Projects struct {
 	t *Transport
 }
@@ -116,7 +116,7 @@ func (c *Projects) List(ctx context.Context, q ProjectListQuery, opts *RequestOp
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Projects) ListAll(ctx context.Context, q ProjectListQuery, opts *RequestOptions) iter.Seq2[ProjectInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[ProjectInfo], error) {
 		q.Cursor = cursor
@@ -124,7 +124,7 @@ func (c *Projects) ListAll(ctx context.Context, q ProjectListQuery, opts *Reques
 	})
 }
 
-// Get Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+// Get Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
 func (c *Projects) Get(ctx context.Context, id string, q ProjectGetQuery, opts *RequestOptions) (*Project, error) {
 	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/projects/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -133,7 +133,7 @@ func (c *Projects) Get(ctx context.Context, id string, q ProjectGetQuery, opts *
 	return newProject(c, out), nil
 }
 
-// Create Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Creates a project, optionally with its own limits. Returns 409 if another project has the name, and 400 `limit_above_org` for a limit above the organization's. A retry with the same Idempotency-Key returns the same one.
 func (c *Projects) Create(ctx context.Context, in ProjectCreate, opts *RequestOptions) (*Project, error) {
 	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/projects", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -142,7 +142,7 @@ func (c *Projects) Create(ctx context.Context, in ProjectCreate, opts *RequestOp
 	return newProject(c, out), nil
 }
 
-// Limits Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's.
+// Limits Sets a project's limits, which can be lower than the organization's plan limits and have the same names as on the price card. This replaces all of them: limits you leave out go back to the organization's. A limit above the organization's returns 400 `limit_above_org` with the limit and both values. Both the project's and the organization's limits apply.
 func (c *Projects) Limits(ctx context.Context, id string, in ProjectLimitsSet, opts *RequestOptions) (*ProjectInfo, error) {
 	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/projects/"+url.PathEscape(id)+":limits", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -151,7 +151,7 @@ func (c *Projects) Limits(ctx context.Context, id string, in ProjectLimitsSet, o
 	return out, nil
 }
 
-// Update Renames a project; what is in it stays as it is. A name another project has returns 409.
+// Update Renames a project. Returns 409 if another project has the name.
 func (c *Projects) Update(ctx context.Context, id string, in Rename, opts *RequestOptions) (*ProjectInfo, error) {
 	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/projects/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -160,7 +160,7 @@ func (c *Projects) Update(ctx context.Context, id string, in Rename, opts *Reque
 	return out, nil
 }
 
-// Delete Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Deletes a project with its grants, keys and invitations. Its name can be used again. Also requires `grants:delete`. Returns 409 for the default project, or if the project still has machines, storage or addresses. Deleting it again returns its ID with state `deleted` and the time it was deleted.
 func (c *Projects) Delete(ctx context.Context, id string, opts *RequestOptions) (*ProjectInfo, error) {
 	out := new(ProjectInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/projects/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -169,10 +169,10 @@ func (c *Projects) Delete(ctx context.Context, id string, opts *RequestOptions) 
 	return out, nil
 }
 
-// Project is one of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone.
+// Project is a resource of projects: A project contains machines, storage, addresses and keys. Every organization has a default project, used by calls that don't name one, unless the caller has access to only one other project.
 type Project struct {
 	c *Projects
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *ProjectInfo
 }
 
@@ -183,7 +183,7 @@ func newProject(c *Projects, info *ProjectInfo) *Project {
 // ID is its id.
 func (s *Project) ID() string { return s.Info.ID }
 
-// Refresh Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+// Refresh Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
 func (s *Project) Refresh(ctx context.Context, q *ProjectGetQuery, opts *RequestOptions) error {
 	var qb ProjectGetQuery
 	if q != nil {
@@ -197,7 +197,7 @@ func (s *Project) Refresh(ctx context.Context, q *ProjectGetQuery, opts *Request
 	return nil
 }
 
-// Limits Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's.
+// Limits Sets a project's limits, which can be lower than the organization's plan limits and have the same names as on the price card. This replaces all of them: limits you leave out go back to the organization's. A limit above the organization's returns 400 `limit_above_org` with the limit and both values. Both the project's and the organization's limits apply.
 func (s *Project) Limits(ctx context.Context, limits ProjectLimits, in *ProjectLimitsSet, opts *RequestOptions) error {
 	var b ProjectLimitsSet
 	if in != nil {
@@ -212,7 +212,7 @@ func (s *Project) Limits(ctx context.Context, limits ProjectLimits, in *ProjectL
 	return nil
 }
 
-// Update Renames a project; what is in it stays as it is. A name another project has returns 409.
+// Update Renames a project. Returns 409 if another project has the name.
 func (s *Project) Update(ctx context.Context, name string, in *Rename, opts *RequestOptions) error {
 	var b Rename
 	if in != nil {
@@ -227,7 +227,7 @@ func (s *Project) Update(ctx context.Context, name string, in *Rename, opts *Req
 	return nil
 }
 
-// Delete Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Deletes a project with its grants, keys and invitations. Its name can be used again. Also requires `grants:delete`. Returns 409 for the default project, or if the project still has machines, storage or addresses. Deleting it again returns its ID with state `deleted` and the time it was deleted.
 func (s *Project) Delete(ctx context.Context, opts *RequestOptions) (*ProjectInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }

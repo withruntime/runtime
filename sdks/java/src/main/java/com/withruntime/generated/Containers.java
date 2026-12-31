@@ -4,52 +4,52 @@
 package com.withruntime.generated;
 
 
-/** A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port of the image that answers HTTP. */
+/** A container that runs an OCI image from any public registry, as Docker does (entrypoint and command, working directory, user and environment). Its disk persists through crashes, idle pauses and reboots. Set the image with `image` (default `nginx:stable`); it is imported on first use and cached for a day. The `url` in the response opens the image's HTTP port. */
 public final class Containers extends Machines {
   public Containers(Transport t) {
     super(t, "/v2/containers");
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class ContainerGetRunQuery extends Machines.GetRunQuery<ContainerGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class ContainerGetQuery extends Machines.GetQuery<ContainerGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class ContainerListQuery extends Machines.ListQuery<ContainerListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class ContainerReadQuery extends Machines.ReadQuery<ContainerReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class ContainerWriteQuery extends Machines.WriteQuery<ContainerWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class ContainerProcessOutputQuery extends Machines.ProcessOutputQuery<ContainerProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class ContainerStatQuery extends Machines.StatQuery<ContainerStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class ContainerListFilesQuery extends Machines.ListFilesQuery<ContainerListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class ContainerWatchFilesQuery extends Machines.WatchFilesQuery<ContainerWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class ContainerDownloadFolderQuery extends Machines.DownloadFolderQuery<ContainerDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class ContainerUploadFolderQuery extends Machines.UploadFolderQuery<ContainerUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class ContainerWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<ContainerWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class ContainerMetricsQuery extends Machines.MetricsQuery<ContainerMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class ContainerScreenshotQuery extends Machines.ScreenshotQuery<ContainerScreenshotQuery> {}
 
 }

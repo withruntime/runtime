@@ -40,23 +40,14 @@ import httpx
 
 API_VERSION = "2026-10-27"
 
-# The answers sent again after a wait (the spec's retryable families):
-# status, code (None: any), and whether only when the answer names its wait.
 _RETRIES = ((429, "rate_limited", True), (503, "unavailable", False), (503, "capacity_unavailable", False),)
 
-# The most times a request is sent again.
 MAX_RETRIES = 3
 
-# The longest wait, in ms, a retry sleeps on: a refusal that names a longer
-# one is raised at once, with its retry_after_ms, for the caller.
 LONGEST_WAIT_MS = 60000
 
-# How long a call waits for its answer, in ms, when it runs for no time its
-# caller names; one that does waits that plus WAIT_MARGIN_MS.
 CALL_TIMEOUT_MS = 60000
 
-# Seconds a kept connection may idle (`kept`): calls up to 30 s apart ride one connection, where httpx's default of 5 s
-# opened a new one (~130 ms from Denver) for a call after a pause; past it, a new one, never one a path may have lost.
 KEPT_IDLE = 30
 
 def _most_open() -> int:
@@ -74,22 +65,13 @@ def _most_open() -> int:
 MOST_OPEN = _most_open()
 WAIT_MARGIN_MS = 10000
 
-# The most bytes of a body sent as one write, each bounded by the call's timeout: a body handed to TLS whole had that
-# one minute for all of it, so a long file on a slow link was never written.
 PIECE = 1 << 18
-#: A write into a machine from this size is sent zstd, this much a frame, where this Python has it.
 PACK = 1 << 20
-# How many of those are packed at once.
 PACK_AHEAD = 4
 NEXT_ADDRESS_MS = 250
 
-# The reason a run's answer was cut while the run goes on: followed on under
-# the same key.
 RUN_GOES_ON = "run_goes_on"
 
-# A sign-up's first machine refused for a card: its person adds it as the
-# error's message says (its words and link), read from GET /v2/me every
-# CARD_POLL_MS, at most CARD_WAIT_MS, then the call is sent once more.
 CARD_REQUIRED = "card_required"
 CARD_POLL_MS = 3000
 CARD_WAIT_MS = 900000
@@ -106,7 +88,6 @@ def _billed(me: Any) -> bool:
     return isinstance(me, dict) and me.get("billing") not in (None, "test")
 
 
-#: What a call that sends bytes takes: text (sent as UTF-8), bytes, a file by its path, or one open in binary.
 Data = Union[str, bytes, bytearray, memoryview, os.PathLike[str], BinaryIO]
 
 
@@ -128,7 +109,7 @@ class _File:
                 piece = f.read(min(PIECE, left))
                 left -= len(piece)
                 if not piece:
-                    raise ValueError(f"{getattr(f, 'name', 'the file')} became shorter as it was sent: write it again.")
+                    raise ValueError(f"{getattr(f, 'name', 'the file')} was truncated while it was being sent: send it again.")
                 yield piece
 
 
@@ -159,7 +140,6 @@ def _tarred(here: str) -> Iterator[bytes]:
     with tarfile.open(fileobj=io.BytesIO(), mode="w") as tar:
         for path, name in held(here, "."):
             e = tar.gettarinfo(path, name)
-            # A socket has no place in a tar.
             if e is None:
                 continue
             e.uid = e.gid = 0
@@ -216,14 +196,13 @@ def _gzipped(plain: Iterable[bytes]) -> Iterator[bytes]:
 
 
 def to_send(data: Union[Data, _Folder]) -> Union[bytes, _File, _Folder]:
-    """``data`` as its call sends it."""
+    """Encodes ``data`` for a request."""
     if isinstance(data, _Folder):
         return data
     if isinstance(data, (str, bytes)):
         return data.encode() if isinstance(data, str) else data
     if isinstance(data, os.PathLike):
         size = os.path.getsize(data)
-        # A kernel's own file, or a pipe, says it is empty and is not.
         if size:
             return _File(os.fsdecode(data), 0, size)
         with open(data, "rb") as f:
@@ -244,20 +223,17 @@ def to_send(data: Union[Data, _Folder]) -> Union[bytes, _File, _Folder]:
                         f"whose length is known, not {type(data).__name__}.") from None
 
 
-# This package's folder: a deprecated call is warned at the first line outside it.
 _PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
 
 def deprecated(message: str) -> None:
-    """Warns that a deprecated method was called (``DeprecationWarning``), at the caller's own line: the first one
-    outside this package, so a call through a handle is warned where it was made."""
+    """Shows a ``DeprecationWarning`` for a deprecated method, at the line of your code that called it."""
     frame, level = sys._getframe(1), 2
     while frame.f_back is not None and frame.f_code.co_filename.startswith(_PACKAGE):
         frame, level = frame.f_back, level + 1
     warnings.warn(message, DeprecationWarning, stacklevel=level)
 
 
-# Another cloud's word, in lower case, for a parameter or a method of ours, ours, and what else to say.
 _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("cpus", "vcpu", ""),
     ("cpu", "vcpu", ""),
@@ -276,8 +252,8 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("imagepullsecret", "pull_secret", ""),
     ("imagepullsecrets", "pull_secret", ""),
     ("registrycredentials", "pull_secret", ""),
-    ("autoscaling", "max_copies", " with copies, the fewest: more are made once those there are 70% busy"),
-    ("autoscale", "max_copies", " with copies, the fewest: more are made once those there are 70% busy"),
+    ("autoscaling", "max_copies", " with copies as the minimum: more are added when the existing ones are 70% busy"),
+    ("autoscale", "max_copies", " with copies as the minimum: more are added when the existing ones are 70% busy"),
     ("size", "size_mib", ", in MiB"),
     ("volumesize", "size_mib", ", in MiB"),
     ("capacity", "size_mib", ", in MiB"),
@@ -285,9 +261,9 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("timeout", "delete_after_seconds", ", in seconds"),
     ("timeout", "timeout_seconds", ", in seconds"),
     ("lifetime", "delete_after_seconds", ", in seconds"),
-    ("backupretention", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"),
-    ("backupretentiondays", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"),
-    ("backupschedule", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"),
+    ("backupretention", "restore_history_days", ", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"),
+    ("backupretentiondays", "restore_history_days", ", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"),
+    ("backupschedule", "restore_history_days", ", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"),
     ("ttl", "delete_after_seconds", ", in seconds"),
     ("timetolive", "delete_after_seconds", ", in seconds"),
     ("ttl", "ttl_seconds", ", in seconds"),
@@ -312,8 +288,8 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("cmd", "command", ""),
     ("cmd", "argv", ""),
     ("argv", "cmd", ""),
-    ("command", "run", " (it runs to its end) or start (it keeps a server running)"),
-    ("cmd", "run", " (it runs to its end) or start (it keeps a server running)"),
+    ("command", "run", " (runs until it exits) or start (keeps a server running)"),
+    ("cmd", "run", " (runs until it exits) or start (keeps a server running)"),
     ("startcommand", "start", ""),
     ("healthcheckpath", "health_check", ""),
     ("healthpath", "health_check", ""),
@@ -334,7 +310,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("environmentvariables", "env", ""),
     ("envs", "env", ""),
     ("port", "ready_port", ""),
-    ("ports", "port", ", the one its link opens (previews.create shares any other; one of raw TCP says protocol \"tcp\" and public true)"),
+    ("ports", "port", ", the port its link opens (use previews.create for other ports; for raw TCP, set protocol \"tcp\" and public true)"),
     ("snapshotid", "from_", ""),
     ("snapshotid", "snapshot", ""),
     ("fromsnapshot", "from_", ""),
@@ -349,13 +325,13 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("denyhosts", "deny_outbound", ""),
     ("denylist", "deny_outbound", ""),
     ("blockedcidrs", "deny_outbound", ""),
-    ("allow", "allow_outbound", ", the only places it may reach"),
-    ("allowedhosts", "allow_outbound", ", the only places it may reach"),
-    ("alloweddomains", "allow_outbound", ", the only places it may reach"),
-    ("allow", "network", " with its allow_outbound"),
-    ("allowhost", "network", " with its allow_outbound"),
-    ("allowedhosts", "network", " with its allow_outbound, for where it may connect out"),
-    ("alloweddomains", "network", " with its allow_outbound, for where it may connect out"),
+    ("allow", "allow_outbound", ", the only destinations it can reach"),
+    ("allowedhosts", "allow_outbound", ", the only destinations it can reach"),
+    ("alloweddomains", "allow_outbound", ", the only destinations it can reach"),
+    ("allow", "network", " with allow_outbound"),
+    ("allowhost", "network", " with allow_outbound"),
+    ("allowedhosts", "network", " with allow_outbound, for its outbound network access"),
+    ("alloweddomains", "network", " with allow_outbound, for its outbound network access"),
     ("domain", "hostname", ""),
     ("recursive", "parents", ""),
     ("public", "visibility", ""),
@@ -385,7 +361,7 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("wsendpoint", "cdp_url", ""),
     ("deploy", "up", ""),
     ("logs", "process_output", ""),
-    ("restart", "update", " with restart=True, where it has a start (signal_process ends any other process; a site that serves files needs none)"),
+    ("restart", "update", " with restart=True, if it has a start command (use signal_process to end any other process; a site that serves files needs no restart)"),
     ("runnow", "trigger", ""),
     ("runnow", "run", ""),
     ("trigger", "run", ""),
@@ -393,24 +369,24 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("create", "set", ""),
     ("update", "set", ""),
     ("rotate", "set", ""),
-    ("open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
-    ("goto", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
-    ("navigate", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
-    ("url", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"),
-    ("push", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
-    ("put", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
-    ("pop", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
-    ("send", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
-    ("publish", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
-    ("query", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"),
+    ("open", "act", ", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"),
+    ("goto", "act", ", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"),
+    ("navigate", "act", ", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"),
+    ("url", "act", ", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"),
+    ("push", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"),
+    ("put", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"),
+    ("pop", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"),
+    ("send", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"),
+    ("publish", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"),
+    ("query", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"),
     ("sql", "query", ""),
     ("runsql", "query", ""),
     ("executesql", "query", ""),
     ("execute", "query", ""),
     ("start", "resume", ""),
-    ("connectionstring", "connection", ", whose answer has it where its clients take one and its door is open, and its password always"),
+    ("connectionstring", "connection", ", which returns it where its clients use one and its door is open, and always its password"),
     ("commands", "exec", ""),
-    ("readtext", "read", ", which answers its bytes"),
+    ("readtext", "read", ", which returns its bytes"),
     ("resize", "update", ""),
     ("scale", "update", ""),
     ("backup", "snapshot", ""),
@@ -423,15 +399,15 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("stats", "metrics", ""),
     ("code", "run_code", ""),
     ("kill", "signal", ""),
-    ("kill", "delete", ", which ends it and what it holds for good"),
-    ("terminate", "delete", ", which ends it and what it holds for good"),
-    ("destroy", "delete", ", which ends it and what it holds for good"),
-    ("remove", "delete", ", which ends it and what it holds for good"),
-    ("gethost", "url", ", which answers the whole address, https:// first"),
+    ("kill", "delete", ", which permanently deletes it and its data"),
+    ("terminate", "delete", ", which permanently deletes it and its data"),
+    ("destroy", "delete", ", which permanently deletes it and its data"),
+    ("remove", "delete", ", which permanently deletes it and its data"),
+    ("gethost", "url", ", which returns the full URL"),
     ("install", "exec", " with the machine's own installer (pip install, npm install, apt-get install)"),
     ("runs", "list_runs", ""),
     ("ps", "list_processes", ""),
-    ("ls", "list_files", " (list names the machines)"),
+    ("ls", "list_files", " (list returns the machines)"),
     ("rm", "delete", ""),
     ("upload", "write", ", its data the file's bytes, never its path"),
     ("cp", "write", " and read, one file each (upload_folder and download_folder take a folder)"),
@@ -491,17 +467,12 @@ _ELSEWHERE: Tuple[Tuple[str, str, str], ...] = (
     ("billing", "usage", ""),
 )
 
-# What another cloud's word asks of one of a product: the products, the words in lower case, the method and the path past its id
-# (``:act`` is a verb of ours), what that verb is always given, the word's own arguments in order, and the answer's field that is asked.
 _CARRIED: Any = [[["key-value-stores"],["get","getkey"],"GET","keys/{key}",{},["key"],"value"],[["key-value-stores"],["set","setkey","put"],"PUT","keys/{key}",{},["key","value","ttl"],"written"],[["key-value-stores"],["del","delkey","deletekey"],"DELETE","keys/{key}",{},["key"],"deleted"],[["key-value-stores"],["incr","increment","incrby"],"POST","keys/{key}/incr",{},["key","by"],"value"],[["key-value-stores"],["decr","decrement","decrby"],"POST","keys/{key}/decr",{},["key","by"],"value"],[["key-value-stores"],["keys","listkeys","getkeys","allkeys","scan","scaniter"],"GET","keys",{},["match"],"items"],[["key-value-stores"],["ttl","timetolive"],"GET","redis/TTL",{},["key"],"value"],[["key-value-stores"],["pttl"],"GET","redis/PTTL",{},["key"],"value"],[["key-value-stores"],["type","keytype"],"GET","redis/TYPE",{},["key"],"value"],[["key-value-stores"],["exists","has","keyexists"],"GET","redis/EXISTS",{},["keys"],"value"],[["key-value-stores"],["strlen"],"GET","redis/STRLEN",{},["key"],"value"],[["key-value-stores"],["mget","getmany"],"GET","redis/MGET",{},["keys"],"value"],[["key-value-stores"],["mset","setmany"],"POST","redis/MSET",{},["pairs"],"value"],[["key-value-stores"],["append"],"POST","redis/APPEND",{},["key","value"],"value"],[["key-value-stores"],["setnx"],"POST","redis/SETNX",{},["key","value"],"value"],[["key-value-stores"],["setex"],"POST","redis/SETEX",{},["key","seconds","value"],"value"],[["key-value-stores"],["getdel"],"POST","redis/GETDEL",{},["key"],"value"],[["key-value-stores"],["getset"],"POST","redis/GETSET",{},["key","value"],"value"],[["key-value-stores"],["incrbyfloat"],"POST","redis/INCRBYFLOAT",{},["key","by"],"value"],[["key-value-stores"],["expire"],"POST","redis/EXPIRE",{},["key","seconds"],"value"],[["key-value-stores"],["pexpire"],"POST","redis/PEXPIRE",{},["key","milliseconds"],"value"],[["key-value-stores"],["persist"],"POST","redis/PERSIST",{},["key"],"value"],[["key-value-stores"],["hget"],"GET","redis/HGET",{},["key","field"],"value"],[["key-value-stores"],["hmget"],"GET","redis/HMGET",{},["key","values"],"value"],[["key-value-stores"],["hgetall","hashgetall"],"GET","redis/HGETALL",{},["key"],"value"],[["key-value-stores"],["hkeys"],"GET","redis/HKEYS",{},["key"],"value"],[["key-value-stores"],["hvals"],"GET","redis/HVALS",{},["key"],"value"],[["key-value-stores"],["hlen"],"GET","redis/HLEN",{},["key"],"value"],[["key-value-stores"],["hexists"],"GET","redis/HEXISTS",{},["key","field"],"value"],[["key-value-stores"],["hset","hmset","hashset"],"POST","redis/HSET",{},["key","pairs"],"value"],[["key-value-stores"],["hdel"],"POST","redis/HDEL",{},["key","values"],"value"],[["key-value-stores"],["hincrby"],"POST","redis/HINCRBY",{},["key","field","by"],"value"],[["key-value-stores"],["lpush"],"POST","redis/LPUSH",{},["key","values"],"value"],[["key-value-stores"],["rpush"],"POST","redis/RPUSH",{},["key","values"],"value"],[["key-value-stores"],["lpop"],"POST","redis/LPOP",{},["key","count?"],"value"],[["key-value-stores"],["rpop"],"POST","redis/RPOP",{},["key","count?"],"value"],[["key-value-stores"],["lrem"],"POST","redis/LREM",{},["key","count","value"],"value"],[["key-value-stores"],["ltrim"],"POST","redis/LTRIM",{},["key","start","stop"],"value"],[["key-value-stores"],["lrange"],"GET","redis/LRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["llen"],"GET","redis/LLEN",{},["key"],"value"],[["key-value-stores"],["lindex"],"GET","redis/LINDEX",{},["key","index"],"value"],[["key-value-stores"],["sadd"],"POST","redis/SADD",{},["key","values"],"value"],[["key-value-stores"],["srem"],"POST","redis/SREM",{},["key","values"],"value"],[["key-value-stores"],["spop"],"POST","redis/SPOP",{},["key","count?"],"value"],[["key-value-stores"],["smembers"],"GET","redis/SMEMBERS",{},["key"],"value"],[["key-value-stores"],["sismember"],"GET","redis/SISMEMBER",{},["key","member"],"value"],[["key-value-stores"],["scard"],"GET","redis/SCARD",{},["key"],"value"],[["key-value-stores"],["sinter"],"GET","redis/SINTER",{},["keys"],"value"],[["key-value-stores"],["sunion"],"GET","redis/SUNION",{},["keys"],"value"],[["key-value-stores"],["sdiff"],"GET","redis/SDIFF",{},["keys"],"value"],[["key-value-stores"],["zadd"],"POST","redis/ZADD",{},["key","scored"],"value"],[["key-value-stores"],["zrem"],"POST","redis/ZREM",{},["key","values"],"value"],[["key-value-stores"],["zincrby"],"POST","redis/ZINCRBY",{},["key","by","member"],"value"],[["key-value-stores"],["zrange"],"GET","redis/ZRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrevrange"],"GET","redis/ZREVRANGE",{},["key","start?0","stop?-1"],"value"],[["key-value-stores"],["zrangebyscore"],"GET","redis/ZRANGEBYSCORE",{},["key","min","max"],"value"],[["key-value-stores"],["zcount"],"GET","redis/ZCOUNT",{},["key","min","max"],"value"],[["key-value-stores"],["zscore"],"GET","redis/ZSCORE",{},["key","member"],"value"],[["key-value-stores"],["zrank"],"GET","redis/ZRANK",{},["key","member"],"value"],[["key-value-stores"],["zcard"],"GET","redis/ZCARD",{},["key"],"value"],[["key-value-stores"],["publish"],"POST","redis/PUBLISH",{},["channel","value"],"value"],[["key-value-stores"],["dbsize"],"GET","redis/DBSIZE",{},[],"value"],[["key-value-stores"],["ping"],"GET","redis/PING",{},[],"value"],[["queues"],["push","send","add","publish","enqueue","sendmessage","addmessage"],"POST","messages",{},["body","ttl?"],""],[["queues"],["sendmany","sendbatch","sendmessages","sendmessagebatch","pushmany","pushbatch","pushall","addmany","addbulk","publishmany","publishbatch","enqueuemany","enqueuebatch"],"POST","messages/batch",{},["messages","ttl?"],"items"],[["queues"],["purge","clear","empty","flush","drain","purgemessages","clearmessages"],"DELETE","messages",{},[],"deleted"],[["queues"],["receive","pop","take","pull","claim","dequeue","receivemessage","receivemessages"],"POST","messages/receive",{},["limit"],"items"],[["queues"],["messages","peek","listmessages","getmessages"],"GET","messages",{},["limit"],"items"],[["queues"],["count","depth","length","size","stats","messagecount","pending","waiting"],"GET","messages/count",{},[],"count"],[["queues"],["nack","release","giveback","returnmessage","requeue","reject","unack","retrymessage"],"POST","messages/{message}/release",{},["message","delaySeconds?"],"returned"],[["queues"],["extendmessage","extendvisibility","changevisibility","changemessagevisibility","extendlease","touch","heartbeat"],"POST","messages/{message}/extend",{},["message","visibilityTimeoutSeconds"],"extended"],[["queues"],["ack","acknowledge","done","complete","deletemessage"],"DELETE","messages/{message}",{},["message"],"deleted"],[["streams"],["produce","publish","send","sendmessage","addmessage"],"POST","topics/{topic}/messages",{},["topic","value","key?"],""],[["streams"],["producemany","producebatch","publishmany","publishbatch","sendmany","sendbatch","sendmessages"],"POST","topics/{topic}/messages",{},["topic","messages"],""],[["streams"],["messages","read","fetch","readmessages","getmessages","listmessages"],"GET","topics/{topic}/messages",{},["topic"],"items"],[["streams"],["listtopics","gettopics"],"GET","topics",{},[],"items"],[["streams"],["createtopic","maketopic","addtopic"],"POST","topics",{},["name","partitions?"],""],[["streams"],["deletetopic","droptopic","removetopic"],"DELETE","topics/{topic}",{},["topic"],"deleted"],[["search"],["add","adddocument","adddocuments","indexdocument","upsert"],"POST","indexes/{index}/documents",{},["index","document"],""],[["search"],["query","find","searchindex"],"POST","indexes/{index}/search",{},["index","query","limit?"],"items"],[["search"],["indexes","indices","listindexes"],"GET","indexes",{},[],"items"],[["sandboxes","browsers","desktops"],["clone","duplicate","copy","clones"],"POST",":fork",{},["name"],""],[["postgres","mysql","document-databases","key-value-stores","containers"],["clone","duplicate","copy","clones","branch","branches"],"POST",":fork",{},["name"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["waitforport","waitport","waituntilport"],"POST","ports/{port}/wait",{},["port","timeout?"],""],[["sandboxes","containers","web-services","workers","functions","browsers","desktops"],["killport","stopport","freeport"],"POST","ports/{port}/stop",{},["port"],""],[["sandboxes","containers","web-services","workers","functions"],["env","envvars","environment","getenv","listenv","variables"],"GET","env",{},[],"env"],[["volumes"],["attach","mount"],"POST","attach",{},["to","path"],""],[["volumes"],["detach","unmount"],"POST","detach",{},["from"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["attachvolume","mountvolume","addvolume"],"POST","volumes/attach",{},["volume","path"],""],[["sandboxes","containers","web-services","workers","cron-jobs"],["detachvolume","unmountvolume","removevolume"],"POST","volumes/detach",{},["volume"],""],[["volumes"],["resize","grow","expand"],"POST",":update",{},["size"],""],[["web-services","workers","containers"],["rollback","rollback","revert","previousversion"],"POST",":update",{"rollback":True},[],""],[["cron-jobs"],["disable","deactivate","suspend"],"POST",":pause",{},[],""],[["cron-jobs"],["enable","activate","unpause"],"POST",":resume",{},[],""],[["postgres"],["tables","listtables","gettables"],"POST",":query",{"sql":"select t.table_schema as schema, t.table_name as name, case t.table_type when 'BASE TABLE' then 'table' else lower(t.table_type) end as type, s.n_live_tup as \"rowCount\" from information_schema.tables t left join pg_stat_user_tables s on s.schemaname = t.table_schema and s.relname = t.table_name where t.table_schema not in ('pg_catalog', 'information_schema') order by 1, 2"},[],"rows"],[["mysql"],["tables","listtables","gettables"],"POST",":query",{"sql":"select table_schema as `schema`, table_name as `name`, if(table_type = 'BASE TABLE', 'table', lower(table_type)) as `type`, table_rows as `rowCount` from information_schema.tables where table_schema not in ('information_schema', 'mysql', 'performance_schema', 'sys') order by 1, 2"},[],"rows"],[["postgres"],["connections","listconnections","activeconnections","activity","clients"],"POST",":query",{"sql":"select pid, usename as \"user\", datname as \"database\", application_name as \"application\", host(client_addr) as \"clientAddr\", state, query, backend_start as \"startedAt\" from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid() order by backend_start"},[],"rows"],[["mysql"],["connections","listconnections","activeconnections","processlist","clients"],"POST",":query",{"sql":"select id as `pid`, user as `user`, db as `database`, host as `clientAddr`, lower(command) as `state`, info as `query`, time as `seconds` from information_schema.processlist where id <> connection_id() and user not in ('event_scheduler', 'system user') order by id"},[],"rows"],[["postgres","mysql"],["slowqueries","slowestqueries","topqueries","querystats"],"GET","slow-queries",{},["limit?"],"rows"],[["postgres"],["extensions","listextensions"],"POST",":query",{"sql":"select name, installed_version as \"version\", installed_version is not null as enabled, comment as description from pg_available_extensions order by installed_version is null, name"},[],"rows"],[["postgres"],["enableextension","createextension","addextension","installextension"],"POST","extensions",{},["name"],""],[["web-services","workers","containers"],["deploy","deploys","deployments","redeploy","release","releases","versions","revisions"],"POST",":update",{},["image"],""],[["browsers"],["type","typetext","write"],"POST",":act",{"type":"type"},["selector?","text"],""],[["desktops"],["type","typetext","write"],"POST",":act",{"type":"type"},["text"],""],[["browsers","desktops"],["press","key","presskey"],"POST",":act",{"type":"key"},["keys"],""],[["browsers","desktops"],["click","leftclick"],"POST",":act",{"type":"click"},["x","y"],""],[["browsers","desktops"],["doubleclick","dblclick"],"POST",":act",{"type":"click","count":2},["x","y"],""],[["browsers","desktops"],["rightclick"],"POST",":act",{"type":"click","button":"right"},["x","y"],""],[["browsers","desktops"],["hover"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers"],["fill"],"POST",":act",{"type":"type","clear":True},["selector","text"],""],[["browsers","desktops"],["move","movemouse"],"POST",":act",{"type":"move"},["x","y"],""],[["browsers","desktops"],["mousedown"],"POST",":act",{"type":"mouseDown"},[],""],[["browsers","desktops"],["mouseup"],"POST",":act",{"type":"mouseUp"},[],""],[["desktops"],["keydown"],"POST",":act",{"type":"keyDown"},["keys"],""],[["desktops"],["keyup"],"POST",":act",{"type":"keyUp"},["keys"],""],[["browsers","desktops"],["scroll"],"POST",":act",{"type":"scroll"},[],""],[["browsers","desktops"],["drag"],"POST",":act",{"type":"drag"},["x","y","toX","toY"],""],[["browsers","desktops"],["goto","navigate","open","visit"],"POST",":act",{"type":"goto"},["url"],""],[["browsers"],["setviewport","viewport","setviewportsize","emulate"],"POST",":act",{"type":"viewport"},["width","height"],""],[["browsers","desktops"],["evaluate","eval","evaluatescript","executescript"],"POST",":act",{"type":"evaluate"},["expression"],"value"],[["web-services","workers"],["scale","setcopies","setreplicas"],"POST",":update",{},["copies"],""],[["postgres","mysql"],["sql","runsql","runquery","executesql"],"POST",":query",{},["sql"],""],[["postgres"],["createuser","adduser","makeuser"],"POST","users",{},["name"],""],[["browsers"],["title","gettitle","pagetitle"],"POST",":act",{"type":"wait","ms":0},["url?"],"title"],[["browsers"],["text","gettext","innertext","pagetext","textcontent"],"GET","text",{},["selector?","url?"],"value"],[["browsers"],["content","html","gethtml","getcontent","pagecontent","pagehtml","source","pagesource"],"GET","html",{},["selector?","url?"],"value"],[["browsers"],["waitforload","waitforloadstate","waitfornavigation","waituntilloaded"],"POST",":act",{"type":"evaluate","expression":"new Promise((r) => document.readyState === 'complete' ? r(true) : addEventListener('load', () => r(true)))"},[],""],[["browsers"],["cookies","getcookies"],"POST",":act",{"type":"cookies"},["url?"],"value"],[["browsers"],["setcookies","setcookie","addcookies","addcookie"],"POST",":act",{"type":"setCookies"},["cookies"],""],[["browsers"],["upload","uploadfile","uploadfiles","setinputfiles","attachfile","attachfiles","setfiles","fileupload"],"POST",":act",{"type":"upload"},["selector","files"],""],[["browsers"],["select","selectoption","selectoptions","choose","selectdropdown"],"POST",":act",{"type":"select"},["selector","options"],""],[["browsers"],["check","tick","checkbox"],"POST",":act",{"type":"check"},["selector"],""],[["browsers"],["uncheck","untick"],"POST",":act",{"type":"uncheck"},["selector"],""],[["browsers"],["currenturl","getcurrenturl","pageurl"],"POST",":act",{"type":"wait","ms":0},[],"url"]]
 
-# What another cloud's word, in lower case, does to a machine, its processes, its files, its ports or a job's runs, by its name here.
 _SAID: Any = {"machine":{"restart":"restart","reboot":"restart","rotatepassword":"repassword","resetpassword":"repassword","regeneratepassword":"repassword","newpassword":"repassword","changepassword":"repassword","renewpassword":"repassword","rollpassword":"repassword","generatepassword":"repassword","rotatecredentials":"repassword","resetcredentials":"repassword","regeneratecredentials":"repassword","waituntilrunning":"waits","waitforrunning":"waits","waituntilready":"waits","waitforready":"waits","waituntilstarted":"waits","waituntil":"waits","waitforstate":"waits","waituntilonline":"waits","waitforonline":"waits","waituntillive":"waits","waituntilhealthy":"waits","waitforhealthy":"waits","autoscale":"autoscale","setautoscaling":"autoscale","rename":"rename","setname":"rename","exists":"exists","setlabels":"setlabels","settags":"setlabels","addlabels":"addlabels","addlabel":"addlabels","addtags":"addlabels","addtag":"addlabels","updatelabels":"addlabels","updatetags":"addlabels","execasync":"background","execbackground":"background","execinbackground":"background","execdetached":"background","runasync":"background","runbackground":"background","runinbackground":"background","rundetached":"background","importcsv":"load","loadcsv":"load","import":"load","importdata":"load","importfile":"load","uploadcsv":"load","copyfrom":"load","importfrom":"load","importtable":"load","events":"events","getevents":"events","listevents":"events","history":"events","ports":"ports","previews":"ports","links":"ports","snapshots":"kept","sessions":"sessions","shells":"sessions","shell":"session","session":"session","createsession":"session","opensession":"session","code":"code","codeinterpreter":"code","interpreter":"code","index":"index","pdf":"pdf","printtopdf":"pdf","savepdf":"pdf","exportpdf":"pdf","expose":"open","exposeport":"open","openport":"open","shareport":"open","port":"open","unexpose":"close","unexposeport":"close","closeport":"close","url":"url","geturl":"url","previewurl":"url","getpreviewurl":"url","publicurl":"url","getpublicurl":"url","domain":"url","gethost":"host","ssh":"ssh","tunnel":"tunnel","portforward":"tunnel","forwardport":"tunnel","opentunnel":"tunnel","createtunnel":"tunnel","sshcommand":"sshcommand","getsshcommand":"sshcommand","git":"git","gitclone":"clone","clonerepo":"clone","clonerepository":"clone","chmod":"chmod","process":"process","getprocess":"process","stop":"pause","usage":"usage","cost":"usage","costs":"usage","getusage":"usage","getcost":"usage","connectionstring":"connection","getconnectionstring":"connection","dsn":"connection","command":"command","sendcommand":"command","runcommand":"command","executecommand":"command","extend":"extend","extendtimeout":"extend","settimeout":"limit","setenv":"setenv","setenvs":"setenv","setenvvar":"setenv","setenvvars":"setenv","setvariable":"setenv","setvariables":"setenv","updateenv":"setenv","addenv":"setenv","download":"download","upload":"upload","keepalive":"idles","keeprunning":"idles","setidletimeout":"idles","setidlepause":"idles","invoke":"invoke","call":"invoke","spawn":"spawn","invokeasync":"spawn","callasync":"spawn","enqueue":"spawn","invokelater":"spawn","submit":"spawn","invocation":"called","getinvocation":"called","getcall":"called","watch":"watch","search":"search","grep":"search","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","collection":"collection","getcollection":"collection","consume":"consume","listen":"consume","subscribe":"consume","poll":"consume","topic":"topic","gettopic":"topic","topics":"topics","lock":"lock","acquirelock":"lock","createlock":"lock","getlock":"lock","mutex":"lock","newpage":"newpage","createpage":"newpage","openpage":"newpage","newtab":"newpage","terminals":"terminals","ptys":"terminals","terminal":"terminal","pty":"terminal","openterminal":"terminal","createterminal":"terminal","createpty":"terminal"},"read":{"idletimeout":"idlePauseSeconds","idletimeoutseconds":"idlePauseSeconds","sleepafter":"idlePauseSeconds","sleepafterseconds":"idlePauseSeconds","idleseconds":"idlePauseSeconds","autopauseseconds":"idlePauseSeconds","autopauseafter":"idlePauseSeconds","pauseafter":"idlePauseSeconds","autosleepafter":"idlePauseSeconds","deletionprotection":"deleteProtection","terminationprotection":"deleteProtection","historyretentiondays":"restoreHistoryDays","historydays":"restoreHistoryDays","backupretentiondays":"restoreHistoryDays","expiresat":"deleteAt","endsat":"deleteAt","nextrunat":"schedule.nextRunAt","nextrun":"schedule.nextRunAt","nextruntime":"schedule.nextRunAt","time":"createdAt","timestamp":"createdAt","kind":"object","resourcetype":"object","allowedhosts":"hosts","dnsrecords":"records","instances":"copies","replicas":"copies","mininstances":"copies","minreplicas":"copies","mincopies":"copies","maxinstances":"maxCopies","maxreplicas":"maxCopies","address":"doors.0.address","broker":"doors.0.address","brokers":"doors.0.address","brokerurl":"doors.0.address","brokeraddress":"doors.0.address","bootstrapservers":"doors.0.address","bootstrapserver":"doors.0.address","message":"reason","total":"charged","cost":"charged","totalcost":"charged","totalusd":"charged","key":"secret","value":"secret","token":"secret","apikey":"secret","memorylimit":"memoryLimitBytes","memorytotal":"memoryLimitBytes","disklimit":"diskLimitBytes","disktotal":"diskLimitBytes","disksize":"diskLimitBytes","host":"connectionString.host","hostname":"connectionString.host","port":"connectionString.port","username":"connectionString.username","user":"connectionString.username","database":"connectionString.database","dbname":"connectionString.database","databasename":"connectionString.database"},"ports":{"create":"open","expose":"open","open":"open","share":"open","publish":"open","add":"open","list":"list","ls":"list","all":"list","close":"close","unexpose":"close","unshare":"close","unpublish":"close","url":"url","wait":"waits","waitfor":"waits","waituntilready":"waits"},"processes":{"write":"input","stdin":"input","input":"input","send":"input","sendstdin":"input","writestdin":"input","sendinput":"input","writeinput":"input","closestdin":"shut","endstdin":"shut","closeinput":"shut","endinput":"shut","stream":"follow","streamoutput":"follow","streamlogs":"follow","followlogs":"follow","followoutput":"follow","tail":"follow","log":"output","logs":"output","readoutput":"output","getoutput":"output","kill":"signal","stop":"signal","terminate":"signal","wait":"wait","get":"get","start":"start","run":"start","spawn":"start","exec":"start","create":"start","launch":"start","list":"list","ls":"list","ps":"list"},"files":{"writefiles":"writeall","writemany":"writeall","writeall":"writeall","chmod":"chmod","setpermissions":"chmod","chown":"chown","setowner":"chown","symlink":"symlink","createsymlink":"symlink","symlinkto":"symlink","ln":"symlink","downloadarchive":"archive","archive":"archive","downloadtar":"archive","downloadtarball":"archive","append":"append","appendfile":"append","watch":"watch","watchdir":"watch","watchfiles":"watch","search":"search","grep":"search","find":"search","move":"rename","mv":"rename","rename":"rename","copy":"copy","cp":"copy","duplicate":"copy","copyfile":"copy","read":"read","readbytes":"read","getbytes":"read","get":"read","cat":"read","list":"list","ls":"list","stat":"stat","info":"stat","exists":"exists","mkdir":"mkdir","makedir":"mkdir","url":"url","geturl":"url","downloadurl":"url","getdownloadurl":"url","createdownloadurl":"url","signedurl":"url","getsignedurl":"url","createsignedurl":"url","presignedurl":"url","getpresignedurl":"url","presign":"url","share":"share","createlink":"share","sharelink":"share","getlink":"share","downloadlink":"share","delete":"remove","remove":"remove","rm":"remove","unlink":"remove","download":"download","downloadfile":"download","upload":"upload","put":"upload","push":"upload","write":"write"},"folders":{"make":"mkdir","create":"mkdir","new":"mkdir","download":"download","delete":"remove","remove":"remove","rm":"remove"},"runs":{"logs":"output","log":"output","output":"output","latestoutput":"output","lastoutput":"output","latestlogs":"output","lastlogs":"output","getlogs":"output","getoutput":"output","readlogs":"output"},"spent":{"cost":"charged","costusd":"charged","total":"charged","totalusd":"charged","totalcost":"charged","totalcostusd":"charged","amount":"charged","spent":"charged"},"noun":{"file":"files","files":"files","dir":"folders","directory":"folders","directories":"folders","folder":"folders","folders":"folders","process":"processes","processes":"processes","link":"ports","links":"ports","preview":"ports","previews":"ports","port":"ports","ports":"ports","domain":"domains","domains":"domains","network":"network"}}
 
-# Each call that deletes, and each product's client by what its ids begin with.
 _ENDS = ("delete", "remove",)
 _BY_ID = {"sbx": "sandboxes", "fn": "functions", "app": "web_services", "wrk": "workers", "site": "sites", "ci": "ci_runners", "brw": "browsers", "dsk": "desktops", "ctr": "containers", "bld": "builds", "job": "cron_jobs", "pg": "postgres", "my": "mysql", "cch": "key_value_stores", "ddb": "document_databases", "srch": "search", "que": "queues", "stm": "streams", "an": "analytics_databases", "wf": "workflows", "auth": "auth"}
-# What a link's id begins with.
 _LINK = "pvw_"
 
 C_ = TypeVar("C_", bound=type)
@@ -517,7 +488,7 @@ def _meant(name: str, known: Sequence[str]) -> str:
     word = _plain(name)
     near = next((ours + also for its, ours, also in _ELSEWHERE if its == word and ours in known), None)
     near = near or next((k for k in known if _plain(k.rpartition(".")[2]) == word), None)
-    import difflib  # at a wrong name alone, not at every import (6 ms)
+    import difflib
     near = near or next(iter(difflib.get_close_matches(name, known, 1, 0.75)), None)
     return f"did you mean {near}" if near else "it has " + ", ".join(known)
 
@@ -535,11 +506,9 @@ class _Ours:
         return self._call(*args, **given)
 
     def __getattr__(self, name: str) -> Any:
-        # What it does, said again of it: `backups.create()` is the snapshot, `runs.list(id)` the list of them.
         its = self._call.__name__
         if its.startswith(f"{name}_") or (its, name) == ("snapshot", "create"):
             return self._call
-        # What was kept of it: the list of all, of it alone.
         if its == "snapshot" and name in ("list", "ls", "all"):
             one = self._call.__self__
             client, own = (one._c, (one.id,)) if hasattr(one, "_c") else (one, ())
@@ -549,15 +518,13 @@ class _Ours:
                 its = snapshots.AsyncSnapshots if isinstance(client._transport, AsyncTransport) else snapshots.Snapshots
                 return its(client._transport).list(sandbox=(own or id)[0], **given)
             return kept
-        # Backups at a time, kept so many days: the days every second of it is kept.
         if its == "snapshot" and name in ("schedule", "enable") and hasattr(self._call.__self__, "update"):
             return lambda *id, **given: self._call.__self__.update(*id, backups=given)
         raise AttributeError(self._said)
 
 
 class _Under:
-    """A group of what is under a machine, asked of its product (``sandboxes.files``): each call takes the machine's id
-    first. What deletes is one's own to say, but for a file, which its path names."""
+    """A sandbox's methods for one product, such as ``sandbox.files``. Each call already includes the sandbox's ID."""
 
     __slots__ = ("_of", "_said")
 
@@ -574,7 +541,7 @@ class _Under:
 
 
 class _Domains:
-    """The domains of one machine. ``add`` is a create at the machine's own path, which moves no name that serves another."""
+    """The custom domains of a sandbox. ``add`` never moves a domain that another resource uses."""
 
     __slots__ = ("_t", "_at", "_id")
 
@@ -592,7 +559,7 @@ class _Domains:
     create = add
 
     def list(self, **given: Any) -> Any:
-        """Those of this one: each its name, and whether it works."""
+        """Lists this sandbox's domains and whether each one works."""
         from . import domains
         client: Any = domains.AsyncDomains if isinstance(self._t, AsyncTransport) else domains.Domains
         return client(self._t).list(sandbox_id=self._id, **given)
@@ -607,7 +574,8 @@ class _Domains:
 
 
 class _Held:
-    """What a database holds, called or by its own words (``db.tables.list()``, ``db.extensions.enable("vector")``)."""
+    """The contents of a database. Call it, or use its methods, such as ``db.tables.list()`` or
+    ``db.extensions.enable("vector")``."""
 
     def __init__(self, held: Any, enable: Any = None) -> None:
         self._held = held
@@ -646,7 +614,7 @@ def _each(does: Any, over: Sequence[Any]) -> Any:
 
 
 class _LinksById:
-    """``runtime.links``, which are its previews: one is deleted by a link's own id."""
+    """The same as ``runtime.previews``. A link can be deleted by its ID."""
 
     __slots__ = ("_previews", "_said")
 
@@ -660,13 +628,13 @@ class _LinksById:
 
         def ends(id: str, **given: Any) -> Any:
             if not str(id).startswith(_LINK):
-                raise TypeError(f"{self._said}; did you mean previews.{verb}: a link's id begins {_LINK}")
+                raise TypeError(f"{self._said}; did you mean previews.{verb}: a link's ID starts with {_LINK}")
             return call(id, **given)
         return ends
 
 
 class _Links:
-    """The links to one machine's ports: ``create`` shares a port, by any word for it, and ``list`` says them."""
+    """The preview links of a sandbox's ports. ``create`` shares a port and ``list`` returns the links."""
 
     __slots__ = ("_c", "_id", "_doors")
 
@@ -674,7 +642,7 @@ class _Links:
         self._c, self._id, self._doors = client, id, doors or []
 
     def __getitem__(self, i: int) -> Any:
-        """Each port of raw TCP it was made with, by its place (``container.ports[0].address``)."""
+        """The raw TCP port at this index, such as ``container.ports[0].address``."""
         return self._doors[i]
 
     def _previews(self) -> Any:
@@ -690,7 +658,7 @@ class _Links:
         return self._previews().create(self._id, port=port, **given)
 
     def close(self, port: Union[int, str], **given: Any) -> Any:
-        """Shares ``port`` no more: every link to it ends."""
+        """Deletes every link to ``port``."""
         return self._previews().delete(f"{int(port)}-{self._id}", **given)
 
     def __getattr__(self, name: str) -> Any:
@@ -698,13 +666,12 @@ class _Links:
         if does is None:
             raise AttributeError(f"ports has no {name}; it has create, list, close and url")
         if does == "waits":
-            # Shared once something listens on it.
             waits = _carried(self._c._one(self._c, types.SimpleNamespace(id=self._id)), "waitforport")
             return lambda port, **given: _then(waits(port, **given), lambda _: self.create(port))
         return getattr(self, {"open": "create"}.get(does, does))
 
     def url(self, port: int, **given: Any) -> Any:
-        """The address that opens ``port``: a private one's has its token."""
+        """The URL of ``port``, with the token if it is private."""
         def opens(link: Any) -> str:
             token = getattr(link, "token", None)
             return f"{link.url}{'&' if '?' in link.url else '?'}runtime_preview_token={quoted(token)}" if token else link.url
@@ -712,8 +679,8 @@ class _Links:
 
 
 def connects(create: Any, answer: str = "CiConnection") -> Any:
-    """``create`` of a CI runner: one asked of a GitHub ``repository`` alone answers the connect that runs its jobs here,
-    whose ``next.url`` a person opens."""
+    """Creates a CI runner. With only a GitHub ``repository``, returns the connection to approve: open its
+    ``next.url``"""
     @functools.wraps(create)
     def made(self: Any, *args: Any, **asked: Any) -> Any:
         if not {"repository", "repo", "repository_url", "repo_url", "github_repo"} & asked.keys():
@@ -732,7 +699,8 @@ def _acts(client: Any, id: str, act: str, body: Dict[str, Any]) -> Any:
 
 
 class _Session:
-    """A shell kept in a machine: each ``exec`` is a line of it, in the folder and with the variables the line before left."""
+    """A persistent shell in a sandbox. Each ``exec`` keeps the working directory and environment variables of the
+    previous one."""
 
     def __init__(self, client: Any, machine: str, name: str) -> None:
         self._c, self._machine, self.id, self.name = client, machine, name, name
@@ -746,7 +714,7 @@ class _Session:
     run = execute = command = run_command = send = exec
 
     def close(self) -> Any:
-        """Ends its shell: the next line begins a new one."""
+        """Ends the shell. The next ``exec`` starts a new one."""
         return _then(self.exec("exit"), lambda _: None)
 
     def __enter__(self) -> "_Session":
@@ -757,7 +725,7 @@ class _Session:
 
 
 class _Sessions:
-    """The shells kept in one machine, each by its name."""
+    """The persistent shells of a sandbox, by name."""
 
     def __init__(self, client: Any, machine: str) -> None:
         self._c, self._machine = client, machine
@@ -773,7 +741,8 @@ class _Sessions:
 
 
 class _Code:
-    """Code run in a machine: alone, or in a ``session``, whose names and imports stay from one run to the next beside every other's."""
+    """Runs code in a sandbox. In a ``session``, variables and imports are kept between runs, separately from other
+    sessions."""
 
     def __init__(self, one: Any, context: Optional[str] = None, **its: Any) -> None:
         self._one, self._its, self.id, self.name = one, {**its, **({} if context is None else {"context": context})}, context, context
@@ -789,7 +758,7 @@ class _Code:
     create_session = context = create_context = session
 
     def close(self) -> None:
-        """Nothing is left to end: its state goes with its machine."""
+        """Has no effect: the state is deleted with the sandbox."""
 
     def __enter__(self) -> "_Code":
         return self
@@ -799,20 +768,20 @@ class _Code:
 
 
 class _Index:
-    """One index of a search engine: what is added to it, and found in it."""
+    """An index of a search engine."""
 
     def __init__(self, client: Any, engine: str, name: str) -> None:
         self._c, self._at, self.name = client, f"/v2/search/{quoted(engine)}/indexes/{quoted(name)}", name
 
     def add(self, document: Any = None, **given: Any) -> Any:
-        """A document, or a list of them, there for the next search."""
+        """Adds a document or a list of documents, available to the next search."""
         said = document if document is not None else given
         return self._c._transport.request("POST", f"{self._at}/documents", body={"documents": said} if isinstance(said, (list, tuple)) else {"document": said}, runs=True)
 
     add_document = add_documents = index = insert = upsert = add
 
     def search(self, query: Any, limit: int = 10) -> Any:
-        """Each that holds ``query``, a text or a query of OpenSearch's own, the nearest first."""
+        """Returns the documents that match ``query`` (text or an OpenSearch query), best match first."""
         asked = self._c._transport.request("POST", f"{self._at}/search", body={"query": query, "limit": limit}, runs=True)
         return _then(asked, lambda found: _Hits([types.SimpleNamespace(**hit) for hit in found["items"]], found.get("total")))
 
@@ -820,7 +789,7 @@ class _Index:
 
 
 class _Hits(List[Any]):
-    """What a search found, a list of them; ``total``, how many there are."""
+    """A list of search results. ``total`` is the number of matches."""
 
     def __init__(self, hits: List[Any], total: Any) -> None:
         super().__init__(hits)
@@ -847,7 +816,7 @@ def _searched(client: Any, id: str, *said: str, **given: str) -> Any:
 
 
 class _Git:
-    """git in one machine: ``clone`` brings a public repository into a folder of its own. Any other of its commands is an exec."""
+    """Git in a sandbox. ``clone`` clones a public repository into a new folder. For other commands, use ``exec``."""
 
     __slots__ = ("_c", "_id")
 
@@ -873,15 +842,16 @@ def _chmod(client: Any, id: str) -> Any:
         """A file's mode, ``"755"``; a number is its bits, ``0o755``."""
         if isinstance(mode, int):
             if not 0 <= mode <= 0o777:
-                raise TypeError(f"mode {mode} is more than a file's bits: 0o755, or \"755\"")
+                raise TypeError(f"mode {mode} is not a valid file mode: use 0o755, or \"755\"")
             mode = f"{mode:03o}"
         return _acts(client, id, "files/chmod", {"path": path, "mode": mode, **given})
     return chmod
 
 
 class _One(Dict[str, Any]):
-    """One of what a word answers (a message, a row): its fields by name, as a key or as an attribute. A message that was taken is
-    done with by itself (``message.ack()``), given back (``message.nack()``) or kept longer (``message.extend(60)``)."""
+    """One item, such as a message or a row. Read its fields as keys or attributes. For a received message, call
+    ``message.ack()`` to delete it, ``message.nack()`` to return it to the queue, or ``message.extend(60)`` to extend
+    its visibility timeout."""
 
     def __getattr__(self, name: str) -> Any:
         if name in self:
@@ -897,7 +867,8 @@ class _One(Dict[str, Any]):
 
 
 class _Some(List[Any]):
-    """What a word answers several of; where that is one, its fields too (``queue.receive().body``)."""
+    """A list of items. When it has exactly one item, its fields can be read directly, such as
+    ``queue.receive().body``."""
 
     def __getattr__(self, name: str) -> Any:
         if not name.startswith("_") and len(self) == 1:
@@ -912,7 +883,7 @@ def _end_each(client: Any) -> Any:
         given = label if labels is None else labels
         said = [f"{k}:{v}" for k, v in given.items()] if isinstance(given, dict) else [given] if isinstance(given, str) else list(given or [])
         if not said or not all(re.match(r"[^:=]+[:=].", one) for one in said):
-            raise TypeError("a delete of several names each label whole, its key and its value: delete_all(labels={'team': 'red'}). Nothing was deleted")
+            raise TypeError("deleting several needs each label's key and value: delete_all(labels={'team': 'red'}). Nothing was deleted")
 
         def steps() -> Any:
             items: List[Any] = []
@@ -983,7 +954,7 @@ def _as_said(answer: Any) -> Any:
 
 
 class _Count(int):
-    """How many wait, by every name for it (``queue.stats().messages``)."""
+    """The number of messages in the queue, such as ``queue.stats().messages``."""
     messages = count = depth = length = size = waiting = pending = property(int)
 
 
@@ -995,7 +966,7 @@ def _variables(*args: Any, **given: Any) -> Dict[str, Any]:
 
 
 class _Env(Dict[str, Any]):
-    """The variables one has: ``update`` sets them on it, beside those it has."""
+    """Environment variables. ``update`` adds to or replaces the existing ones."""
 
     def __init__(self, one: Any, env: Dict[str, Any]) -> None:
         super().__init__(env)
@@ -1011,28 +982,27 @@ class _Env(Dict[str, Any]):
 
 
 class _Line(str):
-    """A line of a log, by any name for it (``line.message``)."""
+    """A log line, such as ``line.message``."""
     message = text = line = content = property(str)
 
 
 class _Title(str):
-    """A page's title as it was, and, called, as it is now."""
+    """The page's title when it was read. Call it to get the current title."""
     _of: Any = None
 
     def __call__(self) -> Any:
         return self._of.title()
 
 
-# Each product's own port, and what a client of its connects with where that port is on this computer.
 _PORTS: Any = {"functions":[8080,None],"web-services":[8080,None],"sites":[8080,None],"browsers":[9222,None],"desktops":[6080,None],"containers":[80,None],"postgres":[5432,"postgresql://postgres:{password}@{address}/postgres"],"mysql":[3306,"mysql://root:{password}@{address}/"],"key-value-stores":[6379,"redis://default:{password}@{address}"],"document-databases":[27017,"mongodb://app:{password}@{address}/"],"search":[9200,"http://runtime:{password}@{address}"],"queues":[6379,"redis://default:{password}@{address}"],"streams":[9092,None],"analytics-databases":[8123,"http://admin:{password}@{address}"],"workflows":[5432,None],"auth":[8080,None]}
 
 
 class Tunnel:
-    """A port of a machine's on this computer, at 127.0.0.1 alone: each connection to it is one WebSocket to the API, opened with it
-    and closed with it, so listening alone keeps nothing awake. ``with db.tunnel() as t`` closes it at its end."""
+    """A port of a machine, forwarded to 127.0.0.1 on this computer. Each connection opens its own WebSocket to the
+    API, so an idle tunnel doesn't keep the machine awake. ``with db.tunnel() as t`` closes it at the end of the
+    block."""
 
     host = "127.0.0.1"
-    # The most sent before the other side says it took it, less a piece.
     _WINDOW = (1 << 20) - (128 << 10)
 
     def __init__(self, transport: Any, path: str, remote_port: int, local_port: Optional[int], url: Optional[str]) -> None:
@@ -1040,7 +1010,6 @@ class Tunnel:
         try:
             self._server = socket.create_server((self.host, remote_port if local_port is None else local_port))
         except OSError:
-            # The number it was asked by is its own; one it was not is any free one.
             if local_port is not None:
                 raise
             self._server = socket.create_server((self.host, 0))
@@ -1088,7 +1057,6 @@ class Tunnel:
         def send(op: int, payload: bytes) -> None:
             n = len(payload)
             size = bytes([0x80 | n]) if n < 126 else b"\xfe" + n.to_bytes(2, "big") if n < 1 << 16 else b"\xff" + n.to_bytes(8, "big")
-            # Its mask is all zeros: its bytes go as they are, as TLS hides them already.
             with writes:
                 there.write(bytes([0x80 | op]) + size + b"\0\0\0\0" + payload, timeout=None)
 
@@ -1115,7 +1083,7 @@ class Tunnel:
             while True:
                 piece = there.read(1 << 16, timeout=None)
                 if not piece:
-                    raise ConnectionError("the API ended the connection")
+                    raise ConnectionError("the API closed the connection")
                 held += piece
                 while len(held) >= 2:
                     short = held[1] & 0x7F
@@ -1125,7 +1093,7 @@ class Tunnel:
                         break
                     op, frame, held = held[0] & 0x0F, held[2 + size:2 + size + n], held[2 + size + n:]
                     if op == 8:
-                        raise ConnectionError("the API ended the connection")
+                        raise ConnectionError("the API closed the connection")
                     if op == 9:
                         send(10, frame)
                     if op != 2:
@@ -1143,12 +1111,11 @@ class Tunnel:
                     elif kind == 0x63:
                         why = payload.decode()
                         if why == "closed":
-                            raise ConnectionError(f"nothing answers on port {self.remote_port} inside: what is to be reached there listens on 127.0.0.1 or 0.0.0.0")
+                            raise ConnectionError(f"nothing is listening on port {self.remote_port} inside: the program must listen on 127.0.0.1 or 0.0.0.0")
                         if why not in ("", "done"):
                             raise ConnectionError(f"port {self.remote_port} is Runtime's own" if why == "reserved" else why)
                         return
         except OSError as e:
-            # Its own end here, not the other's.
             if isinstance(e, ConnectionError) and e.errno is None:
                 raise
         finally:
@@ -1158,7 +1125,6 @@ class Tunnel:
 
     def close(self) -> None:
         self._over.set()
-        # A close alone leaves a thread that waits in accept where it is.
         with contextlib.suppress(OSError):
             self._server.shutdown(socket.SHUT_RDWR)
         self._server.close()
@@ -1170,7 +1136,7 @@ class Tunnel:
     stop = close
 
     def wait(self, timeout: Optional[float] = None) -> bool:
-        """Until it is closed, by another thread or by Ctrl-C."""
+        """Blocks until the tunnel is closed, by another thread or by Ctrl-C."""
         return self._over.wait(timeout)
 
     def __enter__(self) -> "Tunnel":
@@ -1181,7 +1147,7 @@ class Tunnel:
 
 
 class _Opening:
-    """A tunnel of an async client's: awaited, or entered (``async with db.tunnel() as t``)."""
+    """A tunnel of an async client. Await it, or use ``async with db.tunnel() as t``."""
 
     def __init__(self, opens: Any) -> None:
         self._opens = opens
@@ -1213,7 +1179,6 @@ def _tunnelled(client: Any, id: str, port: Optional[int] = None, local_port: Opt
             raise TypeError("a tunnel takes the port inside: tunnel(3000)")
         password = None
         if url and to == own:
-            # A key that may not read the password has the tunnel all the same.
             try:
                 password = (yield t.request("GET", f"/v2/{at}/{its}/connection")).get("password")
             except RuntimeApiError:
@@ -1239,7 +1204,7 @@ def _ordered(by: Any, way: Any = 1) -> Any:
 
 
 class _Found:
-    """What a find answers, read once it is looped over, listed or awaited."""
+    """The results of a query. They are read when you iterate over them, convert them to a list, or await them."""
 
     def __init__(self, of: Any, command: Dict[str, Any]) -> None:
         self._of, self._command = of, command
@@ -1270,7 +1235,7 @@ class _Found:
                 if not said["truncated"]:
                     return rows
                 if not said["documents"] or "find" not in command:
-                    raise RuntimeError("It answers more than 1 MiB at once: ask for less of it (limit, projection), or read it by a driver at the database's connection_string.")
+                    raise RuntimeError("The result is over 1 MiB: request less of it (limit, projection), or read it with a driver and the database's connection_string.")
         return _steps(steps(), self._of._is_async)
 
     def __iter__(self) -> Any:
@@ -1289,11 +1254,11 @@ class _Found:
             yield one
 
 
-_NOT_YET = "a transaction's statements are sent together as its block ends, so none has answered yet: read what it said after the block; one that needs another's rows first is one statement (update ... from, with ... as), or a transaction of your own client at the address connection() answers"
+_NOT_YET = "a transaction's statements are sent together when its block ends, so there are no results yet: read them after the block. If one statement needs another's rows, write them as one statement (update ... from, with ... as), or use a transaction in your own client with the address from connection()"
 
 
 class _Later:
-    """What one statement of a transaction answers, once its block has ended."""
+    """The result of a statement in a transaction, available after its block ends."""
 
     def __init__(self, of: "_Transaction", at: int) -> None:
         self._of, self._i = of, at
@@ -1323,22 +1288,22 @@ class _Later:
 
 
 class _Transaction:
-    """``with db.transaction() as tx:``: the statements given to ``tx.query`` are sent together as the block ends, and all take effect or none. A
-    block that raises sends nothing."""
+    """``with db.transaction() as tx:`` sends the statements passed to ``tx.query`` together when the block ends.
+    Either all take effect or none. If the block raises an error, nothing is sent."""
 
     def __init__(self, call: Any, given: Dict[str, Any]) -> None:
         self._call, self._given, self._all, self.results = call, given, [], None  # type: Any, Dict[str, Any], List[Any], Any
 
     def query(self, sql: str, params: Any = None, *more: Any) -> _Later:
         if not isinstance(sql, str):
-            raise TypeError("query takes one statement's SQL, and its values: query(\"update t set a = $1\", [1])")
+            raise TypeError("query takes one SQL statement and its values: query(\"update t set a = $1\", [1])")
         self._all.append({"sql": sql, **({} if params is None else {"params": [*params, *more] if isinstance(params, (list, tuple)) else [params, *more]})})
         return _Later(self, len(self._all) - 1)
 
     execute = run = sql = query
 
     def rollback(self) -> None:
-        """Nothing given so far is sent."""
+        """Discards the statements added so far."""
         self._all.clear()
 
     def _keep(self, said: Any) -> None:
@@ -1371,8 +1336,9 @@ def _in_one(call: Any) -> Any:
 
 
 class _Lock:
-    """A piece of work that one program at a time does, by a store: ``with cache.lock("work", ttl=30):``. It ends by itself after ``ttl`` seconds,
-    so a program that died holds nobody up; ``extend()`` keeps it that long again."""
+    """A lock held in a store, so only one program at a time does the work: ``with cache.lock("work", ttl=30):``. It
+    expires after ``ttl`` seconds, so a crashed program doesn't block others. ``extend()`` renews it for the same
+    time."""
 
     _TAKE = "if redis.call('get',KEYS[1])==ARGV[1] or redis.call('set',KEYS[1],ARGV[1],'NX','PX',ARGV[2]) then return redis.call('pexpire',KEYS[1],ARGV[2]) end return 0"
     _KEEP = "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('pexpire',KEYS[1],ARGV[2]) end return 0"
@@ -1383,7 +1349,7 @@ class _Lock:
         parts = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(ms|s|m|h)?", str(said).strip())
         self.ttl = float(parts[1]) * {"ms": 0.001, "m": 60, "h": 3600}.get(parts[2] or "s", 1) if parts else 0
         if self.ttl <= 0:
-            raise TypeError(f"ttl is how many seconds the lock holds at most, 30 when left out, not {said!r}")
+            raise TypeError(f"ttl is the longest the lock is held, in seconds (default 30), not {said!r}")
         self.name, self._at, self._token, self.held = name, (client, id), uuid.uuid4().hex, False
         self._wait = 0 if not blocking else wait if wait is not None else blocking_timeout
 
@@ -1401,7 +1367,7 @@ class _Lock:
         return True
 
     def acquire(self) -> Any:
-        """Taken: True, or False where another held it for as long as it was waited for."""
+        """Acquires the lock. Returns False if it is still held by another program when the wait time ends."""
         its = self._tries()
         if isinstance(self._at[0]._transport, AsyncTransport):
             async def later() -> bool:
@@ -1425,7 +1391,7 @@ class _Lock:
     def _held(self, did: bool) -> None:
         if not did:
             self.held = False
-            raise RuntimeError(f"the lock {self.name!r} was no longer held: its {self.ttl:g} s had passed, and another may have done the same work meanwhile; give it a longer ttl, or extend() it as the work goes on")
+            raise RuntimeError(f"the lock {self.name!r} was no longer held: its {self.ttl:g} s ttl ran out, so something else may have done the same work in the meantime. Use a longer ttl, or call extend() while the work runs")
 
     def extend(self, ttl: Optional[float] = None) -> Any:
         self.ttl = self.ttl if ttl is None else ttl
@@ -1436,7 +1402,7 @@ class _Lock:
 
     def _taken(self, did: bool) -> "_Lock":
         if not did:
-            raise TimeoutError(f"the lock {self.name!r} was held by another for all of the {self._wait:g} s it was waited for")
+            raise TimeoutError(f"the lock {self.name!r} was still held by something else after waiting {self._wait:g} s")
         return self
 
     def __enter__(self) -> "_Lock":
@@ -1446,7 +1412,6 @@ class _Lock:
         try:
             self.release()
         except Exception:
-            # Harm: what went wrong in the work is what its owner has to see, never that its lock had ended too.
             if kind is None:
                 raise
 
@@ -1462,7 +1427,7 @@ class _Lock:
 
 
 class _Topic:
-    """A topic of a stream's, by a Kafka client's own words, each one call sent with no client of Kafka's."""
+    """A topic of a stream, with the method names of Kafka clients. It doesn't need a Kafka client."""
 
     def __init__(self, client: Any, id: str, name: str) -> None:
         self.name, self._client, self._path = name, client, f"/v2/streams/{quoted(id)}/topics/{quoted(name)}"
@@ -1471,7 +1436,7 @@ class _Topic:
         return self._client._transport.request(method, self._path + path, **sent, idempotent=True, runs=True)
 
     def produce(self, value: Any = None, key: Any = None, **given: Any) -> Any:
-        """One message, a text or any JSON, or ``messages=[...]``, several at once."""
+        """Sends one message (text or JSON), or several with ``messages=[...]``."""
         its = {**({} if "messages" in given else {"value": value}), **({} if key is None else {"key": key}), **{k: v for k, v in given.items() if v is not None}}
         return _then(self._ask("POST", body=its), _as_said)
 
@@ -1479,12 +1444,12 @@ class _Topic:
         return self.produce(messages=list(messages))
 
     def messages(self, **given: Any) -> Any:
-        """Those there are, from the beginning or where ``from_``, ``offset`` or ``cursor`` says."""
+        """Reads the existing messages, from the beginning or from ``from_``, ``offset`` or ``cursor``."""
         return _then(self._ask("GET", query={k: v for k, v in given.items() if v is not None}), lambda answer: _as_said(answer["items"]))
 
     def consume(self, handle: Any = None, **given: Any) -> Any:
-        """Its messages one after another as they come, looped over or each handled: ``limit`` of them, or until none has come for ``timeout`` seconds, or
-        for ever."""
+        """Reads messages as they arrive, in a loop or with a handler. It stops after ``limit`` messages or after
+        ``timeout`` seconds without a message. Without either, it never stops."""
         most = next((int(given.pop(k)) for k in ("limit", "max_messages", "count", "max") if given.get(k) is not None), None)
         waits = [float(given.pop(k)) / (1000 if k.endswith("ms") else 1) for k in ("timeout", "timeout_seconds", "wait", "wait_seconds", "timeout_ms", "consumer_timeout_ms") if given.get(k) is not None]
 
@@ -1556,7 +1521,7 @@ class _Topic:
 
 
 class _Topics:
-    """A stream's topics (``stream.topics.create("orders", partitions=3)``)."""
+    """The topics of a stream, such as ``stream.topics.create("orders", partitions=3)``."""
 
     def __init__(self, client: Any, id: str) -> None:
         self._client, self._id = client, id
@@ -1581,7 +1546,7 @@ class _Topics:
 
 
 class _Collection:
-    """A collection of a document database by pymongo's own words, each one command sent with no driver."""
+    """A collection of a document database, with the method names of pymongo. It doesn't need a driver."""
 
     def __init__(self, client: Any, id: str, name: str, database: Optional[str] = None) -> None:
         self.name, self._at, self._database = name, (client, id), database
@@ -1672,7 +1637,8 @@ def _spawned(client: Any, id: str, data: Any, timeout: Any = None) -> Any:
 
 
 class _Called(_One):
-    """A call of a function nobody waits for: ``call.result()`` is what it answered, once it has, and raises where it failed."""
+    """A function call in the background. ``call.result()`` waits for the result, and raises an error if the call
+    failed."""
 
     def __init__(self, client: Any, id: str, its: Any) -> None:
         super().__init__(its)
@@ -1690,7 +1656,7 @@ class _Called(_One):
     def result(self) -> Any:
         def said(_: Any) -> Any:
             if self["status"] == "failed":
-                raise RuntimeError(f"The function did not do it: {self.get('error') or 'it answered ' + str(self.get('statusCode')) + ': ' + str(self.get('body', ''))}")
+                raise RuntimeError(f"The function failed: {self.get('error') or 'it returned ' + str(self.get('statusCode')) + ': ' + str(self.get('body', ''))}")
             return next((self[k] for k in ("result", "body", "bodyBase64") if k in self), None)
         return _then(self.wait(), said)
 
@@ -1698,7 +1664,7 @@ class _Called(_One):
 
 
 class _ItsContext:
-    """All a browser holds, of every site: Playwright's word for what its pages share."""
+    """The browser's context, as in Playwright: the cookies and storage that its pages share."""
 
     def __init__(self, one: Any) -> None:
         self._one = one
@@ -1721,7 +1687,7 @@ class _ItsContext:
 
 
 class _ItsPage:
-    """A browser as its page, by ``browser.page`` and by ``browser.page()``."""
+    """The browser's page, as ``browser.page`` or ``browser.page()``."""
 
     def __init__(self, one: Any) -> None:
         self._one = one
@@ -1743,7 +1709,7 @@ def _page(one: Any, did: Any) -> Any:
 
 
 class _KeptText(str):
-    """JSON kept under a key: the text it is, and what it says by name (``kv.get("prefs")["theme"]``)."""
+    """A JSON value stored under a key. Use it as text or read its fields, such as ``kv.get("prefs")["theme"]``."""
 
     def __getitem__(self, at: Any) -> Any:
         return json.loads(self)[at] if isinstance(at, str) else super().__getitem__(at)
@@ -1761,19 +1727,16 @@ def _carried(one: Any, word: str) -> Any:
     if path == ":act" and always.get("type") == "upload":
         return functools.partial(_uploaded_into, one)
     if path.startswith("redis/"):
-        # A command of Redis's, its arguments in its own order: the API reads them.
         def redis(*args: Any, **given: Any) -> Any:
             sent = {**given, "args": list(args)} if args or not given else given
             return _then(client._transport.request("POST", f"/v2/{at}/{quoted(id)}/{path[6:].lower()}", body=sent, idempotent=method == "GET", runs=True), lambda answer: _as_said(answer.get(field)))
         return redis
 
     def call(*args: Any, **given: Any) -> Any:
-        # A key pressed in the field it is for (``page.press("#email", "Enter")``): that field is waited for and given the keys.
         if path == ":act" and always.get("type") == "key" and len(args) == 2 and isinstance(args[1], str):
             into, keys = args
             return _then(one.act([{"type": "wait", "selector": into}, {"type": "evaluate", "expression": f"document.querySelector({json.dumps(into)})?.focus()"}, {"type": "key", "keys": keys}]), lambda answer: _page(one, answer))
         names = [n.rstrip("?") for i, n in enumerate(every) if not n.endswith("?") or len(args) > i]
-        # Harm: `purge("msg_1")` names one message, and taken with it unread it would end every one.
         if len(args) > len(names) or method == "DELETE" and not names and given:
             raise TypeError(f"{word} takes {', '.join(names) or 'nothing'}, and no more" + ("; did you mean act(actions=[...])" if path == ":act" else ""))
         its = {k: v for k, v in {**dict(zip(names, args)), **given}.items() if v is not None}
@@ -1781,18 +1744,16 @@ def _carried(one: Any, word: str) -> Any:
             if len(names) == 1 and path != ":fork" and not its:
                 raise TypeError(f"{word} takes {names[0]}")
             its = {**always, **its}
-            # What a page says is read once that page is open.
             first = [{"type": "goto", "url": its.pop("url")}] if path == ":act" and its["type"] not in ("goto", "cookies") and "url" in its else []
             return _then(getattr(one, path[1:])(**({"actions": [*first, its]} if path == ":act" else its)), lambda answer: getattr(answer, field) if field else _page(one, answer) if path == ":act" and at == "browsers" else answer)
         if any(isinstance(v, (bytes, bytearray)) for v in its.values()):
-            raise TypeError(f"what {word} sends is a text, a number or JSON here: bytes go by your own client, at the address connection() answers")
+            raise TypeError(f"what {word} sends must be text, a number or JSON: to send bytes, use your own client with the address from connection()")
         to = path
         for n in names:
             if f"{{{n}}}" in to:
                 if n not in its:
                     raise TypeError(f"{word} takes {', '.join(names)}")
                 said = its.pop(n)
-                # A message is done with by itself, as it was taken: its id is what names it.
                 to = to.replace(f"{{{n}}}", quoted(str(said.get("id") if isinstance(said, dict) and "id" in said else getattr(said, "id", said))))
         sent = {"query" if method == "GET" else "body": its or None}
         asked = client._transport.request(method, f"/v2/{at}/{quoted(id)}/{to}", **sent, idempotent=True, runs=True)
@@ -1806,7 +1767,6 @@ def _carried(one: Any, word: str) -> Any:
             return _then(asked, lambda answer: _Env(one, answer.get(field) or {}))
         return _then(asked, lambda answer: _as_said(answer.get(field) if field else answer))
     call.list = call  # type: ignore[attr-defined]
-    # A count read as a field (`queue.depth`) is the count.
     if method == "GET" and not names and field != "rows" and id and not isinstance(client._transport, AsyncTransport) and _reads() == "field":
         return call()
     return call
@@ -1826,7 +1786,6 @@ def _passed(ran: Any) -> Any:
     return ran
 
 
-# A name of one file that holds a folder.
 _ARCHIVE = re.compile(r"\.(tar|tar\.gz|tgz)$", re.I)
 
 
@@ -1913,7 +1872,7 @@ def _unpacked(files: Any, path: str, here: Any, **given: Any) -> Any:
     machine may be anyone's, and a link left by one copy would carry the next one's files out of the folder."""
     at = os.path.normpath(os.fspath(here))
     if os.path.lexists(at) and not (os.path.isdir(at) and not os.listdir(at)):
-        raise FileExistsError(f"{at} is there already: a folder is copied into a new one or an empty one")
+        raise FileExistsError(f"{at} already exists: copy a folder into a new or empty one")
     query = {**given, "gzip": True}
 
     async def later() -> str:
@@ -1935,8 +1894,7 @@ def _dumped(client: Any, id: str, to: Any, **given: Any) -> Any:
     return _kept_here(isinstance(client._transport, AsyncTransport), lambda: _streamed(client, f"/v2/{client._at}/{quoted(id)}/dump", given), os.fspath(to))
 
 
-# What a run's error output is told.
-_TOGETHER = "a run's stdout and stderr are kept together, in the order written: stdout has both"
+_TOGETHER = "a run's stdout and stderr are stored together, in the order written: stdout has both"
 
 
 def _said(output: Any) -> str:
@@ -2004,19 +1962,19 @@ def _job(client: Any, word: str, job: Any = None) -> Any:
             now = yield client.get(id)
             while now.state != "finished":
                 if now.schedule is None or getattr(now.schedule, "cron", None):
-                    raise TypeError("it runs on a schedule, so it has no end to wait for: cron_jobs.trigger(id) makes a run now, and output() is what its newest run wrote")
+                    raise TypeError("it runs on a schedule, so there is nothing to wait for: cron_jobs.trigger(id) starts a run now, and output() returns the latest run's output")
                 if now.state != "scheduled":
-                    raise RuntimeError(f"the job is {now.state}: {getattr(now.last_error, 'message', None) or 'it does not run'}")
+                    raise RuntimeError(f"the job is {now.state}: {getattr(now.last_error, 'message', None) or 'it is not running'}")
                 began = time.monotonic()
                 left = 50.0 if end is None else end - began
                 if left <= 0:
-                    raise TimeoutError(f"the job had not ended after {timeout} s, and runs on")
+                    raise TimeoutError(f"the job had not finished after {timeout} s, and is still running")
                 now = yield client.get(id, wait=max(1, min(50, int(left))), if_state="scheduled")
                 if now.state == "scheduled" and time.monotonic() - began < 1:
                     yield _asleep(1, later)
             last = (yield runs().list_runs(id, order="newest", limit=1)).items
             if not last:
-                raise RuntimeError("the job ended with no run kept: a run's record is kept 7 days")
+                raise RuntimeError("the job finished and its run no longer exists: a run's record is kept for 7 days")
             wrote = yield output(id, last[0].id if getattr(last[0], "index", None) is None else None)
             vars(last[0]).update(stdout=_said(wrote), output=_said(wrote), truncated=wrote.truncated)
             return last[0]
@@ -2032,9 +1990,8 @@ def _job(client: Any, word: str, job: Any = None) -> Any:
                 yield _asleep(1, later)
                 now = next((r for r in (yield runs().list_runs(id, order="newest", limit=100)).items if r.id == now.id), None)
             if now is None:
-                raise RuntimeError("the run is not there any more: its record is kept 7 days")
+                raise RuntimeError("the run no longer exists: its record is kept for 7 days")
             several = getattr(now, "index", None) is not None
-            # One of several made at once is over once every one of them is.
             while several and any(r.at == now.at and r.ended_at is None for r in (yield runs().list_runs(id, order="newest", limit=100)).items):
                 yield _asleep(1, later)
             wrote = yield output(id, None if several else now.id)
@@ -2046,7 +2003,6 @@ def _job(client: Any, word: str, job: Any = None) -> Any:
     if job is None:
         return wait if word == "wait" else output
     if word == "output" and _reads() == "field":
-        # Read as a field, it is the text of the run that ends it, or of the newest where a schedule makes them.
         its = getattr(job.schedule, "cron", None)
         return _then(output(job.id), _said) if its else _then(wait(job.id), lambda run: run.output)
     return functools.partial(wait if word == "wait" else output, job.id)
@@ -2065,11 +2021,10 @@ def _coded(v: Any) -> str:
         return base64.b64encode(v).decode()
     if hasattr(v, "astimezone"):
         return v.astimezone(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
-    # One of ours is said by its id.
     its = getattr(getattr(v, "info", None), "id", None)
     if isinstance(its, str):
         return its
-    raise TypeError(f"a {type(v).__name__} is nothing a call can send")
+    raise TypeError(f"a {type(v).__name__} can't be sent in a request")
 
 
 def _said_as_text(body: Any, path: str) -> Any:
@@ -2201,7 +2156,7 @@ def _lines_of(process: Any, follow: Optional[bool] = None, timeout: Any = None, 
 
 
 class _Input:
-    """A process's input, as ``subprocess`` gives a program's own: ``p.stdin.write(...)``, ``p.stdin.close()``."""
+    """A process's input, like in ``subprocess``: ``p.stdin.write(...)``, ``p.stdin.close()``."""
 
     def __init__(self, of: Any) -> None:
         self._of = of
@@ -2212,7 +2167,7 @@ class _Input:
     write = __call__
 
     def flush(self) -> None:
-        """What is written is sent at once."""
+        """Has no effect: writes are sent immediately."""
 
     def close(self) -> Any:
         return self._of.write(data=b"", eof=True)
@@ -2230,10 +2185,8 @@ def _process(of: Any, word: str) -> Any:
     if does == "signal" and not one:
         def signal(process: Any = None, *args: Any, port: Optional[int] = None, **given: Any) -> Any:
             if isinstance(process, int):
-                # One of its own system's, by its number.
                 sent = {k: v for k, v in {"signal": args[0] if args else None, **given}.items() if v is not None}
                 return _then(of._c._transport.request("POST", f"/v2/{of._c._at}/{quoted(of._id)}/processes/{process}/kill", body=sent, runs=True), lambda ended: types.SimpleNamespace(**ended))
-            # Whoever listens on a port, by the port.
             return of.signal(process, *args, **given) if port is None else _carried(of._c._one(of._c, types.SimpleNamespace(id=of._id)), "stopport")(port)
         return signal
     if does == "output" and word == "logs" and one:
@@ -2254,7 +2207,6 @@ def _process(of: Any, word: str) -> Any:
         return lambda process: _then(of.output(process), lambda said: said.process)
     if does == "start":
         def start(command: Any = None, **given: Any) -> Any:
-            # At once: what waits for its end is exec.
             for k in ("background", "detach"):
                 given.pop(k, None)
             command = next((given.pop(k) for k in ("command", "cmd") if k in given), command)
@@ -2276,7 +2228,6 @@ def _uploaded_into(one: Any, *args: Any, selector: Any = None, files: Any = None
     each = list(given) if isinstance(given, (list, tuple)) else [given]
     if given is None or not each:
         raise TypeError('upload takes the field and its file: upload("#file", "./data.csv")')
-    # A machine's own words for a file and where it goes (``upload("./a.csv", "/srv/a.csv")``).
     if len(each) == 1 and isinstance(selector, (str, os.PathLike)) and str(each[0]).startswith("/") and not os.path.exists(str(each[0])) and os.path.exists(selector):
         return _upload(one.files, selector, str(each[0]))
     sent: list[Any] = []
@@ -2286,7 +2237,7 @@ def _uploaded_into(one: Any, *args: Any, selector: Any = None, files: Any = None
             sent.append((str(f), None))
             continue
         if here and not os.path.isfile(f):
-            raise FileNotFoundError(f"no file is at {f} on this computer, so nothing was sent")
+            raise FileNotFoundError(f"no file is at {f} on this computer. Nothing was sent")
         name = f if here else f.get("name") if isinstance(f, dict) else getattr(f, "name", None)
         base = str(name or "file").replace("\\", "/").rsplit("/", 1)[-1]
         sent.append((f"/tmp/uploads/{uuid.uuid4()}/{base}", f if here else f["buffer"] if isinstance(f, dict) else f))
@@ -2355,7 +2306,7 @@ def _file(files: Any, word: str) -> Any:
             """``new`` where the file at ``path`` has ``old``, everywhere in it."""
             def turned(was: Any) -> Any:
                 if old.encode() not in was:
-                    raise ValueError(f"{path} has no {old!r}: nothing is changed")
+                    raise ValueError(f"{path} has no {old!r}: nothing was changed")
                 return files.write(path, was.replace(old.encode(), new.encode()))
             return _then(files.read(path), turned)
         return replace
@@ -2366,7 +2317,6 @@ def _file(files: Any, word: str) -> Any:
     if does == "search":
         return lambda *said, **given: _searched(files._c, files._id, *said, **given)
     if does in ("url", "share"):
-        # A link to one that anyone may open: its address alone, or the link.
         return lambda path, *lives, **given: _then(files.link(path, **dict(zip(("expires_in_seconds",), lives)), **given), lambda link: link.url if does == "url" else link)
     if does == "rename":
         return lambda *args, **given: files.rename(**dict(zip(("from_", "to"), args)), **given)
@@ -2382,11 +2332,9 @@ def _file(files: Any, word: str) -> Any:
             return files.read(path, **given)
         at = os.fspath(to)
         at = os.path.join(at, os.path.basename(path)) if os.path.isdir(at) or at.endswith(os.sep) else at
-        # Whole or not there: it takes its place once every byte came.
         later = isinstance(files._c._transport, AsyncTransport)
 
         def whole(why: BaseException) -> Any:
-            # A folder comes whole, each file of it in its place.
             if isinstance(why, RuntimeApiError) and (why.details or {}).get("reason") == "is_a_directory":
                 return (_archived if _ARCHIVE.search(at) else _unpacked)(files, path, to)
             raise why
@@ -2405,14 +2353,12 @@ def _file(files: Any, word: str) -> Any:
     return download
 
 
-# What a folder's call is of a machine's files.
 _FOLDER = {"mkdir": "mkdir", "download": "downloadfolder", "remove": "remove"}
 
 
 def _grouped(one: Any, word: str) -> Any:
     """The call of a group of a machine's that ``word`` names by what it does and to what, in either order. What deletes is
     one's own to say, but for a file. None for any other word."""
-    # The longest first: `process_logs` is a process's, `processes` more than one.
     for noun, group in sorted(_SAID["noun"].items(), key=lambda its: -len(its[0])):
         verb = word[:-len(noun)] if word.endswith(noun) else word[len(noun):] if word.startswith(noun) else ""
         if not verb or verb in ("delete", "remove", "rm") and group not in ("files", "folders"):
@@ -2460,7 +2406,7 @@ def _does(one: Any, word: str) -> Any:
     if does == "repassword":
         def repassword(*own: Any, **given: Any) -> Any:
             if own:
-                raise TypeError(f"{word}(...): Runtime makes each password: {word}() makes a new one and answers it in password")
+                raise TypeError(f"{word}(...): Runtime generates each password: {word}() creates a new one and returns it in password")
             return one.update(make_password=True, **given)
 
         return repassword
@@ -2469,7 +2415,7 @@ def _does(one: Any, word: str) -> Any:
     if does == "waits":
         def wait(state: str = "running", *, timeout: float = 50) -> Any:
             if state != "running":
-                raise TypeError(f"{word}({state!r}): refresh(wait=50, if_state=...) answers once its state is another")
+                raise TypeError(f"{word}({state!r}): refresh(wait=50, if_state=...) returns once its state changes")
             return one.refresh(wait=min(timeout, 50), if_state="starting")
         return wait
     if does == "autoscale":
@@ -2489,7 +2435,6 @@ def _does(one: Any, word: str) -> Any:
         return happened
     if does == "process":
         return _process(one.processes, "get")
-    # Where another member of its network reaches it.
     if re.fullmatch("(private|internal)(ip|address|host|hostname|dns)", word):
         return f"{id.replace('_', '-')}.sandbox.internal"
     if does == "sessions":
@@ -2514,10 +2459,8 @@ def _does(one: Any, word: str) -> Any:
             return one.update(snapshot_schedule={**when, **({"cron": cron} if cron else {}), **({} if many is None else {"keep": many})})
         kept.list, kept.create, kept.schedule = kept, one.snapshot, schedule  # type: ignore[attr-defined]
         return kept
-    # The volumes one holds: `container.volumes.attach("assets", "/data")`.
     if word == "volumes" and (attach := _carried(one, "attachvolume")) is not None:
         return types.SimpleNamespace(attach=attach, mount=attach, add=attach, detach=_carried(one, "detachvolume"), unmount=_carried(one, "detachvolume"))
-    # A browser is its page.
     if word == "page" and client._at == "browsers":
         return _ItsPage(one)
     if does == "ports":
@@ -2525,7 +2468,6 @@ def _does(one: Any, word: str) -> Any:
     if does in ("open", "close") or does == "url" and (word != "url" or client._at not in ("browsers", "desktops")):
         return getattr(_Links(client, id), does)
     if does == "ssh":
-        # Its shell is our own command's, under the caller's own key: nothing is opened, so nothing is there to end.
         said = types.SimpleNamespace(command=f"npx withruntime ssh {id}")
         return lambda **given: _now(said) if isinstance(client._transport, AsyncTransport) else said
     if does == "git":
@@ -2559,7 +2501,6 @@ def _does(one: Any, word: str) -> Any:
                 input = given.pop(named[0])
             if False in waits:
                 return _spawned(client, id, given if input is None else input)
-            # Its answer is the function's own: JSON as what it says, any other text as it is.
             def said(data: bytes) -> Any:
                 text = data.decode("utf-8", "replace")
                 try:
@@ -2574,7 +2515,6 @@ def _does(one: Any, word: str) -> Any:
         return lambda call: _then(client._transport.request("GET", f"/v2/functions/{quoted(id)}/invocations/{quoted(call)}"), lambda its: _Called(client, id, its))
     carried = _carried(one, word)
     if does == "exists" and hasattr(one, "refresh"):
-        # Whether there is one of its name; of a key-value store asked with a key, whether that is there.
         def there(*keys: Any, **given: Any) -> Any:
             if carried is not None and (keys or given):
                 return carried(*keys, **given)
@@ -2593,7 +2533,6 @@ def _does(one: Any, word: str) -> Any:
         return _Held(carried, _carried(one, "enableextension") if word == "extensions" else None)
     if carried is not None:
         return carried
-    # It, read again; or None where there is none of its name.
     if id and word in ("get", "fetch"):
         return one.refresh
     if id and word in ("find", "getornone", "getornull", "getifexists"):
@@ -2608,14 +2547,12 @@ def _does(one: Any, word: str) -> Any:
             return _undone(steps(), isinstance(client._transport, AsyncTransport))
         return found
     if client._at in ("sandboxes", "browsers", "desktops") and does in ("extend", "limit"):
-        # Its time limit pauses it, disk and memory kept: moved later, or set from now.
         field = "extend_seconds" if does == "extend" else "timeout_seconds"
 
         def limit(seconds: Union[float, str, None] = None, **given: Any) -> Any:
             seconds, given = _spans(seconds, given)
             if seconds is None:
-                raise TypeError(f"{word} takes seconds, or minutes or hours by its name")
-            # A text says its own unit ("1h"), which the API reads under the field's plain name.
+                raise TypeError(f"{word} takes seconds, or named units such as minutes=2 or hours=2")
             its = {field[:-len("_seconds")]: seconds} if isinstance(seconds, str) else {field: int(seconds)}
             return one.update(**its, **given)
         return limit
@@ -2635,11 +2572,10 @@ def _does(one: Any, word: str) -> Any:
     if does in ("download", "upload") and hasattr(one, "files"):
         return getattr(one.files, does)
     if does == "idles":
-        # How long it runs with nothing asked of it.
         def kept_alive(seconds: Union[float, str, None] = None, **given: Any) -> Any:
             for_s, given = _spans(seconds, given)
             if for_s is None:
-                raise TypeError(f"{word} takes how long it runs with nothing asked of it, in seconds or by its name (hours=2); update(idle_pause_seconds=0) never pauses it, and it is billed until it is deleted")
+                raise TypeError(f"{word} takes how long it can be idle before it pauses, in seconds or a named unit (hours=2); update(idle_pause_seconds=0) turns pausing off, and it is billed until you delete it")
             return one.update(**({"idle_pause": for_s} if isinstance(for_s, str) else {"idle_pause_seconds": int(for_s)}), **given)
         return kept_alive
     if does == "watch":
@@ -2648,7 +2584,6 @@ def _does(one: Any, word: str) -> Any:
         return _file(one.files, word)
     if does == "input":
         return _input(one.processes.write)
-    # A new page is the browser's one, at the size it is asked for.
     if does == "tunnel":
         return functools.partial(_tunnelled, client, id)
     if does == "collection" and client._at in ("postgres", "document-databases"):
@@ -2726,7 +2661,7 @@ def _terminal(one: Any) -> Any:
 
 
 class _Terminal:
-    """What runs on a terminal: a process, whose ``read`` is what it wrote since it was last read."""
+    """A process running in a terminal. ``read`` returns the output since the last read."""
 
     def __init__(self, one: Any, process: Any) -> None:
         self._one, self._process, self._cursor = one, process, 0
@@ -2735,7 +2670,7 @@ class _Terminal:
         return getattr(self._process, name)
 
     def read(self, timeout: float = 5) -> Any:
-        """What it wrote since the last read: waited for, then until it is quiet for a moment."""
+        """Returns the output since the last read. Waits for output, then until no more arrives for a moment."""
         later = isinstance(self._one._c._transport, AsyncTransport)
 
         def steps() -> Any:
@@ -2764,7 +2699,7 @@ class _Terminal:
             yield c.text or ""
 
     def attach(self) -> None:
-        """This computer's own terminal joined to it, until it ends, or its input does."""
+        """Connects this computer's terminal to it, until the process or the input ends."""
         if isinstance(self._one._c._transport, AsyncTransport):
             raise TypeError("attach joins this terminal to it from Runtime: from AsyncRuntime, write to it and loop over it")
         keys, tty = sys.stdin.fileno(), sys.stdin.isatty()
@@ -2776,7 +2711,7 @@ class _Terminal:
             self._process.resize(cols=size.columns, rows=size.lines)
 
         def typed() -> None:
-            with contextlib.suppress(Exception):  # it ended first
+            with contextlib.suppress(Exception):
                 while data := os.read(keys, 4096):
                     self._process.write(data=data)
                 self.close()
@@ -2801,8 +2736,8 @@ class _Terminal:
 
 
 class _Several:
-    """One word for several products of ours (``runtime.databases``): a call that names an ``engine``, or the id of one,
-    is that product's; any other is told each."""
+    """A group of products, such as ``runtime.databases``. Calls with an ``engine`` or a resource ID go to that
+    product. Other calls go to all of them."""
 
     __slots__ = ("_of", "_names", "_said")
 
@@ -2822,7 +2757,6 @@ class _Several:
             named = args[0].partition("_")[0] if args and isinstance(args[0], str) else ""
             product = next((n for n in meant or [_BY_ID.get(named, "")] if n in self._names), None)
             if product is None and engine == "" and args and isinstance(args[0], str) and verb not in _ENDS and verb != "create":
-                # By its name alone: the API finds whose it is, as a name is one machine's in its project.
                 return getattr(_by_name(getattr(self._of, self._names[0])), verb)(*args, **given)
             if product is None or verb in _ENDS:
                 raise AttributeError(self._said)
@@ -2858,7 +2792,6 @@ def _by_name(client: Any) -> Any:
     return named
 
 
-# The client of each product a folder runs on (``npx withruntime up``), by its file.
 _RUNS_FOLDERS = {"webServices": "web_services", "containers": "containers", "workers": "workers", "sites": "sites"}
 
 
@@ -2870,14 +2803,13 @@ def _up(t: Any, first: Any, given: Dict[str, Any]) -> Any:
     by = "npx withruntime up"
     at = next((v for v in [first, *(given.pop(k, None) for k in ("path", "dir", "directory", "folder", "source", "context"))] if v is not None), None)
     if not isinstance(at, (str, os.PathLike)) or not os.path.isdir(at):
-        raise TypeError(f"deploy takes a folder of this computer{'' if at is None else f', and {at!r} is none'}: deploy('.') puts this one online, as {by} does. "
+        raise TypeError(f"deploy takes a local directory{'' if at is None else f', and {at!r} is not one'}: deploy('.') deploys the current one, like {by}. "
                         "An image you have built: create(image=)")
     npx = shutil.which("npx")
     if npx is None:
         raise RuntimeError(f"deploy runs {by}, which needs Node.js on this computer (its npx): with that installed, run this again, or {by} in the project's folder")
 
     def run() -> Any:
-        # Ended before an error is raised, so no frame the error keeps holds the key, nor this computer's variables.
         env = {**os.environ, "RUNTIME_API_URL": t.base_url}
         env.update({k: v for k, v in (("RUNTIME_API_KEY", t.api_key), ("RUNTIME_PROJECT", t.project)) if v})
         fields = {re.sub("_(.)", lambda m: m[1].upper(), k).replace("Gb", "GB"): v for k, v in given.items() if v is not None}
@@ -2885,7 +2817,7 @@ def _up(t: Any, first: Any, given: Dict[str, Any]) -> Any:
                               input=json.dumps(fields), stdout=subprocess.PIPE, encoding="utf-8", env=env)
     ran = run()
     if ran.returncode != 0:
-        raise RuntimeError(f"{at} is not online: what {by} said above says why")
+        raise RuntimeError(f"{at} was not deployed: see what {by} printed above")
     return json.loads(ran.stdout)
 
 
@@ -2914,7 +2846,7 @@ def _deployed(t: Any) -> Any:
 
 
 def of_folder(create: Any) -> Any:
-    """``create`` of what a folder runs on: one that names a folder of this computer and no image is that folder put online."""
+    """Creates a resource from a local folder: a create call that names a folder and no image deploys that folder."""
     @functools.wraps(create)
     def made(self: Any, *args: Any, **asked: Any) -> Any:
         if len(args) == 1 and isinstance(args[0], str) and "name" not in asked and {"path", "dir", "directory", "folder", "source"} & asked.keys():
@@ -2929,7 +2861,6 @@ def of_folder(create: Any) -> Any:
                 here = next(asked[k] for k in ("path", "dir", "directory", "folder", "source") if k in asked)
                 if not os.path.isfile(os.path.join(here, "Dockerfile")):
                     return _deployed(self._transport)(worker=True, **asked)
-                # A folder with a Dockerfile runs that file's image.
                 from . import images
                 client: Any = (images.AsyncImages if isinstance(self._transport, AsyncTransport) else images.Images)(self._transport)
                 rest = {k: v for k, v in asked.items() if k not in ("path", "dir", "directory", "folder", "source")}
@@ -2940,7 +2871,8 @@ def of_folder(create: Any) -> Any:
 
 
 def image_of_folder(create: Any) -> Any:
-    """``create`` of an image: one whose context is a folder of this computer is that folder sent and built (``images.build("./app", name="app:v1")``)."""
+    """Builds an image from a local folder: ``images.build("./app", name="app:v1")`` uploads the folder and builds
+    it."""
     @functools.wraps(create)
     def made(self: Any, *args: Any, **asked: Any) -> Any:
         words = [w for w in ("context", "path", "dir", "directory", "folder") if w in asked]
@@ -2948,7 +2880,6 @@ def image_of_folder(create: Any) -> Any:
         if not isinstance(here, (str, os.PathLike)) or here == "upload" or not os.path.isdir(here):
             return create(self, *args, **asked)
         asked = {**{k: v for k, v in asked.items() if k not in words}, "context": "upload"}
-        # A Dockerfile's place in it, by the word that is its text.
         file = asked.get("dockerfile")
         if isinstance(file, (str, os.PathLike)) and "\n" not in str(file):
             inside = next((f for f in (os.path.join(here, file), file) if os.path.isfile(f)), None)
@@ -2968,7 +2899,6 @@ def image_of_folder(create: Any) -> Any:
     return made
 
 
-# What a name that is known, and has nothing to say, is.
 _NONE: Any = object()
 
 
@@ -2998,7 +2928,8 @@ def _read(its: Any, path: str) -> Any:
 
 
 class _Resources:
-    """Everything that runs, whatever product each is of (``rt.resources.list(state="running")``), each with its own calls."""
+    """All running resources of every product, such as ``rt.resources.list(state="running")``. Each one has the methods
+    of its product."""
     def __init__(self, transport: Any) -> None:
         self._of = transport
 
@@ -3021,7 +2952,7 @@ def _on_volume(transport: Any, id: str) -> Any:
 
 
 class _ByVolume:
-    """``volumes.files``: each call names its volume first."""
+    """``volumes.files``. The first argument of each call is the volume."""
     def __init__(self, transport: Any) -> None:
         self._of = transport
 
@@ -3035,7 +2966,6 @@ def _known(self: Any, name: str, said: str) -> Any:
     """What ``name``, which ``self`` has not, is of what it has: the one thing of ours another cloud's word means, never
     one that deletes. None when it means none, or more than one."""
     word, kind = _plain(name), type(self).__name__.replace("Async", "")
-    # Someone new comes in by an invitation (``members.invite("sam@example.com", role="viewer")``).
     if kind == "Members" and word in ("invite", "invites", "add", "create", "invitemember"):
         def invite(email: Any = None, *, emails: Any = None, **given: Any) -> Any:
             from . import invitations
@@ -3043,22 +2973,18 @@ def _known(self: Any, name: str, said: str) -> Any:
             who = emails if emails is not None else email
             return of(self._transport).create(emails=[who] if isinstance(who, str) else list(who or ()), **given)
         return invite
-    # What each of everything that runs is (``for r in rt.resources.list(): r.type``).
     if word == "type" and "info" in vars(self) and getattr(self._c._transport, "each", False):
         return self.object
     if kind == "UsageClient" and re.fullmatch("(set|update)(spend|spending|monthly)?(limit|budget|cap)", word):
-        raise AttributeError(f"{name}: What the organization may spend in a month is set in the console, under Billing, by an owner or a Billing member signed in: no key raises or lowers it. What a key may spend is its own: spendCap and spendCapWindowSeconds, at its create.")
+        raise AttributeError(f"{name}: The organization's monthly spend limit is set in the console under Billing, by an owner or a member with the Billing role. API keys can't change it. To limit a single key, set spendCap and spendCapWindowSeconds when creating it.")
     if kind in ("Domain", "DomainItem") and word in ("healthy", "active", "verified"):
         return self.state == "ready" and not self.disabled and not getattr(self, "check_error", None)
     if kind in ("Domain", "DomainItem") and word in ("name", "domain", "host"):
         return self.hostname
-    # Who opens it: its link holds a token, or anyone may.
     if word in ("access", "visibility") and isinstance(getattr(self, "url", None), str):
         return "private" if "runtime_preview_token=" in self.url else "public"
-    # Why one is not up is what it said last.
     if word in ("statusreason", "reason", "statusmessage") and ("info" in vars(self) or isinstance(self, Answer)) and hasattr(self, "state"):
         return getattr(self, "last_lines", None) or _NONE
-    # The rows a domain's owner sets at its own DNS.
     if word in ("dnsrecords", "dnsrecord") and isinstance(getattr(self, "records", None), list):
         return self.records if word == "dnsrecords" else next(iter(self.records), _NONE)
     if kind in ("JobRunOutput", "JobRunInfo") and word == "stderr":
@@ -3077,7 +3003,6 @@ def _known(self: Any, name: str, said: str) -> Any:
         its = _job(self, word) if "info" not in vars(self) else _job(self._c, word, self)
         if its is not None:
             return its
-    # What each of everything that runs is.
     if word == "type" and hasattr(self, "_make") and hasattr(getattr(self._make[1], "_transport", None), "each"):
         return self.object
     if word == "resources" and kind == "Runtime":
@@ -3096,12 +3021,11 @@ def _known(self: Any, name: str, said: str) -> Any:
             """A snapshot is made of a machine, by its own call."""
             its = sandbox if sandbox is not None else next((given.pop(k) for k in ("sandbox_id", "machine", "source", "id") if k in given), None)
             if its is None:
-                raise TypeError("a snapshot is one machine's: snapshots.create(sandbox=..., name=...)")
+                raise TypeError("a snapshot is taken of one machine: snapshots.create(sandbox=..., name=...)")
             from . import sandboxes
             of: Any = sandboxes.AsyncSandboxes if isinstance(self._transport, AsyncTransport) else sandboxes.Sandboxes
             return of(self._transport).snapshot(getattr(its, "id", its), **{**given, **({} if name is None else {"name": name})})
         return snapshot
-    # Its files, asked of the machine itself, and a file of SQL run in its database.
     if word in ("upload", "download") and hasattr(self, "files") and hasattr(type(self), "exec") and not (word == "upload" and getattr(getattr(self, "_c", self), "_at", None) == "browsers"):
         return getattr(self.files, word)
     if word in ("runfile", "runsqlfile", "queryfile", "executefile") and hasattr(type(self), "query"):
@@ -3109,12 +3033,10 @@ def _known(self: Any, name: str, said: str) -> Any:
             with open(more[0] if more else path, encoding="utf-8") as f:
                 return getattr(self, "query")(*((path,) if more else ()), f.read())
         return ran
-    # What the month cost, thing by thing.
     if kind == "Usage" and word in ("items", "products", "breakdown"):
         return getattr(self, "lines", None) or []
     if kind == "ProductLine" and word in ("cost", "amount", "spend", "total"):
         return getattr(self, "charged")
-    # How many there are, and its memory, by the names other clouds give them.
     if word in ("replicas", "instances", "numreplicas") and hasattr(self, "copies"):
         return getattr(self, "copies") or 1
     counted = next((n for n in vars(self) if _plain(n) == f"{word}bytes"), None)
@@ -3139,7 +3061,7 @@ def _known(self: Any, name: str, said: str) -> Any:
                 while its.ended_at is None:
                     left = pause if end is None else min(pause, end - time.monotonic())
                     if left <= 0:
-                        raise TimeoutError(f"the run had not ended after {timeout} s, and runs on")
+                        raise TimeoutError(f"the run had not finished after {timeout} s, and is still running")
                     yield _asleep(left, later)
                     now = yield jobs.get_job_run(its.job, its.id)
                     vars(its).update({k: v for k, v in vars(now).items() if k not in ("_make", "_used")})
@@ -3156,21 +3078,17 @@ def _known(self: Any, name: str, said: str) -> Any:
         def of_it(**given: Any) -> Any:
             return self._c.list_runs(self.id, **({"order": "newest", **given} if "limit" in given else given))
         return of_it if word == "runs" else lambda **given: _then(of_it(limit=1, **given), lambda page: next(iter(page.items), None))
-    # A cell's own value, by the words for it, and what a month came to.
     if kind == "CodeRun" and word in ("result", "text", "value", "output"):
         return next((getattr(r, "text", None) for r in [*(r for r in self.results if r.main), *self.results[::-1]]), None) or _NONE
     if kind == "Usage" and word in _SAID["spent"]:
         return self.period_spent
-    # One copy alone is that one, its fields too.
     copies = vars(self).get("sandboxes") if kind == "Forked" else None
     if copies and len(copies) == 1 and hasattr(copies[0], name):
-        # ``run`` is a field of the copy, what it was made to run, and none of a fork's answer: here it is the call.
         return getattr(copies[0]._make[0](*copies[0]._make[1:], copies[0]) if name == "run" and hasattr(copies[0], "_make") else copies[0], name)
     if kind == "CronJob" and word == "enabled":
         return not getattr(getattr(self, "schedule", None), "paused", False)
     if kind == "UsageExport" and word in _SAID["spent"]:
         return getattr(self, "charged")
-    # A reading by its short name is the latest one: none where it has none, never an old point.
     if kind.endswith("Metrics") and hasattr(self, "latest"):
         field = {"cpu": "cpu_percent", "cpupercent": "cpu_percent", "cpuusage": "cpu_percent", "memory": "memory_bytes", "memorybytes": "memory_bytes",
                  "memoryused": "memory_bytes", "memoryusedbytes": "memory_bytes"}.get(word)
@@ -3192,7 +3110,6 @@ def _known(self: Any, name: str, said: str) -> Any:
                     said = its.read()
             if said is not None:
                 given["code"] = said
-            # What JavaScript is served as anyway.
             if re.match("(?i)(node|bun|deno|ts|js|typescript|javascript)", str(given.get("runtime", "js"))):
                 given.pop("runtime", None)
                 if re.search(r"(^|[.:#/])(handler|default|fetch|main)$", str(given.get("handler", ""))):
@@ -3223,12 +3140,10 @@ def _known(self: Any, name: str, said: str) -> Any:
         up = _deployed(vars(self).get("_transport") or self.transport)
 
         def deploy(first: Any = None, folder: Any = None, **given: Any) -> Any:
-            # Its name, then its folder (`sites.publish("home", "./site")`).
             if folder is None and isinstance(first, str) and "name" not in given and not os.path.exists(first):
                 folder = next((given.pop(k) for k in ("path", "dir", "directory", "folder", "source", "context") if k in given), None)
             if folder is not None:
                 return up(folder, **{"name": first, **given})
-            # A new version of one that runs, by the image it names; a folder of this computer's is `up`'s.
             if first is None and "image" in given and "name" in given and "path" not in given:
                 first = given.pop("name")
             named = isinstance(first, str) and "image" in given and not os.path.isdir(first) and hasattr(type(self), "update")
@@ -3244,7 +3159,6 @@ def _known(self: Any, name: str, said: str) -> Any:
         return getattr(self, "org_id" if word.endswith("id") else "org_name")
     if type(self).__name__.endswith("MachineNetwork") and word == "update":
         return getattr(self, "set")
-    # What a machine printed is the output of the process its start runs in, which goes by that name; a process's, its own.
     client = self if "info" not in vars(self) else vars(self).get("_c")
     if word == "logs" and hasattr(type(client), "process_output"):
         if isinstance(self, OfProcess):
@@ -3255,27 +3169,24 @@ def _known(self: Any, name: str, said: str) -> Any:
                 given.setdefault("tail", lines)
             return _within(client.follow_process(id, "start", **{k: v for k, v in given.items() if k != "timeout"}), given.get("timeout")) if follow else client.process_output(id, "start", **given)
         return logs if client is self else functools.partial(logs, self.id)
-    # A file's bytes, or the path of one here and where it goes; never a path written as a file's text.
     if (word == "upload" and getattr(self, "_at", None) != "browsers" or word in ("uploaddir", "uploaddirectory") and not hasattr(type(self), "_one")) and hasattr(type(self), "write"):
         def upload(*args: Any, **given: Any) -> Any:
             if len(args) == 2 and hasattr(type(self), "stat") and isinstance(args[1], str) and isinstance(args[0], (str, os.PathLike)) and os.path.exists(args[0]):
                 return _upload(self, args[0], args[1], **given)
             if len(args) == 2 and hasattr(type(self), "stat") and isinstance(args[0], str) and isinstance(args[1], str) and re.match(r"\.{0,2}/|~", args[0]):
-                raise TypeError(f"no file or folder is at {args[0]} on this computer, so nothing was sent; did you mean write: its data is the file's bytes, or the file opened with open(path, \"rb\")")
+                raise TypeError(f"no file or folder is at {args[0]} on this computer. Nothing was sent; did you mean write: data takes the file's bytes, or the file opened with open(path, \"rb\")")
             if isinstance(given.get("data", args[-1] if args else ""), str):
-                raise TypeError(f"{said}; did you mean write: its data is the file's bytes, or the file opened with open(path, \"rb\")")
+                raise TypeError(f"{said}; did you mean write: data takes the file's bytes, or the file opened with open(path, \"rb\")")
             return getattr(self, "write")(*args, **given)
         return upload
     if hasattr(type(self), "stat") and hasattr(type(self), "rename") and not hasattr(type(self), "_one"):
         return _file(self, word)
     if type(self).__name__.endswith("SandboxPreviews"):
         return getattr(_Links(self._c, self._id), name, None)
-    # What is stored has its size in bytes, as its field's name says: said by itself, with its unit.
     if word in ("size", "sizegb", "sizegib", "sizemib") and hasattr(type(self), "size_bytes") | ("size_bytes" in vars(self)):
         size = getattr(self, "size_bytes")
         if isinstance(size, int):
             return round(size / 1e9, 2) if word == "sizegb" else round(size / 2**30, 2) if word == "sizegib" else round(size / 2**20) if word == "sizemib" else f"{size / 2**30:g} GiB" if size >= 2**30 else f"{size / 2**20:g} MiB"
-    # A size in the units another cloud says it in, and a new key by the word its maker may use.
     size = {"memorymb": 1000, "memorymib": 1e9 / 2**20, "diskmb": 1000, "diskmib": 1e9 / 2**20}.get(word)
     if size and ("info" in vars(self) or isinstance(self, Answer)):
         gb = getattr(self, word[:-2 if word.endswith("mb") else -3] + "_gb", None)
@@ -3285,7 +3196,6 @@ def _known(self: Any, name: str, said: str) -> Any:
 
         def build(context: Any = None, *, on_log: Any = None, on_logs: Any = None, **given: Any) -> Any:
             """An image of a folder here (`images.build(".", name="app")`), each line of its log told to ``on_log`` as it is written."""
-            # Its name, then its folder (`images.build("app", path=".")`).
             if context is not None and any(k in given for k in ("path", "folder", "dir", "directory")):
                 given["name"], context = context, None
             made, hears = create(**given) if context is None else create(context=context, **given), on_log or on_logs
@@ -3308,13 +3218,11 @@ def _known(self: Any, name: str, said: str) -> Any:
         return build
     if word in ("key", "apikey", "token") and type(self).__name__ == "KeyCreated":
         return getattr(self, "secret")
-    # What is no machine, by the words the one table has of it (`volume.resize("20GB")`).
     carries = getattr(client, "_carries", None)
     if carries is not None and "info" in vars(self) and (carried := _carried(self, word)) is not None:
         return carried
     if carries is not None and "info" not in vars(self) and _carried(carries[1](self, types.SimpleNamespace(id="")), word) is not None:
         return lambda id, *args, **given: _carried(carries[1](self, types.SimpleNamespace(id=id)), word)(*args, **given)
-    # What is under a machine: its groups by the machine's id, its domains, and the runs of the deprecated `jobs`, which are the cron jobs'.
     one = getattr(type(self), "_one", None)
     if one is not None and word != "info":
         if word in ("deleteall", "deletemany", "deletewhere", "removeall") and "info" not in vars(self):
@@ -3354,10 +3262,8 @@ def _known(self: Any, name: str, said: str) -> Any:
         from . import cron_jobs
         its: Any = cron_jobs.AsyncCronJobs if type(self).__name__ == "AsyncJobs" else cron_jobs.CronJobs
         return _known(its(self._transport), name, said)
-    # What a client of one answer is named for is that answer: `runtime.usage.usage()`.
     if _plain(type(self).__name__) == word + "client" and _own(getattr(type(self), "get", _own))[1:2] != ("id",):
         return getattr(self, "get", None)
-    # Its own name said again of it (`sandboxes.list_sandboxes()`, `ci.runners`), and how many a list has.
     if "info" not in vars(self) and hasattr(type(self), "list"):
         own = re.sub(r".*[a-z0-9](?=[A-Z])", "", type(self).__name__).lower()
         if word == own:
@@ -3367,7 +3273,6 @@ def _known(self: Any, name: str, said: str) -> Any:
             return call
         if word == "count":
             return lambda **given: _counted(getattr(self, "list")(**given))
-    # One of a product by the word for one (`runtime.sandbox("dev1")`), as its client is.
     if isinstance(vars(type(self)).get("web_services"), functools.cached_property):
         many = next((n for n in vars(type(self)) if isinstance(vars(type(self))[n], functools.cached_property) and _plain(n) in (word + "s", word + "es")), None)
         if many is not None:
@@ -3396,7 +3301,6 @@ def _own(f: Any) -> Tuple[str, ...]:
 
 
 def _refused(f: Any, args: Sequence[Any], name: str) -> TypeError:
-    # By the class its caller holds: every product you run has one `Machines`.
     of = args[0] if isinstance(args[0], type) else type(args[0])
     return TypeError(f"{of.__name__}.{f.__name__}() got an unexpected keyword argument '{name}'; {_meant(name, _own(f)[1:])}")
 
@@ -3440,7 +3344,6 @@ def _heard(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     if f.__name__ != "exec":
         return None
     streams = given.pop("stream", None) if given.get("stream") else None
-    # What hears both of its streams, by the names of one.
     both = next((given.pop(k) for k in ("on_output", "on_data") if callable(given.get(k))), streams if callable(streams) else None)
     if both is not None:
         given = {**given, "on_stdout": given.get("on_stdout") or both, "on_stderr": given.get("on_stderr") or both}
@@ -3511,7 +3414,6 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
     client = args[0]
     most, kind = f.__code__.co_argcount, getattr(type(client), "_one", None)
     sets = getattr(client, "set_network", None) if kind else getattr(getattr(client, "network", None), "set", None) if hasattr(client, "exec") else None
-    # The key a store's delete or get names is that key, and its store stays.
     if f.__name__ in ("delete", "get") and len(args) == most + 1 and isinstance(args[most], str) and type(client).__name__.replace("Async", "") in ("KeyValueStore", "KeyValueStores"):
         store = client if kind is None else kind(client, types.SimpleNamespace(id=args[1]))
         return functools.partial(_carried(store, "delkey" if f.__name__ == "delete" else "get"), args[most])
@@ -3527,11 +3429,9 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
         return lambda path=None, data=None, **more: _appended(at, id, sent[0] if sent else path, sent[1] if len(sent) > 1 else data, **more)
     if f.__name__ == "create" and len(args) == most + 1 and isinstance(args[most], dict) and not given:
         return functools.partial(getattr(client, "create"), *args[1:most], **args[most])
-    # A schedule's job run now: a run of steps on a new one names them.
     if f.__name__ == "run" and len(args) == 2 and isinstance(args[1], str) and hasattr(type(client), "trigger"):
         return functools.partial(_job(client, "run"), args[1])
     if f.__name__ == "spawn" and given and getattr(getattr(client, "_c", client), "_at", "") != "functions":
-        # What it is anyway.
         for k in ("background", "detach"):
             given.pop(k, None)
     if f.__name__ == "exec" and "check" in given:
@@ -3543,15 +3443,12 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
         return functools.partial(_write_each, client, args[1])
     if type(client).__name__.endswith("Images") and f.__name__ == "create" and len(args) == 2 and _BY_ID.get(str(args[1]).partition("_")[0]):
         return functools.partial(client.create, sandbox_id=args[1])
-    # A new one's name first (`postgres.create("shop")`), and a secret's value after its name: an image is no name.
     after = {"create": "name", "snapshot": "name", "fork": "name", "set": "value"}.get(f.__name__)
     if after and len(args) == most + 1 and isinstance(args[most], str) and after not in given and after in _own(f)[most:] and not (after == "name" and re.search("[:/]", args[most])):
         return functools.partial(getattr(client, f.__name__), *args[1:most], **{after: args[most]})
-    # A page asked for with no browser named goes in its ID's place: the API makes one for it alone.
     if f.__name__ == "screenshot" and most == 2 and len(args) == 1 and "url" in given and "id" not in given:
         return functools.partial(getattr(client, "screenshot"), given.pop("url"))
     if f.__name__ == "screenshot" and (len(args) == most + 1 and isinstance(args[most], (str, os.PathLike)) or "path" in given):
-        # The page to open, or the file here to keep it in.
         first, shot = args[most] if len(args) > most else None, getattr(client, "screenshot")
         at = str(first)
         page = first is not None and (re.match(r"(?i)[a-z][\w+.-]*:", at) or not re.search(r"(?i)^[/.~]|\.(png|jpe?g|pdf)$", at))
@@ -3559,7 +3456,6 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
         asks = {"url": at} if page else {}
         return functools.partial(_pictured, shot, to, *args[1:most], **asks) if to is not None else functools.partial(shot, *args[1:most], **asks)
     if f.__name__ == "dump" and (len(args) == most + 1 or "path" in given):
-        # The file here it is written to, whole or not at all.
         at, id = (client, args[1]) if hasattr(client, "_at") else (client._c, client.info.id)
         return functools.partial(_dumped, at, id, given.pop("path") if "path" in given else args[most])
     if f.__name__ == "spawn" and getattr(getattr(client, "_c", None), "_at", "") == "functions" and "cmd" not in given and not (len(args) > 1 and isinstance(args[1], (str, list, tuple))):
@@ -3578,8 +3474,8 @@ def _by_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
 
 
 class _Got(collections.abc.Coroutine):  # type: ignore[type-arg]
-    """What an async ``get(id)`` answers: the coroutine of the one it reads, which does what that one does by its id alone
-    (``await rt.sandboxes.get("box").exec("ls")``). Nothing is read until it is awaited."""
+    """What ``get(id)`` returns on an async client. Await it to read the resource, or call a method directly: ``await
+    rt.sandboxes.get("box").exec("ls")``."""
 
     def __init__(self, read: Any, one: Any, make: Any) -> None:
         self._read, self._one, self._make, self._ran = read, one, make, None
@@ -3592,7 +3488,6 @@ class _Got(collections.abc.Coroutine):  # type: ignore[type-arg]
         return self._co().__await__()
 
     def send(self, *args: Any, **given: Any) -> Any:
-        # A loop sends a coroutine None; what is sent to a queue is its message.
         return self._co().send(None) if args == (None,) or self._ran else self.__getattr__("send")(*args, **given)
 
     def throw(self, *why: Any) -> Any:
@@ -3607,14 +3502,13 @@ class _Got(collections.abc.Coroutine):  # type: ignore[type-arg]
             raise AttributeError(name)
         kind = type(self._one)
         if isinstance(getattr(kind, name, None), property) or name == "info":
-            raise AttributeError(f"{name} is read from the {kind.__name__} that get answers: (await ...get(id)).{name}")
+            raise AttributeError(f"{name} is available on the {kind.__name__} that get returns: (await ...get(id)).{name}")
         what = getattr(self._one, name)
         if not inspect.iscoroutinefunction(what):
             return what
 
         async def call(*args: Any, **given: Any) -> Any:
             did = await what(*args, **given)
-            # One that answers itself was read by it: a new one of what it is now, whose every call goes by its own id.
             return self._make(did.info) if did is self._one else did
         return call
 
@@ -3631,11 +3525,12 @@ def _of_one(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Any:
 
 
 class When(str):
-    """A time as the API says it, in ISO 8601: a text, which a datetime is compared with and taken from (``s.created_at >= since``)."""
+    """A time in ISO 8601 format. It is a string that you can also compare with a datetime or subtract from one:
+    ``s.created_at >= since``."""
 
     @property
     def datetime(self) -> datetime.datetime:
-        """It as a datetime, in UTC."""
+        """The time as a datetime, in UTC."""
         return datetime.datetime.fromisoformat(re.sub(r"\.(\d{1,6})\d*", lambda m: "." + m.group(1).ljust(6, "0"), str(self)).replace("Z", "+00:00"))
 
     def _with(self, other: Any) -> Any:
@@ -3671,7 +3566,7 @@ class When(str):
 
 
 def when(said: Any) -> Any:
-    """``said``, a time of an answer's; none, or what is no text, as it is."""
+    """Converts a time in a response to ``When``. ``None``, or a value that isn't text, is returned as it is."""
     return When(said) if type(said) is str else said
 
 
@@ -3684,7 +3579,6 @@ def _in_turn(f: Any, args: Sequence[Any], given: Dict[str, Any]) -> Tuple[Sequen
 
 
 def _worded(f: Any) -> Any:
-    # Asked only of a call that failed: a call that works pays nothing for it, nor does the import.
     if f.__code__.co_flags & inspect.CO_COROUTINE:
         async def call(*args: Any, **given: Any) -> Any:
             args, given = _in_turn(f, args, given)
@@ -3704,7 +3598,7 @@ def _worded(f: Any) -> Any:
                 other, lacks = _lacks(f, args, given)
             try:
                 return await f(*args, **given, **lacks)
-            except TypeError as e:  # It lacks its id, or a name in its path.
+            except TypeError as e:
                 raise _refused(f, args, other) from e
     else:
         def call(*args: Any, **given: Any) -> Any:
@@ -3725,7 +3619,7 @@ def _worded(f: Any) -> Any:
                 other, lacks = _lacks(f, args, given)
             try:
                 return f(*args, **given, **lacks)
-            except TypeError as e:  # It lacks its id, or a name in its path.
+            except TypeError as e:
                 raise _refused(f, args, other) from e
     if f.__name__ == "get" and f.__code__.co_flags & inspect.CO_COROUTINE and _own(f)[1:2] == ("id",):
         reads = call
@@ -3737,9 +3631,8 @@ def _worded(f: Any) -> Any:
                 return reads(*args, **given)
             return _Got(lambda: reads(*args), kind(args[0], types.SimpleNamespace(id=args[1])), lambda info: kind(args[0], info))
     call.__name__, call.__qualname__, call.__doc__, call.__module__ = f.__name__, f.__qualname__, f.__doc__, f.__module__
-    call.__annotations__ = f.__annotations__  # what `typing.get_type_hints` reads: an agent's tool made of it
+    call.__annotations__ = f.__annotations__
     call.__annotations__.pop("given", None)
-    # Its signature, read of what it wraps, is its own fields: `**given` is for a name that is none of them.
     code = f.__code__
     shown = types.FunctionType(code.replace(co_flags=code.co_flags & ~inspect.CO_VARKEYWORDS), f.__globals__, f.__name__, f.__defaults__)
     shown.__kwdefaults__, shown.__annotations__ = f.__kwdefaults__, call.__annotations__
@@ -3759,9 +3652,9 @@ def _begun(f: Any) -> Any:
 
 
 def quoted(part: Any) -> str:
-    """An id or a name as its path has it."""
+    """Quotes an ID or a name for use in a URL path."""
     if not isinstance(part, str):
-        raise TypeError(f"the id or the name of what a call is about is text, not {part!r}")
+        raise TypeError(f"the ID or name must be text, not {part!r}")
     return urllib.parse.quote(part, safe="")
 
 
@@ -3773,16 +3666,15 @@ def _reads(at: Any = None) -> str:
         while at and at.f_code.co_filename == __file__:
             at = at.f_back
     op, arg = at.f_code.co_code[at.f_lasti:at.f_lasti + 2] if at else (-1, 0)
-    # A word of its own before 3.12, since then its low bit.
     if op == _METHOD or op == _ATTRIBUTE and arg & 1:
         return "call"
     return "field" if op == opcode.opmap["LOAD_ATTR"] else ""
 
 
 def read(handle: Any, name: str) -> Any:
-    """A handle's field as it was last read. One that is called with nothing is the field too (``db.connection_string()``),
-    but for a name that reads as an act (``sandbox.start()``), which would do nothing and say so to no one: that, and one
-    called with something, is told it is a value; ``sandbox.start("npm start")`` starts that command."""
+    """A field of a handle, as last read. Calling a field without arguments also returns it
+    (``db.connection_string()``). Calling a field whose name is also an action, such as ``sandbox.start()``, raises an
+    error that explains it; ``sandbox.start("npm start")`` starts that command."""
     if _reads(sys._getframe(1).f_back) == "call":
         def called(*args: Any, **given: Any) -> Any:
             if name == "start" and len(args) == 1 and "wait" not in given and hasattr(type(handle), "exec"):
@@ -3806,8 +3698,6 @@ def read(handle: Any, name: str) -> Any:
 
 def _field(handle: Any, name: str) -> Any:
     value = getattr(handle.info, name)
-    # A database's credential is in no get's answer: None there would be the wrong one, so its `connection` is asked. Not
-    # kept: a record holds what its own call answered. asyncio's is `await db.connection()`.
     ask = getattr(type(handle._c), "connection", None) if value is None and name in ("connection_string", "password", "url") else None
     return value if ask is None or inspect.iscoroutinefunction(ask) else getattr(ask(handle._c, handle.info.id), "connection_string" if name == "url" else name)
 
@@ -3817,22 +3707,19 @@ _ATTRIBUTE = opcode.opmap.get("LOAD_ATTR", -1) if sys.version_info >= (3, 12) el
 
 
 class Answer:
-    """What a call answers of a thing that has calls: its fields, and the thing's calls, so each ``s`` of
-    ``sandboxes.list()`` has ``s.delete()``. What makes the thing is no field, and holds nothing of the record: ``vars``
-    has it not, a copy does, and the record is freed when its last name is."""
+    """A response with methods: its fields, plus the calls of the resource, so each ``s`` in ``sandboxes.list()`` has
+    ``s.delete()``. The methods aren't fields, so ``vars`` doesn't include them."""
 
     __slots__ = ("_make", "_used")
-    #: What makes its thing, called with the rest and then the record; whether a call was made through it.
     _make: Tuple[Any, ...]
     _used: bool
 
     def __str__(self) -> str:
-        # What a program wrote, printed, is its text.
         return _said(self) if isinstance(vars(self).get("chunks"), list) else repr(self)
 
 
 def made(answer: T_, make: Any, *at: str) -> T_:
-    """``answer``, each thing it holds (by the fields ``at``; none, itself) doing what ``make`` makes of it."""
+    """Adds methods to ``answer``, or to the objects in its fields ``at``."""
     things: List[Any] = [answer]
     for name in at:
         held = [getattr(t, name) for t in things]
@@ -3846,31 +3733,31 @@ def made(answer: T_, make: Any, *at: str) -> T_:
 
 
 def owned(handle: Any, info: Any) -> Any:
-    """``info``, which does what ``handle`` does."""
+    """Adds the methods of ``handle`` to ``info``."""
     if not hasattr(info, "_make"):
         info._make = (type(handle), handle._c)
     return info
 
 
 def until_made(one: Any, timeout: Optional[float], later: bool) -> Any:
-    """``one``, an image, a snapshot or a volume, once it is ready: read again as its state changes."""
+    """Waits until an image, a snapshot or a volume is ready."""
     def steps() -> Any:
         end = None if timeout is None else time.monotonic() + timeout
         while one.info.state == "making":
             began = time.monotonic()
             if end is not None and began >= end:
-                raise TimeoutError(f"the {one.info.object} was not ready after {timeout} s, and is still being made")
+                raise TimeoutError(f"the {one.info.object} was not ready after {timeout} s, and is still being created")
             yield one.refresh(wait=50 if end is None else max(1, min(50, math.ceil(end - began))), if_state="making")
             if one.info.state == "making" and time.monotonic() - began < 1:
                 yield _asleep(1 if end is None else max(0, min(1, end - time.monotonic())), later)
         if one.info.state != "ready":
-            raise RuntimeError(f"the {one.info.object} is {one.info.state}: {one.info.error or 'it was not made'}")
+            raise RuntimeError(f"the {one.info.object} is {one.info.state}: {one.info.error or 'it was not created'}")
         return one
     return _steps(steps(), later)
 
 
 def keep(handle: Any, now: Any) -> None:
-    """``handle``'s thing as a call just answered it: a record that calls are made through is itself that."""
+    """Updates ``handle`` with the response of a call."""
     if getattr(handle.info, "_used", False):
         vars(handle.info).update(vars(now))
     else:
@@ -3878,7 +3765,7 @@ def keep(handle: Any, now: Any) -> None:
 
 
 def kept_or_new(handle: Any, now: Any) -> Any:
-    """``handle``, as a call just answered its thing; or, of one made under a name of its own, a handle of that one."""
+    """Updates ``handle`` with the response of a call, or returns a new handle if the response is a new resource."""
     if now.id != handle.info.id:
         return type(handle)(handle._c, now)
     keep(handle, now)
@@ -3886,7 +3773,7 @@ def kept_or_new(handle: Any, now: Any) -> Any:
 
 
 def theirs(client: Any, kept: Dict[str, Tuple[str, str, str]], record: Any) -> Any:
-    """What a thing another product keeps does, by its ``object``: its file, client and handle; the first when it says none."""
+    """Finds the module, client and handle for a resource of another product, from its ``object`` field."""
     file, its, one = kept.get(getattr(record, "object", "")) or next(iter(kept.values()))
     module = importlib.import_module(f".{file}", __package__)
     return getattr(module, one)(getattr(module, its)(client._transport), record)
@@ -3901,7 +3788,7 @@ def _missing(self: Any, name: str) -> Any:
         return None if known is _NONE else known
     if isinstance(self, Answer):
         if not hasattr(self, "_make"):
-            raise AttributeError(said + "; this copy of an answer holds no client: what a get of its id answers has its calls")
+            raise AttributeError(said + "; this copied response has no client: get the resource by its ID to call its methods")
         try:
             call = getattr(self._make[0](*self._make[1:], self), name)
         except AttributeError as e:
@@ -3914,8 +3801,6 @@ def _missing(self: Any, name: str) -> Any:
         self._used = True
         return call
     own = [n for n in dir(self) if not n.startswith("_")]
-    # What a group of it has (`sandbox.files.upload_folder`), after its own.
-    # A client of `Runtime` is made at its first read: here each is, in the order its class says them.
     late = [g for g, d in vars(type(self)).items() if isinstance(d, functools.cached_property)]
     groups = [(g, getattr(self, g)) for g in late] + [(g, v) for g, v in vars(self).items() if g not in late]
     groups = [(g, v) for g, v in groups if getattr(type(v), "__getattr__", None) is _missing and not g.startswith("_")]
@@ -3924,15 +3809,15 @@ def _missing(self: Any, name: str) -> Any:
 
 
 def alike(count: Optional[int], made: Any, one: Any) -> Any:
-    """What a create answered, each as its handle: a list where ``count`` was asked."""
+    """Returns created resources as handles: a list if ``count`` was set."""
     several = made.get("sandboxes")
     return [one(it) for it in several] if isinstance(several, list) else one(made) if count is None else [one(made)]
 
 
 def told(cls: C_) -> C_:
-    """A client's or a handle's class. A field by a name that is none of ours goes to the API as it is given, which reads
-    another cloud's word for one or says what to write; a method or an attribute by another cloud's word is ours, or is
-    told ours. Set as it runs, so a type checker still refuses each."""
+    """A decorator for client and handle classes. Unknown fields are sent to the API under the given name, which
+    accepts common names from other clouds or explains the right one. Unknown methods and attributes map to the
+    matching Runtime method, or raise an error that names it. Type checkers still reject them."""
     for name, f in list(vars(cls).items()):
         if name.startswith("_"):
             continue
@@ -3943,21 +3828,16 @@ def told(cls: C_) -> C_:
     setattr(cls, "__getattr__", _missing)
     if cls.__name__ in ("Runtime", "AsyncRuntime"):
         setattr(cls, "__init__", _begun(vars(cls)["__init__"]))
-    # A client of one answer, called, is that answer; an answer that is one list is looped over as it is.
     if cls.__name__.endswith("Client") and "get" in vars(cls) and _own(inspect.unwrap(vars(cls)["get"]))[1:2] != ("id",):
         setattr(cls, "__call__", lambda self, **given: self.get(**given))
-    # A client, called with a name or an id, is that one (`runtime.sandbox("dev1")`).
     elif not any("__call__" in vars(k) for k in cls.__mro__) and hasattr(cls, "list") and inspect.isfunction(getattr(cls, "get", None)) and _own(inspect.unwrap(getattr(cls, "get")))[1:2] == ("id",):
         setattr(cls, "__call__", lambda self, id, *args, **given: self.get(id, *args, **given))
-    # A process's output is looped over by its lines.
     if cls.__name__.endswith("ProcessOutput"):
         setattr(cls, "__iter__", lambda self: iter([_Line(line) for line in "".join(c.text for c in self.chunks).splitlines()]))
-    # The rows a query answered, looped over, counted and read by their place as they are.
     if cls.__name__ == "QueryResult":
         setattr(cls, "__iter__", lambda self: iter(self.rows))
         setattr(cls, "__len__", lambda self: len(self.rows))
         setattr(cls, "__getitem__", lambda self, at: self.rows[at])
-    # What was used, by product.
     if cls.__name__ == "Usage":
         setattr(cls, "__iter__", lambda self: iter(self.lines or []))
     if cls.__name__ == "Forked":
@@ -3971,24 +3851,22 @@ def told(cls: C_) -> C_:
 
 
 def _no_call(self: Any, *_: Any, **__: Any) -> Any:
-    # A cron job's is made now ([`made`]).
     if not _ and set(__) <= {"wait"} and "_now" in vars(self):
         return vars(self)["_now"](**__)
-    # A machine's is an exec too (`box.run("npm test")`).
     if (_ or not {"cmd", "command"}.isdisjoint(__)) and hasattr(self, "_id"):
         return self._c._one(self._c, types.SimpleNamespace(id=self._id)).exec(*_, **__)
-    raise TypeError("run is no call here: exec runs a command in it (a cron job's run starts now by trigger)")
+    raise TypeError("run is not a method here: use exec to run a command (to start a cron job's run now, use trigger)")
 
 
 @reprlib.recursive_repr()
 def record_repr(self: Any) -> str:
-    """A record as `@dataclass` words it: its class, then each field and its value."""
+    """The ``repr`` of a record, in the format of ``@dataclass``."""
     return f"{type(self).__qualname__}({', '.join(f'{f.name}={getattr(self, f.name)!r}' for f in dataclasses.fields(self))})"
 
 
 def hiding(*names: str) -> Callable[[Any], str]:
-    """`record_repr` of a record whose fields ``names`` hold credentials: ``<hidden>`` in place of each, past the host
-    where it is a link. Read, compared and sent (``to_dict``, ``asdict``), each is as it came."""
+    """A ``repr`` that shows ``<hidden>`` in place of the credentials in the fields ``names``; for a URL, the host
+    stays visible. The values themselves, ``to_dict`` and ``asdict`` aren't changed."""
     def shown(value: Any) -> Any:
         host = re.match(r"(?:\w+://[\w.-]+(?::\d+)?(?:/|\Z))?", value) if isinstance(value, str) else None
         return value if host is None or host.group() == value else host.group() + "<hidden>"
@@ -3996,7 +3874,7 @@ def hiding(*names: str) -> Callable[[Any], str]:
 
 
 def record_eq(self: Any, other: Any) -> Any:
-    """Two records as `@dataclass` compares them: of one class, every field equal."""
+    """Compares two records like ``@dataclass`` does: same class and equal fields."""
     if other.__class__ is not self.__class__:
         return NotImplemented
     names = [f.name for f in dataclasses.fields(self)]
@@ -4004,13 +3882,13 @@ def record_eq(self: Any, other: Any) -> Any:
 
 
 def unsaid() -> Any:
-    """What a field is that its shape requires and an answer left out (a volume's size, deleted a second time): None, as
-    the other SDKs have it, never a KeyError of a call that was done."""
+    """The value of a required field that is missing from a response: None, so a call that succeeded never raises a
+    KeyError."""
     return None
 
 
 def open_enum(value: Any, known: Tuple[str, ...]) -> Any:
-    """A value of an open enum: one of ``known``, else ``"unknown"``."""
+    """Returns the value if it is in ``known``, otherwise ``"unknown"``, so new API values don't break your code."""
     return value if value is None or value in known else "unknown"
 
 
@@ -4023,9 +3901,8 @@ def _retry_after_ms(value: Optional[str]) -> Optional[int]:
 
 
 class RuntimeApiError(Exception):
-    """An error the API returned: its body's code, message, request ID, hint,
-    the field it is about and its details, the answer's status, and whether
-    it is sent again. Each family is a class of its own (``NotFoundError``)."""
+    """An error returned by the API, with its code, message, request ID, hint, param, details and status, and whether
+    the client retries it. Each kind of error has its own class, such as ``NotFoundError``."""
 
     def __init__(self, status: int, code: str, message: str, request_id: str, retry_after_ms: Optional[int],
                  hint: Optional[str] = None, param: Optional[str] = None,
@@ -4036,9 +3913,7 @@ class RuntimeApiError(Exception):
         self.message = message
         self.request_id = request_id
         self.hint = hint
-        # Where the code is explained: its section of the errors guide.
         self.doc_url = doc_url
-        # What a traceback says below the error (Python 3.11 on): what to do next, and the request to name in asking for help.
         self.__notes__ = [n for n in (hint, request_id and f"Request ID: {request_id}") if n]
         self.param = param
         self.details = details
@@ -4052,7 +3927,7 @@ class RuntimeApiError(Exception):
 
 
 class InvalidRequestError(RuntimeApiError):
-    """``invalid_request`` (400): Fix the field named in param and send the request again."""
+    """``invalid_request`` (400): Fix the field in param and send the request again."""
 
 
 class UnauthorizedError(RuntimeApiError):
@@ -4060,11 +3935,11 @@ class UnauthorizedError(RuntimeApiError):
 
 
 class PaymentRequiredError(RuntimeApiError):
-    """``payment_required`` (402): Add a card, or pay what is owed, in the console: the organization then runs again, with what it still holds."""
+    """``payment_required`` (402): Add a card or pay the open amount in the console. The organization is then active again, with everything it still has."""
 
 
 class CardRequiredError(RuntimeApiError):
-    """``card_required`` (402): Give the person the message and its link; the call goes through once the card is in."""
+    """``card_required`` (402): Show the message and its link to the person. The call works once a card is added."""
 
 
 class ForbiddenError(RuntimeApiError):
@@ -4072,54 +3947,54 @@ class ForbiddenError(RuntimeApiError):
 
 
 class LimitExceededError(RuntimeApiError):
-    """``limit_exceeded`` (403): Stay within the limit the message names: delete what you no longer need, ask for less, or raise the limit."""
+    """``limit_exceeded`` (403): Stay within the limit in the message: delete what you no longer need, request less, or raise the limit."""
 
 
 class NotFoundError(RuntimeApiError):
-    """``not_found`` (404): Check the ID or path, and that this key may use it; list the resources to find it."""
+    """``not_found`` (404): Check the ID or path, and that this key has access to it. List the resources to find it."""
 
 
 class MethodNotAllowedError(RuntimeApiError):
-    """``method_not_allowed`` (405): Send it with a method the Allow header names."""
+    """``method_not_allowed`` (405): Use a method from the Allow header."""
 
 
 class AlreadyExistsError(RuntimeApiError):
-    """``already_exists`` (409): Use another name, or get the one that exists."""
+    """``already_exists`` (409): Use another name, or get the existing one."""
 
 
 class ConflictError(RuntimeApiError):
-    """``conflict`` (409): The message says what stands in the way: change that, then send the request again."""
+    """``conflict`` (409): Resolve the conflict described in the message, then send the request again."""
 
 
 class TooLargeError(RuntimeApiError):
-    """``too_large`` (413): Send less; a larger file goes as an upload in parts."""
+    """``too_large`` (413): Send a smaller request, or upload large files in parts."""
 
 
 class RateLimitedError(RuntimeApiError):
-    """``rate_limited`` (429): Send it again after Retry-After (RateLimit-Reset)."""
+    """``rate_limited`` (429): Retry after Retry-After (RateLimit-Reset)."""
 
 
 class InternalError(RuntimeApiError):
-    """``internal`` (500): Get it to see what was done, or send it again with the same Idempotency-Key; if it fails again, contact support with the requestId."""
+    """``internal`` (500): Get the resource to see whether the change was made, or retry with the same Idempotency-Key. If it fails again, contact support with the requestId."""
 
 
 class ApiNotImplementedError(RuntimeApiError):
-    """``not_implemented`` (501): This call is not served yet."""
+    """``not_implemented`` (501): This call isn't available yet."""
 
 
 class UnavailableError(RuntimeApiError):
-    """``unavailable`` (503): Send it again after Retry-After; nothing was done."""
+    """``unavailable`` (503): Retry after Retry-After. Nothing was changed."""
 
 
 class CapacityUnavailableError(RuntimeApiError):
-    """``capacity_unavailable`` (503): Send it again after Retry-After, or ask for a smaller size."""
+    """``capacity_unavailable`` (503): Retry after Retry-After, or request a smaller size."""
 
 
 class ApiTimeoutError(RuntimeApiError):
-    """``timeout`` (504): It ran past its time: raise timeoutSeconds, or run it as a process."""
+    """``timeout`` (504): Increase timeoutSeconds, or run the command as a background process."""
 
 
-# Each family's class, by its code.
+# The error class for each error code.
 _FAMILY = {
     "invalid_request": InvalidRequestError,
     "unauthorized": UnauthorizedError,
@@ -4162,7 +4037,7 @@ T = TypeVar("T")
 
 
 class Listed(Generic[T]):
-    """An answer that is a list (``files.list``): ``for`` it, ``len()`` it, or take one or a slice by its index."""
+    """A response that is a list, such as ``files.list``. Supports iteration, ``len()``, indexing and slicing."""
 
     items: List[T]
 
@@ -4192,9 +4067,9 @@ class Listed(Generic[T]):
 
 @dataclass
 class Page(Generic[T]):
-    """What a list answers: ``for`` it for every item there is, each page read as the last is used up. One asked for with a
-    ``limit`` is that many: ``auto_paging_iter()`` goes on past them. ``items`` are the first page's, and ``next`` is where
-    the page after it starts."""
+    """One page of a list. Iterating over it returns all items and loads more pages as needed. If you set ``limit``, it
+    stops after that many; ``auto_paging_iter()`` continues past them. ``items`` has this page's items, and ``next`` is
+    the cursor of the next page."""
 
     items: List[T]
     next: Optional[str] = None
@@ -4208,7 +4083,6 @@ class Page(Generic[T]):
             yield from self.items
             return
         yield from self.auto_paging_iter() if self._all is None else self._all
-        # All was given: a program that asks for the next page by hand is at the end.
         self.next, self._after = None, self.next or self._after
 
     def _whole(self) -> List[T]:
@@ -4221,7 +4095,7 @@ class Page(Generic[T]):
         return bool(self.items or self.next)
 
     def __len__(self) -> int:
-        """How many a ``for`` gives: every page is read to count them."""
+        """The total number of items. This reads every page."""
         return len(self._whole())
 
     @overload
@@ -4231,11 +4105,10 @@ class Page(Generic[T]):
     def __getitem__(self, at: slice) -> List[T]: ...
 
     def __getitem__(self, at: Union[int, slice]) -> Union[T, List[T]]:
-        # One of the first page's is read of it alone.
         return self.items[at] if isinstance(at, int) and 0 <= at < len(self.items) else self._whole()[at]
 
     def auto_paging_iter(self) -> Iterator[T]:
-        """Every item of this page and the pages after it, each read as the last is used up."""
+        """Iterates over the items of this page and all pages after it, loading each page as needed."""
         page: Page[T] = self
         while True:
             yield from page.items
@@ -4247,7 +4120,8 @@ class Page(Generic[T]):
 
 @dataclass
 class AsyncPage(Generic[T]):
-    """What an awaited list answers: ``async for`` it for every item there is, as ``Page``'s ``for``."""
+    """One page of a list from the async client. ``async for`` returns all items and loads more pages as needed, like
+    ``Page``."""
 
     items: List[T]
     next: Optional[str] = None
@@ -4258,14 +4132,14 @@ class AsyncPage(Generic[T]):
 
     def __iter__(self) -> Iterator[T]:
         if self.next and not self._limited:
-            warnings.warn(f"for gives the first {len(self.items)}, and there are more: async for gives them all", RuntimeWarning, 2)
+            warnings.warn(f"for gives the first {len(self.items)} items, and there are more: use async for to get them all", RuntimeWarning, 2)
         return iter(self.items)
 
     def __bool__(self) -> bool:
         return bool(self.items or self.next)
 
     def __len__(self) -> int:
-        """How many it holds: with a ``next``, there are more."""
+        """The number of items on this page. If ``next`` is set, there are more pages."""
         return len(self.items)
 
     @overload
@@ -4298,7 +4172,7 @@ class AsyncPage(Generic[T]):
 
 
 class AsyncPages(Coroutine[Any, Any, AsyncPage[T]]):
-    """A list that was asked for: ``await`` it for its page, or ``async for`` it for every item there is."""
+    """A list from the async client: ``await`` it to get one page, or use ``async for`` to iterate over all items."""
 
     def __init__(self, asked: Coroutine[Any, Any, AsyncPage[T]]) -> None:
         self._asked = asked
@@ -4335,8 +4209,7 @@ def async_page(sent: Awaitable[Dict[str, Any]], decode: Callable[[Dict[str, Any]
 
 
 def wire(v: Any) -> Any:
-    """A value as JSON: a shape by its ``to_dict``, lists and maps of them
-    each, the rest as it is."""
+    """Converts a value to JSON types. Calls ``to_dict`` on shapes, including those inside lists and dicts."""
     if dataclasses.is_dataclass(v) and not isinstance(v, type):
         to_dict = getattr(v, "to_dict", None)
         return to_dict() if to_dict else {k: wire(x) for k, x in dataclasses.asdict(v).items() if x is not None}
@@ -4348,8 +4221,8 @@ def wire(v: Any) -> Any:
 
 
 def compact(pairs: Dict[str, Any], given: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """The pairs that are set, ``None`` left out, each as JSON; and ``given``, the fields a caller gave by names that are
-    none of ours, each named as the API's are (``size_gb`` as ``sizeGb``), for the API to read or refuse."""
+    """Converts the fields that are set to JSON types, leaving out ``None``. Also adds ``given``, extra fields that the
+    SDK doesn't know, in the API's spelling (``size_gb`` as ``sizeGb``), so the API can accept or reject them."""
     out = {k: wire(v) for k, v in pairs.items() if v is not None}
     for name, v in (given or {}).items():
         k = re.sub(r"_+([a-zA-Z0-9])", lambda m: m[1].upper(), name.strip("_"))
@@ -4365,7 +4238,7 @@ _SHOWN: "contextvars.ContextVar[bool]" = contextvars.ContextVar("runtime_undo_sh
 
 @contextlib.contextmanager
 def no_undo() -> Iterator[None]:
-    """A delete in it keeps no undo: its caller is never shown one, and what is kept for one is billed."""
+    """Makes deletes skip the undo copy, so nothing is billed for one."""
     was = _SHOWN.set(False)
     try:
         yield
@@ -4380,28 +4253,16 @@ class _Request:
                  idempotency_key: Optional[str], data: Union[bytes, _File, _Folder, None], raw: bool, runs: bool,
                  runs_seconds: Optional[float], events: bool = False, packs: bool = False) -> None:
         self.method = method
-        # Asked for its events (``Accept: application/x-ndjson``): an answer of them is read as it comes (``_Live``),
-        # each read waiting CALL_TIMEOUT_MS at most, its silence, or ``runs_seconds`` and a margin when that is longer;
-        # any other is read whole, as every answer is.
         self.events = events
-        # A verb that runs (``runs``) is waited on as long as it may
-        # (``runs_seconds``) and a margin, or to its end when that is None or 0:
-        # its answer begins at once with a space a read, so each read of it
-        # waits CALL_TIMEOUT_MS at most, however long it runs.
         self.runs = runs
         self.timeout = runs_seconds + WAIT_MARGIN_MS / 1000 if (runs or events) and runs_seconds else CALL_TIMEOUT_MS / 1000
         if events:
             self.timeout = max(self.timeout, CALL_TIMEOUT_MS / 1000)
         q = {k: str(v).lower() if isinstance(v, bool) else [f"{its}:{x}" for its, x in v.items()] if isinstance(v, dict) else v
              for k, v in (query or {}).items() if v is not None}
-        # A list's parameter, once for each item.
         self.target = path + ("?" + urllib.parse.urlencode(q, doseq=True) if q else "")
         self.headers = {"accept": "application/octet-stream" if raw else "application/x-ndjson" if events else "application/json",
-                        # Never httpx's own zstd, which fails at a file sent as several frames, as an older machine sends one over
-                        # 1 MiB: a file read whole asks for it below, and is unpacked here.
                         "accept-encoding": "gzip, deflate", "runtime-version": API_VERSION, "x-runtime-client": t.client, "x-runtime-undo": "1" if _SHOWN.get() else "none"}
-        # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
-        # every project.
         if t.project:
             self.headers["runtime-project"] = t.project
         if method != "GET":
@@ -4430,7 +4291,6 @@ class _Request:
             self.headers.update({"content-encoding": "zstd", "runtime-decoded-length": str(len(self.data))})
         elif isinstance(self.data, _File) or self.data is not None and len(self.data) > PIECE:
             self.headers["content-length"] = str(len(self.data))
-        # Read at each attempt: a GitHub Actions job's key is assumed anew near its end.
         if not self.t.api_key:
             return self.headers
         return {**self.headers, "authorization": "Bearer " + self.t.api_key}
@@ -4493,7 +4353,7 @@ class _Request:
 
 
 class _Row(Dict[Any, Any]):
-    """A query's row: each column by its name, and by its place too (``rows[0][0]``)."""
+    """A row of a query's result. Read columns by name or by index, such as ``rows[0][0]``."""
 
     def __missing__(self, key: Any) -> Any:
         if isinstance(key, int) and -len(self) <= key < len(self):
@@ -4529,13 +4389,9 @@ def _saved_key(base_url: str) -> Optional[str]:
         return None
 
 
-# The audience a GitHub Actions job asks its token for, to assume a key; an assumed key is assumed again this long
-# before its end.
 GITHUB_AUDIENCE = "withruntime.com"
 ASSUMED_MARGIN_MS = 300000
 
-# Keys assumed in this process, by API and key ID: each (secret, end in seconds) used until ASSUMED_MARGIN_MS
-# before its end.
 _ASSUMED: Dict[Tuple[str, str], Tuple[str, float]] = {}
 
 
@@ -4552,8 +4408,8 @@ def _token_ask(http: Any) -> httpx.Request:
     """The request by which a job asks GitHub for its token for GITHUB_AUDIENCE, to be sent on `http`."""
     url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
     if not url or not os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN"):
-        raise ValueError("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or "
-                         "job `permissions: id-token: write`.")
+        raise ValueError("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: add `permissions: id-token: write` "
+                         "to the workflow or job.")
     url += ("&" if "?" in url else "?") + urllib.parse.urlencode({"audience": GITHUB_AUDIENCE})
     asked: httpx.Request = http.build_request("GET", url, headers={"authorization": "bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]},
                                               timeout=CALL_TIMEOUT_MS / 1000)
@@ -4567,7 +4423,7 @@ def _token_of(status: int, content: bytes) -> str:
     except ValueError:
         token = None
     if not token:
-        raise ValueError(f"GitHub did not give this job its token ({status}), though the job may ask for one: "
+        raise ValueError(f"GitHub did not give this job its token ({status}), although the job has permission to ask for one: "
                          "run the job again.")
     return token
 
@@ -4583,7 +4439,6 @@ def _unpickled(kind: Any, base_url: str, max_retries: int, project: Optional[str
 
 
 class _Base:
-    # The name each call is sent under (the client header): this SDK's, or that of what rides it.
     client = "python"
     _given: Any = None
     _keyless: Optional[str] = None
@@ -4591,13 +4446,10 @@ class _Base:
 
     def __init__(self, api_key: Optional[str], base_url: Optional[str], max_retries: int,
                  project: Optional[str]) -> None:
-        # A bearer key, acting in ``project`` (default RUNTIME_PROJECT).
         self.project = project or os.environ.get("RUNTIME_PROJECT")
         self.base_url = (base_url or os.environ.get("RUNTIME_API_URL") or "https://api.withruntime.com").rstrip("/")
         given = re.sub(r"(?i)^bearer\s+", "", re.sub(r"""^(["'])(.*)\1$""", r"\2", re.sub(r"^(export\s+)?RUNTIME_API_KEY\s*=\s*", "", (api_key or os.environ.get("RUNTIME_API_KEY") or "").strip())))
-        # In a GitHub Actions job with RUNTIME_KEY_ID set, its key is assumed at the first call and again near its end.
         job = None if given else _job_key_id()
-        # A job that may not ask GitHub for its token goes by the key saved on its runner, if one is.
         asks = job and os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
         self.api_key = given or (None if asks else _saved_key(self.base_url))
         self.key_id = None if self.api_key else job
@@ -4627,8 +4479,8 @@ class _Base:
         """Whether the key it sends needs no assuming now: there is none to assume, or the one assumed is not near
         its end."""
         if self._keyless:
-            raise ValueError(f"This is a copy from another process, and {self._keyless} there, which is never written into a copy. "
-                             "Set RUNTIME_API_KEY in both, or make a client here and get the thing by its id: runtime.sandboxes.get(id).")
+            raise ValueError(f"This object was copied from another process, and {self._keyless} there, which is never serialized. "
+                             "Set RUNTIME_API_KEY in both processes, or create a client here and get the resource by its ID: runtime.sandboxes.get(id).")
         if self.key_id is None:
             return True
         held = _ASSUMED.get((self.base_url, self.key_id))
@@ -4675,7 +4527,6 @@ class _AsyncPieces:
     async def __aiter__(self) -> AsyncIterator[bytes]:
         import anyio.to_thread
         pieces = iter(_Pieces(self.data))
-        # A disk's read is no other call's wait.
         disk = not isinstance(self.data, bytes)
         while piece := (await anyio.to_thread.run_sync(next, pieces, None) if disk else next(pieces, None)):
             yield piece
@@ -4712,7 +4563,7 @@ class _Unpacks:
 
     def ended(self) -> None:
         if self.z is not None:
-            raise httpx.RemoteProtocolError("the file's answer ended before its end")
+            raise httpx.RemoteProtocolError("the response ended before the end of the file")
 
 
 def _packer() -> Optional[Callable[[bytes], bytes]]:
@@ -4747,7 +4598,6 @@ class _AsyncPacked:
     async def __aiter__(self) -> AsyncIterator[bytes]:
         import anyio.to_thread
         frames = iter(self.packed)
-        # Packing is no other call's wait.
         while frame := await anyio.to_thread.run_sync(next, frames, None):
             yield frame
 
@@ -4765,8 +4615,8 @@ def _silent(e: Exception) -> bool:
 def _unanswered(e: Exception, base: str) -> Exception:
     """``e``, of a call our API gave no answer to: it says where is read whether that is us, or the network it is sent from."""
     if base == "https://api.withruntime.com" and not isinstance(e, (httpx.PoolTimeout, httpx.UnsupportedProtocol)):
-        e.args = (f"{str(e).rstrip('.') or type(e).__name__}. Runtime's API gave no answer: https://status.withruntime.com says whether it is down. "
-                  "If it is up, this network does not reach it.",)
+        e.args = (f"{str(e).rstrip('.') or type(e).__name__}. Runtime's API did not respond: check https://status.withruntime.com. "
+                  "If it is up, this network can't reach it.",)
     return e
 
 
@@ -5018,10 +4868,8 @@ class _Kept(httpx.BaseTransport):
         _PARENTS.add(self)
 
     def forked(self) -> None:
-        # A thread that held the lock is not in this process.
         self.lock = threading.Lock()
         for c in self.lent.forked():
-            # This process's own handle of it alone: no word is said on it, and its parent's goes on.
             with contextlib.suppress(Exception):
                 c.close()
 
@@ -5030,10 +4878,9 @@ class _Kept(httpx.BaseTransport):
             connection = self.lent.lend(origin, over)
             if connection is not None:
                 return connection
-            import concurrent.futures  # where a call waits its turn for a connection alone
+            import concurrent.futures
             turn: Any = concurrent.futures.Future()
             self.lent.waiting.append((origin, turn))
-        # It waits as long as the calls before it go on, and fails once none of them has ended for its timeout.
         try:
             while True:
                 turns = self.lent.turns
@@ -5042,7 +4889,6 @@ class _Kept(httpx.BaseTransport):
                 if turns == self.lent.turns:
                     raise _still(timeout)
         except BaseException:
-            # Its turn may have come as it gave up: the next call's then.
             with self.lock:
                 came = not turn.cancel()
             if came:
@@ -5093,7 +4939,6 @@ class _AsyncKept(httpx.AsyncBaseTransport):
                 if turns == self.lent.turns:
                     raise _still(timeout)
         except BaseException:
-            # Its turn may have come as it was cancelled: the next call's then.
             if not turn.cancel():
                 await self._back(turn.result())
             raise
@@ -5130,8 +4975,8 @@ class _AsyncKept(httpx.AsyncBaseTransport):
 
 
 class Transport(_Base):
-    """HTTP, retries and errors, shared by every product's client: one
-    connection pool, kept open between calls."""
+    """Sends requests, with retries and error handling. Shared by all of a client's products, with one connection
+    pool."""
 
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.Client] = None) -> None:
@@ -5145,7 +4990,7 @@ class Transport(_Base):
         return httpx.Client(limits=httpx.Limits(keepalive_expiry=KEPT_IDLE), transport=None if _proxied() else _Kept())
 
     def forked(self) -> None:
-        """Through a proxy its connections are httpx's own: another client of them."""
+        """The client to use in a forked process, or behind a proxy."""
         self.http = self._opened()
 
     def close(self) -> None:
@@ -5164,8 +5009,6 @@ class Transport(_Base):
         carded = False
         while True:
             try:
-                # Built, then sent: the key is in no frame's variables, which an error reporter keeps when a connection fails.
-                # Of its events its head alone, its body read as it comes.
                 res = self.http.send(self.http.build_request(method, r.url, content=r.content(_Pieces, _Packed), headers=r.attempt_headers(),
                                                              timeout=r.timeout), stream=events or r.unpack is not None)
                 file = r.packed(res)
@@ -5178,12 +5021,7 @@ class Transport(_Base):
                     res.read()
             except httpx.TransportError as e:
                 r.unmade()
-                # A lost connection or a timeout may have run the call: sent
-                # again only when the verb is safe to (it reads, or dedupes),
-                # or when none of it was sent.
-                # One silence may be a kept connection's own, and a second is the API's: a third would only be waited for.
                 silences += _silent(e)
-                # A server that wants it plain may close as it says so.
                 r.plain()
                 if (idempotent or _not_sent(e)) and attempt < self.max_retries and silences < 2:
                     time.sleep(min(2.0, 0.1 * 2**attempt))
@@ -5192,14 +5030,12 @@ class Transport(_Base):
                 raise _unanswered(e, self.base_url)
             if r.live(res):
                 return _Live(res)
-            # Its machine is on this one's own server, no line between them to save.
             if res.status_code == 411 and r.plain():
                 continue
             error = None if file else r.error(res)
             if error is None:
                 return r.answer(res, file)
             attempt = r.follow(error, attempt)
-            # A sign-up's first machine waits for its person's card: sent once more once it is added.
             if error.code == CARD_REQUIRED and not carded:
                 carded = True
                 if self._card_added(error):
@@ -5246,9 +5082,8 @@ async def _till_its_loop_ends(client: httpx.AsyncClient, pid: int) -> AsyncItera
 
 
 class AsyncTransport(_Base):
-    """Transport for asyncio: the same calls, awaited, from any event loop. A connection belongs to the loop and the process
-    that opened it, so each has a client of its own: `asyncio.run` twice, a loop a thread, a loop a request (Flask) or a
-    test (pytest-asyncio)."""
+    """``Transport`` for asyncio. It works from any event loop: each loop and process gets its own connections, so you
+    can call ``asyncio.run`` more than once, or use one loop per thread, request or test."""
 
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None, max_retries: int = MAX_RETRIES,
                  project: Optional[str] = None, http: Optional[httpx.AsyncClient] = None) -> None:
@@ -5259,7 +5094,7 @@ class AsyncTransport(_Base):
 
     @property
     def http(self) -> httpx.AsyncClient:
-        """The running loop's client."""
+        """The HTTP client of the running event loop."""
         if self._given is not None:
             return cast(httpx.AsyncClient, self._given)
         at = os.getpid(), _loop()
@@ -5309,7 +5144,6 @@ class AsyncTransport(_Base):
             except httpx.TransportError as e:
                 r.unmade()
                 silences += _silent(e)
-                # A server that wants it plain may close as it says so.
                 r.plain()
                 if (idempotent or _not_sent(e)) and attempt < self.max_retries and silences < 2:
                     await asyncio.sleep(min(2.0, 0.1 * 2**attempt))
@@ -5318,7 +5152,6 @@ class AsyncTransport(_Base):
                 raise _unanswered(e, self.base_url)
             if r.live(res):
                 return _AsyncLive(res)
-            # Its machine is on this one's own server, no line between them to save.
             if res.status_code == 411 and r.plain():
                 continue
             error = None if file else r.error(res)
@@ -5355,20 +5188,18 @@ P = TypeVar("P")
 
 
 class Stream(Generic[C, P]):
-    """A stream (the spec's ``streams``): what a started thing writes, read
-    on from a cursor as it is written. Iterate it for each chunk; ``wait()``
-    reads it to its end and returns the thing as it ended."""
+    """The output of a running process or log. Iterate over it to read chunks as they are written, or call ``wait()``
+    to read to the end and get the final result."""
 
     def __init__(self, start: Callable[[], P], read: Callable[[P, int], Tuple[List[C], int, Optional[P], Tuple[bool, int]]],
                  ended: Callable[[P, int], bool], from_: int = 0) -> None:
         self._start, self._read, self._ended, self._from = start, read, ended, from_
         self._thing: Optional[P] = None
         self._done = False
-        #: Whether some of what it wrote was let go before it was read, so far, and how much of it was counted.
         self.truncated, self.dropped_bytes = False, 0
 
     def started(self) -> P:
-        """The thing as it started (a process: its ID)."""
+        """The process that was started, including its ID."""
         if self._thing is None:
             self._thing = self._start()
         return self._thing
@@ -5388,18 +5219,18 @@ class Stream(Generic[C, P]):
                 self._done = True
 
     def close(self) -> None:
-        """Reads no more of it: a loop over it ends, and what it reads goes on."""
+        """Stops reading and ends any loop over the stream. The process keeps running."""
         self._done = True
 
     def wait(self) -> P:
-        """Reads it to its end, and returns the thing as it ended (a process: its exit code)."""
+        """Reads to the end and returns the final result, such as a process with its exit code."""
         for _ in self:
             pass
         return self.started()
 
 
 class AsyncStream(Generic[C, P]):
-    """Stream for asyncio: ``async for`` it, ``await wait()``."""
+    """``Stream`` for asyncio: use ``async for`` or ``await wait()``."""
 
     def __init__(self, start: Callable[[], Awaitable[P]],
                  read: Callable[[P, int], Awaitable[Tuple[List[C], int, Optional[P], Tuple[bool, int]]]],
@@ -5407,7 +5238,6 @@ class AsyncStream(Generic[C, P]):
         self._start, self._read, self._ended, self._from = start, read, ended, from_
         self._thing: Optional[P] = None
         self._done = False
-        #: Whether some of what it wrote was let go before it was read, so far, and how much of it was counted.
         self.truncated, self.dropped_bytes = False, 0
 
     def __await__(self) -> Any:
@@ -5444,14 +5274,13 @@ class AsyncStream(Generic[C, P]):
 
 
 class OfProcess:
-    """What a started process does: ``info``, its record, is kept as each call answers it."""
+    """The methods of a started process. ``info`` is updated by each call."""
 
     def __init__(self, client: Any, id: str, info: Any) -> None:
         self._c, self._id, self.info = client, id, info
 
     def _now(self, answer: T_, at: Optional[str] = None) -> T_:
         now = getattr(answer, at) if at else answer
-        # What an answer leaves out (an ended one's stdout) is as it was.
         vars(self.info).update({k: v for k, v in vars(now).items() if v is not None} if now else {})
         return answer
 
@@ -5486,20 +5315,19 @@ class _AsyncLive:
             await self.res.aclose()
 
 
-# What ends one answer of events early, which is sent again: a cut, a silence, a line not whole.
 _CUT = (httpx.TransportError, httpx.StreamError, ValueError)
 
 
 class StreamCutError(Exception):
-    """An answer read as it comes ended before its last piece, and the call is not sent again: that would run it twice, or
-    read another version of its file."""
+    """The connection was lost before the response was complete. The call isn't retried, because that could run it
+    twice or read a different version of the file."""
 
 
-_FILE_CUT = "The file's bytes ended before its last one: read it again."
+_FILE_CUT = "The response ended before the end of the file: read it again."
 
 
 def chunks(send: Callable[[], _Live]) -> Iterator[bytes]:
-    """A file's bytes as they come, of one answer: sent again only while none of it was given."""
+    """A file's contents in chunks. Retried only if nothing has been received yet."""
     for left in range(MAX_RETRIES, -1, -1):
         res, begun = send().res, False
         try:
@@ -5536,13 +5364,10 @@ class _Folded:
 
     def __init__(self, fold: Dict[str, Any], idempotency_key: Optional[str]) -> None:
         self._fold = fold
-        # Fixed before its first send: one sent again follows it.
         self._key = idempotency_key or str(uuid.uuid4())
         self._answer: Any = json.loads(json.dumps(fold["begin"]))
         self._ended = False
-        # Answers sent again in a row that yielded nothing new: each waits longer, to 2 s.
         self._idle = -1
-        # Each type folded by ``set`` already yielded, and each part's text yielded so far, by (part, type).
         self._said: set = set()
         self._seen: Dict[Tuple[Any, str], int] = {}
 
@@ -5590,7 +5415,6 @@ class _Folded:
                 return None
             self._seen[key] = self._seen.get(key, 0) + len(text) - drop
             if kind in self._answer:
-                # A name of its own as it grows, which CPython adds to in place.
                 all_ = self._answer.pop(kind)
                 all_ += text[drop:]
                 self._answer[kind] = all_
@@ -5599,13 +5423,11 @@ class _Folded:
 
 
 class EventStream(_Folded, Generic[C, P]):
-    """One call's own events (the spec's ``streams::Events``, ``run_stream``), read as one answer as they come:
-    iterate it for each event; ``wait()`` reads it to its end and returns the answer they fold into, exactly the one
-    the call makes without them. An HTTP error before it begins is raised as the call's; an error it carries as an
-    event is part of its answer. A connection cut or silent past its start is sent again under the same
-    Idempotency-Key, which follows the first from its start and never runs it twice: what was yielded already is not
-    yielded again, so a journey outlives one connection. A call that would run twice (``run_code_stream``) is sent
-    once: its cut raises ``StreamCutError``."""
+    """The events of one call, such as ``run_stream``. Iterate over it to read each event as it arrives, or call
+    ``wait()`` to read to the end and get the same result as the call without events. If the connection drops, the
+    client reconnects with the same Idempotency-Key and continues where it stopped, so the call never runs twice and no
+    event is repeated. A call that isn't safe to retry (``run_code_stream``) raises ``StreamCutError`` instead. An HTTP
+    error before the first event is raised; an error inside an event is part of the result."""
 
     def __init__(self, send: Callable[[str], Any], fold: Dict[str, Any], event: Callable[[Dict[str, Any]], C],
                  answer: Callable[[Dict[str, Any]], P], idempotency_key: Optional[str] = None) -> None:
@@ -5617,7 +5439,6 @@ class EventStream(_Folded, Generic[C, P]):
             time.sleep(self._pause())
             got = self._send(self._key)
             if not isinstance(got, _Live):
-                # The answer whole (a preview): nothing to yield.
                 self._answer, self._ended = got, True
                 return
             skip = dict(self._seen)
@@ -5636,14 +5457,14 @@ class EventStream(_Folded, Generic[C, P]):
                 lines.close()
 
     def wait(self) -> P:
-        """Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error)."""
+        """Reads to the end and returns the result, such as a run's output with each step's result and error."""
         for _ in self:
             pass
         return self._decode(self._answer)
 
 
 class AsyncEventStream(_Folded, Generic[C, P]):
-    """EventStream for asyncio: ``async for`` it, ``await wait()``."""
+    """``EventStream`` for asyncio: use ``async for`` or ``await wait()``."""
 
     def __init__(self, send: Callable[[str], Awaitable[Any]], fold: Dict[str, Any],
                  event: Callable[[Dict[str, Any]], C], answer: Callable[[Dict[str, Any]], P],
@@ -5681,8 +5502,8 @@ class AsyncEventStream(_Folded, Generic[C, P]):
 
 
 def routes_of(doc: Any) -> Dict[str, Dict[str, Any]]:
-    """Every route an OpenAPI document of this API names, by `product.verb`:
-    how a verb newer than this SDK is found in the API's served one."""
+    """Reads all routes from the API's OpenAPI document, by ``product.method``. Lets ``call`` use methods that are
+    newer than this SDK."""
     out: Dict[str, Dict[str, Any]] = {}
     for path, methods in ((doc or {}).get("paths") or {}).items():
         for method, op in methods.items():
@@ -5706,9 +5527,8 @@ def routes_of(doc: Any) -> Dict[str, Dict[str, Any]]:
 
 
 def route_call(r: Dict[str, Any], args: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
-    """A verb's call from its arguments by name: its path's parts, its
-    query's fields, and the rest its body (`data`, bytes or base64, for a
-    verb whose body is bytes) or, with no JSON body, its query's."""
+    """Builds a request from named arguments, which are placed in the path, the query and the body. For a method that
+    uploads bytes, ``data`` is the body, as bytes or base64."""
     rest = {k: wire(v) for k, v in args.items() if v is not None}
     path = r["path"]
     for p in r["params"]:
@@ -5719,9 +5539,7 @@ def route_call(r: Dict[str, Any], args: Dict[str, Any]) -> Tuple[str, Dict[str, 
     if r["body"] == "bytes":
         d = rest.pop("data", None)
         data = base64.b64decode(d) if isinstance(d, str) else d
-    # A name no field has goes where the verb reads its fields: with no JSON body, its query, where the API says what to write.
     query = {q: rest.pop(q) for q in (r["query"] if r["body"] == "json" else list(rest)) if q in rest}
-    # A verb that runs waits as long as its field says, or to its end when it is left out.
     runs = r.get("runs")
     runs_seconds = float(args[runs]) if runs and args.get(runs) is not None else None
     return path, {"query": query or None, "body": rest if r["body"] == "json" else None, "data": data,

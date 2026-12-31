@@ -1,6 +1,5 @@
-// Package withruntime is Runtime Cloud's Go module: app and Postgres hosting, AI agent sandboxes, code interpreters, browsers, desktops and GitHub Actions runners.
-// Its client is the package withruntime.com/go/v2/generated.
+// Package withruntime is Runtime Cloud's Go module: app and Postgres hosting, AI agent sandboxes, code interpreters, browsers, desktops and GitHub Actions runners. The client is in the package withruntime.com/go/v2/generated.
 package withruntime
 
-// Version is this module's release.
-const Version = "2.84.3"
+// Version is the version of this module.
+const Version = "2.84.4"

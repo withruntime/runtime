@@ -10,29 +10,29 @@ import (
 	"strconv"
 )
 
-// StoredUpdate A change to a snapshot, an image version or a volume: each field left out stays as it is.
+// StoredUpdate Changes to a snapshot, image version or volume. Omitted fields keep their value.
 type StoredUpdate struct {
-	// DeleteAfterSeconds Seconds from now until Runtime deletes it, with no undo. Sent again before then, it renews it; 0 takes its end off (kept until deleted). At least 0. At most 315360000.
+	// DeleteAfterSeconds Delete it permanently this many seconds from now. Send it again to restart the timer; 0 removes it (kept until you delete it). At least 0. At most 315360000.
 	DeleteAfterSeconds *int64 `json:"deleteAfterSeconds,omitzero"`
-	// DeleteProtection true refuses its delete (409 `delete_protected`) until an update sends false. Not while it has a `deleteAt`, unless the same update sends `deleteAfterSeconds` 0.
+	// DeleteProtection If true, block deletes (409 `delete_protected`) until you set it to false. Not allowed while it has a `deleteAt`, unless you also send `deleteAfterSeconds` 0.
 	DeleteProtection *bool `json:"deleteProtection,omitzero"`
 }
 
 // SnapshotListQuery is what List takes in its query.
 type SnapshotListQuery struct {
-	// Name Only those of this name.
+	// Name Filter by name.
 	Name *string
-	// State Only those in these states, comma-separated.
+	// State Filter by state, comma-separated.
 	State *string
-	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
+	// Label Filter by label: key:value, or only the key for any value. Repeat it to require several labels.
 	Label []string
-	// Sandbox Only those taken of what has this ID; a deleted one's snapshots too.
+	// Sandbox Filter by the ID of the machine the snapshot was taken of, including deleted machines.
 	Sandbox *string
-	// Volume Only those taken of this volume, by its name or ID; a deleted one's, by its ID.
+	// Volume Filter by the name or ID of the volume the snapshot was taken of. Use the ID for a deleted volume.
 	Volume *string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -64,9 +64,9 @@ func (q SnapshotListQuery) values() url.Values {
 
 // SnapshotGetQuery is what Get takes in its query.
 type SnapshotGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -81,7 +81,7 @@ func (q SnapshotGetQuery) values() url.Values {
 	return v
 }
 
-// Snapshots The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
+// Snapshots A saved copy of a machine's memory and disk, to create new machines from, or of a volume's disk, to restore as a new volume.
 type Snapshots struct {
 	t *Transport
 }
@@ -95,7 +95,7 @@ func (c *Snapshots) List(ctx context.Context, q SnapshotListQuery, opts *Request
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Snapshots) ListAll(ctx context.Context, q SnapshotListQuery, opts *RequestOptions) iter.Seq2[Stored, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Stored], error) {
 		q.Cursor = cursor
@@ -112,7 +112,7 @@ func (c *Snapshots) Get(ctx context.Context, id string, q SnapshotGetQuery, opts
 	return newSnapshot(c, out), nil
 }
 
-// Delete Deletes a snapshot, its memory and its disk.
+// Delete Deletes a snapshot with its memory and disk.
 func (c *Snapshots) Delete(ctx context.Context, id string, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "DELETE", "/v2/snapshots/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -121,7 +121,7 @@ func (c *Snapshots) Delete(ctx context.Context, id string, opts *RequestOptions)
 	return out, nil
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
+// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`).
 func (c *Snapshots) Update(ctx context.Context, id string, in StoredUpdate, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/snapshots/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -130,10 +130,10 @@ func (c *Snapshots) Update(ctx context.Context, id string, in StoredUpdate, opts
 	return out, nil
 }
 
-// Snapshot is one of snapshots: The memory and disk of one you run as they were, kept to start new ones from; or a volume's disk as it was, kept to restore as a new volume.
+// Snapshot is a resource of snapshots: A saved copy of a machine's memory and disk, to create new machines from, or of a volume's disk, to restore as a new volume.
 type Snapshot struct {
 	c *Snapshots
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *Stored
 }
 
@@ -158,12 +158,12 @@ func (s *Snapshot) Refresh(ctx context.Context, q *SnapshotGetQuery, opts *Reque
 	return nil
 }
 
-// Delete Deletes a snapshot, its memory and its disk.
+// Delete Deletes a snapshot with its memory and disk.
 func (s *Snapshot) Delete(ctx context.Context, opts *RequestOptions) (*Stored, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A lifetime sent again before its end moves the end to that many seconds from now; 0 takes it off. At its end Runtime deletes it, with no undo. A lifetime and protection are never set together (409 `delete_protected`).
+// Update Changes its lifetime (`deleteAfterSeconds`) or delete protection (`deleteProtection`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the resource, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`).
 func (s *Snapshot) Update(ctx context.Context, in *StoredUpdate, opts *RequestOptions) error {
 	var b StoredUpdate
 	if in != nil {

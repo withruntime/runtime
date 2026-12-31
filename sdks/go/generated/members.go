@@ -10,45 +10,45 @@ import (
 	"strconv"
 )
 
-// Member A person who holds a role in the organization.
+// Member A member of the organization.
 type Member struct {
-	// ID Their ID: their account's, the same in every organization they are in.
+	// ID Account ID, the same in every organization.
 	ID string `json:"id"`
 	// Object Always `member`.
 	Object string `json:"object"`
-	// Email The address they sign in with.
+	// Email Email address used to sign in.
 	Email string `json:"email"`
-	// Role Their built-in role; none when they hold one of the organization's own roles.
+	// Role Built-in role. Not set for a custom role.
 	Role *string `json:"role,omitzero"`
-	// RoleID The organization's own role they hold, by its ID.
+	// RoleID ID of the custom role.
 	RoleID *string `json:"roleId,omitzero"`
-	// ProjectID The one project their role is held to; none: the whole organization.
+	// ProjectID Limits the role to one project. Not set: the whole organization.
 	ProjectID *string `json:"projectId,omitzero"`
-	// Via How they came in: `invitation`, `sign-up` or `directory`. A directory's member is changed only by the directory.
+	// Via How they joined: `invitation`, `sign-up` or `directory`. A member from a directory can only be changed in the directory.
 	Via string `json:"via"`
-	// TwoStep Whether their account signs in with a second step.
+	// TwoStep Whether their account uses two-factor authentication.
 	TwoStep bool `json:"twoStep"`
-	// JoinedAt When they came in.
+	// JoinedAt When they joined.
 	JoinedAt string `json:"joinedAt"`
-	// LastSignInAt When they last signed in to the console, while a session of theirs lasts.
+	// LastSignInAt When they last signed in to the console, if they have an active session.
 	LastSignInAt *string `json:"lastSignInAt,omitzero"`
-	// State `active`; `deleted`: a removal's answer.
+	// State `active`, or `deleted` in the response to a removal.
 	State string `json:"state"`
 }
 
-// MemberUpdate A member's new role: a built-in one or one of the organization's own, the whole organization or one project.
+// MemberUpdate A new role for a member: built-in or custom, for the whole organization or one project.
 type MemberUpdate struct {
-	// Role A built-in role.
+	// Role Built-in role.
 	Role *string `json:"role,omitzero"`
-	// RoleID One of the organization's own roles, by its ID: an organization whose plan has custom roles.
+	// RoleID ID of the custom role. Requires a plan with custom roles.
 	RoleID *string `json:"roleId,omitzero"`
-	// ProjectID The one project it is held to; none: the whole organization. One project: an organization whose plan has custom roles.
+	// ProjectID Limits the role to one project. Not set: the whole organization. Requires a plan with custom roles.
 	ProjectID *string `json:"projectId,omitzero"`
 }
 
-// MemberRemoved A member removed.
+// MemberRemoved A removed member.
 type MemberRemoved struct {
-	// ID Their account's ID.
+	// ID Account ID.
 	ID string `json:"id"`
 	// Object Always `member`.
 	Object string `json:"object"`
@@ -56,17 +56,17 @@ type MemberRemoved struct {
 	State string `json:"state"`
 	// DeletedAt When they were removed.
 	DeletedAt string `json:"deletedAt"`
-	// Email The address they signed in with.
+	// Email Email address they signed in with.
 	Email *string `json:"email,omitzero"`
-	// KeysRevoked How many API keys of theirs here the removal revoked.
+	// KeysRevoked Number of their API keys in this organization that were revoked.
 	KeysRevoked *int64 `json:"keysRevoked,omitzero"`
 }
 
 // MemberListQuery is what List takes in its query.
 type MemberListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -81,12 +81,12 @@ func (q MemberListQuery) values() url.Values {
 	return v
 }
 
-// Members A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation.
+// Members A member of the organization. List members, change their role or remove them. New members join through an invitation.
 type Members struct {
 	t *Transport
 }
 
-// List Lists the people who hold a role in the organization, owners first, then by address.
+// List Lists the organization's members, owners first, then by email address.
 func (c *Members) List(ctx context.Context, q MemberListQuery, opts *RequestOptions) (*Page[Member], error) {
 	out := new(Page[Member])
 	if err := c.t.Do(ctx, "GET", "/v2/members", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -95,7 +95,7 @@ func (c *Members) List(ctx context.Context, q MemberListQuery, opts *RequestOpti
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Members) ListAll(ctx context.Context, q MemberListQuery, opts *RequestOptions) iter.Seq2[Member, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Member], error) {
 		q.Cursor = cursor
@@ -103,7 +103,7 @@ func (c *Members) ListAll(ctx context.Context, q MemberListQuery, opts *RequestO
 	})
 }
 
-// Update Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after.
+// Update Changes a member's role, effective from their next call. You can't grant more than your own permissions: an admin can't make someone an owner (403). Custom roles and roles for one project require a plan with custom roles (403 `plan_required`). Returns 409 `last_owner` for the last owner, and 409 `managed_by_directory` for a member deactivated by the organization's directory. Each change creates one `members:update` audit log entry with the old and new role.
 func (c *Members) Update(ctx context.Context, id string, in MemberUpdate, opts *RequestOptions) (*Member, error) {
 	out := new(Member)
 	if err := c.t.Do(ctx, "POST", "/v2/members/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -112,7 +112,7 @@ func (c *Members) Update(ctx context.Context, id string, in MemberUpdate, opts *
 	return out, nil
 }
 
-// Delete Removes a person from the organization, or the caller themselves when the ID is theirs (they leave), in one step: every role they hold here, their place in its teams, every API key of theirs here revoked at once, and the invitations they sent. What they made stays: it is the organization's. The last owner returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Answers `keysRevoked`. One audit log entry, `members:delete`.
+// Delete Removes a member from the organization, or leaves it if the ID is your own. This removes their roles, team memberships and pending invitations, and revokes their API keys in the organization immediately (`keysRevoked`). Resources they created are kept. Returns 409 `last_owner` for the last owner, and 409 `managed_by_directory` for a member managed by the organization's directory. Creates one `members:delete` audit log entry.
 func (c *Members) Delete(ctx context.Context, id string, opts *RequestOptions) (*MemberRemoved, error) {
 	out := new(MemberRemoved)
 	if err := c.t.Do(ctx, "DELETE", "/v2/members/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {

@@ -10,19 +10,19 @@ import (
 	"strconv"
 )
 
-// PreviewCreate A preview of what its path names to create, or its visibility and sites to change.
+// PreviewCreate A preview to create or update.
 type PreviewCreate struct {
-	// Port The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535.
+	// Port Port to share, or 0 for every port, including servers that listen only on `localhost`. With 0, replace `{port}` in `url` with the port number. A port that has its own preview keeps that preview's visibility. At least 0. At most 65535.
 	Port int64 `json:"port"`
-	// Visibility `private` (default): a token is needed. `public`: anyone with the address.
+	// Visibility `private` (default) requires a token; `public` is open to anyone with the URL.
 	Visibility *string `json:"visibility,omitzero"`
-	// EmbedOrigins The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items.
+	// EmbedOrigins Origins allowed to embed it in an iframe; an empty list allows any site. If omitted, an existing preview keeps its value. At most 16 items.
 	EmbedOrigins []string `json:"embedOrigins,omitzero"`
-	// Host The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is.
+	// Host The Host header your server receives. `public` (default): the public hostname. `localhost`: `localhost` and the port, for servers that reject other hosts (Django, Nuxt, Storybook, Jupyter, development servers). With `localhost`, the server treats every visitor as local, and links it builds from the Host header point to `localhost`. If omitted, an existing preview keeps its value.
 	Host *string `json:"host,omitzero"`
-	// Password Asked of whoever opens it, 8 to 128 characters. A browser shows a box for it; a program sends it as Basic auth under any user name. The preview is then `private`, and its `url` alone is what to share. Omitted, kept as it is; empty takes it off, as making it `public` does. A change ends every link and every browser let in before.
+	// Password Protect the preview with a password of 8 to 128 characters. Browsers show a login prompt; other clients send it with Basic auth and any user name. The preview is then `private`, and you share only its `url`. If omitted, the current password is kept; an empty string removes it, as does making it `public`. Changing it invalidates all existing links and sessions.
 	Password *string `json:"password,omitzero"`
-	// TtlSeconds How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
+	// TtlSeconds Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400.
 	TtlSeconds *int64 `json:"ttlSeconds,omitzero"`
 }
 
@@ -30,29 +30,29 @@ type PreviewCreate struct {
 type PreviewInfo struct {
 	// ID Its ID.
 	ID string `json:"id"`
-	// Name Its hostname, `<port>-<sandbox hex>.<domain>`: its own calls (`/v2/previews/{name}`) take it or its ID.
+	// Name Hostname, `<port>-<sandbox hex>.<domain>`. `/v2/previews/{name}` accepts it or the ID.
 	Name string `json:"name"`
 	// Object Always `preview`.
 	Object string `json:"object"`
-	// SandboxID What it shares a port of.
+	// SandboxID The ID of the machine whose port it shares.
 	SandboxID string `json:"sandboxId"`
-	// Port The port it shares; 0 for every port.
+	// Port Shared port, or 0 for every port.
 	Port int64 `json:"port"`
 	// Visibility `private` or `public`.
 	Visibility string `json:"visibility"`
-	// Url Its address, `{port}` standing for the port in one of every port. A private one also needs the token.
+	// Url The URL. When every port is shared, replace `{port}` with the port number. A private preview also needs the token.
 	Url string `json:"url"`
-	// State Where it is: `ready` once every serving host routes it.
+	// State Current state: `ready` once every edge server routes it.
 	State string `json:"state"`
-	// Token A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser.
+	// Token Access token for a private preview, if your API key can create one. Send it in the `x-runtime-preview-token` header, or open the URL with `?runtime_preview_token=<token>` in a browser.
 	Token *string `json:"token,omitzero"`
-	// TokenExpiresAt When this answer's token stops working.
+	// TokenExpiresAt When `token` expires.
 	TokenExpiresAt *string `json:"tokenExpiresAt,omitzero"`
-	// EmbedOrigins The sites that may show it in an iframe; none for any site.
+	// EmbedOrigins Origins allowed to embed it in an iframe. Not set: any site.
 	EmbedOrigins []string `json:"embedOrigins,omitzero"`
-	// Host `localhost` when its program is told it is visited at `localhost`; absent, by its public name.
+	// Host `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname.
 	Host *string `json:"host,omitzero"`
-	// HasPassword true: whoever opens it is asked for its password.
+	// HasPassword Whether it is protected by a password.
 	HasPassword *bool `json:"hasPassword,omitzero"`
 	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
@@ -62,11 +62,11 @@ type PreviewInfo struct {
 
 // PreviewListQuery is what List takes in its query.
 type PreviewListQuery struct {
-	// SandboxID What to list the previews of.
+	// SandboxID The machine to list previews of.
 	SandboxID string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -84,9 +84,9 @@ func (q PreviewListQuery) values() url.Values {
 
 // PreviewGetQuery is what Get takes in its query.
 type PreviewGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -103,7 +103,7 @@ func (q PreviewGetQuery) values() url.Values {
 
 // PreviewSignQuery is what Sign takes in its query.
 type PreviewSignQuery struct {
-	// TtlSeconds How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400.
+	// TtlSeconds Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400.
 	TtlSeconds *int64
 }
 
@@ -115,12 +115,12 @@ func (q PreviewSignQuery) values() url.Values {
 	return v
 }
 
-// Previews A port of anything you run at a public HTTPS address: private with a signed token, or public.
+// Previews An HTTPS URL for a port of one of your machines: private with a signed token, or public.
 type Previews struct {
 	t *Transport
 }
 
-// Create Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview.
+// Create Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites.
 func (c *Previews) Create(ctx context.Context, id string, in PreviewCreate, opts *RequestOptions) (*Preview, error) {
 	out := new(PreviewInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+"/previews", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -129,7 +129,7 @@ func (c *Previews) Create(ctx context.Context, id string, in PreviewCreate, opts
 	return newPreview(c, out), nil
 }
 
-// List Lists the previews of one thing you run, lowest port first.
+// List Lists a machine's previews, by port.
 func (c *Previews) List(ctx context.Context, q PreviewListQuery, opts *RequestOptions) (*Page[PreviewInfo], error) {
 	out := new(Page[PreviewInfo])
 	if err := c.t.Do(ctx, "GET", "/v2/previews", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -138,7 +138,7 @@ func (c *Previews) List(ctx context.Context, q PreviewListQuery, opts *RequestOp
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Previews) ListAll(ctx context.Context, q PreviewListQuery, opts *RequestOptions) iter.Seq2[PreviewInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[PreviewInfo], error) {
 		q.Cursor = cursor
@@ -155,7 +155,7 @@ func (c *Previews) Get(ctx context.Context, name string, q PreviewGetQuery, opts
 	return newPreview(c, out), nil
 }
 
-// Sign Returns a private preview with a new token; tokens signed before keep their own expiry.
+// Sign Returns a private preview with a new token; earlier tokens keep their own expiry.
 func (c *Previews) Sign(ctx context.Context, name string, q PreviewSignQuery, opts *RequestOptions) (*PreviewInfo, error) {
 	out := new(PreviewInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/previews/"+url.PathEscape(name)+":sign", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -164,7 +164,7 @@ func (c *Previews) Sign(ctx context.Context, name string, q PreviewSignQuery, op
 	return out, nil
 }
 
-// Rotate Refuses every token signed for a preview so far, and returns a new one.
+// Rotate Revokes all existing tokens of a preview and returns a new one.
 func (c *Previews) Rotate(ctx context.Context, name string, opts *RequestOptions) (*PreviewInfo, error) {
 	out := new(PreviewInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/previews/"+url.PathEscape(name)+":rotate", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -182,10 +182,10 @@ func (c *Previews) Delete(ctx context.Context, name string, opts *RequestOptions
 	return out, nil
 }
 
-// Preview is one of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public.
+// Preview is a resource of previews: An HTTPS URL for a port of one of your machines: private with a signed token, or public.
 type Preview struct {
 	c *Previews
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *PreviewInfo
 }
 
@@ -213,7 +213,7 @@ func (s *Preview) Refresh(ctx context.Context, q *PreviewGetQuery, opts *Request
 	return nil
 }
 
-// Sign Returns a private preview with a new token; tokens signed before keep their own expiry.
+// Sign Returns a private preview with a new token; earlier tokens keep their own expiry.
 func (s *Preview) Sign(ctx context.Context, q *PreviewSignQuery, opts *RequestOptions) error {
 	var qb PreviewSignQuery
 	if q != nil {
@@ -227,7 +227,7 @@ func (s *Preview) Sign(ctx context.Context, q *PreviewSignQuery, opts *RequestOp
 	return nil
 }
 
-// Rotate Refuses every token signed for a preview so far, and returns a new one.
+// Rotate Revokes all existing tokens of a preview and returns a new one.
 func (s *Preview) Rotate(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Rotate(ctx, s.Info.Name, opts)
 	if err != nil {

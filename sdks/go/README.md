@@ -5,35 +5,32 @@ The official client for [Runtime Cloud](https://withruntime.com). Runtime Cloud 
 The client is generated from the API's OpenAPI description, so every product and every operation of
 `https://api.withruntime.com/v2` is here, typed.
 
-## Put an app online
+## Deploy an app
 
-Run one command in your project's folder. It needs Node.js, whatever language the app is in, and nothing installed:
+Run one command in your project's folder. It needs Node.js, whatever language the app is written in, and nothing else to install:
 
 ```bash no-run
 npx withruntime up
 ```
 
 It runs a Next.js, Express, FastAPI, Django, Flask, Ruby, Go or PHP app, a static site, a Dockerfile or a whole Docker
-Compose file, makes the Postgres the app needs, and prints its HTTPS address. A coding agent can run it as it is: no
-config file, no dashboard. [How it works](https://withruntime.com/docs/up), and what it costs beside
-[Railway](https://withruntime.com/compare/railway-alternatives),
+Compose file, creates the Postgres database the app needs, and prints its HTTPS URL. A coding agent can run it too: no config file, no dashboard. See [how it works](https://withruntime.com/docs/up), and how the cost compares with [Railway](https://withruntime.com/compare/railway-alternatives),
 [Render](https://withruntime.com/compare/render-alternatives),
 [Heroku](https://withruntime.com/compare/heroku-alternatives) and
 [Vercel](https://withruntime.com/compare/vercel-alternatives).
 
-An open-source app goes online by its name, with the database it needs: `npx withruntime up n8n`, `umami`, `ghost`,
+Deploy an open-source app by name, with the database it needs: `npx withruntime up n8n`, `umami`, `ghost`,
 `open-webui` and [more](https://withruntime.com/deploy).
 
 ## Run code written for another cloud
 
-A program that uses E2B, Daytona, Modal Sandboxes, Vercel Sandbox, Browserbase or Kernel runs here with its own SDK, once its
-address and key are set. Try one run first, with nothing set, by putting this before the command that starts it:
+A program that uses E2B, Daytona, Modal Sandboxes, Vercel Sandbox, Browserbase or Kernel runs on Runtime Cloud with its own SDK, once you set its API URL and key. To try one run first without setting anything, put this before the command that starts it:
 
 ```bash no-run
 npx withruntime switch -- node agent.js
 ```
 
-It signs you in, points that one run at Runtime Cloud and changes no file. To keep it there, set the few variables its guide names:
+It signs you in, points that one run at Runtime Cloud and changes no files. To switch for good, set the few environment variables its guide lists:
 [E2B](https://withruntime.com/docs/switch-from-e2b), [Daytona](https://withruntime.com/docs/switch-from-daytona),
 [Modal](https://withruntime.com/docs/switch-from-modal), [Vercel Sandbox](https://withruntime.com/docs/switch-from-vercel),
 [Browserbase](https://withruntime.com/docs/switch-from-browserbase) and [Kernel](https://withruntime.com/docs/switch-from-kernel).
@@ -50,7 +47,7 @@ Go 1.25.0 or later. The module has no dependencies outside the standard library.
 
 The client reads your API key from `RUNTIME_API_KEY`, or else the key `npx withruntime login` saved on this computer
 (it prints a link to approve in your browser, and no key is copied). On a server or in CI, create a key at
-https://withruntime.com/account/keys and keep it in a secret manager, never in source code or a URL.
+https://withruntime.com/account/keys and store it in a secret manager, never in source code or a URL.
 
 ## Quickstart
 
@@ -103,32 +100,32 @@ rt := runtime.New(runtime.Options{
 
 | Class | Create one | What it is |
 | --- | --- | --- |
-| `Sandbox` | `rt.Sandboxes.Create(ctx, …, nil)` | A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. |
-| `FunctionMachine` | `rt.Functions.Create(ctx, …, nil)` | A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. |
-| `WebService` | `rt.WebServices.Create(ctx, …, nil)` | A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. |
-| `Worker` | `rt.Workers.Create(ctx, …, nil)` | A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). |
-| `Site` | `rt.Sites.Create(ctx, …, nil)` | A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. |
-| `CiRunner` | `rt.CiRunners.Create(ctx, …, nil)` | A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. |
-| `Browser` | `rt.Browsers.Create(ctx, …, nil)` | A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
-| `Desktop` | `rt.Desktops.Create(ctx, …, nil)` | A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
-| `Container` | `rt.Containers.Create(ctx, …, nil)` | A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port of the image that answers HTTP. |
-| `Build` | `rt.Builds.Create(ctx, …, nil)` | An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
+| `Sandbox` | `rt.Sandboxes.Create(ctx, …, nil)` | A Linux sandbox with its own kernel, memory and disk, isolated from other customers. |
+| `FunctionMachine` | `rt.Functions.Create(ctx, …, nil)` | A function that handles HTTP requests with the handler in /app/index.ts (`export default { fetch(request) }`, as on Cloudflare Workers and Vercel), on port 8080 at its URL. |
+| `WebService` | `rt.WebServices.Create(ctx, …, nil)` | A web service that runs the web app in /app on port 8080, reachable at its URL. |
+| `Worker` | `rt.Workers.Create(ctx, …, nil)` | A background worker that runs the code in /app without a public URL, such as a queue consumer or a bot. |
+| `Site` | `rt.Sites.Create(ctx, …, nil)` | A site that serves the static files in /site on port 8080 at its URL, as Netlify and Vercel serve a build's output. |
+| `CiRunner` | `rt.CiRunners.Create(ctx, …, nil)` | A CI runner that runs a repository's checks (its `run` command) with git, Docker, Node.js, Bun, Python and a compiler. |
+| `Browser` | `rt.Browsers.Create(ctx, …, nil)` | A headless Chromium browser, controlled over the Chrome DevTools Protocol on port 9222: pass its WebSocket URL to Playwright's `connectOverCDP` or Puppeteer's `connect`. |
+| `Desktop` | `rt.Desktops.Create(ctx, …, nil)` | A remote Linux desktop with Chromium, for computer-use agents: `screenshot` returns the screen, and `act` controls the mouse and keyboard. |
+| `Container` | `rt.Containers.Create(ctx, …, nil)` | A container that runs an OCI image from any public registry, as Docker does (entrypoint and command, working directory, user and environment). |
+| `Build` | `rt.Builds.Create(ctx, …, nil)` | An image build: a machine that runs Docker's BuildKit and is deleted once the image is built. |
 | `Job` | `rt.Jobs.Create(ctx, …, nil)` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
-| `PostgresMachine` | `rt.Postgres.Create(ctx, …, nil)` | A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. |
-| `MySQL` | `rt.Mysql.Create(ctx, …, nil)` | A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. |
+| `PostgresMachine` | `rt.Postgres.Create(ctx, …, nil)` | A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. |
+| `MySQL` | `rt.Mysql.Create(ctx, …, nil)` | A MySQL 8.4 LTS database (runtime/mysql) on port 3306, with its own disk and every commit on disk before it is acknowledged. |
 | `KeyValueStore` | `rt.KeyValueStores.Create(ctx, …, nil)` | A Redis-compatible key-value store (KV), fast enough to be your cache. |
-| `DocumentDatabase` | `rt.DocumentDatabases.Create(ctx, …, nil)` | A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
-| `SearchMachine` | `rt.Search.Create(ctx, …, nil)` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
-| `Queue` | `rt.Queues.Create(ctx, …, nil)` | A message queue on Redis streams, every message on disk before it is acknowledged. |
-| `StreamMachine` | `rt.Streams.Create(ctx, …, nil)` | Apache Kafka, every message on disk before it is acknowledged. |
-| `AnalyticsDatabase` | `rt.AnalyticsDatabases.Create(ctx, …, nil)` | A ClickHouse analytics database, every insert on disk before it is answered. |
-| `WorkflowsMachine` | `rt.Workflows.Create(ctx, …, nil)` | A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. |
-| `AuthMachine` | `rt.Auth.Create(ctx, …, nil)` | Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. |
-| `Image` | `rt.Images.Create(ctx, …, nil)` | What anything you run boots: a root filesystem, its environment and its start. |
-| `Volume` | `rt.Volumes.Create(ctx, …, nil)` | A disk that outlives what it is attached to. |
-| `Project` | `rt.Projects.Create(ctx, …, nil)` | A project: where everything you run, its storage, addresses and keys sit, each in one. |
-| `Domain` | `rt.Domains.Create(ctx, …, nil)` | Your own hostname serving a port of anything you run, with HTTPS. |
-| `Network` | `rt.Networks.Create(ctx, …, nil)` | A private network: its members reach each other by name, over TCP. |
+| `DocumentDatabase` | `rt.DocumentDatabases.Create(ctx, …, nil)` | A document database for apps written for MongoDB. |
+| `SearchMachine` | `rt.Search.Create(ctx, …, nil)` | A search engine for full-text, vector and hybrid search, with every write on disk before it is acknowledged. |
+| `Queue` | `rt.Queues.Create(ctx, …, nil)` | A message queue on Redis streams, with every message on disk before it is acknowledged. |
+| `StreamMachine` | `rt.Streams.Create(ctx, …, nil)` | Apache Kafka, with every message on disk before it is acknowledged. |
+| `AnalyticsDatabase` | `rt.AnalyticsDatabases.Create(ctx, …, nil)` | A ClickHouse analytics database, with every insert on disk before it is acknowledged. |
+| `WorkflowsMachine` | `rt.Workflows.Create(ctx, …, nil)` | A PostgreSQL 18 database (runtime/postgres) that stores durable workflows. |
+| `AuthMachine` | `rt.Auth.Create(ctx, …, nil)` | Sign-in for your app's users, on Better Auth, with users stored in your own Postgres. |
+| `Image` | `rt.Images.Create(ctx, …, nil)` | An image that machines boot from: a root filesystem, environment and start command. |
+| `Volume` | `rt.Volumes.Create(ctx, …, nil)` | A persistent disk that is independent of the machine it is attached to. |
+| `Project` | `rt.Projects.Create(ctx, …, nil)` | A project contains machines, storage, addresses and keys. |
+| `Domain` | `rt.Domains.Create(ctx, …, nil)` | Your own hostname for a port of one of your machines, with HTTPS. |
+| `Network` | `rt.Networks.Create(ctx, …, nil)` | A private network, where members can reach each other by name over TCP. |
 
 Every class above with `files` has `Refresh`, `Delete`, `Pause`, `Resume`, `Exec`, `WatchFiles`, `Metrics`, `Fork`, `Restore`, `Snapshot`, `Update`, `Screenshot`, `Act`, `RunCode`, `ExecStream`, `Run.Get`, `Files.Read`, `Files.Write`, `Files.Remove`, `Files.Stat`, `Files.List`, `Files.DownloadFolder`, `Files.UploadFolder`, `Files.BeginFolderUpload`, `Files.WriteFolderUpload`, `Files.CommitFolderUpload`, `Files.AbortFolderUpload`, `Files.Mkdir`, `Files.Rename`, `Files.Link`, `Files.RevokeLinks`, `Processes.Output`, `Processes.Write`, `Processes.Signal`, `Processes.Resize`, `Processes.List`, `Processes.Follow`, `Network.Get`, `Network.Set`.
 
@@ -167,7 +164,7 @@ if errors.Is(err, runtime.ErrNotFound) {
 
 ## Retries and idempotency
 
-The client retries a rate-limited (429) or unavailable (503) answer, and a lost connection on a call that is safe to send again, up to `MaxRetries` times (default 3). Every write sends an `Idempotency-Key` header, generated when `RequestOptions.IdempotencyKey` is empty, so a retry never runs a write twice. The `context.Context` you pass cancels a call.
+The client retries a rate-limited (429) or unavailable (503) response, and a lost connection on a call that is safe to retry, up to `MaxRetries` times (default 3). Every write sends an `Idempotency-Key` header, generated when `RequestOptions.IdempotencyKey` is empty, so a retry never runs a write twice. The `context.Context` you pass cancels a call.
 
 ## Lists
 
@@ -193,7 +190,7 @@ the `Runtime-Version` header. Every release is listed in [CHANGELOG.md](CHANGELO
 - Guides: https://withruntime.com/docs
 - API description (OpenAPI): https://api.withruntime.com/v2/openapi.json
 - Pricing: https://withruntime.com/pricing
-- How Runtime compares, each rate with the day it was read: https://withruntime.com/compare/best-sandbox-for-ai-agents
+- How Runtime compares, with the date each rate was checked: https://withruntime.com/compare/best-sandbox-for-ai-agents
 - Alternatives to E2B: https://withruntime.com/compare/e2b-alternatives
 - Status: https://status.withruntime.com
 - Support: support@withruntime.com

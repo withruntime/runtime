@@ -41,9 +41,9 @@ public final class Notebooks {
     this.t = t;
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class NotebookGetRunQuery {
-    /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait for it to finish, 0 to 60. It returns after at most 50 seconds. At least 0. At most 60. */
     public Double wait;
 
     public NotebookGetRunQuery wait(Double v) {
@@ -58,12 +58,12 @@ public final class Notebooks {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class NotebookGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public NotebookGetQuery wait(Double v) {
@@ -84,24 +84,24 @@ public final class Notebooks {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class NotebookListQuery {
-    /** Only those in these states, comma-separated. */
+    /** Filter by state, comma-separated. */
     public String state;
 
-    /** Only the one of this name. */
+    /** Filter by name. */
     public String name;
 
-    /** Only those made since. */
+    /** Filter by creation time: only those created since. */
     public String createdAfter;
 
-    /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+    /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
     public List<String> label;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public NotebookListQuery state(String v) {
@@ -146,7 +146,7 @@ public final class Notebooks {
     }
   }
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class NotebookReadQuery {
     /** The file's path. */
     public String path;
@@ -163,18 +163,18 @@ public final class Notebooks {
     }
   }
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class NotebookWriteQuery {
     /** The file's path. */
     public String path;
 
-    /** Its mode, in octal (`644`). */
+    /** File mode in octal (`644`). */
     public String mode;
 
-    /** Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+    /** Write at this byte offset, keeping the rest of the file, which is created if missing. If it fails, part of the range may have been written: send it again. To upload in parallel, write parts in any order to a new path, then rename the file with its size and sha256 to move it into place once complete. At least 0. */
     public Long offset;
 
-    /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset. */
+    /** SHA-256 of the content, in hex. A mismatch returns 409 `checksum_mismatch`. Can't be used with offset. */
     public String sha256;
 
     public NotebookWriteQuery path(String v) {
@@ -207,33 +207,33 @@ public final class Notebooks {
     }
   }
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class NotebookProcessOutputQuery {
-    /** Output after this byte. At least 0. Default: 0. */
+    /** Return output after this byte offset. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+    /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
     public Long tail;
 
-    /** Only what was written from this time on: a time, or how long ago (`10m`). */
+    /** Only output since this time: a timestamp, or how long ago (`10m`). */
     public String since;
 
-    /** Only what was written before it. */
+    /** Only output before this time. */
     public String until;
 
-    /** Only lines this bad or worse. */
+    /** Only lines with at least this log level. */
     public String level;
 
-    /** Only lines that hold this text, in capitals or not. */
+    /** Only lines that contain this text (case-insensitive). */
     public String search;
 
-    /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
+    /** Seconds to wait for new output or for the process to exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
-    /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
+    /** Maximum number of bytes. At least 4096. At most 196608. Default: 65536. */
     public Long maxBytes;
 
-    /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, use followProcess. */
+    /** Stream NDJSON events from the cursor until the process exits, like `Accept: application/x-ndjson`. Deprecated: true is refused: processOutput answers what is written so far: to follow it, use followProcess. */
     public Boolean follow;
 
     public NotebookProcessOutputQuery cursor(Long v) {
@@ -296,12 +296,12 @@ public final class Notebooks {
     }
   }
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class NotebookStatQuery {
     /** The file's path. */
     public String path;
 
-    /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
+    /** Also return the file's SHA-256, computed from its content, for example to verify an uploaded file. Default: false. */
     public Boolean sha256;
 
     public NotebookStatQuery path(String v) {
@@ -322,21 +322,21 @@ public final class Notebooks {
     }
   }
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class NotebookListFilesQuery {
-    /** The directory; a relative one is as in a command. Default: ".". */
+    /** The directory. Relative paths are resolved from the working directory. Default: ".". */
     public String path;
 
-    /** How deep to list. At least 1. At most 10. Default: 1. */
+    /** Maximum depth. At least 1. At most 10. Default: 1. */
     public Long depth;
 
-    /** At most this many entries. At least 1. At most 2000. Default: 2000. */
+    /** Maximum number of entries. At least 1. At most 2000. Default: 2000. */
     public Long limit;
 
-    /** List entries whose names start with a dot. Default: true. */
+    /** Include entries whose names start with a dot. Default: true. */
     public Boolean hidden;
 
-    /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
+    /** Only entries whose path, relative to the directory, matches this glob: `*` within a name, `**` across directories, `?` for one character, `{a,b}` for alternatives (`**\/*.py`). At most 512 characters, 32 wildcards and 64 alternatives. Unless depth is set, it searches as deep as the glob goes (10 levels for `**`), and up to 50,000 entries instead of 2,000. At most 512 characters. */
     public String glob;
 
     public NotebookListFilesQuery path(String v) {
@@ -375,12 +375,12 @@ public final class Notebooks {
     }
   }
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class NotebookWatchFilesQuery {
-    /** The folder; a relative one is as in a command. */
+    /** The directory. Relative paths are resolved from the working directory. */
     public String path;
 
-    /** Watch every folder under it too, those made later among them. Default: false. */
+    /** Also watch all subdirectories, including new ones. Default: false. */
     public Boolean recursive;
 
     public NotebookWatchFilesQuery path(String v) {
@@ -401,18 +401,18 @@ public final class Notebooks {
     }
   }
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class NotebookDownloadFolderQuery {
-    /** The folder, such as `/workspace/app`; a relative one is as in a command. */
+    /** The directory, such as `/workspace/app`. Relative paths are resolved from the working directory. */
     public String path;
 
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+    /** User that creates the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
     public String user;
 
-    /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
+    /** Paths to exclude, relative to the directory and comma-separated (`node_modules,.cache`). No wildcards, at most 32. */
     public String exclude;
 
     public NotebookDownloadFolderQuery path(String v) {
@@ -445,12 +445,12 @@ public final class Notebooks {
     }
   }
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class NotebookUploadFolderQuery {
-    /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
+    /** The directory, such as `/workspace/app`, created if missing. Relative paths are resolved from the working directory. */
     public String path;
 
-    /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+    /** User that extracts the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
     public String user;
 
     public NotebookUploadFolderQuery path(String v) {
@@ -471,9 +471,9 @@ public final class Notebooks {
     }
   }
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class NotebookWriteFolderUploadQuery {
-    /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
+    /** Byte offset of the part in the archive, no higher than the number of bytes received so far. Bytes that were already received are skipped, so a retry never extracts them twice. At least 0. Default: 0. */
     public Long offset;
 
     public NotebookWriteFolderUploadQuery offset(Long v) {
@@ -488,9 +488,9 @@ public final class Notebooks {
     }
   }
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class NotebookMetricsQuery {
-    /** The window: the last `15m` or `1h`. Default: "1h". */
+    /** Time range: the last `15m` or `1h`. Default: "1h". */
     public String range;
 
     public NotebookMetricsQuery range(String v) {
@@ -505,21 +505,21 @@ public final class Notebooks {
     }
   }
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class NotebookScreenshotQuery {
-    /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
+    /** `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png". */
     public String format;
 
-    /** A jpeg's quality. At least 1. At most 100. Default: 80. */
+    /** JPEG quality. At least 1. At most 100. Default: 80. */
     public Long quality;
 
-    /** A browser's alone: the page it opens first. At most 8192 characters. */
+    /** Browsers only: open this URL first. At most 8192 characters. */
     public String url;
 
-    /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
+    /** Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum. */
     public Boolean fullPage;
 
-    /** That part: `x,y,width,height`. At most 40 characters. */
+    /** Capture only this area: `x,y,width,height`. At most 40 characters. */
     public String region;
 
     public NotebookScreenshotQuery format(String v) {
@@ -559,9 +559,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Sandbox create(Transport.RequestOptions opts) {
@@ -569,30 +569,30 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Run run(Transport.RequestOptions opts) {
     return Run.of(t.request("POST", "/v2/notebooks:run", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. */
   public EventStream<RunEvent, Run> runStream(Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/notebooks:run", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
-  /** As {@link #runStream(Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runStream(Transport.RequestOptions)}, without the other options. */
   public EventStream<RunEvent, Run> runStream() {
     return runStream(null);
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Run getRun(String id, NotebookGetRunQuery query, Transport.RequestOptions opts) {
@@ -600,9 +600,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Sandbox get(String id, NotebookGetQuery query, Transport.RequestOptions opts) {
@@ -620,9 +620,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Sandbox delete(String id, Transport.RequestOptions opts) {
@@ -630,9 +630,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Sandbox pause(String id, Transport.RequestOptions opts) {
@@ -640,9 +640,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Sandbox resume(String id, Transport.RequestOptions opts) {
@@ -650,9 +650,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Process exec(String id, Transport.RequestOptions opts) {
@@ -660,9 +660,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public void read(String id, NotebookReadQuery query, Transport.RequestOptions opts) {
@@ -670,9 +670,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FileWritten write(String id, NotebookWriteQuery query, Transport.RequestOptions opts) {
@@ -680,9 +680,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public ProcessOutput processOutput(String id, String process, NotebookProcessOutputQuery query, Transport.RequestOptions opts) {
@@ -691,9 +691,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public ProcessWritten writeProcess(String id, String process, Transport.RequestOptions opts) {
@@ -701,9 +701,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Process signalProcess(String id, String process, Transport.RequestOptions opts) {
@@ -711,9 +711,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Process resizeProcess(String id, String process, Transport.RequestOptions opts) {
@@ -721,9 +721,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public ProcessList listProcesses(String id, Transport.RequestOptions opts) {
@@ -731,9 +731,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FileRemoved remove(String id, Transport.RequestOptions opts) {
@@ -741,9 +741,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FileInfo stat(String id, NotebookStatQuery query, Transport.RequestOptions opts) {
@@ -751,9 +751,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FileList listFiles(String id, NotebookListFilesQuery query, Transport.RequestOptions opts) {
@@ -761,9 +761,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public void watchFiles(String id, NotebookWatchFilesQuery query, Transport.RequestOptions opts) {
@@ -771,9 +771,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public void downloadFolder(String id, NotebookDownloadFolderQuery query, Transport.RequestOptions opts) {
@@ -781,9 +781,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FolderUnpacked uploadFolder(String id, NotebookUploadFolderQuery query, Transport.RequestOptions opts) {
@@ -791,9 +791,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FolderUpload beginFolderUpload(String id, Transport.RequestOptions opts) {
@@ -801,9 +801,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FolderUploadReceived writeFolderUpload(String id, String upload, NotebookWriteFolderUploadQuery query, Transport.RequestOptions opts) {
@@ -811,9 +811,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
@@ -821,9 +821,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FolderUploadAborted abortFolderUpload(String id, String upload, Transport.RequestOptions opts) {
@@ -831,9 +831,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FileMade mkdir(String id, Transport.RequestOptions opts) {
@@ -841,9 +841,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FileRenamed rename(String id, Transport.RequestOptions opts) {
@@ -851,9 +851,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FileLink link(String id, Transport.RequestOptions opts) {
@@ -861,9 +861,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
@@ -871,9 +871,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public SandboxNetwork getNetwork(String id, Transport.RequestOptions opts) {
@@ -881,9 +881,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public SandboxMetrics metrics(String id, NotebookMetricsQuery query, Transport.RequestOptions opts) {
@@ -891,9 +891,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public SandboxNetwork setNetwork(String id, Transport.RequestOptions opts) {
@@ -901,9 +901,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Forked fork(String id, Transport.RequestOptions opts) {
@@ -911,9 +911,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Sandbox restore(String id, Transport.RequestOptions opts) {
@@ -921,9 +921,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Snapshots.Snapshot snapshot(String id, Transport.RequestOptions opts) {
@@ -931,9 +931,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Sandbox update(String id, Transport.RequestOptions opts) {
@@ -941,9 +941,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public void screenshot(String id, NotebookScreenshotQuery query, Transport.RequestOptions opts) {
@@ -951,9 +951,9 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public Acted act(String id, Transport.RequestOptions opts) {
@@ -961,22 +961,22 @@ public final class Notebooks {
   }
 
   /**
-   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * Deprecated: notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    *
-   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none is made.
+   * @deprecated Notebooks were removed. Returns 404 `not_found`: no notebook exists, and none can be created.
    */
   @Deprecated
   public CodeRun runCode(String id, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/notebooks/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  /** Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice. */
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/notebooks/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}}}", CodeEvent::of, CodeRun::of, opts);
   }
 
-  /** As {@link #runCodeStream(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runCodeStream(String, Transport.RequestOptions)}, without the other options. */
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id) {
     return runCodeStream(id, null);
   }

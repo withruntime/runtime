@@ -12,11 +12,11 @@ import type { RunEvent } from "./sandboxes.js";
 import type { Connection } from "./postgres.js";
 
 export type { MachineGetRunQuery as KeyValueStoreGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type KeyValueStoreGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -37,7 +37,7 @@ export { MachineFiles as KeyValueStoreFiles } from "./machines.js";
 export { MachineProcesses as KeyValueStoreProcesses } from "./machines.js";
 export { MachineNetwork as KeyValueStoreNetwork } from "./machines.js";
 
-/** One of keyValueStores: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A resource of `keyValueStores`: A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, with every write on disk before it is acknowledged. Apps on its private networks connect without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class KeyValueStore extends Machine {
   readonly #c: KeyValueStores;
 
@@ -46,28 +46,28 @@ export class KeyValueStore extends Machine {
     this.#c = client;
   }
 
-  /** Makes one and returns it, as `new Runtime().keyValueStores.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().keyValueStores.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<KeyValueStore> {
     return new KeyValueStores(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().keyValueStores.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().keyValueStores.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new KeyValueStores(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().keyValueStores.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().keyValueStores.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new KeyValueStores(new Transport(options)).runStream(input, options);
   }
 
-  /** Returns how to connect to a key-value store from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a key-value store from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(options?: RequestOptions): Promise<Connection> {
     return this.#c.connection(this.id, options);
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface KeyValueStore {
   getKey(...args: any[]): Promise<any>;
   setKey(...args: any[]): Promise<any>;
@@ -179,7 +179,7 @@ export interface KeyValueStore {
   mutex<T>(name: string, work: () => T | Promise<T>): Promise<T>;
 }
 
-/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, every write on its disk before it is answered. An app sharing one of its private networks connects with no password; any other connection is asked its made password first. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A Redis-compatible key-value store (KV), fast enough to be your cache. Valkey (runtime/valkey) on port 6379, with every write on disk before it is acknowledged. Apps on its private networks connect without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class KeyValueStores extends Machines {
   constructor(transport: Transport) {
     super(transport, "key-value-stores");
@@ -190,9 +190,9 @@ export class KeyValueStores extends Machines {
     return new KeyValueStore(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<KeyValueStore[]>;
-  /** Creates a key-value store, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a key-value store, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<KeyValueStore>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
@@ -208,13 +208,13 @@ export class KeyValueStores extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => new KeyValueStore(this, info as never), { id: id });
   }
 
-  /** Returns how to connect to a key-value store from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a key-value store from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/key-value-stores/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface KeyValueStores {
   getKey(id: string, ...args: any[]): Promise<any>;
   set(id: string, ...args: any[]): Promise<any>;

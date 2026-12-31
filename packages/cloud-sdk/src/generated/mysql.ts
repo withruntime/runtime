@@ -17,11 +17,11 @@ import type { TransactionResult } from "./postgres.js";
 import type { Connection } from "./postgres.js";
 
 export type { MachineGetRunQuery as MySQLGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type MySQLGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -37,9 +37,9 @@ export type { MachineUploadFolderQuery as MySQLUploadFolderQuery } from "./machi
 export type { MachineWriteFolderUploadQuery as MySQLWriteFolderUploadQuery } from "./machines.js";
 export type { MachineMetricsQuery as MySQLMetricsQuery } from "./machines.js";
 export type { MachineScreenshotQuery as MySQLScreenshotQuery } from "./machines.js";
-/** What dump takes in its query. */
+/** The query parameters of dump. */
 export type MySQLDumpQuery = {
-  /** The one database to dump; when omitted, the one `query` runs in, and every one of yours on MySQL. */
+  /** Database to dump. Defaults to the one `query` uses or, on MySQL, all your databases. */
   database?: string;
 };
 
@@ -48,7 +48,7 @@ export { MachineFiles as MySQLFiles } from "./machines.js";
 export { MachineProcesses as MySQLProcesses } from "./machines.js";
 export { MachineNetwork as MySQLNetwork } from "./machines.js";
 
-/** One of mysql: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A resource of `mysql`: A MySQL 8.4 LTS database (runtime/mysql) on port 3306, with its own disk and every commit on disk before it is acknowledged. Apps on its private networks connect as root without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class MySQL extends Machine {
   readonly #c: Mysql;
 
@@ -57,50 +57,50 @@ export class MySQL extends Machine {
     this.#c = client;
   }
 
-  /** Makes one and returns it, as `new Runtime().mysql.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().mysql.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<MySQL> {
     return new Mysql(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().mysql.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().mysql.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Mysql(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().mysql.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().mysql.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Mysql(new Transport(options)).runStream(input, options);
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission. */
+  /** Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `mysql:exec` permission. */
   query(sql: string | Query, input: Omit<Query, "sql"> | any[] = {}, options?: RequestOptions): Promise<QueryResult> {
     if (sql && typeof sql === "object" && !Array.isArray(sql)) return (this as any).query(...apart(arguments, 0, "sql"));
     return this.#c.query(this.id, { ...(Array.isArray(input) ? { params: input } : input), sql: sql } as Query, options);
   }
 
-  /** Its statements given to `tx.query` in a function: sent together as it ends, and all take effect or none. */
+  /** Runs the statements passed to `tx.query` in one transaction. They are sent together when the function returns, and either all take effect or none. */
   transaction<T>(work: (tx: InTransaction) => T | Promise<T>, options?: RequestOptions): Promise<T>;
   transaction(statements: Statement[], input?: Omit<Transaction, "statements">, options?: RequestOptions): Promise<TransactionResult>;
-  /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission. */
+  /** Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `mysql:exec` permission. */
   transaction(statements: any, input: any = {}, options?: RequestOptions): Promise<any> {
     if (typeof statements === "function") return transacted(this, statements, input as RequestOptions);
     if (!Array.isArray(statements)) ({ statements, ...input } = statements);
     return this.#c.transaction(this.id, { ...input, statements: statements } as Transaction, options);
   }
 
-  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission. */
+  /** Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `mysql:exec` permission. */
   dump(query: MySQLDumpQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return dumped(this, query, options);
     return this.#c.dump(this.id, query, options);
   }
 
-  /** Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a MySQL database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(options?: RequestOptions): Promise<Connection> {
     return this.#c.connection(this.id, options);
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface MySQL {
   clone(...args: any[]): Promise<any>;
   duplicate(...args: any[]): Promise<any>;
@@ -126,7 +126,7 @@ export interface MySQL {
   executeSql(...args: any[]): Promise<any>;
 }
 
-/** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. An app sharing one of its private networks connects as root with no password; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A MySQL 8.4 LTS database (runtime/mysql) on port 3306, with its own disk and every commit on disk before it is acknowledged. Apps on its private networks connect as root without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 export class Mysql extends Machines {
   constructor(transport: Transport) {
     super(transport, "mysql");
@@ -137,9 +137,9 @@ export class Mysql extends Machines {
     return new MySQL(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<MySQL[]>;
-  /** Creates a MySQL database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a MySQL database, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<MySQL>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
@@ -154,7 +154,7 @@ export class Mysql extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => new MySQL(this, info as never), { id: id });
   }
 
-  /** Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `mysql:exec` permission. */
+  /** Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `mysql:exec` permission. */
   query(id: string, sql: string, input?: Omit<Query, "sql"> | any[], options?: RequestOptions): Promise<QueryResult>;
   query(id: string, input: Query, options?: RequestOptions): Promise<QueryResult>;
   query(id: string, input: any, options?: any): Promise<QueryResult> {
@@ -165,25 +165,25 @@ export class Mysql extends Machines {
     return this.transport.request<QueryResult>("POST", `/v2/mysql/${encodeURIComponent(id)}:query`, { body: input, options });
   }
 
-  /** Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `mysql:exec` permission. */
+  /** Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `mysql:exec` permission. */
   transaction(id: string, input: Transaction, options?: RequestOptions): Promise<TransactionResult> {
     if (typeof (input as unknown) === "function" || Array.isArray(input)) return byOne(this, "transaction", arguments);
     return this.transport.request<TransactionResult>("POST", `/v2/mysql/${encodeURIComponent(id)}/transaction`, { body: input, options });
   }
 
-  /** Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `mysql:exec` permission. */
+  /** Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `mysql:exec` permission. */
   dump(id: string, query: MySQLDumpQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return byOne(this, "dump", arguments);
     return this.transport.request<Uint8Array>("GET", `/v2/mysql/${encodeURIComponent(id)}/dump`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Returns how to connect to a MySQL database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a MySQL database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/mysql/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Mysql {
   clone(id: string, ...args: any[]): Promise<any>;
   duplicate(id: string, ...args: any[]): Promise<any>;

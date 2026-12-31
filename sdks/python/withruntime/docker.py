@@ -1,14 +1,15 @@
-"""``runtime-docker``: a ``docker`` command whose containers are Runtime sandboxes, for a tool that lets you choose the
-``docker`` it runs. mini-swe-agent's SWE-bench is one:
+"""``runtime-docker``: a ``docker`` command that runs containers as Runtime sandboxes, for tools that let you choose the
+``docker`` executable. For example, SWE-bench with mini-swe-agent:
 
     pip install mini-swe-agent withruntime
     MSWEA_DOCKER_EXECUTABLE=runtime-docker mini-extra swebench --subset verified --split test --workers 20
 
-``run -d --rm IMAGE sleep 2h`` makes a sandbox of the image and prints its id, ``exec`` runs a command in it, and ``stop``,
-``kill`` and ``rm`` delete it, and never a sandbox made any other way. The sleep is the sandbox's life: at its end it is deleted, whether or not the tool that
-made it still runs. Anything else ``docker`` takes is refused by name, never ignored.
+``run -d --rm IMAGE sleep 2h`` creates a sandbox from the image and prints its ID, ``exec`` runs a command in it, and
+``stop``, ``kill`` and ``rm`` delete it. They only affect sandboxes created with ``run``. The sandbox is deleted when the
+sleep ends, even if the tool that created it has stopped. Any other ``docker`` command or option returns an error.
 
-``RUNTIME_PULL_SECRET=NAME`` pulls each image by the registry login that secret holds, once, and keeps it a week.
+``RUNTIME_PULL_SECRET=NAME`` pulls images with the registry login in that secret. Each image is pulled once and kept for a
+week.
 """
 import argparse
 import asyncio
@@ -38,7 +39,7 @@ def _gb(size: str) -> float:
     """``--memory``'s size as docker writes it (``4g``, ``512m``), in GB."""
     said = re.fullmatch(r"(\d+(?:\.\d+)?)([bkmg]?)b?", size.lower())
     if not said:
-        raise argparse.ArgumentTypeError(f"{size} is no size, such as 4g")
+        raise argparse.ArgumentTypeError(f"{size} isn't a valid size. Use a size such as 4g")
     return GB_PER_GIB * float(said[1]) / 1024 ** {"": 3, "b": 3, "k": 2, "m": 1, "g": 0}[said[2]]
 
 
@@ -154,7 +155,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return {"run": _run, "exec": _exec}.get(asked.verb, _delete)(Runtime(), asked)
     except (RuntimeApiError, RuntimeError) as error:
         print(f"runtime-docker: {error}", file=sys.stderr)
-        return 125  # docker's own word for "docker failed", apart from the command's
+        return 125
 
 
 if __name__ == "__main__":

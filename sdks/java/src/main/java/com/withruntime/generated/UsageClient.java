@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import com.withruntime.generated.MeClient.KeySpendCap;
 
-/** What the organization has used and has left at the price card's rates, and its plan's limits. */
+/** The organization's usage, remaining credit and plan limits. */
 public final class UsageClient {
   final Transport t;
 
@@ -16,18 +16,18 @@ public final class UsageClient {
     this.t = t;
   }
 
-  /** One meter's use and charges this month. */
+  /** Usage and charges of one meter this month. */
   public static final class MeterUse {
-    /** The card's meter (`cpu`, `memory`, `traffic-out`, ...). */
+    /** The meter on the price card (`cpu`, `memory`, `traffic-out`, ...). */
     public String meter;
 
-    /** Used this month, in the meter's base unit, as an integer in text. */
+    /** Usage this month in the meter's base unit, as an integer string. */
     public String quantity;
 
     /** The base unit: `core-microseconds`, `vcpu-microseconds`, `byte-seconds`, `bytes`, `calls` or `seconds`. */
     public String unit;
 
-    /** Charged this month at the card's rate, in US dollars. */
+    /** Charges this month, in US dollars. */
     public String charged;
 
     public MeterUse meter(String v) {
@@ -70,18 +70,18 @@ public final class UsageClient {
     }
   }
 
-  /** One limit the org is held to, and what it uses of it now. */
+  /** A limit of the organization, and its current usage. */
   public static final class Limit {
-    /** `running.vcpus`, `running.memory`, `machine.vcpus`, `machine.memory`, `starts.per-second` or `stored.bytes` (what it stores, as its bill counts it: past it, nothing new that stores is made). */
+    /** `running.vcpus`, `running.memory`, `machine.vcpus`, `machine.memory`, `starts.per-second` or `stored.bytes` (billed storage; above it, nothing new that stores data can be created). */
     public String name;
 
-    /** What `max` and `used` count. */
+    /** Unit of `max` and `used`. */
     public String unit;
 
-    /** The most it may hold; none for no limit. */
+    /** The limit. Not set: unlimited. */
     public Long max;
 
-    /** What it holds now. */
+    /** Current usage. */
     public Long used;
 
     public Limit name(String v) {
@@ -124,7 +124,7 @@ public final class UsageClient {
     }
   }
 
-  /** One key's spend and what its holder runs: a coordinator reads what each worker's key spent. */
+  /** One key's spend and running resources. */
   public static final class KeyUsage {
     /** The key's ID. */
     public String keyId;
@@ -135,19 +135,19 @@ public final class UsageClient {
     /** The agent or CI pipeline it acts as. */
     public String agentId;
 
-    /** The person it acts as or for. */
+    /** The person it acts as, or on behalf of. */
     public String accountId;
 
-    /** What its calls committed in the last 24 hours, in US dollars, as its spend caps count it. */
+    /** Spend committed in the last 24 hours, in US dollars, as counted by its spend caps. */
     public String daySpent;
 
-    /** What its calls committed this month (UTC), in US dollars. */
+    /** Spend committed this month (UTC), in US dollars. */
     public String periodSpent;
 
-    /** What its holder has running now. */
+    /** Number of machines its owner has running now. */
     public Long running;
 
-    /** Everything its holder runs, not deleted. */
+    /** Number of machines its owner has, except deleted ones. */
     public Long machines;
 
     public KeyUsage keyId(String v) {
@@ -218,18 +218,18 @@ public final class UsageClient {
     }
   }
 
-  /** One product's use in one hour, at the card's prices. */
+  /** One product's usage in one hour, at list prices. */
   public static final class UsageHour {
-    /** The hour's first moment (UTC). */
+    /** Start of the hour (UTC). */
     public String at;
 
-    /** What it was used by: the product that ran (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out. */
+    /** The product (`sandbox`, `app`, `function`, `ci`, ...), the kind of storage (`disk`, `volume`, `snapshot`, `image`), or `traffic` for outbound traffic. `machine` or `storage` if the resource was deleted too long ago to identify. With `meter`, traffic is attributed to the product that sent it. */
     public String product;
 
-    /** What it costs on the price card, before any credit, in US dollars. */
+    /** Cost in US dollars at list price, before credits. */
     public String charged;
 
-    /** With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text. */
+    /** With `meter`: usage of that meter in the hour, in the meter's base unit, as an integer string. */
     public String quantity;
 
     public UsageHour at(String v) {
@@ -272,27 +272,27 @@ public final class UsageClient {
     }
   }
 
-  /** One meter's part of one product's month: a quantity at the card's rate. */
+  /** One meter's share of a product's monthly cost. */
   public static final class ProductLine {
-    /** What it was used by, as `hours` names it (`sandbox`, `disk`, `traffic`, ...). */
+    /** The product or kind of storage, as in `hours` (`sandbox`, `disk`, `traffic`, ...). */
     public String product;
 
-    /** The card's meter (`cpu`, `memory`, `traffic-out`, ...). */
+    /** The meter on the price card (`cpu`, `memory`, `traffic-out`, ...). */
     public String meter;
 
-    /** The meter's name on the card (`CPU`, `Memory`), from `names::METERS`. */
+    /** Display name of the meter (`CPU`, `Memory`). */
     public String name;
 
-    /** Used this month, in `unit`, as a decimal in text. */
+    /** Usage this month in `unit`, as a decimal string. */
     public String quantity;
 
-    /** What `quantity` counts: `active vCPU-hours`, `GiB-hours`, `GiB-months`, `GB`, ... */
+    /** Unit of `quantity`: `active vCPU-hours`, `GiB-hours`, `GiB-months`, `GB`, ... */
     public String unit;
 
-    /** The card's price for one of `unit`, as the card writes it (`$0.03 per active vCPU-hour`). */
+    /** Price per `unit` (`$0.03 per active vCPU-hour`). */
     public String rate;
 
-    /** What it costs on the price card, before any credit, in US dollars. */
+    /** Cost in US dollars at list price, before credits. */
     public String charged;
 
     public ProductLine product(String v) {
@@ -356,15 +356,15 @@ public final class UsageClient {
     }
   }
 
-  /** What one key, or what was made with no key, used this month. */
+  /** This month's usage of one key, or of resources created without a key. */
   public static final class KeySpend {
-    /** The key everything it counts, storage included, was made with. Omitted for what was made with no key (signed in to the console), and for `others`. */
+    /** The key that created these resources. Not set for resources created in the console, or for `others`. */
     public String keyId;
 
     /** The key's name. */
     public String name;
 
-    /** The person the key acts for, or who made it signed in to the console. */
+    /** The person the key acts for, or who created the resources in the console. */
     public String accountId;
 
     /** That person's email address. */
@@ -373,10 +373,10 @@ public final class UsageClient {
     /** The agent or CI pipeline the key acts as. */
     public String agentId;
 
-    /** `key`: one key's. `console`: made signed in, with no key. `others`: keys the caller may not see, together. `unknown`: made by something deleted too long ago to name. */
+    /** `key`: a single key. `console`: created in the console, without a key. `others`: keys you don't have access to, combined. `unknown`: the creator was deleted too long ago to identify. */
     public String source;
 
-    /** Charged this month at the card's rates, in US dollars. */
+    /** Charges this month, in US dollars. */
     public String charged;
 
     public KeySpend keyId(String v) {
@@ -440,51 +440,51 @@ public final class UsageClient {
     }
   }
 
-  /** What the org has used and has left, at the card's prices. */
+  /** The organization's usage and remaining credit, at list prices. */
   public static final class Usage {
     /** The organization. */
     public String orgId;
 
-    /** The month's first moment (UTC). */
+    /** Start of the month (UTC). */
     public String periodStart;
 
-    /** Every credit ever added, in US dollars. */
+    /** Total credits ever added, in US dollars. */
     public String credited;
 
-    /** Every charge ever settled, in US dollars. */
+    /** Total settled charges, in US dollars. */
     public String spent;
 
-    /** What can still be spent: credited less spent, in US dollars. */
+    /** Remaining balance: credits minus charges, in US dollars. */
     public String available;
 
     /** Charged this month, in US dollars. */
     public String periodSpent;
 
-    /** This month's use and charges by meter. */
+    /** This month's usage and charges by meter. */
     public List<MeterUse> meters;
 
-    /** Its plan on the price card. */
+    /** The organization's plan. */
     public String plan;
 
-    /** Every limit it is held to, with what it uses of each now: the figures a create past one is refused by. */
+    /** The organization's limits with current usage. A create that would exceed one is rejected. */
     public List<Limit> limits;
 
-    /** The org's own cap on a month's charges, in US dollars. */
+    /** The monthly spend cap you set, in US dollars. */
     public String spendCap;
 
-    /** One key's spend, when the call names it (`key`). */
+    /** One key's spend, if requested with `key`. */
     public KeyUsage key;
 
-    /** The spend cap this key's creates are held to: the tightest of its own and those of the keys it was made with. Omitted when none holds it. */
+    /** The spend cap that applies to this key: the lowest of its own and its parent keys'. Not set if no cap applies. */
     public KeySpendCap keySpendCap;
 
-    /** With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it. */
+    /** With `by=hour`: hourly usage per product, oldest first, since the start of the month or 7 days ago, whichever is earlier (or since `since`, if later). Only includes hours with a cost, or with `meter`, hours that used that meter. */
     public List<UsageHour> hours;
 
-    /** With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later). */
+    /** With `by=hour`: this month's cost breakdown per product, one line per meter. A product's lines add up to its hours since the start of the month (or since `since`, if later). */
     public List<ProductLine> lines;
 
-    /** With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`. */
+    /** With `by=key`: this month's usage of everything created with each key, including storage, highest first. Keys you don't have access to are combined under `others`. */
     public List<KeySpend> keys;
 
     public Usage orgId(String v) {
@@ -604,48 +604,48 @@ public final class UsageClient {
     }
   }
 
-  /** One meter of one hour of something you run, a disk or an address, as measured, at the card's price. */
+  /** Measured usage of one meter in one hour, for one machine, disk or address, at list price. */
   public static final class UsageLine {
-    /** The line's ID: the same line has the same ID on every read. */
+    /** Line ID, which is stable across reads. */
     public String id;
 
-    /** The resource it was used by: something you run, a disk or an address. */
+    /** The kind of resource: a machine, disk or address. */
     public String subjectId;
 
-    /** The ID its product names it by (for what you run, its own ID). */
+    /** The resource's ID. */
     public String resourceId;
 
     /** Its project. */
     public String projectId;
 
-    /** The card's meter (`cpu`, `memory`, `standard`, `traffic-out`, ...). */
+    /** The meter on the price card (`cpu`, `memory`, `standard`, `traffic-out`, ...). */
     public String meter;
 
-    /** The hour's first moment (UTC). */
+    /** Start of the hour (UTC). */
     public String startsAt;
 
-    /** The hour's end. */
+    /** End of the hour. */
     public String endsAt;
 
-    /** What was used, in the meter's base unit, as an integer in text. */
+    /** Usage in the meter's base unit, as an integer string. */
     public String quantity;
 
     /** The base unit: `core-microseconds`, `vcpu-microseconds`, `byte-seconds`, `bytes`, `calls` or `seconds`. */
     public String unit;
 
-    /** The hour alone at the card's rate, rounded down, in integer microdollars as text. */
+    /** Cost of this hour, rounded down, in microdollars, as an integer string. */
     public String chargedMicros;
 
-    /** The card's rate, in microdollars per priced unit, as an integer in text. */
+    /** Price in microdollars per unit, as an integer string. */
     public String rateMicros;
 
-    /** When the line settles: its hour's end (UTC). A line can change only until the page's `finalThrough` reaches it. */
+    /** When the line settles: the end of its hour (UTC). A line can change until the page's `finalThrough` reaches this time. */
     public String settledAt;
 
-    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again. */
+    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final and won't change: its `settledAt` is at or before the page's `finalThrough`. */
     public Boolean final_;
 
-    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final. */
+    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and all of its lines are final. */
     public Boolean resourceFinal;
 
     public UsageLine id(String v) {
@@ -758,27 +758,27 @@ public final class UsageClient {
     }
   }
 
-  /** The organization's measured usage in a time range, oldest hour first. */
+  /** The organization's usage in a time range, oldest hour first. */
   public static final class UsageExport {
-    /** The range's first moment, inclusive (UTC). */
+    /** Start of the range, inclusive (UTC). */
     public String since;
 
-    /** The range's end, exclusive (UTC). */
+    /** End of the range, exclusive (UTC). */
     public String until;
 
-    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet. */
+    /** Deprecated: to charge for usage, use `POST /v2/usage:follow`. Lines whose `settledAt` is at or before this time are final: all usage before it has been measured. It never moves back; later hours stay open until measured. Not set: no line is final yet. */
     public String finalThrough;
 
-    /** Beside `resourceId`, on the first page: what those resources cost in the whole range, every page of it, in US dollars at the card's prices, before any credit. The hour still open is in it as far as it is measured. Left out past 20,000 resource-hours: ask by `since` and `until`. */
+    /** With `resourceId`, on the first page: total cost of those resources over the whole range, in US dollars at list price, before credits. Includes the current hour as far as it has been measured. Not set above 20,000 resource-hours: use a shorter range with `since` and `until`. */
     public String charged;
 
-    /** Each meter of each resource's hour. */
+    /** One line per resource, hour and meter. */
     public List<UsageLine> items;
 
-    /** Pass as cursor, with the same range, for the next page; none on the last. */
+    /** Cursor for the next page, with the same range. Not set on the last page. */
     public String next;
 
-    /** The cursor this page was asked from; none on the first page. */
+    /** Cursor of this page. Not set on the first page. */
     public String cursor;
 
     public UsageExport since(String v) {
@@ -842,15 +842,15 @@ public final class UsageClient {
     }
   }
 
-  /** Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start. */
+  /** Where to continue: the state from the previous call or, on the first call, the hour to start from. */
   public static final class UsageFollow {
-    /** What the last follow answered as its state, as it answered it; none on the first follow. */
+    /** The `state` returned by the previous call, unchanged. Omit it on the first call. */
     public String state;
 
-    /** On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted. */
+    /** First call only (without state): the hour to start from (UTC, RFC 3339). Defaults to the current hour. */
     public String since;
 
-    /** At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100. */
+    /** Maximum resource-hours to read per call. `more` tells you if there is more to read now. At least 1. At most 500. Default: 100. */
     public Long limit;
 
     public UsageFollow state(String v) {
@@ -886,27 +886,27 @@ public final class UsageClient {
     }
   }
 
-  /** What one line of usage cost since the last follow. */
+  /** Cost increase of one usage line since the previous call. */
   public static final class UsageIncrease {
-    /** The line's ID, as the usage export names it. */
+    /** Line ID, as in the usage export. */
     public String id;
 
-    /** The ID its product names the resource by (for what you run, its own ID). */
+    /** The resource's ID. */
     public String resourceId;
 
     /** Its project. */
     public String projectId;
 
-    /** The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...). */
+    /** The meter on the price card (`cpu`, `memory`, `disk`, `traffic-out`, ...). */
     public String meter;
 
-    /** The hour's first moment (UTC). */
+    /** Start of the hour (UTC). */
     public String startsAt;
 
-    /** What it cost since the last follow, in integer microdollars as text: charge it once. */
+    /** Cost since the previous call, in microdollars, as an integer string. Charge it once. */
     public String micros;
 
-    /** What the line has cost in all so far, in integer microdollars as text. */
+    /** Total cost of the line so far, in microdollars, as an integer string. */
     public String chargedMicros;
 
     public UsageIncrease id(String v) {
@@ -970,15 +970,15 @@ public final class UsageClient {
     }
   }
 
-  /** The organization's usage since the last follow: each line's increase, once, and the state to follow from next. */
+  /** The organization's usage since the previous call: each increase exactly once, and the state for the next call. */
   public static final class UsageFollowed {
-    /** Each line that cost more since the last follow, and by how much. */
+    /** Lines whose cost increased since the previous call, and by how much. */
     public List<UsageIncrease> items;
 
-    /** Save it in the same transaction as what you charge for `items`, and send it on the next follow. */
+    /** Save this in the same transaction as your charges for `items`, and send it with the next call. */
     public String state;
 
-    /** Whether more is ready to read now: follow again at once; else, follow again when you next want to charge. */
+    /** Whether there is more to read now. If true, call again immediately; otherwise, when you next want to charge. */
     public Boolean more;
 
     public UsageFollowed items(List<UsageIncrease> v) {
@@ -1014,18 +1014,18 @@ public final class UsageClient {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class UsageGetQuery {
-    /** One key's spend too, by its ID: a key the caller may see (its own holder's, or any for an owner or admin); any other is 404. */
+    /** Also return the spend of the key with this ID. You can read your own keys, or any key as an owner or admin; otherwise 404. */
     public String key;
 
-    /** Splits too (repeat it for both): `hour`, what each product used each hour (`hours`); `key`, what each key used this month (`keys`). */
+    /** Also break usage down (repeat it for both): `hour` returns hourly usage per product (`hours`), and `key` returns this month's usage per key (`keys`). */
     public List<String> by;
 
-    /** With `by=hour`, only this meter's use (`traffic-out`, `cpu`, ...): each hour by what used it, with its `quantity`. */
+    /** With `by=hour`: only this meter (`traffic-out`, `cpu`, ...), per hour and product, with its `quantity`. */
     public String meter;
 
-    /** With `by=hour`, only the hours from this one on (UTC, RFC 3339), never before the month began or 7 days ago, whichever is earlier. */
+    /** With `by=hour`: only hours from this time on (UTC, RFC 3339). The earliest is the start of the month or 7 days ago, whichever is earlier. */
     public String since;
 
     public UsageGetQuery key(String v) {
@@ -1058,24 +1058,24 @@ public final class UsageClient {
     }
   }
 
-  /** What export takes in its query. */
+  /** The query parameters of export. */
   public static final class UsageExportQuery {
-    /** The range's first moment, inclusive (UTC, RFC 3339). Needed but beside `resourceId`, whose first use it is when omitted. */
+    /** Start of the range, inclusive (UTC, RFC 3339). Required unless `resourceId` is set, in which case it defaults to the first usage. */
     public String since;
 
-    /** The range's end, exclusive (UTC, RFC 3339). Needed but beside `resourceId`: now when omitted. */
+    /** End of the range, exclusive (UTC, RFC 3339). Required unless `resourceId` is set, in which case it defaults to now. */
     public String until;
 
-    /** What the range selects lines by: `hour`, each line's hour's start, or `settled`, its settledAt (its hour's end), of hours that have ended. Ranges by `settled`, each from the last one's end to no later than `finalThrough`, read every line once, final. Default: "hour". */
+    /** Time the range applies to: `hour` (start of each line's hour) or `settled` (`settledAt`, the end of the hour, only for hours that have ended). To read every line exactly once when final, use consecutive ranges with `settled`, each starting where the last one ended and going no further than `finalThrough`. Default: "hour". */
     public String by;
 
-    /** Only the usage of these resources (repeat it for several, up to 100): each line's `resourceId`, such as a sandbox's ID, or a machine's name. */
+    /** Only usage of this resource, by `resourceId`, such as a sandbox's ID, or a machine's name. Repeat it for up to 100 resources. */
     public List<String> resourceId;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** At most this many resource-hours. At least 1. At most 500. Default: 100. */
+    /** Maximum number of resource-hours. At least 1. At most 500. Default: 100. */
     public Long limit;
 
     public UsageExportQuery since(String v) {
@@ -1120,47 +1120,47 @@ public final class UsageClient {
     }
   }
 
-  /** Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend. */
+  /** Returns what the organization has spent: its credits, charges and balance, this month's usage and cost by meter, and its plan with limits. With key, also what that key spent. */
   public Usage get(UsageGetQuery query, Transport.RequestOptions opts) {
     return Usage.of(t.request("GET", "/v2/usage", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(UsageGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(UsageGetQuery, Transport.RequestOptions)}, without the other options. */
   public Usage get(UsageGetQuery query) {
     return get(query, null);
   }
 
-  /** As {@link #get(UsageGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(UsageGetQuery, Transport.RequestOptions)}, without the other options. */
   public Usage get() {
     return get(null, null);
   }
 
-  /** Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`. */
+  /** Returns measured usage in a time range, for all or selected resources, oldest first and paginated. Each line is one meter in one hour for one machine, disk or address, with usage and cost at list price. A line settles at the end of its hour and is final once finalThrough reaches it, so you can read past hours while resources are running. To bill your own users within seconds, use `POST /v2/usage:follow`. */
   public UsageExport export(UsageExportQuery query, Transport.RequestOptions opts) {
     return UsageExport.of(t.request("GET", "/v2/usage/export", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #export(UsageExportQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #export(UsageExportQuery, Transport.RequestOptions)}, without the other options. */
   public UsageExport export(UsageExportQuery query) {
     return export(query, null);
   }
 
-  /** As {@link #export(UsageExportQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #export(UsageExportQuery, Transport.RequestOptions)}, without the other options. */
   public UsageExport export() {
     return export(null, null);
   }
 
-  /** Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too. */
+  /** Returns the cost of each usage line since the state you send, exactly once, and the state for the next call. Use it to bill your own users within seconds of each minute. Save the state in the same transaction as your charges, and send each state once. Lines are followed until they are final, so late usage is included when it arrives and nothing is charged twice, even across restarts. */
   public UsageFollowed follow(UsageFollow input, Transport.RequestOptions opts) {
     return UsageFollowed.of(t.request("POST", "/v2/usage:follow", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #follow(UsageFollow, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #follow(UsageFollow, Transport.RequestOptions)}, without the other options. */
   public UsageFollowed follow(UsageFollow input) {
     return follow(input, null);
   }
 
-  /** As {@link #follow(UsageFollow, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #follow(UsageFollow, Transport.RequestOptions)}, without the other options. */
   public UsageFollowed follow() {
     return follow(null, null);
   }

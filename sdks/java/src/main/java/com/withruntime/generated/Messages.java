@@ -15,9 +15,9 @@ public final class Messages {
     this.t = t;
   }
 
-  /** One entry of a session's conversation, in the order the harness wrote it. */
+  /** One entry in a session's conversation, in order. */
   public static final class Message {
-    /** Its place in the conversation, from 1: the cursor that reads on after it. */
+    /** Sequence number, starting at 1. Use it as the cursor to read what follows. */
     public Long seq;
 
     /** `message`, `reply`, `tool_call`, `tool_result`, `ask`, `answer`, `state` or `error`. */
@@ -26,19 +26,19 @@ public final class Messages {
     /** When it was written. */
     public String at;
 
-    /** Who it is from: `user`, the agent, a tool's name, or the session or key that sent it. */
+    /** The sender: `user`, the agent, a tool's name, or the session or key that sent it. */
     public String from;
 
-    /** Its text: what was said, a tool's input or result as JSON, or an error's message. */
+    /** Content: the message text, a tool's input or result as JSON, or an error message. */
     public String text;
 
-    /** A tool call's or an ask's ID, which its result or answer names. */
+    /** ID of a tool call or ask, which its result or answer refers to. */
     public String ref;
 
-    /** An ask's choices. */
+    /** Choices for an ask. */
     public List<String> choices;
 
-    /** A `state` message's new state. */
+    /** New state, for a `state` entry. */
     public String state;
 
     public Message seq(Long v) {
@@ -109,21 +109,21 @@ public final class Messages {
     }
   }
 
-  /** A session's messages after a cursor, and where its conversation is. */
+  /** A session's messages after a cursor, and its conversation state. */
   public static final class SessionMessages {
     /** The messages, oldest first. */
     public List<Message> messages;
 
-    /** The cursor to read on from: the last message's `seq`, or the one sent. */
+    /** Cursor for the next read: the last message's `seq`, or the cursor you sent. */
     public Long nextCursor;
 
     /** The conversation's state: `working`, `waiting`, `idle` or `ended`. */
     public String state;
 
-    /** What it waits on, while `waiting`: an ask's ID, or a tool's name. */
+    /** What it is waiting for, while `waiting`: an ask's ID or a tool's name. */
     public String waitingOn;
 
-    /** The model account its turns use now, by secret name. */
+    /** Name of the secret with the model account in use. */
     public String account;
 
     public SessionMessages messages(List<Message> v) {
@@ -173,12 +173,12 @@ public final class Messages {
     }
   }
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class MessageReadQuery {
     /** Messages after this `seq`. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Seconds to wait, at most 60, for a message past the cursor; it answers at once when there is one. At least 0. At most 60. */
+    /** Seconds to wait, at most 60, for a message after the cursor; returns at once when there is one. At least 0. At most 60. */
     public Double waitSeconds;
 
     /** At most this many messages. At least 1. At most 1000. Default: 200. */
@@ -219,9 +219,9 @@ public final class Messages {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Message send(String id, Transport.RequestOptions opts) {

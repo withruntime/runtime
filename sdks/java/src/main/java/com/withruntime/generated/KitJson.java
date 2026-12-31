@@ -8,9 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** JSON as maps, lists, strings, longs, doubles, booleans and {@link #NULL}. */
+/** JSON values as maps, lists, strings, longs, doubles, booleans and {@link #NULL}. */
 public final class KitJson {
-  /** JSON's null inside a map: a merge patch's "clear this field". */
+  /** JSON null in a map. In an update, it clears the field. */
   public static final Object NULL = new Object() {
     @Override
     public String toString() {

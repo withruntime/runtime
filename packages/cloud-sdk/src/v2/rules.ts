@@ -1,13 +1,10 @@
-/* What another cloud's file says of a site's addresses: vercel.json's and netlify.toml's redirects, rewrites and headers, written after the site's own
-   `_redirects` and `_headers`, which its server reads. */
-
 /** Run on the site's machine, where Python reads TOML, in the project's folder: `python3 -I -c "$RULES" FOLDER-TO-PUBLISH FOLDER-OF-THE-SITE [FUNCTIONS]`. Prints each it
  * cannot say. A rule that asks for a cookie, a country or a header is one; so is one that goes to a function of that cloud's. */
 export const RULES = `import json, os, re, sys, tomllib
 out, its, runs = sys.argv[1], [*dict.fromkeys([sys.argv[2] or ".", "."])], " ".join(sys.argv[3:])
 MARK = "# From here, what this project's other files say of its addresses, written by up."
 goes, heads, named = [], [], None
-def no(what, why): print(f"{named}: {json.dumps(what)[:200]} is not applied: {why}.", flush=True)
+def no(what, why): print(f"{named}: {json.dumps(what)[:200]} was not applied: {why}.", flush=True)
 def file(name, reads):
     global named
     at = next((f"{d}/{name}" for d in its if os.path.isfile(f"{d}/{name}")), None)
@@ -32,26 +29,26 @@ if v is not None:
     to = lambda s: re.sub(r"\\$(\\d)", r":_\\1", re.sub(r":(\\w+)(?:[*+]|\\?(?=/|$))", r":\\1", word(s)))
     for r in rules(v.get("redirects")):
         code = r.get("statusCode") or (307 if r.get("permanent") is False else 308)
-        if host(r) is None: no(r.get("source"), "it asks for a header, a cookie or a query")
+        if host(r) is None: no(r.get("source"), "it depends on a header, a cookie or a query string")
         else: goes.append(f"{host(r)}{word(r.get('source'))} {to(r.get('destination'))} {code}!")
     for r in rules(v.get("rewrites")):
         d = r.get("destination")
         if isinstance(d, str) and "vercel" in runs and re.match(r"/api/", d) and os.path.isfile(f"{at}{d.split('?')[0]}"): d = re.sub(r"\\.\\w+(?=\\?|$)", "", d, count=1)
-        if not isinstance(d, str) or (re.match(r"/api(/|$)", d) and os.path.isdir(f"{at}/api") and "vercel" not in runs): no(r.get("source"), "it goes to a function or a service of Vercel's, and a site runs none")
-        elif host(r) is None: no(r.get("source"), "it asks for a header, a cookie or a query")
+        if not isinstance(d, str) or (re.match(r"/api(/|$)", d) and os.path.isdir(f"{at}/api") and "vercel" not in runs): no(r.get("source"), "it points to a Vercel function or service, and a static site can't run one")
+        elif host(r) is None: no(r.get("source"), "it depends on a header, a cookie or a query string")
         else: goes.append(f"{host(r)}{word(r.get('source'))} {to(d)} 200")
     if v.get("cleanUrls") is True: goes += ["/index.html / 308!", "/(.*)/index.html /:_1 308!", "/(.*).html /:_1 308!"]
     for r in rules(v.get("headers")):
-        if host(r) is None: no(r.get("source"), "it asks for a header, a cookie or a query")
+        if host(r) is None: no(r.get("source"), "it depends on a header, a cookie or a query string")
         else: heads.append((f"{host(r)}{word(r.get('source'))}", [(h.get("key"), h.get("value")) for h in rules(r.get("headers"))]))
-    if v.get("crons"): no("crons", "say each as a job with a schedule: npx withruntime jobs --help")
-    if rules(v.get("routes")): no("routes", "say them as redirects, rewrites and headers")
+    if v.get("crons"): no("crons", "create a cron job for each: npx withruntime jobs --help")
+    if rules(v.get("routes")): no("routes", "write them as redirects, rewrites and headers")
 n, at = file("netlify.toml", tomllib.loads)
 if n is not None:
     for r in rules(n.get("redirects")):
         d, asked = str(r.get("to", "")), {**(r.get("query") if isinstance(r.get("query"), dict) else {}), **(r.get("params") if isinstance(r.get("params"), dict) else {})}
-        if d.startswith("/.netlify/") and "netlify" not in runs: no(r.get("from"), "it goes to a function of Netlify's, and a site runs none"); continue
-        if r.get("headers") or r.get("signed"): no(r.get("from"), "it is signed, or sends headers of its own, to where it goes"); continue
+        if d.startswith("/.netlify/") and "netlify" not in runs: no(r.get("from"), "it points to a Netlify function, and a static site can't run one"); continue
+        if r.get("headers") or r.get("signed"): no(r.get("from"), "it is signed, or sends its own headers to the destination"); continue
         asks = [f"{k}={','.join(map(str, x)) if isinstance(x, list) else x}" for k, x in (r.get("conditions") if isinstance(r.get("conditions"), dict) else {}).items()]
         goes.append(" ".join([word(r.get("from")), *(f"{k}={word(x)}" for k, x in asked.items()), word(d), f"{r.get('status', 301)}{'!' if r.get('force') is True else ''}", *map(word, asks)]))
     for r in rules(n.get("headers")):
@@ -78,14 +75,14 @@ write("_headers", [x for path, its in heads for x in [path, *(f"  {k}: {' '.join
 `;
 
 /** The same rules told to its server before its pages are there, so none that they keep closed is open for a moment. */
-export const TOLD = `for f in _redirects _headers; do if [ -f "$d/$f" ]; then cp --remove-destination "$d/$f" "/site/$f"; else rm -f "/site/$f"; fi; done; if [ -x /usr/local/bin/runtime-site-rules ]; then sudo -n /usr/local/bin/runtime-site-rules || true; elif [ -e /site/_redirects ] || [ -e /site/_headers ]; then echo "Its rules (redirects and headers) are not applied: this site was made before sites honoured them. A new one does: npx withruntime up --name NEW-NAME"; fi`;
+export const TOLD = `for f in _redirects _headers; do if [ -f "$d/$f" ]; then cp --remove-destination "$d/$f" "/site/$f"; else rm -f "/site/$f"; fi; done; if [ -x /usr/local/bin/runtime-site-rules ]; then sudo -n /usr/local/bin/runtime-site-rules || true; elif [ -e /site/_redirects ] || [ -e /site/_headers ]; then echo "Its redirects and headers are not applied, because this site was created before sites supported them. A new one does: npx withruntime up --name NEW-NAME"; fi`;
 
 export const BESIDES = (kinds: string[]) => kinds.map((k) => (k === "vercel" ? "api" : k.slice("netlify=".length)));
 /** The functions of the project here (`$1`...) begun beside its pages, before anything of the new version is shown; and the pages with none of what makes them. One that
  * is its functions alone (`bare`) is not online where they do not run. */
 export const BESIDE = (at: string, kinds: string[], url: string, bare = false) => {
   const folders = BESIDES(kinds), said = kinds.map((k) => `'${k}'`).join(" ");
-  return `if [ -x /usr/local/bin/runtime-site-functions ]; then SITE_URL=${url} runtime-site-functions release ${at} ${said} || exit 1; else echo "Its functions (${folders.join(", ")}) do not run: this site was made before sites ran them. A new one does: npx withruntime up --name NEW-NAME";${bare ? " exit 1;" : ""} fi`;
+  return `if [ -x /usr/local/bin/runtime-site-functions ]; then SITE_URL=${url} runtime-site-functions release ${at} ${said} || exit 1; else echo "Its functions (${folders.join(", ")}) do not run, because this site was created before sites supported them. A new one does: npx withruntime up --name NEW-NAME";${bare ? " exit 1;" : ""} fi`;
 };
 /** What visitors are shown, with none of the `keys` of the project's own files: its published folder may be the very folder they lie in, or hold one of them. Hidden files and what
  * runs `beside` the pages stay out of a project's whole folder too. */

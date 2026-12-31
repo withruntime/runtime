@@ -55,9 +55,9 @@ export class Instance {
       ...(answer.id !== undefined ? { id: answer.id } : {}),
     });
   }
-  /** @deprecated Not served on Runtime: a sandbox is forked with the core's sandboxes.fork (withruntime). */
+  /** @deprecated Not supported on Runtime: to fork a sandbox, use sandboxes.fork from withruntime. */
   branch(..._: unknown[]): never {
-    throw new Refused("morph", "Instance.branch", "a sandbox is forked with the core's sandboxes.fork (withruntime)");
+    throw new Refused("morph", "Instance.branch", "to fork a sandbox, use sandboxes.fork from withruntime");
   }
   async exposeHttpService(name: string, port: number): Promise<HttpService> {
     const answer = await this.#k.previews.create(this.id, {
@@ -73,9 +73,9 @@ export class Instance {
   waitUntilReady(timeout?: number): void {
     
   }
-  /** @deprecated Not served on Runtime: a command runs with exec; a terminal is the core's sandboxes.exec with a pty (withruntime). */
+  /** @deprecated Not supported on Runtime: to run a command, use exec; for a terminal, use sandboxes.exec with a pty from withruntime. */
   ssh(..._: unknown[]): never {
-    throw new Refused("morph", "Instance.ssh", "a command runs with exec; a terminal is the core's sandboxes.exec with a pty (withruntime)");
+    throw new Refused("morph", "Instance.ssh", "to run a command, use exec; for a terminal, use sandboxes.exec with a pty from withruntime");
   }
   async pause(): Promise<void> {
     await this.#k.sandboxes.pause(this.id);

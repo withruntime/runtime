@@ -16,7 +16,7 @@ from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages
 @told
 @dataclass(init=False, repr=False, eq=False)
 class TunnelPeer:
-    """One of the org's own computers or routers on a tunnel."""
+    """One of your own computers or routers in a tunnel."""
 
     #: Its ID.
     id: str
@@ -26,11 +26,11 @@ class TunnelPeer:
     public_key: str
     #: Its address in the tunnel's subnet.
     address: str
-    #: The org's own ranges behind it that everything the org runs may reach.
+    #: Your own IP ranges behind it that your machines can reach.
     routes: List[str]
     #: When it was added.
     created_at: str
-    #: When its key was last replaced.
+    #: When its key was last rotated.
     rotated_at: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -72,9 +72,9 @@ class TunnelPeer:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class TunnelMember:
-    """The address of one thing you run in a tunnel's subnet."""
+    """A machine's address in a tunnel's subnet."""
 
-    #: What has the address.
+    #: The machine's ID.
     sandbox_id: str
     #: Its address in the subnet.
     address: str
@@ -103,21 +103,21 @@ class TunnelMember:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class TunnelSettings:
-    """A WireGuard tunnel's settings, as it keeps them; its gateway's private key is kept sealed and never answered."""
+    """A WireGuard tunnel's settings. The gateway's private key is stored encrypted and never returned."""
 
     #: Its private IPv4 range, /16 to /24.
     subnet: str
     #: The gateway's address in the subnet.
     gateway_address: str
-    #: Where peers send WireGuard: address:port.
+    #: WireGuard endpoint for peers, as address:port.
     endpoint: str
-    #: Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
+    #: Its monthly price, fixed when it was created, in US dollars (`"5.00"`).
     rate: str
-    #: The org's own computers and routers on it.
+    #: Your own computers and routers in the tunnel.
     peers: List["TunnelPeer"]
-    #: The addresses in the subnet of everything in it.
+    #: Your machines' addresses in the subnet.
     members: List["TunnelMember"]
-    #: The gateway's WireGuard public key; none until the gateway has made its pair.
+    #: The gateway's WireGuard public key. Not set until the gateway has generated it.
     gateway_public_key: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -159,31 +159,31 @@ class TunnelSettings:
 @told
 @dataclass(init=False, repr=False, eq=False)
 class Tunnel:
-    """A WireGuard tunnel from the org's own network into everything it runs."""
+    """A WireGuard tunnel from your own network to your machines."""
 
     #: Its private IPv4 range, /16 to /24.
     subnet: str
     #: The gateway's address in the subnet.
     gateway_address: str
-    #: Where peers send WireGuard: address:port.
+    #: WireGuard endpoint for peers, as address:port.
     endpoint: str
-    #: Its monthly price when it was made, in US dollars (`"5.00"`); it does not change.
+    #: Its monthly price, fixed when it was created, in US dollars (`"5.00"`).
     rate: str
-    #: The org's own computers and routers on it.
+    #: Your own computers and routers in the tunnel.
     peers: List["TunnelPeer"]
-    #: The addresses in the subnet of everything in it.
+    #: Your machines' addresses in the subnet.
     members: List["TunnelMember"]
     #: Its ID.
     id: str
     #: Always `tunnel`.
     object: Literal["tunnel", "unknown"]
-    #: Its state: `ready` once its gateway answers.
+    #: `ready` once its gateway responds.
     state: Literal["making", "ready", "deleted", "unknown"]
-    #: Turned off: no traffic passes.
+    #: Whether it is disabled, which blocks all traffic.
     disabled: bool
-    #: When it was made.
+    #: When it was created.
     created_at: str
-    #: The gateway's WireGuard public key; none until the gateway has made its pair.
+    #: The gateway's WireGuard public key. Not set until the gateway has generated it.
     gateway_public_key: Optional[str] = None
     __hash__ = None  # type: ignore[assignment]
     __repr__ = record_repr
@@ -245,11 +245,11 @@ class Tunnels:
         self._transport = transport
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[Tunnel]:
-        """Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+        """Deprecated: always returns an empty page, because WireGuard tunnels are no longer offered.
 
-        Deprecated: Always answers an empty page, as WireGuard tunnels are no longer offered.
+        Deprecated: Always returns an empty page, because WireGuard tunnels are no longer offered.
         """
-        deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
+        deprecated("Always returns an empty page, because WireGuard tunnels are no longer offered.")
         return page(self._transport.request("GET", f"/v2/tunnels", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Tunnel.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
 
@@ -261,11 +261,11 @@ class AsyncTunnels:
         self._transport = transport
 
     def list(self, *, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[Tunnel]:
-        """Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+        """Deprecated: always returns an empty page, because WireGuard tunnels are no longer offered.
 
-        Deprecated: Always answers an empty page, as WireGuard tunnels are no longer offered.
+        Deprecated: Always returns an empty page, because WireGuard tunnels are no longer offered.
         """
-        deprecated("Always answers an empty page, as WireGuard tunnels are no longer offered.")
+        deprecated("Always returns an empty page, because WireGuard tunnels are no longer offered.")
         return async_page(self._transport.request("GET", f"/v2/tunnels", query=compact({"cursor": cursor, "limit": limit}, given), idempotent=True), lambda d: Tunnel.from_dict(d), lambda c: self.list(cursor=c, limit=limit, **given), limit)
 
 

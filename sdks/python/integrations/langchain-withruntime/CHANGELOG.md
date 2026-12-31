@@ -6,19 +6,17 @@
   `RuntimeSandbox` now lives in this package, since 1.x has no
   `withruntime.deepagents`; `from langchain_withruntime import RuntimeSandbox`
   is unchanged.
-- `RuntimeProvider.delete`, which Deep Agents Code calls when a session it
-  made a sandbox for ends, finished or failed, deletes the sandbox. Before, it
-  stopped it, and on Runtime a stopped sandbox is paused and keeps its disk,
-  billed, until it is deleted: every session left one behind.
-- A sandbox the provider made is also deleted ten minutes after its process
-  stops renewing it, so a crashed session leaves nothing behind;
-  `get_or_create(timeout=N)` gives it a fixed life of N seconds instead.
+- `RuntimeProvider.delete`, which Deep Agents Code calls at the end of each
+  session, now deletes the sandbox. Previously it only stopped it. On Runtime
+  a stopped sandbox is paused, and its disk is billed until you delete it.
+- If a session crashes, its sandbox is deleted ten minutes later. To set a
+  fixed lifetime of N seconds instead, use `get_or_create(timeout=N)`.
 - A sandbox you pass to `RuntimeSandbox`, or attach to with `sandbox_id`, is
   never deleted by the backend.
 
 ## 0.1.1
 
-- Needs `withruntime` below 1.0.
+- Requires `withruntime` below 1.0.
 
 ## 0.1.0
 

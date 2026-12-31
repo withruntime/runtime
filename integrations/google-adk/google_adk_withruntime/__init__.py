@@ -1,6 +1,6 @@
 """Runtime sandboxes for Google ADK.
 
-Two ways in, both running in a isolated Runtime sandbox:
+Two ways to use an isolated Runtime sandbox:
 
     from google.adk.agents import Agent
     from google_adk_withruntime import RuntimeCodeExecutor, RuntimeToolset
@@ -13,9 +13,8 @@ Two ways in, both running in a isolated Runtime sandbox:
 
 The sandbox starts on first use and is deleted when the executor or toolset is closed (``Runner.close()`` closes
 toolsets; ``with RuntimeCodeExecutor() as executor:`` or ``executor.close()`` closes the executor), when the executor
-is garbage collected or the interpreter exits, and otherwise ten minutes after its process stops renewing it, so one
-whose process dies leaves nothing behind. A sandbox you pass in is never deleted. The key comes from
-``RUNTIME_API_KEY`` or this machine's ``withruntime login``.
+is garbage collected, or when the interpreter exits. If the process crashes, the sandbox is deleted ten minutes later. A
+sandbox you pass in is never deleted. The API key is read from ``RUNTIME_API_KEY`` or ``npx withruntime login``.
 """
 
 from __future__ import annotations
@@ -46,7 +45,7 @@ from withruntime.adapters import (
 )
 
 __all__ = ["RuntimeCodeExecutor", "RuntimeToolset"]
-__version__ = "0.2.4"
+__version__ = "0.2.5"
 
 _TIMEOUT_EXIT_CODE = 124
 
@@ -73,18 +72,17 @@ def _end(sandbox: Any, lease: Lease | None) -> None:
 class RuntimeCodeExecutor(BaseCodeExecutor):
     """Runs the model's Python code blocks in a Runtime sandbox.
 
-    One sandbox serves every execution of this executor, so files written by
-    one block (and input files) are there for the next; each block runs in a
-    fresh ``python3`` process in ``/workspace``.
+    All blocks run in the same sandbox, so files written by one block (and
+    input files) are available to the next. Each block runs in a new
+    ``python3`` process in ``/workspace``.
 
     Attributes:
       create: Fields for ``Runtime.sandboxes.create``, such as ``{"vcpu": 2}``
-        or ``{"image": "my-image:v1"}``. Unless ``delete_after_seconds`` is
-        given there, the sandbox is deleted ten minutes after this process
-        stops renewing it.
+        or ``{"image": "my-image:v1"}``. Unless you set ``delete_after_seconds``,
+        the sandbox is also deleted ten minutes after this process crashes.
       sandbox_id: Run in this existing sandbox instead. It is never deleted.
-      timeout_seconds: Wall-clock limit for one code block; it is killed
-        after it and reports exit code 124.
+      timeout_seconds: Time limit for one code block. A block that exceeds it
+        is killed and reports exit code 124.
     """
 
     create: dict[str, Any] = Field(default_factory=dict)
@@ -140,7 +138,7 @@ class RuntimeCodeExecutor(BaseCodeExecutor):
         timed_out = result.state == "timed_out"
         stdout, stderr = result.stdout or "", result.stderr or ""
         if timed_out:
-            note = f"Timed out: the code ran past {self.timeout_seconds} seconds and was killed.\n"
+            note = f"Timed out: the code ran for more than {self.timeout_seconds} seconds and was killed.\n"
             stderr = f"{stderr}{'' if not stderr or stderr.endswith(chr(10)) else chr(10)}{note}"
         return CodeExecutionResult(stdout=stdout, stderr=stderr, exit_code=_shell_exit_code(result.exit_code, timed_out))
 
@@ -163,16 +161,17 @@ class RuntimeToolset(BaseToolset):
     ``runtime_list_files`` as ADK tools, bound to one Runtime sandbox.
 
     Args:
-      sandbox: An ``AsyncSandbox`` you created and own; it is never deleted.
+      sandbox: An ``AsyncSandbox`` you created. It is never deleted.
       create: Fields for ``AsyncRuntime.sandboxes.create`` when the toolset
-        makes its own sandbox, on the first ``get_tools``. Unless you set
-        ``delete_after_seconds``, it is deleted ten minutes after this process
-        stops renewing it.
+        creates its own sandbox, at the first ``get_tools``. Unless you set
+        ``delete_after_seconds``, the sandbox is also deleted ten minutes
+        after this process crashes.
       runtime: The client to create it with. Default: ``AsyncRuntime()``.
-      root, timeout_seconds, max_output_chars: where relative paths resolve,
-        the limit for a command that sets none, and the characters kept of
-        each output.
-      tool_filter, tool_name_prefix: as for any ADK toolset.
+      root: The directory for relative paths.
+      timeout_seconds: The time limit for commands that don't set their own.
+      max_output_chars: The maximum number of characters returned from each
+        output.
+      tool_filter, tool_name_prefix: The same as for any ADK toolset.
     """
 
     def __init__(

@@ -10,69 +10,69 @@ import (
 	"strconv"
 )
 
-// KeysStillWorking The keys made with a deleted key that still work.
+// KeysStillWorking Keys created with a deleted key that still work.
 type KeysStillWorking struct {
-	// Count How many.
+	// Count Number of items.
 	Count int64 `json:"count"`
-	// Ids Their IDs, newest first, at most 100.
+	// Ids The IDs, newest first, at most 100.
 	Ids []string `json:"ids"`
 }
 
-// KeysMembersJoined The people who joined by invitations sent with a deleted key, or with a key made with it; or the members whose role was changed with one.
+// KeysMembersJoined Members who joined through a deleted key's invitations, or whose role was changed with it, including keys it created.
 type KeysMembersJoined struct {
-	// Count How many.
+	// Count Number of items.
 	Count int64 `json:"count"`
-	// Ids Their member IDs, newest first, at most 100.
+	// Ids Member IDs, newest first, at most 100.
 	Ids []string `json:"ids"`
 }
 
-// KeysMade One kind of thing a deleted key, or a key made with it, made, last set or changed.
+// KeysMade Resources of one kind that a deleted key, or a key it created, created or last changed.
 type KeysMade struct {
-	// Count How many.
+	// Count Number of items.
 	Count int64 `json:"count"`
-	// Ids Their IDs (a secret's name), newest first, at most 100.
+	// Ids The IDs (names for secrets), newest first, at most 100.
 	Ids []string `json:"ids"`
 }
 
-// KeysStillStanding What a deleted key, or a key made with it, made, last set or changed that is still there: each kind omitted when it has none. Commands run, files written and terminals opened inside a machine are not in the list.
+// KeysStillStanding Resources that a deleted key, or a key it created, created or last changed and that still exist. Kinds without any are omitted. Doesn't include commands run, files written or terminals opened inside a machine.
 type KeysStillStanding struct {
-	// Webhooks The webhooks made with them.
+	// Webhooks Webhooks created with these keys.
 	Webhooks *KeysMade `json:"webhooks,omitzero"`
-	// Exports The event exports made with them.
+	// Exports Event exports created with these keys.
 	Exports *KeysMade `json:"exports,omitzero"`
-	// Domains The custom domains last pointed with them.
+	// Domains Custom domains last configured with these keys.
 	Domains *KeysMade `json:"domains,omitzero"`
-	// Ports The public ports opened or last set with them.
+	// Ports Public ports opened or last configured with these keys.
 	Ports *KeysMade `json:"ports,omitzero"`
-	// Secrets The secrets whose value was last set with them, by name.
+	// Secrets Secrets whose value was last set with these keys, by name.
 	Secrets *KeysMade `json:"secrets,omitzero"`
-	// Roles The roles whose actions were changed with them.
+	// Roles Roles whose actions were changed with these keys.
 	Roles *KeysMade `json:"roles,omitzero"`
-	// Networks The private networks made with them, or whose members were set with them.
+	// Networks Private networks created with these keys, or whose members were set with them.
 	Networks *KeysMade `json:"networks,omitzero"`
-	// Machines The sandboxes, apps, jobs and every other machine made with them.
+	// Machines Sandboxes, apps, jobs and all other machines created with these keys.
 	Machines *KeysMade `json:"machines,omitzero"`
-	// Changed The machines made by someone else that were changed with them: their settings, environment, start, run, schedule, network rules, a new version, or a preview opened on one. A changed machine stays listed after its next release, and so does each fork of it.
+	// Changed Machines created by someone else but changed with these keys: settings, environment, start or run command, schedule, network rules, a new version, or a preview opened on one. A changed machine, and each of its forks, stays listed even after a new release.
 	Changed *KeysMade `json:"changed,omitzero"`
-	// Snapshots The snapshots made with them.
+	// Snapshots Snapshots created with these keys.
 	Snapshots *KeysMade `json:"snapshots,omitzero"`
-	// Volumes The volumes made with them.
+	// Volumes Volumes created with these keys.
 	Volumes *KeysMade `json:"volumes,omitzero"`
-	// Images The images made with them.
+	// Images Images created with these keys.
 	Images *KeysMade `json:"images,omitzero"`
 }
 
-// KeyGitHubTrust The GitHub Actions jobs a key trusts, as it holds them: by GitHub's own numbers.
+// KeyGitHubTrust The GitHub Actions jobs a key trusts, identified by GitHub's numeric IDs.
 type KeyGitHubTrust struct {
-	// Repository The repository's name as GitHub gave it when the key was made: in the create's answer alone, as its name is GitHub's to change.
+	// Repository The repository's name when the key was created. Only returned by create, because repositories can be renamed.
 	Repository *string `json:"repository,omitzero"`
-	// RepositoryID GitHub's number for the repository, which a rename keeps.
+	// RepositoryID GitHub's numeric repository ID, which doesn't change on rename.
 	RepositoryID int64 `json:"repositoryId"`
-	// OwnerID GitHub's number for the account that owns it.
+	// OwnerID GitHub's numeric ID of the repository's owner.
 	OwnerID int64 `json:"ownerId"`
-	// Workflow The workflow a job must run, as its path in the repository; any when omitted.
+	// Workflow Required workflow, as its path in the repository. Not set: any.
 	Workflow *string `json:"workflow,omitzero"`
-	// Ref The ref a job must run on; any when omitted.
+	// Ref Required ref. Not set: any.
 	Ref *string `json:"ref,omitzero"`
 }
 
@@ -82,49 +82,49 @@ type Key struct {
 	ID string `json:"id"`
 	// Object Always `key`.
 	Object string `json:"object"`
-	// Name Its name, as its maker gave it.
+	// Name The key's name.
 	Name string `json:"name"`
-	// State `active` while it works; `deleted` once revoked: a delete's answer.
+	// State `active`, or `deleted` in the delete call's response.
 	State string `json:"state"`
-	// AccountID The person it acts as or for.
+	// AccountID The person it acts as, or on behalf of.
 	AccountID *string `json:"accountId,omitzero"`
 	// AgentID The agent or CI pipeline it acts as.
 	AgentID *string `json:"agentId,omitzero"`
-	// ProjectID The one project it acts in; every project its holder reaches when omitted.
+	// ProjectID The project it is limited to. Not set: every project its owner can access.
 	ProjectID *string `json:"projectId,omitzero"`
-	// RoleID The role it acts by, one of the organization's own: `roles.actions` changes what it may do in place, its secret the same. Omitted for a key that may do what a built-in role or several grants of its holder allow.
+	// RoleID Its custom role. Change the role's permissions with `roles.actions`; the key's secret stays the same. Not set for a key that uses a built-in role or several of its owner's grants.
 	RoleID *string `json:"roleId,omitzero"`
-	// Actions That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them.
+	// Actions The role's actions: everything the key is allowed to do, as long as the person it acts for is allowed to as well. Shared by every key with this role.
 	Actions []string `json:"actions,omitzero"`
-	// CreatedAt When it was made.
+	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
-	// ExpiresAt When it stops working; never when omitted.
+	// ExpiresAt When it expires. Not set: never.
 	ExpiresAt *string `json:"expiresAt,omitzero"`
 	// LastUsedAt When it was last used.
 	LastUsedAt *string `json:"lastUsedAt,omitzero"`
-	// MaxCost The most one request made with it commits, in US dollars.
+	// MaxCost Maximum cost a single request can commit to, in US dollars.
 	MaxCost *string `json:"maxCost,omitzero"`
-	// SpendCap The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars.
+	// SpendCap Maximum spend within spendCapWindowSeconds, in US dollars, for everything created with this key or with keys it created.
 	SpendCap *string `json:"spendCap,omitzero"`
-	// SpendCapWindowSeconds The rolling window spendCap counts over, in seconds.
+	// SpendCapWindowSeconds Rolling window for spendCap, in seconds.
 	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitzero"`
-	// DeletePausedAfterSeconds Its default `deletePausedAfterSeconds` for what is made with it.
+	// DeletePausedAfterSeconds Default `deletePausedAfterSeconds` for machines created with it.
 	DeletePausedAfterSeconds *int64 `json:"deletePausedAfterSeconds,omitzero"`
-	// Spent What it spent over spendCapWindowSeconds (the last 24 hours when it has no spendCap), in US dollars, as spendCap counts it: by everything made with it and with every key made with it. Listed and updated keys only.
+	// Spent Spend within spendCapWindowSeconds (the last 24 hours without a spendCap), in US dollars, as counted by spendCap. Only returned by list and update.
 	Spent *string `json:"spent,omitzero"`
-	// MadeWith The keys it was made with, by ID, nearest first: the one that made it, then the one that made that. Omitted for a key made signed in.
+	// MadeWith IDs of the keys it was created with: its parent key first, then the parent's parent, and so on. Not set for a key created by a signed-in person.
 	MadeWith []string `json:"madeWith,omitzero"`
 	// DeletedAt When it was revoked.
 	DeletedAt *string `json:"deletedAt,omitzero"`
-	// StillWorking The keys made with it, or with one of those, that still work: a delete's answer, omitted when there are none. After a key was stolen, `deleteWithMade` revokes them too.
+	// StillWorking Keys created with it, directly or indirectly, that still work. Only returned by delete, if there are any. If the key was stolen, use `deleteWithMade` to revoke these too.
 	StillWorking *KeysStillWorking `json:"stillWorking,omitzero"`
-	// MembersJoined The people in the organization by an invitation sent with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No one is removed: remove a member you did not invite with `members.delete`.
+	// MembersJoined Members who joined through an invitation sent with it, or with a key it created. Only returned by delete to owners and admins, if there are any. Nobody is removed: use `members.delete` for anyone you didn't invite.
 	MembersJoined *KeysMembersJoined `json:"membersJoined,omitzero"`
-	// MembersChanged The members whose role was changed with it, or with a key made with it: a delete's answer to an owner or an admin, omitted when there are none. No role is changed back: look at each member's role.
+	// MembersChanged Members whose role was changed with it, or with a key it created. Only returned by delete to owners and admins, if there are any. Roles aren't changed back: check each one.
 	MembersChanged *KeysMembersJoined `json:"membersChanged,omitzero"`
-	// StillStanding What it, or a key made with it, made, last set or changed through the API that is still there, by kind: a delete's answer to an owner or an admin, omitted when there is nothing. Nothing is deleted or changed back: look at each, and delete or set again what you did not set up. Commands run, files written and terminals opened inside a machine are not in it.
+	// StillStanding Resources that it, or a key it created, created or last changed through the API and that still exist, by kind. Only returned by delete to owners and admins, if there are any. Nothing is deleted or reverted: check each one and remove or reset what you didn't set up. Doesn't include commands run, files written or terminals opened inside a machine.
 	StillStanding *KeysStillStanding `json:"stillStanding,omitzero"`
-	// Github The GitHub Actions jobs that may assume it: such a key has no secret.
+	// Github The GitHub Actions jobs that can assume it. Such a key has no secret.
 	Github *KeyGitHubTrust `json:"github,omitzero"`
 }
 
@@ -132,80 +132,80 @@ type Key struct {
 type KeyAuthorization struct {
 	// ClientID The client's `client_id`.
 	ClientID string `json:"clientId"`
-	// RedirectUri Where the client is sent back: one of its redirect URIs.
+	// RedirectUri One of the client's redirect URIs.
 	RedirectUri string `json:"redirectUri"`
-	// CodeChallenge Its S256 `code_challenge`.
+	// CodeChallenge The PKCE `code_challenge` (S256).
 	CodeChallenge string `json:"codeChallenge"`
-	// State Its `state`, sent back unchanged.
+	// State The client's `state`, returned unchanged.
 	State *string `json:"state,omitzero"`
 }
 
-// KeyGitHub The GitHub Actions jobs that may assume a key (`POST /v2/keys/{id}:assume`), with their workflow's OpenID Connect token.
+// KeyGitHub The GitHub Actions jobs that can assume a key (`POST /v2/keys/{id}:assume`) with their workflow's OIDC token.
 type KeyGitHub struct {
-	// Repository The repository, `owner/name`: one that a GitHub account connected to the organization through Runtime's GitHub App holds. The key holds it by GitHub's own numbers for it and its owner, so a renamed repository still passes and another repository made under its old name never does.
+	// Repository The repository, `owner/name`, which must belong to a GitHub account connected to the organization through Runtime's GitHub App. The key stores GitHub's numeric IDs for the repository and owner, so it keeps working after a rename, and a new repository with the old name isn't trusted.
 	Repository string `json:"repository"`
-	// Workflow The workflow a job must run, as its path in the repository (`.github/workflows/deploy.yml`); any of the repository's when omitted.
+	// Workflow Required workflow, as its path in the repository (`.github/workflows/deploy.yml`). Defaults to any workflow in the repository.
 	Workflow *string `json:"workflow,omitzero"`
-	// Ref The ref a job must run on (`refs/heads/main`); any when omitted.
+	// Ref Required ref (`refs/heads/main`). Defaults to any.
 	Ref *string `json:"ref,omitzero"`
 }
 
-// KeyCreate A key to make.
+// KeyCreate A key to create.
 type KeyCreate struct {
 	// Name Its name. At least 1 character. At most 64 characters.
 	Name string `json:"name"`
-	// ProjectID Held to this one project; every project its holder reaches when omitted.
+	// ProjectID Limit the key to this project. Defaults to every project its owner can access.
 	ProjectID *string `json:"projectId,omitzero"`
-	// Actions The actions it holds, each `product:action` as each call's reference page names it (`sandboxes:create`): it acts as an agent of its own granted exactly these, never more than its caller may do or spend, and that agent and its role are deleted with it. With no projectId it reaches its caller's projects; one held to one project starts at Growth. One that runs commands in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) reads the visible secrets there, so it names `secrets:read` too, else 409. One that creates or changes what runs can read those that reach it: hide a secret, or scope it to other projects, to keep it from it. Omitted, it holds all its holder's grant allows, or, made with a key that has actions, those.
+	// Actions The actions it is allowed, as `product:action` (`sandboxes:create`); each call's reference page lists its action. The key gets its own agent with exactly these permissions, never more than the caller has; that agent and its role are deleted with the key. Without projectId, it can access the caller's projects; limiting it to one project requires the Growth plan or above. A key that runs commands in a sandbox or reads its files (`sandboxes:exec`, `sandboxes:read`, `sandboxes:*`) can read the visible secrets there, so it also needs `secrets:read`, else 409. A key that creates or changes machines can read the secrets they get: to prevent that, make a secret hidden or scope it to other projects. Defaults to everything its owner is allowed to do or, if created with a key that has actions, to those.
 	Actions []string `json:"actions,omitzero"`
-	// ExpiresInSeconds Seconds until it stops working; never when omitted. At least 60. At most 31536000.
+	// ExpiresInSeconds Seconds until it expires. Defaults to never. At least 60. At most 31536000.
 	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitzero"`
-	// MaxCost The most one request made with it may commit, in US dollars (`"5.00"`): one asking more is refused 403, and a create that names no maxCost gets this one. Made with a key that has one, at most that key's.
+	// MaxCost Maximum cost a single request can commit to, in US dollars (`"5.00"`). A request above it returns 403, and a create without maxCost gets this value. Can't exceed the value of the key that creates it.
 	MaxCost *string `json:"maxCost,omitzero"`
-	// SpendCap The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed: once reached, everything it counts that runs is paused within 2 seconds, and a create or resume is refused 403 until the window has room again. Made with a key that has one, at most that key's, and counted in it too.
+	// SpendCap Maximum spend within spendCapWindowSeconds, in US dollars as billed, for everything created with this key or with keys it creates. When it is reached, all of it is paused within 2 seconds, and creates and resumes return 403 until the window has room again. Can't exceed the spendCap of the key that creates it, and counts towards that too.
 	SpendCap *string `json:"spendCap,omitzero"`
-	// SpendCapWindowSeconds The rolling window spendCap counts over, in seconds; a day when omitted. At least 60. At most 2592000.
+	// SpendCapWindowSeconds Rolling window for spendCap, in seconds. Defaults to a day. At least 60. At most 2592000.
 	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitzero"`
-	// DeletePausedAfterSeconds The `deletePausedAfterSeconds` of each sandbox, browser, desktop and CI runner made with it whose create names no end; 0 there keeps one. A key made with this one begins with the same. At least 1. At most 315360000.
+	// DeletePausedAfterSeconds Default `deletePausedAfterSeconds` for sandboxes, browsers, desktops and CI runners created with this key; pass 0 in a create to keep that one. Keys created with this key inherit it. At least 1. At most 315360000.
 	DeletePausedAfterSeconds *int64 `json:"deletePausedAfterSeconds,omitzero"`
-	// UserCode The code a device shows (OAuth 2.0 device flow, RFC 8628): the key goes to that device, never in this answer.
+	// UserCode The code shown on a device (OAuth 2.0 device flow, RFC 8628). The key is sent to that device and not returned here.
 	UserCode *string `json:"userCode,omitzero"`
-	// Authorization An OAuth client's request (authorization code with PKCE): the key goes to that client, never in this answer.
+	// Authorization An OAuth client's request (authorization code with PKCE). The key is sent to that client and not returned here.
 	Authorization *KeyAuthorization `json:"authorization,omitzero"`
-	// Github The GitHub Actions jobs that may assume it, by their workflow's OpenID Connect token: it then has no secret, and needs actions, none of them a key's.
+	// Github GitHub Actions jobs that can assume the key with their workflow's OIDC token. The key then has no secret. Requires `actions`, which can't include actions on keys.
 	Github *KeyGitHub `json:"github,omitzero"`
 }
 
-// KeyCreated A key just made, with its secret: shown this once, never again.
+// KeyCreated A new key with its secret, which is shown only once.
 type KeyCreated struct {
 	Key
-	// Secret The key itself, to send as `Authorization: Bearer <secret>`; omitted for a key a device or an OAuth client collects.
+	// Secret The secret, to send as `Authorization: Bearer <secret>`. Not set for a key that is sent to a device or OAuth client.
 	Secret *string `json:"secret,omitzero"`
-	// RedirectTo For an OAuth client's key: where to send the person, with the code the client exchanges for it.
+	// RedirectTo For an OAuth client's key: the URL to redirect the person to, including the authorization code.
 	RedirectTo *string `json:"redirectTo,omitzero"`
 }
 
-// KeyUpdate A change to a key: each field left out stays as it is.
+// KeyUpdate Changes to a key. Omitted fields keep their value.
 type KeyUpdate struct {
 	// Name Its name. At least 1 character. At most 64 characters.
 	Name *string `json:"name,omitzero"`
-	// MaxCost The most one request made with it may commit, in US dollars (`"5.00"`). Never more than a key it was made with, nor than the key that changes it: a key never raises its own caps.
+	// MaxCost Maximum cost a single request can commit to, in US dollars (`"5.00"`). Can't exceed the value of its parent keys or of the key making this change, so a key can't raise its own caps.
 	MaxCost *string `json:"maxCost,omitzero"`
-	// SpendCap The most everything made with it, and with every key made with it, may spend over spendCapWindowSeconds, in US dollars, as billed. Never more than a key it was made with, nor than the key that changes it.
+	// SpendCap Maximum spend within spendCapWindowSeconds, in US dollars as billed, for everything created with this key or with keys it created. Can't exceed the value of its parent keys or of the key making this change.
 	SpendCap *string `json:"spendCap,omitzero"`
-	// SpendCapWindowSeconds The rolling window spendCap counts over, in seconds; kept when omitted, a day for a key that had no spendCap. At least 60. At most 2592000.
+	// SpendCapWindowSeconds Rolling window for spendCap, in seconds. Defaults to the current value, or a day for a key without a spendCap. At least 60. At most 2592000.
 	SpendCapWindowSeconds *int64 `json:"spendCapWindowSeconds,omitzero"`
-	// DeletePausedAfterSeconds The same for what is made from now on; 0 is none. At least 0. At most 315360000.
+	// DeletePausedAfterSeconds Default `deletePausedAfterSeconds` for machines created from now on. 0 removes it. At least 0. At most 315360000.
 	DeletePausedAfterSeconds *int64 `json:"deletePausedAfterSeconds,omitzero"`
-	// Remove Caps to remove: `maxCost`, `spendCap`. The key is then held only by the caps of the keys it was made with.
+	// Remove Caps to remove: `maxCost`, `spendCap`. The caps of its parent keys still apply.
 	Remove []string `json:"remove,omitzero"`
 }
 
 // KeyListQuery is what List takes in its query.
 type KeyListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -220,12 +220,12 @@ func (q KeyListQuery) values() url.Values {
 	return v
 }
 
-// Keys An API key: what a program, an agent or a CI pipeline calls the API with, acting as the person or agent who made it and never reaching more. Its secret is shown once, when it is made.
+// Keys An API key for a program, agent or CI pipeline. It acts as the person or agent who created it, and never has more access than they do. Its secret is shown only once, when it is created.
 type Keys struct {
 	t *Transport
 }
 
-// List Lists the organization's live keys, newest first, without their secrets: every key for an owner or an admin, the caller's own otherwise.
+// List Lists active API keys, newest first, without their secrets. Owners and admins see all of the organization's keys, others only their own.
 func (c *Keys) List(ctx context.Context, q KeyListQuery, opts *RequestOptions) (*Page[Key], error) {
 	out := new(Page[Key])
 	if err := c.t.Do(ctx, "GET", "/v2/keys", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -234,7 +234,7 @@ func (c *Keys) List(ctx context.Context, q KeyListQuery, opts *RequestOptions) (
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Keys) ListAll(ctx context.Context, q KeyListQuery, opts *RequestOptions) iter.Seq2[Key, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Key], error) {
 		q.Cursor = cursor
@@ -242,7 +242,7 @@ func (c *Keys) ListAll(ctx context.Context, q KeyListQuery, opts *RequestOptions
 	})
 }
 
-// Create Creates an API key that acts as the caller, or as one of the organization's agents for the caller, and returns its secret this once. With `userCode` or `authorization`, the key goes to the device or OAuth client that asked for it instead, which collects it once from `/v2/oauth/token`. A key made with a key works until its own end, never past that key's: it lives on when that key is revoked, so a key is rotated by making its next with it. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the key it made in `details.made`, without its secret.
+// Create Creates an API key that acts as the caller, or as one of the organization's agents on behalf of the caller, and returns its secret once. With `userCode` or `authorization`, the secret goes to the device or OAuth client that requested it instead, which collects it once from `/v2/oauth/token`. A key created with another key can't expire later than that key, but keeps working if that key is revoked, so you can rotate a key by creating its replacement with it. A retry with the same Idempotency-Key and body returns 409 `conflict` with the existing key in `details.made`, without its secret.
 func (c *Keys) Create(ctx context.Context, in KeyCreate, opts *RequestOptions) (*KeyCreated, error) {
 	out := new(KeyCreated)
 	if err := c.t.Do(ctx, "POST", "/v2/keys", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -251,7 +251,7 @@ func (c *Keys) Create(ctx context.Context, in KeyCreate, opts *RequestOptions) (
 	return out, nil
 }
 
-// Assume Makes a key for one GitHub Actions job from a key whose `github` admits it, and returns its secret this once. The job's OpenID Connect token, asked for with audience `withruntime.com` (`permissions: id-token: write`), is the call's bearer token: no API key is sent. The new key acts as the trusted key does, with its project and actions, makes no keys, and works for an hour; what it spends counts toward the trusted key's spendCap.
+// Assume Creates a one-hour key for a GitHub Actions job, based on a key whose `github` setting trusts the job, and returns its secret once. Authenticate with the job's OpenID Connect token for the audience `withruntime.com` (`permissions: id-token: write`) as the bearer token, instead of an API key. The new key has the trusted key's identity, project and actions, but can't create keys. Its spend counts toward the trusted key's spendCap.
 func (c *Keys) Assume(ctx context.Context, id string, opts *RequestOptions) (*KeyCreated, error) {
 	out := new(KeyCreated)
 	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":assume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -260,7 +260,7 @@ func (c *Keys) Assume(ctx context.Context, id string, opts *RequestOptions) (*Ke
 	return out, nil
 }
 
-// Update Renames a key, or sets or removes its caps (`maxCost`, `spendCap`); its secret stays as it is. A cap is never set above that of a key it was made with, nor above the caller's own key's, so a key never raises its own caps. An owner or an admin changes any key of the organization; everyone else, their own.
+// Update Renames a key, or sets or removes its caps (`maxCost`, `spendCap`), keeping its secret. A cap can't be higher than that of a parent key or of the key making the call, so a key can't raise its own caps. Owners and admins can change any key in the organization, others only their own.
 func (c *Keys) Update(ctx context.Context, id string, in KeyUpdate, opts *RequestOptions) (*Key, error) {
 	out := new(Key)
 	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -269,7 +269,7 @@ func (c *Keys) Update(ctx context.Context, id string, in KeyUpdate, opts *Reques
 	return out, nil
 }
 
-// Delete Revokes a key: refused from its next call, with the hand-off tokens made from it; a key made with it works on, named in the answer's `stillWorking` (after a theft, `deleteWithMade` revokes those too), and the caps it was held by hold on: the `maxCost` becomes its own, and the `spendCap` is still shared by every key made with the ended one, until an owner or an admin sets or removes its own `spendCap`. What it spent, and what it left running, still counts for every cap it counted for. An owner or an admin revokes any key of the organization; everyone else, their own. Revoked again, it returns its ID with state `deleted` and when, as a delete sent again does.
+// Delete Revokes a key and its hand-off tokens immediately. Keys created with it keep working and are listed in `stillWorking`; if the key was stolen, use `deleteWithMade` to revoke those too. Their caps stay in effect: the revoked key's `maxCost` becomes their own, and they still share its `spendCap` until an owner or admin sets or removes their own. Its past spend and running machines still count toward the same caps. Owners and admins can revoke any key in the organization, others only their own. Revoking it again returns its ID with state `deleted` and the time it was revoked.
 func (c *Keys) Delete(ctx context.Context, id string, opts *RequestOptions) (*Key, error) {
 	out := new(Key)
 	if err := c.t.Do(ctx, "DELETE", "/v2/keys/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -278,7 +278,7 @@ func (c *Keys) Delete(ctx context.Context, id string, opts *RequestOptions) (*Ke
 	return out, nil
 }
 
-// DeleteWithMade Revokes a key and every key made with it, or with one of those, at once: each refused from its next call, the invitations they sent cancelled, each on the audit. For a stolen key, whose holder may have made more. To an owner or an admin the answer's `membersJoined` names the people who joined by invitations sent with them, `membersChanged` the members whose role was changed with them, and `stillStanding` everything else made, last set or changed with them through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images made, and machines made by someone else that they changed. None is removed or changed back, and what was run or written inside a machine is not in the list. Works on a key already deleted too, for the keys made with it. What they started keeps running. An owner or an admin revokes any key of the organization this way; everyone else, their own.
+// DeleteWithMade Revokes a key and all keys created with it, directly or indirectly, immediately. Use it for a stolen key. Invitations sent with these keys are cancelled, and each step is in the audit log. For an owner or admin, the response also lists what else was done with the keys: `membersJoined` (people who joined through their invitations), `membersChanged` (members whose role they changed) and `stillStanding` (everything they created or last changed through the API: webhooks, exports, domains, ports, secrets, roles, networks, machines, snapshots, volumes and images). None of that is removed or reverted, machines keep running, and what was run or written inside a machine isn't listed. This also works for a key that is already deleted, to revoke the keys created with it. Owners and admins can do this for any key in the organization, others only for their own.
 func (c *Keys) DeleteWithMade(ctx context.Context, id string, opts *RequestOptions) (*Key, error) {
 	out := new(Key)
 	if err := c.t.Do(ctx, "POST", "/v2/keys/"+url.PathEscape(id)+":deleteWithMade", nil, nil, Call{Idempotent: true}, opts, out); err != nil {

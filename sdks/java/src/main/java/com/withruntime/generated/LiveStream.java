@@ -11,12 +11,12 @@ import java.util.NoSuchElementException;
 import java.util.function.Supplier;
 
 /**
- * What a command writes, as it is written ({@code execStream}): iterate it for each piece of its output, in order,
- * until the command has ended and all it wrote is read; {@link #waitFor()} reads the rest and returns the command as it
- * ended, with its exit code. The command starts at the first piece asked for, or at {@link #started()}, and once: a
- * second loop goes on where the first stopped. Leaving a loop early leaves the command running.
+ * The output of a running command ({@code execStream}). Iterate over it to read the output while it is written, or call
+ * {@link #waitFor()} to read to the end and get the command with its exit code. The command starts when you read the
+ * first piece of output or call {@link #started()}, and only once: a second loop continues where the first stopped.
+ * Leaving a loop early doesn't stop the command.
  *
- * @param <C> each piece of its output
+ * @param <C> a piece of output
  * @param <T> the command
  */
 public final class LiveStream<C, T> implements Iterable<C> {
@@ -51,22 +51,22 @@ public final class LiveStream<C, T> implements Iterable<C> {
   }
 
   static <T> T known(T now, String id) {
-    if (now == null) throw new IllegalStateException("the answer names no process, so " + id + " can't be followed");
+    if (now == null) throw new IllegalStateException("the response has no process, so " + id + " can't be followed");
     return now;
   }
 
-  /** The command, started now when it was not yet: its {@code id} is how another program follows it. */
+  /** Starts the command if it hasn't started yet, and returns it. Another program can follow it by its {@code id}. */
   public T started() {
     if (thing == null) thing = start.get();
     return thing;
   }
 
-  /** Whether some output was written faster than it was read, and let go. */
+  /** Whether some output was dropped because it was written faster than it was read. */
   public boolean truncated() {
     return truncated;
   }
 
-  /** How many bytes were let go, where they were counted. */
+  /** How many bytes of output were dropped, if known. */
   public long droppedBytes() {
     return dropped;
   }
@@ -97,7 +97,7 @@ public final class LiveStream<C, T> implements Iterable<C> {
     };
   }
 
-  /** Reads it to its end, and returns the command as it ended: its {@code exitCode} is how it went. */
+  /** Reads to the end and returns the command with its {@code exitCode}. */
   public T waitFor() {
     for (Iterator<C> it = iterator(); it.hasNext(); ) it.next();
     return thing;

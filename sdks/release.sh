@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# The SDKs as they ship are spec-gen's packages (facts/control/spec-gen/src/packages.rs: npm `withruntime` with
-# its `runtime` CLI, stdio MCP bridge and drop-ins; PyPI `withruntime`; the Ruby gem; the Go module; Maven's
-# com.withruntime:withruntime), which `spec-gen write OUT js=X python=X ruby=X go=X java=X` writes at those versions.
-# Nothing of them is committed (`spec`). This file checks such a tree as the registries would take it;
-# it never publishes: after each landing goes live the line (facts/line/line/src/sdks.rs) writes the trees
-# into the public mirror's copy (scripts/public-sdk/export.sh), signs it and tags it, and the mirror's publish
-# workflow uploads each due package; npm, PyPI and RubyGems trust that workflow by OIDC, so no registry token exists.
-#
-#   sdks/release.sh check OUT [PKG...]       build those packages in OUT as their registry jobs do, all at once
-#                                            (js python ruby go java; all when none is named)
-#   sdks/release.sh surface OUT [PKG...]     refuse a package in OUT that breaks code written for the newest release
-#                                            of its major (sdks/surface): a break never ships (`nomajor`)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 say() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
@@ -19,7 +7,6 @@ check() {
   local out=$1; shift
   local pkgs=("$@"); [ ${#pkgs[@]} -gt 0 ] || pkgs=(js python ruby go java)
   local p failed=0 logs; logs=$(mktemp -d)
-  # All at once, each its own log: the step costs its slowest package.
   local pids=()
   for p in "${pkgs[@]}"; do (build_one "$out" "$p" > "$logs/$p" 2>&1) & pids+=($!); done
   for p in "${pids[@]}"; do wait "$p" || failed=1; done
@@ -28,18 +15,13 @@ check() {
   [ "$failed" = 0 ] || { echo "release.sh: a package did not build (above)" >&2; return 1; }
 }
 
-# One package of check's, in a scratch folder of its own.
 build_one() {
   local out=$1 p=$2 tmp; tmp=$(mktemp -d)
     case $p in
-      # As the npm job builds it.
       js) (cd "$out/packages/cloud-sdk" && npm ci --silent --no-workspaces --ignore-scripts && npm run --silent --no-workspaces build \
             && node -e 'import("./dist/v2/index.js").then(m => { if (!m.Runtime) process.exit(1) })' \
             && npm pack --silent --dry-run >/dev/null)
           say "npm withruntime $(node -p 'require(process.argv[1]).version' "$out/packages/cloud-sdk/package.json"): built" ;;
-      # The wheel installed as `pip install withruntime` leaves it, on the oldest Python pyproject
-      # claims: a name only 3.14's lazy annotations forgive (Union) fails every import on 3.9-3.13
-      # while the newest Python's checks pass.
       python) local oldest; oldest=$(sed -n 's/^requires-python = ">=\([0-9.]*\)"$/\1/p' "$out/sdks/python/pyproject.toml")
           (cd "$out/sdks/python" && python3 -m pip wheel -q --no-deps -w "$tmp/wheel" . >/dev/null) \
             && uv venv -q --python "$oldest" "$tmp/venv" \
@@ -51,7 +33,6 @@ build_one() {
           say "RubyGems withruntime: gem built" ;;
       go) (cd "$out/sdks/go" && GOFLAGS=-mod=mod go vet ./... && go build ./...)
           say "Go $(sed -n 's/^module //p' "$out/sdks/go/go.mod"): vet and build pass" ;;
-      # As the Maven job builds it (maven.sh): javac -Werror, javadoc's lint, the jars; nothing uploaded.
       java) v=$(sed -n 's|^  <version>\(.*\)</version>$|\1|p' "$out/sdks/java/pom.xml" | head -1)
           (cd "$out" && sh "$here/../scripts/public-sdk/release/maven.sh" "$tmp/java" >/dev/null)
           say "Maven com.withruntime:withruntime $v: compiled, javadoc and jars built" ;;
@@ -60,16 +41,11 @@ build_one() {
   rm -rf "$tmp"
 }
 
-# What a minor or patch release may not do: break code written for the newest release of its major. Each package
-# built in OUT is compared with that release, fetched from its registry (sdks/surface): TypeScript by the checker
-# (every old export must accept the new one in its place), Python and Ruby by every method's arguments, Go by
-# apidiff. A package that starts a major has nothing to compare with; a break needs a `major` change file.
 surface() {
   local out=$1; shift
   local pkgs=("$@"); [ ${#pkgs[@]} -gt 0 ] || pkgs=(js python ruby go)
   local w; w=$(mktemp -d)
   local p v base
-  # The newest version below $1 of its major, from the registry's list on stdin (one per line).
   baseline() { python3 -c 'import sys
 v = tuple(map(int, sys.argv[1].split(".")))
 vs = [tuple(map(int, l.strip().lstrip("v").split("."))) for l in sys.stdin if l.strip().lstrip("v").replace(".", "").isdigit()]

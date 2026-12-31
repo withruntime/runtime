@@ -10,31 +10,31 @@ import (
 	"strconv"
 )
 
-// ExportCreate An OpenTelemetry export to make.
+// ExportCreate An OpenTelemetry export to create.
 type ExportCreate struct {
-	// Endpoint The OTLP/HTTP endpoint's base URL (https).
+	// Endpoint Base URL of the OTLP/HTTP endpoint (https).
 	Endpoint string `json:"endpoint"`
-	// Headers Headers sent with each request (an API key), at most 16.
+	// Headers Headers to send with each request, such as an API key. At most 16.
 	Headers map[string]string `json:"headers,omitzero"`
-	// Events The events to send it; `["*"]` (every one) when omitted.
+	// Events Events to send. Defaults to `["*"]` (all).
 	Events []string `json:"events,omitzero"`
 }
 
-// Export An OpenTelemetry export: the events as OTLP logs, sent by POST to `<endpoint>/v1/logs`.
+// Export An OpenTelemetry export, which sends events as OTLP logs with POST requests to `<endpoint>/v1/logs`.
 type Export struct {
-	// ID Its ID.
+	// ID Export ID.
 	ID string `json:"id"`
 	// Object Always `otel`.
 	Object string `json:"object"`
-	// Endpoint The OTLP/HTTP endpoint's base URL (https); in a list, its origin alone.
+	// Endpoint Base URL of the OTLP/HTTP endpoint (https). Lists only show its origin.
 	Endpoint string `json:"endpoint"`
-	// HeaderNames The names of the headers sent with each request; their values are never shown.
+	// HeaderNames Names of the headers sent with each request. Their values are never returned.
 	HeaderNames []string `json:"headerNames"`
-	// Events The events it is sent; `*` for every one.
+	// Events Events to send, or `*` for all.
 	Events []string `json:"events"`
-	// State `active` while it is sent to; `deleted` once deleted: a delete's answer.
+	// State `active`, or `deleted` in the delete call's response.
 	State string `json:"state"`
-	// CreatedAt When it was made.
+	// CreatedAt When it was created.
 	CreatedAt string `json:"createdAt"`
 	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
@@ -42,9 +42,9 @@ type Export struct {
 
 // ExportListQuery is what List takes in its query.
 type ExportListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -59,12 +59,12 @@ func (q ExportListQuery) values() url.Values {
 	return v
 }
 
-// Otel The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint.
+// Otel Sends the organization's events as OpenTelemetry logs to your OTLP/HTTP endpoint.
 type Otel struct {
 	t *Transport
 }
 
-// Create Makes an OpenTelemetry export.
+// Create Creates an OpenTelemetry export.
 func (c *Otel) Create(ctx context.Context, in ExportCreate, opts *RequestOptions) (*Export, error) {
 	out := new(Export)
 	if err := c.t.Do(ctx, "POST", "/v2/otel", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -73,7 +73,7 @@ func (c *Otel) Create(ctx context.Context, in ExportCreate, opts *RequestOptions
 	return out, nil
 }
 
-// List Lists the org's, oldest first.
+// List Lists the organization's, oldest first.
 func (c *Otel) List(ctx context.Context, q ExportListQuery, opts *RequestOptions) (*Page[Export], error) {
 	out := new(Page[Export])
 	if err := c.t.Do(ctx, "GET", "/v2/otel", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -82,7 +82,7 @@ func (c *Otel) List(ctx context.Context, q ExportListQuery, opts *RequestOptions
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Otel) ListAll(ctx context.Context, q ExportListQuery, opts *RequestOptions) iter.Seq2[Export, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Export], error) {
 		q.Cursor = cursor
@@ -90,7 +90,7 @@ func (c *Otel) ListAll(ctx context.Context, q ExportListQuery, opts *RequestOpti
 	})
 }
 
-// Delete Deletes it: nothing more is sent to it.
+// Delete Deletes it. No more events are sent to it.
 func (c *Otel) Delete(ctx context.Context, id string, opts *RequestOptions) (*Export, error) {
 	out := new(Export)
 	if err := c.t.Do(ctx, "DELETE", "/v2/otel/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {

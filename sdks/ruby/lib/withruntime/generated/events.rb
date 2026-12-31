@@ -5,15 +5,15 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A lifecycle event: what changed, as a webhook is sent it.
-  # - +id+: Its ID (`evt_...`), the `runtime-webhook-id` of its webhook delivery.
+  # A lifecycle event, as sent to webhooks.
+  # - +id+: Event ID (`evt_...`), the same as `runtime-webhook-id` in the webhook delivery.
   # - +object+: Always `event`.
-  # - +type+: What happened (`sandbox.created`, `sandbox.paused`), a webhook's `runtime-event-type`.
-  # - +resource_id+: The ID of the resource it happened to.
-  # - +state+: The resource's state after it, when it says one.
-  # - +reason+: Why, when it says why: what woke it (`woken`: `resume`, `call`, `door`, `network` or `runtime`), a stop's, a failure's, a pause Runtime made (one that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`), or how its start's ready check went at a boot or wake and how long it waited (`ready`: `timeout in 30000 ms`); on a cron job (`job.run_failed`, `job.run_missed`), which run failed and its last lines, or which of its times made no run and why.
-  # - +exit_code+: The exit code of a run or a start that ended.
-  # - +paused_at+: When the resource's pause began (or its run ended), on an event of it paused or stopped.
+  # - +type+: Event type (`sandbox.created`, `sandbox.paused`), the same as `runtime-event-type` in the webhook delivery.
+  # - +resource_id+: ID of the resource.
+  # - +state+: State of the resource after the event, if known.
+  # - +reason+: Details, if there are any. On `woken`: what woke it (`resume`, `call`, `door`, `network` or `runtime`). Otherwise the reason for a stop, a failure or a pause by Runtime (a machine that rebooted itself 5 times within 10 minutes), the last lines of output of a start command (`start_ended`) or run (`stopped`) that ended, why a start command isn't restarted (`start_given_up`), or the result of a readiness check at a boot or wake and how long it took (`ready`: `timeout in 30000 ms`). On a cron job (`job.run_failed`, `job.run_missed`): which run failed and its last lines, or which run was missed and why.
+  # - +exit_code+: Exit code of a run or start command that ended.
+  # - +paused_at+: For a paused or stopped event, when the pause began or the run ended.
   # - +created_at+: When it happened.
   Event = Struct.new(:id, :object, :type, :resource_id, :state, :reason, :exit_code, :paused_at, :created_at, keyword_init: true) do
     include Told
@@ -49,7 +49,7 @@ module Withruntime
     end
   end
 
-  # What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days.
+  # Lifecycle events in the organization, the same as those sent to webhooks and OpenTelemetry exports. Kept for 14 days.
   class Events
     include Told
 
@@ -59,7 +59,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's.
+    # Lists the organization's lifecycle events from the last 14 days, with the same `id` and `type` as in webhook deliveries. A key limited to a project only sees that project's.
     def list(cursor: nil, limit: nil, type: nil, resource_id: nil, order: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/events", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit, "type" => type, "resourceId" => resource_id, "order" => order }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, type: type, resource_id: resource_id, order: order, **given) }) { |i| Event.from(i) }
     end

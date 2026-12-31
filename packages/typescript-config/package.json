@@ -1,17 +1,6 @@
 {
   "name": "@runtime/typescript-config",
-  "version": "0.0.0",
   "private": true,
-  "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  },
-  "files": [
-    "base.json",
-    "react-library.json",
-    "tsc5.mjs",
-    "tsgo.mjs"
-  ],
   "bin": {
     "tsgo": "./tsgo.mjs"
   }

@@ -10,7 +10,7 @@ first, then the guide for the old provider, and follow it step by step:
 https://withruntime.com/docs/switch-from-browserbase.md, https://withruntime.com/docs/switch-from-daytona.md, https://withruntime.com/docs/switch-from-e2b.md, https://withruntime.com/docs/switch-from-github-actions.md, https://withruntime.com/docs/switch-from-kernel.md, https://withruntime.com/docs/switch-from-lambda.md, https://withruntime.com/docs/switch-from-modal.md and https://withruntime.com/docs/switch-from-vercel.md. For a project with no sandbox code yet, or a
 provider with no guide, read https://withruntime.com/docs/start.md instead.
 
-In short, the guide has you:
+In short, the guide walks you through these steps:
 
 1. Find the old provider's calls: dependencies, imports, creation, commands,
    files, background processes and cleanup, and the names (never the values)
@@ -21,8 +21,7 @@ In short, the guide has you:
    Agent frameworks have their own guides: https://withruntime.com/integrations.
 3. Connect with one approval (`npx -y withruntime login`, which prints a link
    to approve in the browser) and run the project's own tests on Runtime.
-   A create needs a card on the account: a `card_required` error holds the
-   link to add it, so give the person that link. Never touch the old
+   Creating a sandbox needs a card on the account: a `card_required` error includes the link to add one, so give the person that link. Never touch the old
    provider's account.
 4. Report what passed, what did not and why, and the monthly saving the guide
    shows how to work out.

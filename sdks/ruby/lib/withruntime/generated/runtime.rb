@@ -41,10 +41,8 @@ module Withruntime
   CARD_POLL_MS = 3000
   CARD_WAIT_MS = 900000
 
-  # An error the API returned: its body's code, message and request ID, what
-  # to do next (hint), the field it is about (param), its case's own fields
-  # (details), where the code is explained (doc_url), the answer's status,
-  # and whether it is sent again (the spec's retries).
+  # An error returned by the API, with its code, message, request ID, hint, param, details, doc_url and status, and
+  # whether the client retries it.
   class ApiError < StandardError
     attr_reader :code, :status, :request_id, :hint, :param, :details, :doc_url, :retryable, :retry_after_ms
 
@@ -61,10 +59,11 @@ module Withruntime
       @retryable = RETRIES.any? { |s, c, w| s == status && (c.nil? || c == code) && (!retry_after_ms.nil? || !w) }
     end
 
-    # What Ruby says of it when nothing rescues it (3.2 on): what to do next below its message.
+    # The message Ruby prints for an unhandled error (3.2 and later), followed by the hint.
     def detailed_message(**) = [super, hint].compact.join("\n")
 
-    # The error whose body is +body+, answered +status+; what the body leaves out is +message+ and +request_id+.
+    # Creates the right error for a response with +status+ and +body+. +message+ and +request_id+ are used if the body
+    # has none.
     def self.of(status, body, message: nil, request_id: "", retry_after_ms: nil)
       new(status: status, code: body["code"] || "http_#{status}", message: body["message"] || message, request_id: body["requestId"] || request_id,
           retry_after_ms: retry_after_ms, doc_url: body["docUrl"], hint: body["hint"], param: body["param"], details: body["details"])
@@ -74,9 +73,8 @@ module Withruntime
   # This gem's folder: a deprecated call is warned at the first line outside it.
   GEM_DIR = File.join(File.expand_path("..", __dir__), "")
 
-  # Warns that a deprecated method was called (category :deprecated, shown
-  # when Warning[:deprecated] is on), at the caller's own line: the first one
-  # outside this gem, so a call through a handle is warned where it was made.
+  # Shows a warning for a deprecated method, at the line of your code that called it. Shown when Warning[:deprecated]
+  # is on.
   def self.deprecated(message)
     up = caller_locations(1).index { |l| !l.absolute_path.to_s.start_with?(GEM_DIR) } || 0
     warn(message, uplevel: up + 1, category: :deprecated)
@@ -101,8 +99,8 @@ module Withruntime
     ["imagepullsecret", "pull_secret", ""],
     ["imagepullsecrets", "pull_secret", ""],
     ["registrycredentials", "pull_secret", ""],
-    ["autoscaling", "max_copies", " with copies, the fewest: more are made once those there are 70% busy"],
-    ["autoscale", "max_copies", " with copies, the fewest: more are made once those there are 70% busy"],
+    ["autoscaling", "max_copies", " with copies as the minimum: more are added when the existing ones are 70% busy"],
+    ["autoscale", "max_copies", " with copies as the minimum: more are added when the existing ones are 70% busy"],
     ["size", "size_mib", ", in MiB"],
     ["volumesize", "size_mib", ", in MiB"],
     ["capacity", "size_mib", ", in MiB"],
@@ -110,9 +108,9 @@ module Withruntime
     ["timeout", "delete_after_seconds", ", in seconds"],
     ["timeout", "timeout_seconds", ", in seconds"],
     ["lifetime", "delete_after_seconds", ", in seconds"],
-    ["backupretention", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],
-    ["backupretentiondays", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],
-    ["backupschedule", "restore_history_days", ", how many days back any second of its disk is kept to restore to: 7 is every night's backup of a week, and all between"],
+    ["backupretention", "restore_history_days", ", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"],
+    ["backupretentiondays", "restore_history_days", ", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"],
+    ["backupschedule", "restore_history_days", ", the number of days of disk history you can restore to, at any second: 7 covers a week of nightly backups and everything in between"],
     ["ttl", "delete_after_seconds", ", in seconds"],
     ["timetolive", "delete_after_seconds", ", in seconds"],
     ["ttl", "ttl_seconds", ", in seconds"],
@@ -137,8 +135,8 @@ module Withruntime
     ["cmd", "command", ""],
     ["cmd", "argv", ""],
     ["argv", "cmd", ""],
-    ["command", "run", " (it runs to its end) or start (it keeps a server running)"],
-    ["cmd", "run", " (it runs to its end) or start (it keeps a server running)"],
+    ["command", "run", " (runs until it exits) or start (keeps a server running)"],
+    ["cmd", "run", " (runs until it exits) or start (keeps a server running)"],
     ["startcommand", "start", ""],
     ["healthcheckpath", "health_check", ""],
     ["healthpath", "health_check", ""],
@@ -159,7 +157,7 @@ module Withruntime
     ["environmentvariables", "env", ""],
     ["envs", "env", ""],
     ["port", "ready_port", ""],
-    ["ports", "port", ", the one its link opens (previews.create shares any other; one of raw TCP says protocol \"tcp\" and public true)"],
+    ["ports", "port", ", the port its link opens (use previews.create for other ports; for raw TCP, set protocol \"tcp\" and public true)"],
     ["snapshotid", "from", ""],
     ["snapshotid", "snapshot", ""],
     ["fromsnapshot", "from", ""],
@@ -174,13 +172,13 @@ module Withruntime
     ["denyhosts", "deny_outbound", ""],
     ["denylist", "deny_outbound", ""],
     ["blockedcidrs", "deny_outbound", ""],
-    ["allow", "allow_outbound", ", the only places it may reach"],
-    ["allowedhosts", "allow_outbound", ", the only places it may reach"],
-    ["alloweddomains", "allow_outbound", ", the only places it may reach"],
-    ["allow", "network", " with its allow_outbound"],
-    ["allowhost", "network", " with its allow_outbound"],
-    ["allowedhosts", "network", " with its allow_outbound, for where it may connect out"],
-    ["alloweddomains", "network", " with its allow_outbound, for where it may connect out"],
+    ["allow", "allow_outbound", ", the only destinations it can reach"],
+    ["allowedhosts", "allow_outbound", ", the only destinations it can reach"],
+    ["alloweddomains", "allow_outbound", ", the only destinations it can reach"],
+    ["allow", "network", " with allow_outbound"],
+    ["allowhost", "network", " with allow_outbound"],
+    ["allowedhosts", "network", " with allow_outbound, for its outbound network access"],
+    ["alloweddomains", "network", " with allow_outbound, for its outbound network access"],
     ["domain", "hostname", ""],
     ["recursive", "parents", ""],
     ["public", "visibility", ""],
@@ -210,7 +208,7 @@ module Withruntime
     ["wsendpoint", "cdp_url", ""],
     ["deploy", "up", ""],
     ["logs", "process_output", ""],
-    ["restart", "update", " with restart: true, where it has a start (signal_process ends any other process; a site that serves files needs none)"],
+    ["restart", "update", " with restart: true, if it has a start command (use signal_process to end any other process; a site that serves files needs no restart)"],
     ["runnow", "trigger", ""],
     ["runnow", "run", ""],
     ["trigger", "run", ""],
@@ -218,24 +216,24 @@ module Withruntime
     ["create", "set", ""],
     ["update", "set", ""],
     ["rotate", "set", ""],
-    ["open", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
-    ["goto", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
-    ["navigate", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
-    ["url", "act", ", whose step {\"type\": \"goto\", \"url\": \"https://example.com\"} opens a page in a browser (anything else that has an address of its own answers it as url in its get; previews.create shares any port)"],
-    ["push", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
-    ["put", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
-    ["pop", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
-    ["send", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
-    ["publish", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
-    ["query", "exec", ", its own client run in it (psql, mysql, valkey-cli), or your own client at its door with what its connection answers, where it keeps data (a database, a queue, a stream or a cache); a file is put with write"],
+    ["open", "act", ", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"],
+    ["goto", "act", ", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"],
+    ["navigate", "act", ", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"],
+    ["url", "act", ", with the step {\"type\": \"goto\", \"url\": \"https://example.com\"} to open a page in a browser (for anything else with its own URL, get returns it as url; previews.create shares any port)"],
+    ["push", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],
+    ["put", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],
+    ["pop", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],
+    ["send", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],
+    ["publish", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],
+    ["query", "exec", ", with the database's own client (psql, mysql, valkey-cli), or use your own client with the details from connection, for a database, queue, stream or cache. To add a file, use write"],
     ["sql", "query", ""],
     ["runsql", "query", ""],
     ["executesql", "query", ""],
     ["execute", "query", ""],
     ["start", "resume", ""],
-    ["connectionstring", "connection", ", whose answer has it where its clients take one and its door is open, and its password always"],
+    ["connectionstring", "connection", ", which returns it where its clients use one and its door is open, and always its password"],
     ["commands", "exec", ""],
-    ["readtext", "read", ", which answers its bytes"],
+    ["readtext", "read", ", which returns its bytes"],
     ["resize", "update", ""],
     ["scale", "update", ""],
     ["backup", "snapshot", ""],
@@ -248,15 +246,15 @@ module Withruntime
     ["stats", "metrics", ""],
     ["code", "run_code", ""],
     ["kill", "signal", ""],
-    ["kill", "delete", ", which ends it and what it holds for good"],
-    ["terminate", "delete", ", which ends it and what it holds for good"],
-    ["destroy", "delete", ", which ends it and what it holds for good"],
-    ["remove", "delete", ", which ends it and what it holds for good"],
-    ["gethost", "url", ", which answers the whole address, https:// first"],
+    ["kill", "delete", ", which permanently deletes it and its data"],
+    ["terminate", "delete", ", which permanently deletes it and its data"],
+    ["destroy", "delete", ", which permanently deletes it and its data"],
+    ["remove", "delete", ", which permanently deletes it and its data"],
+    ["gethost", "url", ", which returns the full URL"],
     ["install", "exec", " with the machine's own installer (pip install, npm install, apt-get install)"],
     ["runs", "list_runs", ""],
     ["ps", "list_processes", ""],
-    ["ls", "list_files", " (list names the machines)"],
+    ["ls", "list_files", " (list returns the machines)"],
     ["rm", "delete", ""],
     ["upload", "write", ", its data the file's bytes, never its path"],
     ["cp", "write", " and read, one file each (upload_folder and download_folder take a folder)"],
@@ -320,8 +318,8 @@ module Withruntime
   ENDS = ["delete", "remove"].freeze
   BY_ID = { "sbx" => "sandboxes", "fn" => "functions", "app" => "web_services", "wrk" => "workers", "site" => "sites", "ci" => "ci_runners", "brw" => "browsers", "dsk" => "desktops", "ctr" => "containers", "bld" => "builds", "job" => "cron_jobs", "pg" => "postgres", "my" => "mysql", "cch" => "key_value_stores", "ddb" => "document_databases", "srch" => "search", "que" => "queues", "stm" => "streams", "an" => "analytics_databases", "wf" => "workflows", "auth" => "auth" }.freeze
 
-  # What a client, a handle or a record does with a name that is none of its own: the one thing of ours another cloud's
-  # word means, never one that deletes; else what to write.
+  # Handles unknown methods. A common name from another cloud calls the matching Runtime method, unless that deletes
+  # something; any other raises an error that suggests the right name.
   module Told
     def method_missing(name, *args, **given, &block)
       word = name.to_s.delete("_").downcase
@@ -346,8 +344,8 @@ module Withruntime
     def respond_to_missing?(name, all = false) = super
   end
 
-  # One word for several products of ours (+runtime.databases+): a call that names an +engine+, or the id of one, is that
-  # product's; any other is told each.
+  # A name that covers several products, such as +runtime.databases+. The +engine+ or the ID in the call decides which
+  # one; without either, the error lists them.
   class Several
     def initialize(of, names, said)
       @of = of
@@ -367,8 +365,8 @@ module Withruntime
     def respond_to_missing?(name, all = false) = super
   end
 
-  # A record that holds credentials, its +hides+: printed (+inspect+, +puts+, +pp+, irb) with <hidden> in place of each,
-  # past the host where it is a link. Read, compared and sent (+to_h+, +to_wire+), each is as it came.
+  # A record with credentials. +inspect+, +puts+, +pp+ and irb show <hidden> in their place; for a URL, the host
+  # stays visible. The values themselves, +to_h+ and +to_wire+ aren't changed.
   module Hiding
     def inspect = Struct.instance_method(:inspect).bind_call(printed)
     def to_s = inspect
@@ -386,7 +384,7 @@ module Withruntime
     end
   end
 
-  # An answer that is a list (+files.list+): each of its items, their count, and one or some by an index.
+  # A response that is a list, such as +files.list+. Supports +each+, +length+ and indexing.
   module Listed
     include Enumerable
 
@@ -404,19 +402,19 @@ module Withruntime
     alias length size
     def empty? = items.empty?
 
-    # Its fields by their names, as any record's.
+    # The fields as a Hash, by name.
     def to_h(&block) = Struct.instance_method(:to_h).bind_call(self, &block)
 
-    # An item by its place, or a field by its name.
+    # Returns an item by index, or a field by name.
     def [](at, *most) = at.is_a?(Integer) || at.is_a?(Range) ? to_a[at, *most] : super
   end
 
-  # What a list answers: +each+ of every item there is, each page read as the last is used up. One asked for with a
-  # +limit+ is that many. +items+ are the first page's, and +next+ is where the page after it starts.
+  # A list of items. +each+ goes through all items and loads more pages as needed. With a +limit+, it stops after that
+  # page. +items+ are the items of the first page, and +next+ is the cursor of the next page.
   Page = Struct.new(:items, :next, keyword_init: true) do
     include Listed
 
-    # How the page after a cursor is read; none for one of a +limit+, which is that many.
+    # Sets how to load the next page. Not set for a list with a +limit+.
     def follow(again)
       @again = again
       self
@@ -432,7 +430,7 @@ module Withruntime
       self
     end
 
-    # What +each+ gives, read once and kept.
+    # All items, loaded once.
     def to_a = (@all ||= pages.to_a).dup
 
     def empty? = items.empty? && self.next.nil?
@@ -457,8 +455,8 @@ module Withruntime
     Page.new(items: (h["items"] || []).map { |i| yield i }, next: h["next"]).follow(again)
   end
 
-  # The fields a call sends: +pairs+ that are set, and +given+, those a caller gave by names that are none of ours, each
-  # named as the API's are (+size_gb+ as +sizeGb+), for the API to read or refuse.
+  # The fields of a request: the ones in +pairs+ that are set, and +given+, extra fields that the SDK doesn't know, in
+  # the API's spelling (+size_gb+ as +sizeGb+), so the API can accept or reject them.
   def self.fields(pairs, given = {})
     out = pairs.compact
     given.compact.each do |name, v|
@@ -470,21 +468,21 @@ module Withruntime
     out
   end
 
-  # Raises for a field a call needs and was not given; with one +given+ by a name that is none of ours, that is the
-  # API's to ask for, as that one may be it (+size_gb+ for +size_mib+).
+  # Raises an error for a missing required field. If the call has a field the SDK doesn't know, the API checks it
+  # instead, because that may be another name for it (+size_gb+ for +size_mib+).
   def self.needs(given, **fields)
     lacks = fields.select { |_, v| v.nil? }.keys
     raise ArgumentError, "missing keyword#{"s" if lacks.length > 1}: #{lacks.map(&:inspect).join(", ")}" if lacks.any? && given.empty?
   end
 
-  # An id or a name as its path has it.
+  # Quotes an ID or a name for use in a URL path.
   def self.quoted(part)
-    raise ArgumentError, "the id or the name of what a call is about is text, not #{part.inspect}" if part.to_s.empty?
+    raise ArgumentError, "the ID or name must be text, not #{part.inspect}" if part.to_s.empty?
 
     URI.encode_www_form_component(part)
   end
 
-  # +v+ as the API reads it: each of this gem's shapes in it, however deep, by the API's own field names.
+  # Converts a value to JSON types, using the API's field names.
   def self.wire(v)
     case v
     when Array then v.map { |i| wire(i) }
@@ -493,9 +491,8 @@ module Withruntime
     end
   end
 
-  # A stream (the spec's +streams+): what a started thing writes, read on
-  # from a cursor as it is written. +each+ yields each chunk; +wait+ reads it
-  # to its end and returns the thing as it ended.
+  # The output of a running process or log. +each+ yields chunks as they are written. +wait+ reads to the end and
+  # returns the final result.
   class Stream
     include Enumerable
 
@@ -513,7 +510,7 @@ module Withruntime
       @dropped_bytes = 0
     end
 
-    # The thing as it started (a process: its ID).
+    # The process that was started, including its ID.
     def started
       @thing ||= @start.call
     end
@@ -535,27 +532,24 @@ module Withruntime
       end
     end
 
-    # Reads it to its end, and returns the thing as it ended (a process: its exit code).
+    # Reads to the end and returns the final result, such as a process with its exit code.
     def wait
       each { |_| nil }
       started
     end
   end
 
-  # An answer of events cut or silent after its head began: sent again by its stream, never by the transport, as only
-  # the stream knows what it took of it.
+  # A connection that was lost while reading events. The stream reconnects, because only it knows where to continue.
   class Cut < StandardError; end
 
-  # A call's events ended before its last one, and the call is not sent again, as that would run it twice.
+  # The connection was lost before the last event. The call isn't retried, because that could run it twice.
   class StreamCutError < StandardError; end
 
-  # One call's own events (the spec's +streams::Events+, +run_stream+), read as one answer as they come: +each+
-  # yields each event; +wait+ reads it to its end and returns the answer they fold into, exactly the one the call
-  # makes without them. An HTTP error before it begins is raised as the call's; an error it carries as an event is
-  # part of its answer. A connection cut or silent past its start is sent again under the same Idempotency-Key, which
-  # follows the first from its start and never runs it twice: what was yielded already is not yielded again, so a
-  # journey outlives one connection. A call that would run twice (+run_code_stream+) is sent once: its cut raises
-  # StreamCutError.
+  # The events of one call, such as +run_stream+. +each+ yields each event as it arrives. +wait+ reads to the end and
+  # returns the same result as the call without events. If the connection drops, the client reconnects with the same
+  # Idempotency-Key and continues where it stopped, so the call never runs twice and no event is repeated. A call that
+  # isn't safe to retry (+run_code_stream+) raises StreamCutError instead. An HTTP error before the first event is
+  # raised; an error inside an event is part of the result.
   class EventStream
     include Enumerable
 
@@ -604,7 +598,7 @@ module Withruntime
       self
     end
 
-    # Reads it to its end, and returns its answer (a run: what it made, each step's answer and its error).
+    # Reads to the end and returns the result, such as a run's output with each step's result and error.
     def wait
       each { |_| nil }
       @decode.call(@answer)
@@ -612,7 +606,7 @@ module Withruntime
 
     private
 
-    # +e+ folded into the answer, and what of it is yielded, if anything.
+    # Adds the event +e+ to the result, and returns the part of it to yield, if any.
     def take(e, skip)
       f = @fold
       type = e[f["tag"]]
@@ -657,7 +651,7 @@ module Withruntime
   # How long, in ms, before an assumed key's end it is assumed again.
   ASSUMED_MARGIN_MS = 300000
 
-  # HTTP, retries and errors, shared by every product's client.
+  # Sends requests, with retries and error handling. Shared by all of a client's products.
   class Transport
     # Keys assumed in this process, by API and key ID: each [secret, end] used until ASSUMED_MARGIN_MS before its end.
     ASSUMED = {}
@@ -676,7 +670,7 @@ module Withruntime
     # What +request+ answers when it gave its answer's events to its +events+ as they came.
     LIVE = Object.new.freeze
 
-    # +api_key+: a bearer key, acting in +project+ (default RUNTIME_PROJECT).
+    # Uses the API key +api_key+ and the project +project+ (default RUNTIME_PROJECT).
     def initialize(api_key: nil, base_url: nil, max_retries: MAX_RETRIES, project: nil)
       @project = project || ENV["RUNTIME_PROJECT"]
       @base_url = (base_url || ENV["RUNTIME_API_URL"] || "https://api.withruntime.com").chomp("/")
@@ -702,9 +696,9 @@ module Withruntime
       @api_key, @key_id, @keyless = nil, nil, true if keyless
     end
 
-    # In a GitHub Actions job, the key RUNTIME_KEY_ID names, which the job assumes with its OpenID Connect token: no
-    # secret is stored anywhere. Nil outside such a job. GitHub gives a job the address to ask at only with
-    # +permissions: id-token: write+: one without it is told so by +job_key+.
+    # The key ID in RUNTIME_KEY_ID, when running in a GitHub Actions job. The job gets access with its OpenID Connect
+    # token, so no secret has to be stored. Nil outside a job. The job needs +permissions: id-token: write+; without
+    # it, +job_key+ raises an error that says so.
     def self.job_key_id
       id = ENV["RUNTIME_KEY_ID"].to_s
       asks = !ENV["ACTIONS_ID_TOKEN_REQUEST_URL"].to_s.empty? || ENV["GITHUB_ACTIONS"] == "true"
@@ -715,18 +709,18 @@ module Withruntime
     private def unanswered(e)
       return e unless @base_url == "https://api.withruntime.com"
       e = e.dup.tap { |its| its.instance_variable_set(:@io, nil) } if e.respond_to?(:io)
-      e.exception("#{e.message.chomp(".")}. Runtime's API gave no answer: https://status.withruntime.com says whether it is down. If it is up, this network does not reach it.")
+      e.exception("#{e.message.chomp(".")}. Runtime's API did not respond: check https://status.withruntime.com. If it is up, this network can't reach it.")
     end
 
-    # Key +@key_id+ assumed for this GitHub Actions job (POST /v2/keys/{id}:assume with the job's token for
-    # GITHUB_AUDIENCE, which needs +permissions: id-token: write+): a key of an hour, assumed again near its end.
+    # Exchanges this GitHub Actions job's OpenID Connect token for a temporary key (POST /v2/keys/{id}:assume). It
+    # lasts one hour and is renewed automatically. The job needs +permissions: id-token: write+.
     def job_key
       at = "#{@base_url}\n#{@key_id}"
       held = ASSUMING.synchronize { ASSUMED[at] }
       return held[0] if held && held[1] - ASSUMED_MARGIN_MS / 1000.0 > Time.now.to_f
       asking, ask_at = ENV["ACTIONS_ID_TOKEN_REQUEST_TOKEN"].to_s, ENV["ACTIONS_ID_TOKEN_REQUEST_URL"].to_s
       if asking.empty? || ask_at.empty?
-        raise ArgumentError, "RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`."
+        raise ArgumentError, "RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: add `permissions: id-token: write` to the workflow or job."
       end
       u = URI(ask_at)
       u.query = [u.query, URI.encode_www_form(audience: GITHUB_AUDIENCE)].compact.join("&")
@@ -739,7 +733,7 @@ module Withruntime
       rescue JSON::ParserError
         nil
       end
-      raise ArgumentError, "GitHub did not give this job its token (#{res.code}), though the job may ask for one: run the job again." if token.to_s.empty?
+      raise ArgumentError, "GitHub did not give this job its token (#{res.code}), although the job has permission to ask for one: run the job again." if token.to_s.empty?
       made = Transport.new(api_key: token, base_url: @base_url, max_retries: @max_retries)
                       .request("POST", "/v2/keys/#{URI.encode_www_form_component(@key_id)}:assume")
       ends = made["expiresAt"] ? Time.iso8601(made["expiresAt"]).to_f : Time.now.to_f + 3600
@@ -747,10 +741,9 @@ module Withruntime
       made["secret"]
     end
 
-    # The origin a call goes to (+direct+): a machine's file call to the machine's own name
-    # (+<its 32 hex>.cell1.runtimehost.com+), which the cell's DNS answers with the routers of the server it runs on, so its
-    # bytes cross no second line; every other call to +base+, as with any text but a key of ours (+rtkey_+): a
-    # hidden secret's is made one at the API's name alone.
+    # Which host a call is sent to. File transfers go straight to the machine's own hostname (+<its 32
+    # hex>.cell1.runtimehost.com+) on the server it runs on, which is faster. All other calls, and calls with a placeholder
+    # instead of a Runtime key (+rtkey_+), go to +base+.
     def self.origin(base, target, key)
       parts = target.to_s.split("?").first.to_s.split("/")
       files = key.to_s.start_with?("rtkey_") && base == "https://api.withruntime.com" && parts[1] == "v2" && parts[4].to_s.split(":").first == "files"
@@ -758,9 +751,8 @@ module Withruntime
       hex.match?(/\A[0-9a-f]{32}\z/) ? "https://#{hex}.cell1.runtimehost.com" : base
     end
 
-    # The key +npx withruntime login+ saved for the API at +base_url+
-    # (+$XDG_CONFIG_HOME/runtime/key-<origin>+, +~/.config+ when unset), only for
-    # an API it may go to: over https, or over http to this computer.
+    # Reads the key that +npx withruntime login+ saved for +base_url+ (+$XDG_CONFIG_HOME/runtime/key-<origin>+, or
+    # +~/.config+), only if the URL is HTTPS or on this computer.
     def self.saved_key(base_url)
       u = URI(base_url)
       return nil unless u.scheme == "https" || (u.scheme == "http" && ["localhost", "127.0.0.1", "[::1]"].include?(u.host))
@@ -772,9 +764,9 @@ module Withruntime
       nil
     end
 
-    # A kept connection to +uri+'s origin (+KEPT+), opened when none is idle, given to the block and kept after it; one
-    # a call failed on is closed, and every one not heard since that call was sent with it, or the call, sent again,
-    # rides each dead one in turn (`deadpath`). +size+: the bytes of its body.
+    # Runs the block with a persistent connection to the host of +uri+, and keeps the connection for the next call. A
+    # connection that failed is closed, along with older ones that may be broken too. +size+ is the size of the body in
+    # bytes.
     def self.kept(uri, timeout, size)
       key = "#{uri.scheme}://#{uri.host}:#{uri.port}"
       sent = ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)
@@ -805,8 +797,7 @@ module Withruntime
       end
     end
 
-    # Lets go, once in a forked process, of the connections it was copied with: its own handle of each alone, no word
-    # said on it, so its parent's goes on.
+    # Closes the connections inherited from the parent process after a fork. The parent's connections keep working.
     def self.mine
       return true if KEEPER[0] == ::Process.pid
       KEEPER[0] = ::Process.pid
@@ -828,7 +819,7 @@ module Withruntime
       true
     end
 
-    # +http+'s socket told each of +options+ this system has.
+    # Sets the socket options that this system supports.
     def self.prove(http, options)
       at = http.instance_variable_get(:@socket)&.io&.to_io
       options.each do |name, value|
@@ -845,7 +836,7 @@ module Withruntime
       base.start_with?("https://") && PROXIES.none? { |v| !ENV[v].to_s.empty? }
     end
 
-    # Outside: Net::HTTP reads http_proxy alone, for an https address too.
+    # The proxy to use, including https_proxy: Net::HTTP only reads http_proxy.
     def self.by(uri)
       proxy = uri.find_proxy
       proxy ? [proxy.host, proxy.port, *[proxy.user, proxy.password].map { |s| s && URI.decode_uri_component(s) }] : []
@@ -885,7 +876,7 @@ module Withruntime
       end
     end
 
-    # Never its key: inspecting a client, a group or a handle (irb, p, a logger) shows no secret.
+    # Never shows the API key.
     def inspect
       "#<#{self.class.name} #{@base_url}>"
     end
@@ -894,13 +885,11 @@ module Withruntime
       q.text(inspect)
     end
 
-    # Sent again after a lost connection or a timeout only when +idempotent+.
-    # A verb that +runs+ is waited on as long as it may (+runs_seconds+) and a
-    # margin, or to its end when that is nil or 0: its answer begins at once with
-    # a space a read, so each read of it waits CALL_TIMEOUT_MS at most.
-    # Given +events+, it asks for its events (Accept: application/x-ndjson): an answer of them is given to +events+ a
-    # parsed line at a time as they come, each read waiting CALL_TIMEOUT_MS at most (+runs_seconds+ and a margin when that
-    # is longer), and answered LIVE, a cut of it raised as Cut; any other answer is read whole, as every answer is.
+    # Sends a request. It is retried after a lost connection or a timeout only if +idempotent+. +runs+ means the call
+    # lasts as long as the work it does: +runs_seconds+, or until it ends if that is nil or 0. With +events+, the
+    # response is read as events (Accept: application/x-ndjson), and each parsed line is passed to +events+ as it
+    # arrives. A read fails if nothing arrives for CALL_TIMEOUT_MS, or for a little more than +runs_seconds+ if that is
+    # longer.
     def request(method, path, query: nil, body: nil, idempotency_key: nil, data: nil, raw: false, idempotent: false, runs: false, runs_seconds: nil, events: nil)
       timeout = (runs || events) && runs_seconds.to_f.positive? ? runs_seconds + WAIT_MARGIN_MS / 1000.0 : CALL_TIMEOUT_MS / 1000.0
       timeout = [timeout, CALL_TIMEOUT_MS / 1000.0].max if events
@@ -909,14 +898,14 @@ module Withruntime
       target.query = URI.encode_www_form(q) unless q.empty?
       accept = raw ? "application/octet-stream" : events ? "application/x-ndjson" : "application/json"
       headers = { "accept" => accept, "runtime-version" => API_VERSION, "x-runtime-client" => "ruby", "x-runtime-undo" => "1" }
-      raise ArgumentError, "This is a copy Marshal made, and its key was given in code where it was made, which is never written into a copy. Set RUNTIME_API_KEY in both, or make a client here and get the thing by its id: runtime.sandboxes.get(id)." if @keyless
+      raise ArgumentError, "This object was loaded with Marshal, and API keys passed in code are never serialized. Set RUNTIME_API_KEY in both processes, or create a client here and get the resource by its ID: runtime.sandboxes.get(id)." if @keyless
       @api_key = job_key if @key_id
       headers["authorization"] = "Bearer #{@api_key}" if @api_key
       # The project goes with every call: a key that reaches the whole org would otherwise list, change and delete in
       # every project.
       headers["runtime-project"] = @project if @project && !@project.empty?
       headers["idempotency-key"] = idempotency_key || SecureRandom.uuid unless method == "GET"
-      raise TypeError, "data is text or bytes, not #{data.class}: for a file, File.binread(path)." unless data.nil? || data.is_a?(String)
+      raise TypeError, "data must be text or bytes, not #{data.class}: for a file, File.binread(path)." unless data.nil? || data.is_a?(String)
 
       if !data.nil?
         headers["content-type"] = "application/octet-stream"
@@ -999,8 +988,7 @@ module Withruntime
       end
     end
 
-    # +res+'s body as it comes, each line parsed and given to +events+ (blank lines skipped); a cut or a silence of it,
-    # or a line not whole, raised as Cut.
+    # Reads the response line by line and passes each parsed line to +events+. Raises Cut if the connection is lost.
     def self.lines(res, events)
       held = +""
       res.read_body do |chunk|
@@ -1015,10 +1003,8 @@ module Withruntime
       raise Cut, e.message
     end
 
-    # Whether the org's card was added while this waited (CARD_REQUIRED): its
-    # message said once on standard error, then GET /v2/me read every
-    # CARD_POLL_MS until its billing is no longer test, at most CARD_WAIT_MS. A
-    # read that fails is read again.
+    # Waits for a payment card to be added (CARD_REQUIRED), for at most CARD_WAIT_MS, and returns whether it was.
+    # Prints the message once on standard error.
     def card_added?(said)
       warn "#{said} Waiting for it…"
       # Ruby's own Process, never the machine's process this module names so.
@@ -1036,8 +1022,8 @@ module Withruntime
     end
   end
 
-  # Every route an OpenAPI document of this API names, by "product.verb":
-  # how a verb newer than this SDK is found in the API's served one.
+  # Reads all routes from the API's OpenAPI document, by "product.method". Lets +call+ use methods that are newer than
+  # this SDK.
   def self.routes_of(doc)
     out = {}
     (doc && doc["paths"] || {}).each do |path, methods|
@@ -1060,9 +1046,8 @@ module Withruntime
     out
   end
 
-  # A verb's call from its arguments by name: its path's parts, its
-  # query's fields, and the rest its body ("data", bytes or base64, for a
-  # verb whose body is bytes) or, with no JSON body, its query's.
+  # Builds a request from named arguments, which are placed in the path, the query and the body. For a method that
+  # uploads bytes, "data" is the body, as bytes or base64.
   def self.call_route(transport, route, args, idempotency_key: nil)
     rest = args.transform_keys(&:to_s).compact
     path = route["path"].dup

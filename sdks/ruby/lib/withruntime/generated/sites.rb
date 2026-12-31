@@ -11,11 +11,11 @@ module Withruntime
   SiteProcesses = MachineProcesses
   SiteNetwork = MachineNetwork
 
-  # One of sites: A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it sleeps, and the next visit is answered.
+  # A resource of +sites+: A site that serves the static files in /site on port 8080 at its URL, as Netlify and Vercel serve a build's output. It pauses after 60 seconds without a visit and resumes on the next one.
   class Site < Machine
   end
 
-  # A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. After 60 seconds with no visit it sleeps, and the next visit is answered.
+  # A site that serves the static files in /site on port 8080 at its URL, as Netlify and Vercel serve a build's output. It pauses after 60 seconds without a visit and resumes on the next one.
   class Sites < Machines
     AT = "sites"
     ONE = Site

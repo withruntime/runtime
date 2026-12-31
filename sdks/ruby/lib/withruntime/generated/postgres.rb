@@ -6,11 +6,11 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
-  # A statement to run.
-  # - +sql+: The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it may be several statements (in Postgres, all or none); the last one's rows are answered. At least 1 character. At most 1048576 characters.
-  # - +params+: Its values, in order, each bound and never read as SQL: a list for an array, an object or a list for a `json` or `jsonb` one, bytes as `\x` and hex.
-  # - +timeout_seconds+: Seconds it may take, 45 when omitted. At least 1. At most 50.
-  # - +database+: The database to run it in, when not its own.
+  # A SQL statement to run.
+  # - +sql+: The SQL, with placeholders `$1`, `$2` and so on in Postgres and `?` in MySQL. Without `params` it can contain several statements (all or nothing in Postgres); the rows of the last one are returned. At least 1 character. At most 1048576 characters.
+  # - +params+: Parameter values, in order, always bound and never parsed as SQL: a list for an array, an object or list for `json` or `jsonb`, bytes as `\x` and hex.
+  # - +timeout_seconds+: Timeout in seconds (default 45). At least 1. At most 50.
+  # - +database+: Database to run it in. Defaults to the machine's own database.
   Query = Struct.new(:sql, :params, :timeout_seconds, :database, keyword_init: true) do
     include Told
 
@@ -35,9 +35,9 @@ module Withruntime
     end
   end
 
-  # A column of a query's rows.
-  # - +name+: Its key in each result: its name, with `_2` and so on after one already used.
-  # - +type+: Its type in the database's own word (`int4`, `varchar`, `timestamptz`); its number where it is one of your own.
+  # A column in a query's result.
+  # - +name+: Key of the column in each row: its name, with `_2` and so on for duplicates.
+  # - +type+: Database type (`int4`, `varchar`, `timestamptz`), or the type's numeric ID for a type you defined.
   QueryColumn = Struct.new(:name, :type, keyword_init: true) do
     include Told
 
@@ -58,11 +58,11 @@ module Withruntime
     end
   end
 
-  # What a query answered.
-  # - +rows+: Its rows, each an object by column: whole numbers, `float8`, booleans, `json` and arrays as JSON's own; decimals, and a whole number past 2^53, as text, so no digit is lost; times in ISO 8601; the rest as the database writes it.
-  # - +row_count+: How many rows it answered or changed; left out when `truncated`.
-  # - +columns+: Its columns, in order.
-  # - +truncated+: Whether rows past 1 MiB were left out: a `select` was read no further, and anything else ran whole.
+  # Result of a query.
+  # - +rows+: Rows, as objects keyed by column. Integers, `float8`, booleans, `json` and arrays are JSON values. Decimals and integers above 2^53 are strings, so no digits are lost. Times are in ISO 8601, and everything else is formatted as the database prints it.
+  # - +row_count+: Number of rows returned or changed. Not set when `truncated`.
+  # - +columns+: Columns, in order.
+  # - +truncated+: Whether rows beyond 1 MiB were left out. A `select` stops there; other statements run to completion.
   QueryResult = Struct.new(:rows, :row_count, :columns, :truncated, keyword_init: true) do
     include Told
 
@@ -87,9 +87,9 @@ module Withruntime
     end
   end
 
-  # One statement of a transaction.
-  # - +sql+: The SQL, its values written `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters.
-  # - +params+: Its values, in order, as `query` takes them.
+  # One statement in a transaction.
+  # - +sql+: The SQL, with placeholders `$1`, `$2` and so on in Postgres and `?` in MySQL. At least 1 character. At most 1048576 characters.
+  # - +params+: Parameter values, in order, as in `query`.
   Statement = Struct.new(:sql, :params, keyword_init: true) do
     include Told
 
@@ -110,10 +110,10 @@ module Withruntime
     end
   end
 
-  # Statements that all take effect, or none.
-  # - +statements+: Each as its SQL alone, or with its `params`. No BEGIN and no COMMIT: they are the call's own. At least 1 item. At most 100 items.
-  # - +timeout_seconds+: Seconds they may take in all, 45 when omitted. At least 1. At most 50.
-  # - +database+: The database to run them in, when not its own.
+  # Statements that are committed together, or not at all.
+  # - +statements+: The statements, each as a SQL string or with `params`. Leave out BEGIN and COMMIT, which are added for you. At least 1 item. At most 100 items.
+  # - +timeout_seconds+: Timeout for the whole transaction in seconds (default 45). At least 1. At most 50.
+  # - +database+: Database to run them in. Defaults to the machine's own database.
   Transaction = Struct.new(:statements, :timeout_seconds, :database, keyword_init: true) do
     include Told
 
@@ -136,8 +136,8 @@ module Withruntime
     end
   end
 
-  # What each statement of a transaction answered, once all are kept.
-  # - +results+: Each one's, in order; past 1 MiB of rows in all, `truncated`.
+  # Results of a transaction's statements, once it is committed.
+  # - +results+: One result per statement, in order. `truncated` if all rows together exceed 1 MiB.
   TransactionResult = Struct.new(:results, keyword_init: true) do
     include Told
 
@@ -156,9 +156,9 @@ module Withruntime
     end
   end
 
-  # What a CSV brought.
-  # - +table+: The table it went to.
-  # - +rows+: How many rows it brought.
+  # Result of a CSV import.
+  # - +table+: The table it was loaded into.
+  # - +rows+: Number of rows imported.
   Loaded = Struct.new(:table, :rows, keyword_init: true) do
     include Told
 
@@ -179,14 +179,14 @@ module Withruntime
     end
   end
 
-  # How its clients connect from the internet. On its private network: by its name, with no password.
+  # How clients connect from the internet. On its private network, connect by its name, without a password.
   # - +id+: Its ID.
-  # - +connection_string+: What its clients connect with, password included; none with its door closed, nor for MySQL.
-  # - +address+: Its door's, `host:port`; none with that closed.
-  # - +host+: That host.
-  # - +port+: That port.
-  # - +user+: Who signs in.
-  # - +database+: Its first database.
+  # - +connection_string+: Connection string, password included. Not set if it isn't exposed to the internet, or for MySQL.
+  # - +address+: Public `host:port`. Not set if it isn't exposed to the internet.
+  # - +host+: Host of `address`.
+  # - +port+: Port of `address`.
+  # - +user+: User name.
+  # - +database+: Default database.
   # - +password+: Its password.
   Connection = Struct.new(:id, :connection_string, :address, :host, :port, :user, :database, :password, keyword_init: true) do
     include Told
@@ -229,63 +229,63 @@ module Withruntime
   PostgresMachineProcesses = MachineProcesses
   PostgresMachineNetwork = MachineNetwork
 
-  # One of postgres: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A resource of +postgres+: A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. Apps on its private networks connect by name without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class PostgresMachine < Machine
-    # Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission.
+    # Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `postgres:exec` permission.
     def query(sql = nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       @c.query(@info.id, sql: sql, params: params, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
     end
 
-    # Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission.
+    # Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `postgres:exec` permission.
     def transaction(statements = nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       @c.transaction(@info.id, statements: statements, timeout_seconds: timeout_seconds, database: database, idempotency_key: idempotency_key, **given)
     end
 
-    # Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
+    # Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `postgres:exec` permission.
     def dump(database: nil, **given)
       @c.dump(@info.id, database: database, **given)
     end
 
-    # Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission.
+    # Streams a CSV file of any size from the request body into a table, all or nothing, even if the upload is interrupted. If a line is invalid, the error includes its number. Sending the file again adds the rows again. Requires the `postgres:exec` permission.
     def load(table, data, header: nil, delimiter: nil, database: nil, idempotency_key: nil, **given)
       @c.load(@info.id, data, table: table, header: header, delimiter: delimiter, database: database, idempotency_key: idempotency_key, **given)
     end
 
-    # Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a Postgres database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(**given)
       @c.connection(@info.id, **given)
     end
   end
 
-  # A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. An app sharing one of its private networks connects with no password, by its name; any other connection asks its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+  # A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. Apps on its private networks connect by name without a password; other connections need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
   class Postgres < Machines
     AT = "postgres"
     ONE = PostgresMachine
 
-    # Runs SQL in the database as its own user and returns its rows, opening no connection of yours; a paused one is resumed first. An error is the database's own, 400 with its SQLSTATE in `details.sqlstate`. Needs the `postgres:exec` permission.
+    # Runs SQL in the database and returns the rows, without a database connection. A paused database is resumed first. SQL errors return 400 with the SQLSTATE in `details.sqlstate`. Requires the `postgres:exec` permission.
     def query(id, sql: nil, params: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, sql: sql)
       QueryResult.from(@transport.request("POST", "/v2/postgres/#{Withruntime.quoted(id)}:query", body: Withruntime.fields({ "sql" => sql, "params" => params, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
     end
 
-    # Runs several statements that all take effect, or none, and returns each one's rows. At the first that fails nothing is kept, and `details.statement` is its place in the list, from 0. Needs the `postgres:exec` permission.
+    # Runs several statements in one transaction and returns the rows of each. If one fails, everything is rolled back, and `details.statement` is its index, starting at 0. Requires the `postgres:exec` permission.
     def transaction(id, statements: nil, timeout_seconds: nil, database: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, statements: statements)
       TransactionResult.from(@transport.request("POST", "/v2/postgres/#{Withruntime.quoted(id)}/transaction", body: Withruntime.fields({ "statements" => statements, "timeoutSeconds" => timeout_seconds, "database" => database }, given), idempotency_key: idempotency_key))
     end
 
-    # Writes the database out as SQL (`application/sql`), as its own `pg_dump` or `mysqldump` streams it, of any size: `psql < dump.sql` or `mysql < dump.sql` loads it anywhere. It holds no roles or accounts. One that fails part way ends as an error, never as a shorter file. At most 4 at once. A paused one is woken first. Needs the `postgres:exec` permission.
+    # Streams a SQL dump of the database (`application/sql`), of any size, created with `pg_dump` or `mysqldump`. Load it anywhere with `psql < dump.sql` or `mysql < dump.sql`. It doesn't include roles or accounts. If it fails partway, the download ends with an error rather than a truncated file. At most 4 at a time. A paused database is resumed first. Requires the `postgres:exec` permission.
     def dump(id, database: nil, **given)
       @transport.request("GET", "/v2/postgres/#{Withruntime.quoted(id)}/dump", query: Withruntime.fields({ "database" => database }, given), raw: true, idempotent: true)
     end
 
-    # Loads the request's bytes, a CSV of any size, into a table as they come: all of its lines or none, also where the upload breaks off. One the table refuses is told by its number. Sent again, its rows are there twice. Needs the `postgres:exec` permission.
+    # Streams a CSV file of any size from the request body into a table, all or nothing, even if the upload is interrupted. If a line is invalid, the error includes its number. Sending the file again adds the rows again. Requires the `postgres:exec` permission.
     def load(id, data, table: nil, header: nil, delimiter: nil, database: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, table: table)
       Loaded.from(@transport.request("POST", "/v2/postgres/#{Withruntime.quoted(id)}/load", query: Withruntime.fields({ "table" => table, "header" => header, "delimiter" => delimiter, "database" => database }, given), data: data, idempotency_key: idempotency_key))
     end
 
-    # Returns how to connect to a Postgres database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+    # Returns how to connect to a Postgres database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
     def connection(id, **given)
       Connection.from(@transport.request("GET", "/v2/postgres/#{Withruntime.quoted(id)}/connection", query: Withruntime.fields({  }, given), idempotent: true))
     end

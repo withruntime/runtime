@@ -15,7 +15,7 @@ public final class Tunnels {
     this.t = t;
   }
 
-  /** One of the org's own computers or routers on a tunnel. */
+  /** One of your own computers or routers in a tunnel. */
   public static final class TunnelPeer {
     /** Its ID. */
     public String id;
@@ -29,13 +29,13 @@ public final class Tunnels {
     /** Its address in the tunnel's subnet. */
     public String address;
 
-    /** The org's own ranges behind it that everything the org runs may reach. */
+    /** Your own IP ranges behind it that your machines can reach. */
     public List<String> routes;
 
     /** When it was added. */
     public String createdAt;
 
-    /** When its key was last replaced. */
+    /** When its key was last rotated. */
     public String rotatedAt;
 
     public TunnelPeer id(String v) {
@@ -99,9 +99,9 @@ public final class Tunnels {
     }
   }
 
-  /** The address of one thing you run in a tunnel's subnet. */
+  /** A machine's address in a tunnel's subnet. */
   public static final class TunnelMember {
-    /** What has the address. */
+    /** The machine's ID. */
     public String sandboxId;
 
     /** Its address in the subnet. */
@@ -133,7 +133,7 @@ public final class Tunnels {
     }
   }
 
-  /** A WireGuard tunnel's settings, as it keeps them; its gateway's private key is kept sealed and never answered. */
+  /** A WireGuard tunnel's settings. The gateway's private key is stored encrypted and never returned. */
   public static final class TunnelSettings {
     /** Its private IPv4 range, /16 to /24. */
     public String subnet;
@@ -141,19 +141,19 @@ public final class Tunnels {
     /** The gateway's address in the subnet. */
     public String gatewayAddress;
 
-    /** Where peers send WireGuard: address:port. */
+    /** WireGuard endpoint for peers, as address:port. */
     public String endpoint;
 
-    /** The gateway's WireGuard public key; none until the gateway has made its pair. */
+    /** The gateway's WireGuard public key. Not set until the gateway has generated it. */
     public String gatewayPublicKey;
 
-    /** Its monthly price when it was made, in US dollars (`"5.00"`); it does not change. */
+    /** Its monthly price, fixed when it was created, in US dollars (`"5.00"`). */
     public String rate;
 
-    /** The org's own computers and routers on it. */
+    /** Your own computers and routers in the tunnel. */
     public List<TunnelPeer> peers;
 
-    /** The addresses in the subnet of everything in it. */
+    /** Your machines' addresses in the subnet. */
     public List<TunnelMember> members;
 
     public TunnelSettings subnet(String v) {
@@ -217,7 +217,7 @@ public final class Tunnels {
     }
   }
 
-  /** A WireGuard tunnel from the org's own network into everything it runs. */
+  /** A WireGuard tunnel from your own network to your machines. */
   public static final class Tunnel {
     /** Its private IPv4 range, /16 to /24. */
     public String subnet;
@@ -225,19 +225,19 @@ public final class Tunnels {
     /** The gateway's address in the subnet. */
     public String gatewayAddress;
 
-    /** Where peers send WireGuard: address:port. */
+    /** WireGuard endpoint for peers, as address:port. */
     public String endpoint;
 
-    /** The gateway's WireGuard public key; none until the gateway has made its pair. */
+    /** The gateway's WireGuard public key. Not set until the gateway has generated it. */
     public String gatewayPublicKey;
 
-    /** Its monthly price when it was made, in US dollars (`"5.00"`); it does not change. */
+    /** Its monthly price, fixed when it was created, in US dollars (`"5.00"`). */
     public String rate;
 
-    /** The org's own computers and routers on it. */
+    /** Your own computers and routers in the tunnel. */
     public List<TunnelPeer> peers;
 
-    /** The addresses in the subnet of everything in it. */
+    /** Your machines' addresses in the subnet. */
     public List<TunnelMember> members;
 
     /** Its ID. */
@@ -246,13 +246,13 @@ public final class Tunnels {
     /** Always `tunnel`. */
     public String object;
 
-    /** Its state: `ready` once its gateway answers. */
+    /** `ready` once its gateway responds. */
     public String state;
 
-    /** Turned off: no traffic passes. */
+    /** Whether it is disabled, which blocks all traffic. */
     public Boolean disabled;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
     public Tunnel subnet(String v) {
@@ -351,12 +351,12 @@ public final class Tunnels {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class TunnelListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public TunnelListQuery cursor(String v) {
@@ -378,9 +378,9 @@ public final class Tunnels {
   }
 
   /**
-   * Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
+   * Deprecated: always returns an empty page, because WireGuard tunnels are no longer offered.
    *
-   * @deprecated Always answers an empty page, as WireGuard tunnels are no longer offered.
+   * @deprecated Always returns an empty page, because WireGuard tunnels are no longer offered.
    */
   @Deprecated
   public Page<Tunnel> list(TunnelListQuery query, Transport.RequestOptions opts) {

@@ -5,35 +5,32 @@ The official client for [Runtime Cloud](https://withruntime.com). Runtime Cloud 
 The client is generated from the API's OpenAPI description, so every product and every operation of
 `https://api.withruntime.com/v2` is here, typed.
 
-## Put an app online
+## Deploy an app
 
-Run one command in your project's folder. It needs Node.js, whatever language the app is in, and nothing installed:
+Run one command in your project's folder. It needs Node.js, whatever language the app is written in, and nothing else to install:
 
 ```bash no-run
 npx withruntime up
 ```
 
 It runs a Next.js, Express, FastAPI, Django, Flask, Ruby, Go or PHP app, a static site, a Dockerfile or a whole Docker
-Compose file, makes the Postgres the app needs, and prints its HTTPS address. A coding agent can run it as it is: no
-config file, no dashboard. [How it works](https://withruntime.com/docs/up), and what it costs beside
-[Railway](https://withruntime.com/compare/railway-alternatives),
+Compose file, creates the Postgres database the app needs, and prints its HTTPS URL. A coding agent can run it too: no config file, no dashboard. See [how it works](https://withruntime.com/docs/up), and how the cost compares with [Railway](https://withruntime.com/compare/railway-alternatives),
 [Render](https://withruntime.com/compare/render-alternatives),
 [Heroku](https://withruntime.com/compare/heroku-alternatives) and
 [Vercel](https://withruntime.com/compare/vercel-alternatives).
 
-An open-source app goes online by its name, with the database it needs: `npx withruntime up n8n`, `umami`, `ghost`,
+Deploy an open-source app by name, with the database it needs: `npx withruntime up n8n`, `umami`, `ghost`,
 `open-webui` and [more](https://withruntime.com/deploy).
 
 ## Run code written for another cloud
 
-A program that uses E2B, Daytona, Modal Sandboxes, Vercel Sandbox, Browserbase or Kernel runs here with its own SDK, once its
-address and key are set. Try one run first, with nothing set, by putting this before the command that starts it:
+A program that uses E2B, Daytona, Modal Sandboxes, Vercel Sandbox, Browserbase or Kernel runs on Runtime Cloud with its own SDK, once you set its API URL and key. To try one run first without setting anything, put this before the command that starts it:
 
 ```bash no-run
 npx withruntime switch -- node agent.js
 ```
 
-It signs you in, points that one run at Runtime Cloud and changes no file. To keep it there, set the few variables its guide names:
+It signs you in, points that one run at Runtime Cloud and changes no files. To switch for good, set the few environment variables its guide lists:
 [E2B](https://withruntime.com/docs/switch-from-e2b), [Daytona](https://withruntime.com/docs/switch-from-daytona),
 [Modal](https://withruntime.com/docs/switch-from-modal), [Vercel Sandbox](https://withruntime.com/docs/switch-from-vercel),
 [Browserbase](https://withruntime.com/docs/switch-from-browserbase) and [Kernel](https://withruntime.com/docs/switch-from-kernel).
@@ -50,7 +47,7 @@ Python 3.9 or later. The one dependency is httpx.
 
 The client reads your API key from `RUNTIME_API_KEY`, or else the key `npx withruntime login` saved on this computer
 (it prints a link to approve in your browser, and no key is copied). On a server or in CI, create a key at
-https://withruntime.com/account/keys and keep it in a secret manager, never in source code or a URL.
+https://withruntime.com/account/keys and store it in a secret manager, never in source code or a URL.
 
 ## Quickstart
 
@@ -85,32 +82,32 @@ sbx = runtime.sandboxes.create(vcpu=4, memory_gb=8)
 
 | Class | Create one | What it is |
 | --- | --- | --- |
-| `Sandbox` | `Sandbox.create()` | A Linux sandbox with its own kernel, memory and disk, nothing of yours shared with another customer; idle, it is paused with its memory kept and resumed where it was. |
-| `FunctionMachine` | `FunctionMachine.create()` | A function that answers HTTP with a handler in /app/index.ts (`export default { fetch(request) }`, as Cloudflare Workers and Vercel take one) on port 8080, reached at its preview. |
-| `WebService` | `WebService.create()` | A web service that keeps a web app in /app running on port 8080 (its Procfile's `web:`, else `npm start`, else `python3 app.py`, as Render and Heroku start one), reached at its preview. |
-| `Worker` | `Worker.create()` | A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). |
-| `Site` | `Site.create()` | A site that serves the static files in /site on port 8080 (as Netlify and Vercel serve a build's output), reached at its preview. |
-| `CiRunner` | `CiRunner.create()` | A CI runner that runs a repository's checks to their end (its `run`) with git, Docker, Node, Bun, Python and a compiler, and stops billing its CPU and memory then. |
-| `Browser` | `Browser.create()` | A headless Chromium browser to open web pages with, driven over the Chrome DevTools Protocol at its preview on port 9222: one WebSocket address for Playwright's `connectOverCDP` and Puppeteer's `connect`, as Browserbase gives one. |
-| `Desktop` | `Desktop.create()` | A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. |
-| `Container` | `Container.create()` | A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port of the image that answers HTTP. |
-| `Build` | `Build.create()` | An image's build: Docker's own builder (BuildKit), its run `runtime-image-build`, deleted once its image is made. |
+| `Sandbox` | `Sandbox.create()` | A Linux sandbox with its own kernel, memory and disk, isolated from other customers. |
+| `FunctionMachine` | `FunctionMachine.create()` | A function that handles HTTP requests with the handler in /app/index.ts (`export default { fetch(request) }`, as on Cloudflare Workers and Vercel), on port 8080 at its URL. |
+| `WebService` | `WebService.create()` | A web service that runs the web app in /app on port 8080, reachable at its URL. |
+| `Worker` | `Worker.create()` | A background worker that runs the code in /app without a public URL, such as a queue consumer or a bot. |
+| `Site` | `Site.create()` | A site that serves the static files in /site on port 8080 at its URL, as Netlify and Vercel serve a build's output. |
+| `CiRunner` | `CiRunner.create()` | A CI runner that runs a repository's checks (its `run` command) with git, Docker, Node.js, Bun, Python and a compiler. |
+| `Browser` | `Browser.create()` | A headless Chromium browser, controlled over the Chrome DevTools Protocol on port 9222: pass its WebSocket URL to Playwright's `connectOverCDP` or Puppeteer's `connect`. |
+| `Desktop` | `Desktop.create()` | A remote Linux desktop with Chromium, for computer-use agents: `screenshot` returns the screen, and `act` controls the mouse and keyboard. |
+| `Container` | `Container.create()` | A container that runs an OCI image from any public registry, as Docker does (entrypoint and command, working directory, user and environment). |
+| `Build` | `Build.create()` | An image build: a machine that runs Docker's BuildKit and is deleted once the image is built. |
 | `Job` | `Job.create()` | Deprecated: jobs are now cron jobs, at /v2/cron-jobs. |
-| `PostgresMachine` | `PostgresMachine.create()` | A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, its data on its own disk. |
-| `MySQL` | `MySQL.create()` | A MySQL 8.4 LTS database (runtime/mysql) on port 3306, its data on its own disk and every commit on it before it is acknowledged. |
+| `PostgresMachine` | `PostgresMachine.create()` | A PostgreSQL 18 database (runtime/postgres, with pgvector, PostGIS and pg_cron) on port 5432, with its own disk. |
+| `MySQL` | `MySQL.create()` | A MySQL 8.4 LTS database (runtime/mysql) on port 3306, with its own disk and every commit on disk before it is acknowledged. |
 | `KeyValueStore` | `KeyValueStore.create()` | A Redis-compatible key-value store (KV), fast enough to be your cache. |
-| `DocumentDatabase` | `DocumentDatabase.create()` | A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. |
-| `SearchMachine` | `SearchMachine.create()` | A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. |
-| `Queue` | `Queue.create()` | A message queue on Redis streams, every message on disk before it is acknowledged. |
-| `StreamMachine` | `StreamMachine.create()` | Apache Kafka, every message on disk before it is acknowledged. |
-| `AnalyticsDatabase` | `AnalyticsDatabase.create()` | A ClickHouse analytics database, every insert on disk before it is answered. |
-| `WorkflowsMachine` | `WorkflowsMachine.create()` | A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. |
-| `AuthMachine` | `AuthMachine.create()` | Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. |
-| `Image` | `Image.create()` | What anything you run boots: a root filesystem, its environment and its start. |
-| `Volume` | `Volume.create()` | A disk that outlives what it is attached to. |
-| `Project` | `Project.create()` | A project: where everything you run, its storage, addresses and keys sit, each in one. |
-| `Domain` | `Domain.create()` | Your own hostname serving a port of anything you run, with HTTPS. |
-| `Network` | `Network.create()` | A private network: its members reach each other by name, over TCP. |
+| `DocumentDatabase` | `DocumentDatabase.create()` | A document database for apps written for MongoDB. |
+| `SearchMachine` | `SearchMachine.create()` | A search engine for full-text, vector and hybrid search, with every write on disk before it is acknowledged. |
+| `Queue` | `Queue.create()` | A message queue on Redis streams, with every message on disk before it is acknowledged. |
+| `StreamMachine` | `StreamMachine.create()` | Apache Kafka, with every message on disk before it is acknowledged. |
+| `AnalyticsDatabase` | `AnalyticsDatabase.create()` | A ClickHouse analytics database, with every insert on disk before it is acknowledged. |
+| `WorkflowsMachine` | `WorkflowsMachine.create()` | A PostgreSQL 18 database (runtime/postgres) that stores durable workflows. |
+| `AuthMachine` | `AuthMachine.create()` | Sign-in for your app's users, on Better Auth, with users stored in your own Postgres. |
+| `Image` | `Image.create()` | An image that machines boot from: a root filesystem, environment and start command. |
+| `Volume` | `Volume.create()` | A persistent disk that is independent of the machine it is attached to. |
+| `Project` | `Project.create()` | A project contains machines, storage, addresses and keys. |
+| `Domain` | `Domain.create()` | Your own hostname for a port of one of your machines, with HTTPS. |
+| `Network` | `Network.create()` | A private network, where members can reach each other by name over TCP. |
 
 Every class above with `files` has `refresh`, `delete`, `pause`, `resume`, `exec`, `watch_files`, `metrics`, `fork`, `restore`, `snapshot`, `update`, `screenshot`, `act`, `run_code`, `spawn`, `exec_stream`, `run.get`, `files.read`, `files.write`, `files.remove`, `files.stat`, `files.list`, `files.download_folder`, `files.upload_folder`, `files.begin_folder_upload`, `files.write_folder_upload`, `files.commit_folder_upload`, `files.abort_folder_upload`, `files.mkdir`, `files.rename`, `files.link`, `files.revoke_links`, `processes.output`, `processes.write`, `processes.signal`, `processes.resize`, `processes.list`, `processes.follow`, `network.get`, `network.set`.
 
@@ -150,7 +147,7 @@ except NotFoundError as err:
 
 ## Retries and idempotency
 
-The client retries a rate-limited (429) or unavailable (503) answer, and a lost connection on a call that is safe to send again, up to `max_retries` times (default 3). Every write sends an `Idempotency-Key` header, generated when you do not pass `idempotency_key`, so a retry never runs a write twice.
+The client retries a rate-limited (429) or unavailable (503) response, and a lost connection on a call that is safe to retry, up to `max_retries` times (default 3). Every write sends an `Idempotency-Key` header, generated when you do not pass `idempotency_key`, so a retry never runs a write twice.
 
 ## Lists
 
@@ -163,9 +160,7 @@ for s in runtime.sandboxes.list(state="running"):
 
 ## Run AI benchmarks: Terminal-Bench, SWE-bench, Harbor and Inspect AI
 
-This package runs an agent benchmark with every trial in a cloud sandbox of its own, so a wide run needs no Docker and no
-large machine of yours. [Harbor](https://withruntime.com/integrations/harbor), the harness of Terminal-Bench 2.0, takes it
-by one flag, for tasks with an image, a Dockerfile or several services:
+This package runs agent benchmarks with each trial in its own cloud sandbox, so a highly parallel run needs no Docker and no large machine. [Harbor](https://withruntime.com/integrations/harbor), the harness of Terminal-Bench 2.0, uses it with one flag, for tasks with an image, a Dockerfile or several services:
 
 ```bash no-run
 pip install -U harbor withruntime
@@ -183,14 +178,13 @@ mini-extra swebench --subset verified --split test --slice 0:5 --workers 5 \
   -c swebench.yaml -c environment.pull_timeout=600 -o runs/first
 ```
 
-[Inspect AI](https://withruntime.com/integrations/inspect-ai) finds this package by itself. Any eval written for Docker,
-with a Dockerfile or a compose file, runs by one flag:
+[Inspect AI](https://withruntime.com/integrations/inspect-ai) detects this package automatically. Any eval written for Docker, with a Dockerfile or a compose file, runs with one flag:
 
 ```bash no-run
 inspect eval inspect_evals/humaneval --sandbox runtime --model anthropic/claude-sonnet-4-6
 ```
 
-An eval of your own takes [a short loop](https://withruntime.com/use-cases/agent-evals-and-swe-bench).
+To write your own eval, use [a short loop](https://withruntime.com/use-cases/agent-evals-and-swe-bench).
 
 ## Versioning
 
@@ -203,7 +197,7 @@ the `Runtime-Version` header. Every release is listed in [CHANGELOG.md](CHANGELO
 - Guides: https://withruntime.com/docs
 - API description (OpenAPI): https://api.withruntime.com/v2/openapi.json
 - Pricing: https://withruntime.com/pricing
-- How Runtime compares, each rate with the day it was read: https://withruntime.com/compare/best-sandbox-for-ai-agents
+- How Runtime compares, with the date each rate was checked: https://withruntime.com/compare/best-sandbox-for-ai-agents
 - Alternatives to E2B: https://withruntime.com/compare/e2b-alternatives
 - Status: https://status.withruntime.com
 - Support: support@withruntime.com

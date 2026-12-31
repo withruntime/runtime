@@ -8,85 +8,85 @@ import (
 	"fmt"
 )
 
-// SsoSaml An identity provider's SAML side.
+// SsoSaml SAML settings of an identity provider.
 type SsoSaml struct {
-	// EntityID Its entity ID (issuer).
+	// EntityID Entity ID (issuer).
 	EntityID string `json:"entityId"`
-	// SsoUrl Where it signs a person in.
+	// SsoUrl Sign-in URL.
 	SsoUrl string `json:"ssoUrl"`
-	// Certificates Its signing certificates, DER in base64: one, or two while they change.
+	// Certificates Signing certificates, as DER in base64: one, or two during rotation.
 	Certificates []string `json:"certificates"`
 }
 
-// SsoToken A directory token as the connection holds it.
+// SsoToken A directory token, without its secret.
 type SsoToken struct {
 	// Hint Its last characters.
 	Hint string `json:"hint"`
-	// Used Whether your directory has called with it.
+	// Used Whether your directory has used it.
 	Used bool `json:"used"`
-	// At When it was made.
+	// At When it was created.
 	At string `json:"at"`
 }
 
-// Sso An organization's single sign-on.
+// Sso An organization's single sign-on settings.
 type Sso struct {
-	// ID The connection's ID, the same before anything is set.
+	// ID Connection ID, which exists before anything is configured.
 	ID string `json:"id"`
-	// AcsUrl Where the provider sends a sign-in: its ACS URL.
+	// AcsUrl ACS URL to enter at your identity provider.
 	AcsUrl string `json:"acsUrl"`
-	// SpEntityID Our entity ID, the provider's audience.
+	// SpEntityID Our entity ID, used as the audience at your identity provider.
 	SpEntityID string `json:"spEntityId"`
-	// ScimUrl Where your directory sends its people.
+	// ScimUrl SCIM URL for your directory.
 	ScimUrl string `json:"scimUrl"`
-	// Proof The TXT value that proves a domain yours, at `_runtime-challenge.<domain>`.
+	// Proof Value of the TXT record that verifies your domain, at `_runtime-challenge.<domain>`.
 	Proof string `json:"proof"`
-	// Domain The email domain whose people it signs in.
+	// Domain Email domain that uses this connection.
 	Domain *string `json:"domain,omitzero"`
-	// Require Whether members sign in only through it. Owners always have another way.
+	// Require Whether members can only sign in through it. Owners always have another way.
 	Require *bool `json:"require,omitzero"`
-	// Role The role it gives a person it signs in first.
+	// Role Role for people who sign in for the first time.
 	Role *string `json:"role,omitzero"`
-	// Saml The identity provider.
+	// Saml Its SAML settings.
 	Saml *SsoSaml `json:"saml,omitzero"`
-	// Tokens Its directory's tokens, never their secrets.
+	// Tokens Directory tokens, without their secrets.
 	Tokens []SsoToken `json:"tokens"`
 }
 
-// SsoSet A single sign-on connection, whole.
+// SsoSet A complete single sign-on connection.
 type SsoSet struct {
-	// Domain The email domain whose people it signs in. At most 253 characters.
+	// Domain Email domain that uses this connection. At most 253 characters.
 	Domain string `json:"domain"`
-	// Require Whether members sign in only through it. Owners always have another way. Default: false.
+	// Require Whether members can only sign in through it. Owners always have another way. Default: false.
 	Require *bool `json:"require,omitzero"`
-	// Role The role it gives a person it signs in first. Default: "developer".
+	// Role Role for people who sign in for the first time. Default: "developer".
 	Role *string `json:"role,omitzero"`
-	// Saml The identity provider.
+	// Saml Its SAML settings.
 	Saml SsoSaml `json:"saml"`
 }
 
-// SsoTokenMade A new directory token, answered once.
+// SsoTokenMade A new directory token.
 type SsoTokenMade struct {
-	// Token The token, shown this once.
+	// Token The token, shown only once.
 	Token string `json:"token"`
 	// Hint Its last characters.
 	Hint string `json:"hint"`
-	// ScimUrl Where your directory sends its people.
+	// ScimUrl SCIM URL for your directory.
 	ScimUrl string `json:"scimUrl"`
 }
 
-// Format is how every verb of fmt prints it: its credential is hidden.
+// Format hides the credential when the value is printed with fmt.
 func (v SsoTokenMade) Format(f fmt.State, verb rune) {
 	type plain SsoTokenMade
 	v.Token = hidden(v.Token)
 	fmt.Fprintf(f, fmt.FormatString(f, verb), plain(v))
 }
 
-// SsoClient The organization's single sign-on: its people sign in through your own identity provider (SAML), and your directory keeps them current (SCIM). Your owners set it, and nobody at Runtime can.
+// SsoClient The organization's single sign-on: members sign in through your identity provider (SAML), and your directory keeps them up to date (SCIM). Only your owners can configure it; nobody at Runtime can.
 type SsoClient struct {
 	t *Transport
 }
 
-// Get Gets the single sign-on: what to enter at your identity provider, the TXT value that proves your domain, and the connection, once set.
+// Get Returns the single sign-on settings: the values to enter at your identity provider, the TXT record value that verifies your domain, and the connection, once configured.
 func (c *SsoClient) Get(ctx context.Context, opts *RequestOptions) (*Sso, error) {
 	out := new(Sso)
 	if err := c.t.Do(ctx, "GET", "/v2/sso", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -95,7 +95,7 @@ func (c *SsoClient) Get(ctx context.Context, opts *RequestOptions) (*Sso, error)
 	return out, nil
 }
 
-// Set Sets the organization's single sign-on, only once its domain is proved yours: until the TXT record is found it returns 409 `domain_unproved` with the record in `details.record`, and the connection in force stays as it was. Only for one who may do all an owner does. The first connection needs a plan with single sign-on (403 `plan_required`). A domain another organization signs in returns 409. With another provider or domain, each person is linked again at their next sign-in.
+// Set Configures single sign-on. The domain has to be verified: until the TXT record is found, it returns 409 `domain_unproved` with the record in `details.record`, and the current connection stays unchanged. Requires all permissions of an owner. The first connection requires a plan with single sign-on (403 `plan_required`). Returns 409 if another organization uses the domain. After a change of provider or domain, each person is linked again at their next sign-in.
 func (c *SsoClient) Set(ctx context.Context, in SsoSet, opts *RequestOptions) (*Sso, error) {
 	out := new(Sso)
 	if err := c.t.Do(ctx, "PUT", "/v2/sso", nil, in, Call{}, opts, out); err != nil {
@@ -104,7 +104,7 @@ func (c *SsoClient) Set(ctx context.Context, in SsoSet, opts *RequestOptions) (*
 	return out, nil
 }
 
-// Token Makes a token for your directory (SCIM), shown this once. The one before works until the new one is first used. Only for one who may do all an owner does; with no connection it returns 409.
+// Token Creates a token for your directory (SCIM), shown only once. The previous token works until the new one is first used. Requires all permissions of an owner. Returns 409 if there is no connection.
 func (c *SsoClient) Token(ctx context.Context, opts *RequestOptions) (*SsoTokenMade, error) {
 	out := new(SsoTokenMade)
 	if err := c.t.Do(ctx, "POST", "/v2/sso:token", nil, nil, Call{}, opts, out); err != nil {

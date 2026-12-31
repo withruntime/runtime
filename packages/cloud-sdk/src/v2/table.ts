@@ -1,7 +1,3 @@
-/* The CLI's commands, read from the API's description shipped in the package (`commands.json`: the spec it was built from,
-   each call once): no command reads the network for it. GET /v2/openapi.json, which the API serves whole (4,638,381 bytes,
-   no ETag), would be a second connection and 0.84-1.0 s from Denver before each command's own call. */
-
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,9 +86,6 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
   return Object.entries(props)
     .filter(([name]) => !skip.includes(name))
     .map(([name, v]) => {
-      // An object given as text too (the spec's `Field::text`) is the object, and its flag takes either.
-      // So is a list of objects each given as text too (`Field::pairs`), and its flag takes each one's text: the rest of it may
-      // be a secret, which no command line holds.
       const either = arr(obj(v)["oneOf"]).map(obj).find((o) => o["$ref"] || obj(o["items"])["oneOf"]);
       const s = either ?? obj(v);
       const item = obj(s["items"]);
@@ -101,13 +94,11 @@ function flagsOf(doc: Json, props: Json, required: string[], skip: string[]): Fl
       return {
         flag: kebab(name),
         field: name,
-        // Its one value's type, a list's item's: each flag's value is typed by it (cli.ts `value`).
         type: one["additionalProperties"]
           ? "map"
           : one["$ref"]
             ? "object"
             : (str(one["type"]) ?? (Object.keys(one).some((k) => k !== "description") ? "string" : "json")),
-        // A command's schema is text or a list (oneOf): given as its program and arguments, after `--`.
         list: s["type"] === "array" || Array.isArray(s["oneOf"]),
         command: Array.isArray(s["oneOf"]),
         secret: s["writeOnly"] === true,
@@ -242,7 +233,6 @@ export function document(): Json {
     try {
       return whole(obj(JSON.parse(readFileSync(p, "utf8"))));
     } catch {
-      // the next place
     }
   }
   return {};

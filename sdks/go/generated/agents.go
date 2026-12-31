@@ -12,55 +12,55 @@ import (
 
 // AgentTool A tool's policy in an agent's sessions.
 type AgentTool struct {
-	// Name The tool's name, as its harness names it (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of one of its MCP servers.
+	// Name Tool name as used by the harness (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of an MCP server.
 	Name string `json:"name"`
-	// Policy `allow` (it runs), `ask` (it waits for an answer to its ask), or `deny` (it never runs); `allow` when omitted. Default: "allow".
+	// Policy `allow` (default), `ask` (wait for approval) or `deny`. Default: "allow".
 	Policy *string `json:"policy,omitzero"`
 }
 
-// McpServer An MCP server an agent's sessions connect to. Its credentials are a secret whose hosts name its URL's host.
+// McpServer An MCP server for an agent's sessions. For credentials, use a secret whose hosts include the server's host.
 type McpServer struct {
-	// Name Its name, unique in the agent: its tools are `mcp:<name>`.
+	// Name Name, unique in the agent. Its tools are referred to as `mcp:<name>`.
 	Name string `json:"name"`
 	// Url Its URL (Streamable HTTP).
 	Url string `json:"url"`
 }
 
-// AgentSettings An agent's settings: what each of its sessions is made with.
+// AgentSettings An agent's settings, used for each of its sessions.
 type AgentSettings struct {
-	// Harness The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted. Default: "claude-code".
+	// Harness The harness: `claude-code` (default), `codex`, or `custom` (runs the `start` command of `image`). Default: "claude-code".
 	Harness *string `json:"harness,omitzero"`
-	// Image The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`.
+	// Image The image for each session: a name (latest version), `name:version` or ID. Defaults to the harness's image. Required for `custom`.
 	Image *string `json:"image,omitzero"`
-	// Model The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted.
+	// Model Model name as used by the provider (`claude-opus-5-5`). Defaults to the harness's default.
 	Model *string `json:"model,omitzero"`
-	// Accounts The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit. At least 1 item. At most 16 items.
+	// Accounts Model accounts for sessions, as 1 to 16 names of secrets with an API key or subscription token. A session uses the one with the most remaining quota, and switches to the next when the provider rejects it for its limit. At least 1 item. At most 16 items.
 	Accounts []string `json:"accounts,omitzero"`
-	// Instructions The instructions each session starts with: its system prompt.
+	// Instructions System prompt.
 	Instructions *string `json:"instructions,omitzero"`
-	// Tools Each tool's policy, by name; a tool none names is allowed. At most 128 items.
+	// Tools Tool policies. Tools that aren't listed are allowed. At most 128 items.
 	Tools []AgentTool `json:"tools,omitzero"`
-	// McpServers The MCP servers each session connects to. At most 32 items.
+	// McpServers MCP servers for each session. At most 32 items.
 	McpServers []McpServer `json:"mcpServers,omitzero"`
-	// Secrets The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items.
+	// Secrets Names of other secrets for each session, at most 64. Only those whose scope allows it are used. `[]` for none. At most 64 items.
 	Secrets []string `json:"secrets,omitzero"`
-	// Vcpu Each session's vCPUs. At least 1. At most 32. Default: 2.
+	// Vcpu vCPUs per session. At least 1. At most 32. Default: 2.
 	Vcpu *int64 `json:"vcpu,omitzero"`
-	// MemoryGb Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4.
+	// MemoryGb Memory per session in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. At least 0. Default: 4.
 	MemoryGb *float64 `json:"memoryGB,omitzero"`
-	// DiskGb Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16.
+	// DiskGb Disk per session in GB (10^9 bytes), up to 8 GB per GB of memory. At least 1. Default: 16.
 	DiskGb *float64 `json:"diskGB,omitzero"`
-	// Network Where each session may connect out; the open internet behind its walls when omitted.
+	// Network Outbound network rules for each session. Defaults to every public host.
 	Network *NetworkRules `json:"network,omitzero"`
-	// IdlePauseSeconds Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300.
+	// IdlePauseSeconds Idle seconds before a session pauses, 60 to 86400, or 0 to never pause. Defaults to 300. A paused session uses no CPU and resumes when it gets a message. At least 0. At most 86400. Default: 300.
 	IdlePauseSeconds *int64 `json:"idlePauseSeconds,omitzero"`
-	// MaxCost The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider.
+	// MaxCost Maximum compute cost per session in US dollars (`"1.00"`). A session pauses when it reaches it. Model usage is billed by the model provider.
 	MaxCost *string `json:"maxCost,omitzero"`
-	// MaxConcurrent The most sessions open at once; a start past it is refused 429. At least 1. At most 10000.
+	// MaxConcurrent Maximum number of open sessions. Starting another returns 429. At least 1. At most 10000.
 	MaxConcurrent *int64 `json:"maxConcurrent,omitzero"`
 }
 
-// AgentInfo An agent: a stored, versioned definition its sessions are made from.
+// AgentInfo An agent: a stored, versioned definition for sessions.
 type AgentInfo struct {
 	AgentSettings
 	// ID Its ID.
@@ -69,15 +69,15 @@ type AgentInfo struct {
 	Object string `json:"object"`
 	// Name Its name, unique in its project.
 	Name string `json:"name"`
-	// Version Its version, from 1: each update makes the next. A session keeps the version it was started on.
+	// Version Version number, starting at 1 and increased by each update. A session keeps the version it was started with.
 	Version int64 `json:"version"`
-	// State `active`, or `deleted` in a delete's answer.
+	// State `active`, or `deleted` in the delete call's response.
 	State string `json:"state"`
 	// Labels Its labels.
 	Labels map[string]string `json:"labels"`
 	// CreatedAt When it was created.
 	CreatedAt *string `json:"createdAt,omitzero"`
-	// UpdatedAt When its current version was made.
+	// UpdatedAt When its current version was created.
 	UpdatedAt *string `json:"updatedAt,omitzero"`
 	// DeletedAt When it was deleted.
 	DeletedAt *string `json:"deletedAt,omitzero"`
@@ -85,9 +85,9 @@ type AgentInfo struct {
 
 // AgentGetQuery is what Get takes in its query.
 type AgentGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -104,11 +104,11 @@ func (q AgentGetQuery) values() url.Values {
 
 // AgentListQuery is what List takes in its query.
 type AgentListQuery struct {
-	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
+	// Label Filter by label: key:value, or only the key for any value. Repeat it to require several labels.
 	Label []string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -126,14 +126,14 @@ func (q AgentListQuery) values() url.Values {
 	return v
 }
 
-// Agents A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
+// Agents A stored, versioned definition of an agent: its harness (Claude Code, Codex or your own image), model, model accounts, instructions, tools and size. Each start creates a session: a sandbox that runs the harness, billed like any sandbox. Model usage is billed by the model provider. An update creates a new version; a session stays on the version it started with.
 type Agents struct {
 	t *Transport
 }
 
-// Create Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Create Deprecated: agents are not offered. Always returns 409 `not_supported`.
 //
-// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Deprecated: Agents are not offered. Always returns 409 `not_supported`.
 func (c *Agents) Create(ctx context.Context, opts *RequestOptions) (*Agent, error) {
 	out := new(AgentInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/agents", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -142,9 +142,9 @@ func (c *Agents) Create(ctx context.Context, opts *RequestOptions) (*Agent, erro
 	return newAgent(c, out), nil
 }
 
-// Get Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+// Get Deprecated: agents are not offered. Always returns 404.
 //
-// Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+// Deprecated: Agents are not offered. Always returns 404.
 func (c *Agents) Get(ctx context.Context, id string, q AgentGetQuery, opts *RequestOptions) (*Agent, error) {
 	out := new(AgentInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/agents/"+url.PathEscape(id), q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -164,7 +164,7 @@ func (c *Agents) List(ctx context.Context, q AgentListQuery, opts *RequestOption
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Agents) ListAll(ctx context.Context, q AgentListQuery, opts *RequestOptions) iter.Seq2[AgentInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[AgentInfo], error) {
 		q.Cursor = cursor
@@ -172,9 +172,9 @@ func (c *Agents) ListAll(ctx context.Context, q AgentListQuery, opts *RequestOpt
 	})
 }
 
-// Update Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Update Deprecated: agents are not offered. Always returns 409 `not_supported`.
 //
-// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Deprecated: Agents are not offered. Always returns 409 `not_supported`.
 func (c *Agents) Update(ctx context.Context, id string, opts *RequestOptions) (*AgentInfo, error) {
 	out := new(AgentInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/agents/"+url.PathEscape(id)+":update", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -183,9 +183,9 @@ func (c *Agents) Update(ctx context.Context, id string, opts *RequestOptions) (*
 	return out, nil
 }
 
-// Delete Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Delete Deprecated: agents are not offered. Always returns 409 `not_supported`.
 //
-// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Deprecated: Agents are not offered. Always returns 409 `not_supported`.
 func (c *Agents) Delete(ctx context.Context, id string, opts *RequestOptions) (*AgentInfo, error) {
 	out := new(AgentInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/agents/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -194,9 +194,9 @@ func (c *Agents) Delete(ctx context.Context, id string, opts *RequestOptions) (*
 	return out, nil
 }
 
-// Start Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Start Deprecated: agents are not offered. Always returns 409 `not_supported`.
 //
-// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Deprecated: Agents are not offered. Always returns 409 `not_supported`.
 func (c *Agents) Start(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/agents/"+url.PathEscape(id)+":start", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -205,10 +205,10 @@ func (c *Agents) Start(ctx context.Context, id string, opts *RequestOptions) (*S
 	return out, nil
 }
 
-// Agent is one of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on.
+// Agent is a resource of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or your own image), model, model accounts, instructions, tools and size. Each start creates a session: a sandbox that runs the harness, billed like any sandbox. Model usage is billed by the model provider. An update creates a new version; a session stays on the version it started with.
 type Agent struct {
 	c *Agents
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *AgentInfo
 }
 
@@ -219,9 +219,9 @@ func newAgent(c *Agents, info *AgentInfo) *Agent {
 // ID is its id.
 func (s *Agent) ID() string { return s.Info.ID }
 
-// Refresh Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+// Refresh Deprecated: agents are not offered. Always returns 404.
 //
-// Deprecated: Agents are not offered. Returns 404: there is no such agent or session.
+// Deprecated: Agents are not offered. Always returns 404.
 func (s *Agent) Refresh(ctx context.Context, q *AgentGetQuery, opts *RequestOptions) error {
 	var qb AgentGetQuery
 	if q != nil {
@@ -235,9 +235,9 @@ func (s *Agent) Refresh(ctx context.Context, q *AgentGetQuery, opts *RequestOpti
 	return nil
 }
 
-// Update Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Update Deprecated: agents are not offered. Always returns 409 `not_supported`.
 //
-// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Deprecated: Agents are not offered. Always returns 409 `not_supported`.
 func (s *Agent) Update(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Update(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -247,16 +247,16 @@ func (s *Agent) Update(ctx context.Context, opts *RequestOptions) error {
 	return nil
 }
 
-// Delete Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Delete Deprecated: agents are not offered. Always returns 409 `not_supported`.
 //
-// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Deprecated: Agents are not offered. Always returns 409 `not_supported`.
 func (s *Agent) Delete(ctx context.Context, opts *RequestOptions) (*AgentInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Start Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Start Deprecated: agents are not offered. Always returns 409 `not_supported`.
 //
-// Deprecated: Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+// Deprecated: Agents are not offered. Always returns 409 `not_supported`.
 func (s *Agent) Start(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Start(ctx, s.Info.ID, opts)
 }

@@ -2,12 +2,10 @@
 
 Installing this package registers the `runtime` provider under the
 `deepagents_code.sandbox_providers` entry point, so `dcode --sandbox runtime`
-creates a Runtime sandbox for the session and deletes it at the end: Deep
-Agents Code calls `delete` for each sandbox it made, when the session ends,
-failed or not. A sandbox it made is also deleted ten minutes after this process
-stops renewing it, so one whose process dies leaves nothing behind.
-`RuntimeProvider` also works without Deep Agents Code, as a small factory for
-`RuntimeSandbox` backends.
+creates a Runtime sandbox for the session and deletes it when the session ends,
+whether it finished or failed. If the process crashes, the sandbox is deleted ten
+minutes later. You can also use `RuntimeProvider` without Deep Agents Code, to
+create `RuntimeSandbox` backends.
 """
 
 from __future__ import annotations
@@ -52,8 +50,8 @@ def _not_found(sandbox_id: str, cause: BaseException) -> Exception:
 class RuntimeProvider:
     """Create or attach Runtime sandboxes and wrap each in a `RuntimeSandbox`.
 
-    The key comes from `RUNTIME_API_KEY` (or `DEEPAGENTS_CODE_RUNTIME_API_KEY`),
-    and otherwise from this machine's `npx withruntime login`. Pass `client` to
+    The API key is read from `RUNTIME_API_KEY` (or `DEEPAGENTS_CODE_RUNTIME_API_KEY`),
+    or from `npx withruntime login`. Pass `client` to
     share a `withruntime.Runtime`.
     """
 
@@ -67,9 +65,9 @@ class RuntimeProvider:
         """Initialize the provider.
 
         Args:
-            client: A `withruntime.Runtime` to use. One is made when omitted.
+            client: A `withruntime.Runtime` to use. Default: a new one.
             api_key: A Runtime API key, when `client` is omitted.
-            resolve_env_var: Environment lookup for the key and base URL.
+            resolve_env_var: Reads the environment variables for the API key and base URL.
         """
         self._client = client
         self._api_key = api_key
@@ -78,7 +76,7 @@ class RuntimeProvider:
 
     @property
     def client(self) -> Runtime:
-        """The Runtime client, made on first use so constructing needs no key."""
+        """The Runtime client. It is created on first use, so creating the provider needs no API key."""
         if self._client is None:
             self._client = Runtime(
                 api_key=self._api_key or self._resolve_env("RUNTIME_API_KEY"),
@@ -117,19 +115,17 @@ class RuntimeProvider:
 
         Args:
             sandbox_id: An existing sandbox to attach to, or `None` to create one.
-            timeout: The new sandbox's life in seconds (`delete_after_seconds`): deleted then.
-                When omitted, it is deleted ten minutes after this process stops
-                renewing it.
-            command_timeout: Default seconds for a command that names none.
-            **fields: Create fields for a new sandbox, as `Sandbox.create`
-                takes them: `image`, `region`, `vcpu`, `memory_mib`,
-                `name`, `labels` and the rest.
+            timeout: The new sandbox's lifetime in seconds (`delete_after_seconds`). When
+                omitted, the sandbox is deleted ten minutes after this process crashes.
+            command_timeout: The time limit in seconds for commands that don't set their own.
+            **fields: Fields for a new sandbox, the same as for `Sandbox.create`:
+                `image`, `region`, `vcpu`, `memory_mib`, `name`, `labels` and the rest.
 
         Returns:
             A `RuntimeSandbox` on the sandbox.
 
         Raises:
-            SandboxNotFoundError: `sandbox_id` names no sandbox in this account
+            SandboxNotFoundError: There is no sandbox with this `sandbox_id` in the account
                 (`KeyError` when Deep Agents Code is not installed).
             TypeError: Create fields were passed with `sandbox_id`.
         """
@@ -151,10 +147,10 @@ class RuntimeProvider:
         return RuntimeSandbox(sandbox, timeout_seconds=command_timeout)
 
     def delete(self, *, sandbox_id: str, **kwargs: Any) -> None:
-        """Delete a sandbox, its memory and its disk: what Deep Agents Code calls for each one it made.
+        """Delete a sandbox with its memory and disk. Deep Agents Code calls this for each sandbox it created.
 
         Raises:
-            SandboxNotFoundError: `sandbox_id` names no sandbox in this account
+            SandboxNotFoundError: There is no sandbox with this `sandbox_id` in the account
                 (`KeyError` when Deep Agents Code is not installed).
             TypeError: Unsupported arguments were passed.
         """

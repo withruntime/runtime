@@ -7,13 +7,13 @@ import com.withruntime.generated.Postgres.Connection;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** A search engine for full-text, vector and hybrid search, with every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with the generated password (HTTP Basic auth), including from apps on its private network. The JVM heap is half the memory. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 public final class Search extends Machines {
   public Search(Transport t) {
     super(t, "/v2/search");
   }
 
-  /** One of search: A search engine for full-text, vector and hybrid search, every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with its made password (HTTP Basic), an app's on its private network too. Its heap is half its memory. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+  /** A resource of search: A search engine for full-text, vector and hybrid search, with every write on disk before it is acknowledged. OpenSearch 3.10 (runtime/opensearch) on port 9200: full-text, vector (k-NN) and hybrid search over Elasticsearch's REST API (up to 7.10), with SQL and PPL. Every request signs in as `runtime` with the generated password (HTTP Basic auth), including from apps on its private network. The JVM heap is half the memory. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
   public static final class SearchMachine extends Sandbox {
     private final transient Search own;
 
@@ -22,7 +22,7 @@ public final class Search extends Machines {
       this.own = own;
     }
 
-    /** Returns how to connect to a search engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+    /** Returns how to connect to a search engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
     public Connection connection() {
       return own.connection(id, null);
     }
@@ -65,54 +65,54 @@ public final class Search extends Machines {
     return (SearchMachine) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class SearchGetRunQuery extends Machines.GetRunQuery<SearchGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class SearchGetQuery extends Machines.GetQuery<SearchGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class SearchListQuery extends Machines.ListQuery<SearchListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class SearchReadQuery extends Machines.ReadQuery<SearchReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class SearchWriteQuery extends Machines.WriteQuery<SearchWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class SearchProcessOutputQuery extends Machines.ProcessOutputQuery<SearchProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class SearchStatQuery extends Machines.StatQuery<SearchStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class SearchListFilesQuery extends Machines.ListFilesQuery<SearchListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class SearchWatchFilesQuery extends Machines.WatchFilesQuery<SearchWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class SearchDownloadFolderQuery extends Machines.DownloadFolderQuery<SearchDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class SearchUploadFolderQuery extends Machines.UploadFolderQuery<SearchUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class SearchWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<SearchWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class SearchMetricsQuery extends Machines.MetricsQuery<SearchMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class SearchScreenshotQuery extends Machines.ScreenshotQuery<SearchScreenshotQuery> {}
 
-  /** Returns how to connect to a search engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a search engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   public Connection connection(String id, Transport.RequestOptions opts) {
     return Connection.of(t.request("GET", "/v2/search/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #connection(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #connection(String, Transport.RequestOptions)}, without the other options. */
   public Connection connection(String id) {
     return connection(id, null);
   }

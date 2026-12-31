@@ -4,19 +4,19 @@
 import type { Page, RequestOptions, Listed, Got, Transport } from "./runtime.js";
 import { One, Paginated, told, NO_UNDO } from "./runtime.js";
 
-/** A preview of what its path names to create, or its visibility and sites to change. */
+/** A preview to create or update. */
 export interface PreviewCreate {
-  /** The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535. */
+  /** Port to share, or 0 for every port, including servers that listen only on `localhost`. With 0, replace `{port}` in `url` with the port number. A port that has its own preview keeps that preview's visibility. At least 0. At most 65535. */
   port: number;
-  /** `private` (default): a token is needed. `public`: anyone with the address. */
+  /** `private` (default) requires a token; `public` is open to anyone with the URL. */
   visibility?: "private" | "public" | (string & {});
-  /** The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items. */
+  /** Origins allowed to embed it in an iframe; an empty list allows any site. If omitted, an existing preview keeps its value. At most 16 items. */
   embedOrigins?: string[];
-  /** The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is. */
+  /** The Host header your server receives. `public` (default): the public hostname. `localhost`: `localhost` and the port, for servers that reject other hosts (Django, Nuxt, Storybook, Jupyter, development servers). With `localhost`, the server treats every visitor as local, and links it builds from the Host header point to `localhost`. If omitted, an existing preview keeps its value. */
   host?: "public" | "localhost" | (string & {});
-  /** Asked of whoever opens it, 8 to 128 characters. A browser shows a box for it; a program sends it as Basic auth under any user name. The preview is then `private`, and its `url` alone is what to share. Omitted, kept as it is; empty takes it off, as making it `public` does. A change ends every link and every browser let in before. */
+  /** Protect the preview with a password of 8 to 128 characters. Browsers show a login prompt; other clients send it with Basic auth and any user name. The preview is then `private`, and you share only its `url`. If omitted, the current password is kept; an empty string removes it, as does making it `public`. Changing it invalidates all existing links and sessions. */
   password?: string;
-  /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
+  /** Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400. */
   ttlSeconds?: number;
 }
 
@@ -24,29 +24,29 @@ export interface PreviewCreate {
 export interface PreviewInfo {
   /** Its ID. */
   id: string;
-  /** Its hostname, `<port>-<sandbox hex>.<domain>`: its own calls (`/v2/previews/{name}`) take it or its ID. */
+  /** Hostname, `<port>-<sandbox hex>.<domain>`. `/v2/previews/{name}` accepts it or the ID. */
   name: string;
   /** Always `preview`. */
   object: "preview" | (string & {});
-  /** What it shares a port of. */
+  /** The ID of the machine whose port it shares. */
   sandboxId: string;
-  /** The port it shares; 0 for every port. */
+  /** Shared port, or 0 for every port. */
   port: number;
   /** `private` or `public`. */
   visibility: "private" | "public" | (string & {});
-  /** Its address, `{port}` standing for the port in one of every port. A private one also needs the token. */
+  /** The URL. When every port is shared, replace `{port}` with the port number. A private preview also needs the token. */
   url: string;
-  /** Where it is: `ready` once every serving host routes it. */
+  /** Current state: `ready` once every edge server routes it. */
   state: "making" | "ready" | "deleted" | (string & {});
-  /** A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser. */
+  /** Access token for a private preview, if your API key can create one. Send it in the `x-runtime-preview-token` header, or open the URL with `?runtime_preview_token=<token>` in a browser. */
   token?: string;
-  /** When this answer's token stops working. */
+  /** When `token` expires. */
   tokenExpiresAt?: string;
-  /** The sites that may show it in an iframe; none for any site. */
+  /** Origins allowed to embed it in an iframe. Not set: any site. */
   embedOrigins?: string[];
-  /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
+  /** `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname. */
   host?: "public" | "localhost" | (string & {});
-  /** true: whoever opens it is asked for its password. */
+  /** Whether it is protected by a password. */
   hasPassword?: boolean;
   /** When it was created. */
   createdAt: string;
@@ -54,35 +54,35 @@ export interface PreviewInfo {
   deletedAt?: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type PreviewListQuery = {
-  /** What to list the previews of. */
+  /** The machine to list previews of. */
   sandboxId: string;
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type PreviewGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** What sign takes in its query. */
+/** The query parameters of sign. */
 export type PreviewSignQuery = {
-  /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
+  /** Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400. */
   ttlSeconds?: number;
 };
 
-/** One of previews: A port of anything you run at a public HTTPS address: private with a signed token, or public. */
+/** A resource of `previews`: An HTTPS URL for a port of one of your machines: private with a signed token, or public. */
 export class Preview {
   static {
     told(this);
   }
   readonly #c: Previews;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: PreviewInfo;
 
   constructor(client: Previews, info: PreviewInfo) {
@@ -90,12 +90,12 @@ export class Preview {
     this.info = info;
   }
 
-  /** Its name. */
+  /** The resource's name. */
   get name(): string {
     return this.info.name;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
@@ -105,12 +105,12 @@ export class Preview {
     return this.info.object;
   }
 
-  /** What it shares a port of. */
+  /** The ID of the machine whose port it shares. */
   get sandboxId(): string {
     return this.info.sandboxId;
   }
 
-  /** The port it shares; 0 for every port. */
+  /** Shared port, or 0 for every port. */
   get port(): number {
     return this.info.port;
   }
@@ -120,37 +120,37 @@ export class Preview {
     return this.info.visibility;
   }
 
-  /** Its address, `{port}` standing for the port in one of every port. A private one also needs the token. */
+  /** The URL. When every port is shared, replace `{port}` with the port number. A private preview also needs the token. */
   get url(): string {
     return this.info.url;
   }
 
-  /** Where it is: `ready` once every serving host routes it. */
+  /** Current state: `ready` once every edge server routes it. */
   get state(): "making" | "ready" | "deleted" | (string & {}) {
     return this.info.state;
   }
 
-  /** A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=<token>` in a browser. */
+  /** Access token for a private preview, if your API key can create one. Send it in the `x-runtime-preview-token` header, or open the URL with `?runtime_preview_token=<token>` in a browser. */
   get token(): string | undefined {
     return this.info.token;
   }
 
-  /** When this answer's token stops working. */
+  /** When `token` expires. */
   get tokenExpiresAt(): string | undefined {
     return this.info.tokenExpiresAt;
   }
 
-  /** The sites that may show it in an iframe; none for any site. */
+  /** Origins allowed to embed it in an iframe. Not set: any site. */
   get embedOrigins(): string[] | undefined {
     return this.info.embedOrigins;
   }
 
-  /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
+  /** `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname. */
   get host(): "public" | "localhost" | (string & {}) | undefined {
     return this.info.host;
   }
 
-  /** true: whoever opens it is asked for its password. */
+  /** Whether it is protected by a password. */
   get hasPassword(): boolean | undefined {
     return this.info.hasPassword;
   }
@@ -171,13 +171,13 @@ export class Preview {
     return this;
   }
 
-  /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
+  /** Returns a private preview with a new token; earlier tokens keep their own expiry. */
   async sign(query: PreviewSignQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.sign(this.name, query, options);
     return this;
   }
 
-  /** Refuses every token signed for a preview so far, and returns a new one. */
+  /** Revokes all existing tokens of a preview and returns a new one. */
   async rotate(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.rotate(this.name, options);
     return this;
@@ -188,14 +188,14 @@ export class Preview {
     return this.#c.delete(this.name, options);
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
 
-/** A port of anything you run at a public HTTPS address: private with a signed token, or public. */
+/** An HTTPS URL for a port of one of your machines: private with a signed token, or public. */
 export class Previews {
   static {
     told(this);
@@ -205,12 +205,12 @@ export class Previews {
     this.transport = transport;
   }
 
-  /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
+  /** Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites. */
   async create(id: string, input: PreviewCreate, options?: RequestOptions): Promise<Preview> {
     return new Preview(this, await this.transport.request<PreviewInfo>("POST", `/v2/sandboxes/${encodeURIComponent(id)}/previews`, { body: input, options, idempotent: true, hides: {"token":true} }));
   }
 
-  /** Lists the previews of one thing you run, lowest port first. */
+  /** Lists a machine's previews, by port. */
   list(query: PreviewListQuery & RequestOptions, options?: RequestOptions): Paginated<Listed<PreviewInfo, Preview>> {
     return new Paginated<Listed<PreviewInfo, Preview>>((cursor) => this.transport.request<Page<Listed<PreviewInfo, Preview>>>("GET", `/v2/previews`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"token":true}} }), (it) => new Preview(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
@@ -223,12 +223,12 @@ export class Previews {
     return arguments.length > 1 ? read() : new One(read, (info) => new Preview(this, info as never), { name: name });
   }
 
-  /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
+  /** Returns a private preview with a new token; earlier tokens keep their own expiry. */
   sign(name: string, query: PreviewSignQuery & RequestOptions = {}, options?: RequestOptions): Promise<PreviewInfo> {
     return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:sign`, { query: { ...query }, options, idempotent: true, hides: {"token":true} });
   }
 
-  /** Refuses every token signed for a preview so far, and returns a new one. */
+  /** Revokes all existing tokens of a preview and returns a new one. */
   rotate(name: string, options?: RequestOptions): Promise<PreviewInfo> {
     return this.transport.request<PreviewInfo>("POST", `/v2/previews/${encodeURIComponent(name)}:rotate`, { options, idempotent: true, hides: {"token":true} });
   }
@@ -239,7 +239,7 @@ export class Previews {
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Preview {
   readonly time: Preview["createdAt"];
   readonly timestamp: Preview["createdAt"];

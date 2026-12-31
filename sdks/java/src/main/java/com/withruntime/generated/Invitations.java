@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days. */
+/** An email invitation to join the organization with a role. The link is valid for 7 days and only works for the invited address, with any sign-in method. */
 public final class Invitations {
   final Transport t;
 
@@ -17,40 +17,40 @@ public final class Invitations {
 
   /** An invitation to join the organization. */
   public static final class Invitation {
-    /** Its ID. */
+    /** Invitation ID. */
     public String id;
 
     /** Always `invitation`. */
     public String object;
 
-    /** The address it was sent to: the only one its link signs in. */
+    /** Email address it was sent to, the only one that can accept it. */
     public String email;
 
-    /** The built-in role it gives; none when it gives one of the organization's own. */
+    /** Built-in role it grants. Not set for a custom role. */
     public String role;
 
-    /** The organization's own role it gives, by its ID. */
+    /** ID of the custom role it grants. */
     public String roleId;
 
-    /** The one project its role is held to; none: the whole organization. */
+    /** Limits the role to one project. Not set: the whole organization. */
     public String projectId;
 
-    /** Who sent it, by their account's ID. */
+    /** Account ID of who sent it. */
     public String invitedBy;
 
     /** When it was sent. */
     public String createdAt;
 
-    /** When its link stops working. */
+    /** When its link expires. */
     public String expiresAt;
 
-    /** `pending`; `deleted`: a cancel's answer. */
+    /** `pending`, or `deleted` in the response to a cancellation. */
     public String state;
 
-    /** Its link, shown once, in a create's answer: the address it was sent to signs in through it to join. */
+    /** The link to join with, shown only once, in the create response. It only works for the address it was sent to. */
     public String link;
 
-    /** Whether it was emailed: false when the address asked for no email from Runtime, or the mail did not go. Its link then is the way to send it. A create's answer. */
+    /** Whether it was emailed. False if the address has unsubscribed from Runtime emails or sending failed; in that case, share the link yourself. Only in a create response. */
     public Boolean emailed;
 
     public Invitation id(String v) {
@@ -149,18 +149,18 @@ public final class Invitations {
     }
   }
 
-  /** People to invite, each into the same role. */
+  /** People to invite, all with the same role. */
   public static final class InvitationCreate {
-    /** Their addresses, 1 to 50. One already invited is sent again: a new link and 7 more days, and the links sent before open the same invitation. At least 1 item. At most 50 items. */
+    /** Email addresses, 1 to 50. If someone is already invited, they get a new link valid for 7 more days; earlier links keep working for the same invitation. At least 1 item. At most 50 items. */
     public List<String> emails;
 
-    /** The built-in role they join in. */
+    /** Built-in role for them. */
     public String role;
 
-    /** One of the organization's own roles, by its ID, in place of a built-in one: an organization whose plan has custom roles. */
+    /** ID of the custom role, instead of a built-in one. Requires a plan with custom roles. */
     public String roleId;
 
-    /** The one project their role is held to; none: the whole organization. One project: an organization whose plan has custom roles. */
+    /** Limits the role to one project. Not set: the whole organization. Requires a plan with custom roles. */
     public String projectId;
 
     public InvitationCreate emails(List<String> v) {
@@ -203,9 +203,9 @@ public final class Invitations {
     }
   }
 
-  /** What one create sent. */
+  /** Result of a create. */
   public static final class InvitationsSent {
-    /** Each invitation, with its link and whether it was emailed, in the order the addresses came. */
+    /** The invitations, with their links and whether they were emailed, in the order of the addresses. */
     public List<Invitation> items;
 
     public InvitationsSent items(List<Invitation> v) {
@@ -227,9 +227,9 @@ public final class Invitations {
     }
   }
 
-  /** An invitation cancelled. */
+  /** A cancelled invitation. */
   public static final class InvitationCancelled {
-    /** Its ID. */
+    /** Invitation ID. */
     public String id;
 
     /** Always `invitation`. */
@@ -241,7 +241,7 @@ public final class Invitations {
     /** When it was cancelled. */
     public String deletedAt;
 
-    /** The address it was sent to. */
+    /** Email address it was sent to. */
     public String email;
 
     public InvitationCancelled id(String v) {
@@ -291,9 +291,9 @@ public final class Invitations {
     }
   }
 
-  /** An invitation's link, by its token. */
+  /** An invitation link, identified by its token. */
   public static final class InvitationToken {
-    /** The token its link carries (`invite=`). At least 1 character. At most 200 characters. */
+    /** The token in the link (`invite=`). At least 1 character. At most 200 characters. */
     public String token;
 
     public InvitationToken token(String v) {
@@ -315,30 +315,30 @@ public final class Invitations {
     }
   }
 
-  /** What an invitation's link says before anyone signs in. */
+  /** What an invitation link shows before sign-in. */
   public static final class InvitationShown {
-    /** The organization it joins. */
+    /** The organization's name. */
     public String orgId;
 
     /**  */
     public String orgName;
 
-    /** The address it was sent to: the only one that joins by it. */
+    /** Email address it was sent to, the only one that can accept it. */
     public String email;
 
-    /** The built-in role it gives; none when it gives one of the organization's own. */
+    /** Built-in role it grants. Not set for a custom role. */
     public String role;
 
-    /** The name of the organization's own role it gives. */
+    /** Name of the custom role it grants. */
     public String roleName;
 
-    /** The name of the one project its role is held to. */
+    /** Name of the project the role is limited to. */
     public String projectName;
 
-    /** Who sent it: their address. */
+    /** Email address of who sent it. */
     public String invitedBy;
 
-    /** When its link stops working. */
+    /** When the link expires. */
     public String expiresAt;
 
     public InvitationShown orgId(String v) {
@@ -417,7 +417,7 @@ public final class Invitations {
     /**  */
     public String orgName;
 
-    /** The built-in role they hold there; none when it is one of the organization's own. */
+    /** Built-in role they have. Not set for a custom role. */
     public String role;
 
     public InvitationAccepted orgId(String v) {
@@ -453,12 +453,12 @@ public final class Invitations {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class InvitationListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public InvitationListQuery cursor(String v) {
@@ -479,72 +479,72 @@ public final class Invitations {
     }
   }
 
-  /** Lists the invitations still pending, newest first. A link is shown only in its create's answer. */
+  /** Lists pending invitations, newest first. Links are only shown in the create response. */
   public Page<Invitation> list(InvitationListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/invitations", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Invitation.of(i));
   }
 
-  /** As {@link #list(InvitationListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(InvitationListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Invitation> list(InvitationListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(InvitationListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(InvitationListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Invitation> list() {
     return list(null, null);
   }
 
-  /** Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again, in this call's role: a new link and 7 more days; the links before open the same invitation. One already a member returns 409 `already_member`; with single sign-on required, one off the organization's domain 400 `sso_domain`. Each is one audit log entry, `invitations:create`. */
+  /** Invites people by email, all with the same role, and returns each invitation with its link, shown only once. You can't grant more than your own permissions: an admin can't invite an owner (403). Custom roles and roles for one project require a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and can send up to 50 invitations a day (429 `invitations_per_day`). If someone is already invited, they get a new link, 7 more days and the role from this call; earlier links keep working for the same invitation. Returns 409 `already_member` for existing members and, if single sign-on is required, 400 `sso_domain` for addresses outside the organization's domain. Each invitation creates one `invitations:create` audit log entry. */
   public InvitationsSent create(InvitationCreate input, Transport.RequestOptions opts) {
     return InvitationsSent.of(t.request("POST", "/v2/invitations", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(InvitationCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(InvitationCreate, Transport.RequestOptions)}, without the other options. */
   public InvitationsSent create(InvitationCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(InvitationCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(InvitationCreate, Transport.RequestOptions)}, without the other options. */
   public InvitationsSent create(List<String> emails) {
     return create(new InvitationCreate().emails(emails), null);
   }
 
-  /** Cancels a pending invitation: every link sent for it opens nothing from now. One audit log entry, `invitations:delete`. */
+  /** Cancels a pending invitation. All its links stop working immediately. Creates one `invitations:delete` audit log entry. */
   public InvitationCancelled delete(String id, Transport.RequestOptions opts) {
     return InvitationCancelled.of(t.request("DELETE", "/v2/invitations/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public InvitationCancelled delete(String id) {
     return delete(id, null);
   }
 
-  /** Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One sent again is shown as it is now, by any of its links. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404. */
+  /** Returns the details of an invitation link without signing in: the organization, invited address, role, sender and expiry. If the invitation was sent again, every link shows its current details. Returns 404 if it was accepted or cancelled, has expired, or its sender is no longer allowed to grant the role. */
   public InvitationShown show(InvitationToken input, Transport.RequestOptions opts) {
     return InvitationShown.of(t.request("POST", "/v2/invitations:show", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #show(InvitationToken, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #show(InvitationToken, Transport.RequestOptions)}, without the other options. */
   public InvitationShown show(InvitationToken input) {
     return show(input, null);
   }
 
-  /** As {@link #show(InvitationToken, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #show(InvitationToken, Transport.RequestOptions)}, without the other options. */
   public InvitationShown show(String token) {
     return show(new InvitationToken().token(token), null);
   }
 
-  /** Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`. */
+  /** Accepts an invitation and joins the organization with its role. Requires being signed in to the console with the invited address; another address returns 403 `other_address`, and API keys can't make this call. Returns 404 if the invitation was accepted or cancelled, has expired, or its sender is no longer allowed to grant the role. Creates one `invitations:accept` audit log entry. */
   public InvitationAccepted accept(InvitationToken input, Transport.RequestOptions opts) {
     return InvitationAccepted.of(t.request("POST", "/v2/invitations:accept", null, input == null ? null : input.toMap(), new Transport.Call(false, null), opts));
   }
 
-  /** As {@link #accept(InvitationToken, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #accept(InvitationToken, Transport.RequestOptions)}, without the other options. */
   public InvitationAccepted accept(InvitationToken input) {
     return accept(input, null);
   }
 
-  /** As {@link #accept(InvitationToken, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #accept(InvitationToken, Transport.RequestOptions)}, without the other options. */
   public InvitationAccepted accept(String token) {
     return accept(new InvitationToken().token(token), null);
   }

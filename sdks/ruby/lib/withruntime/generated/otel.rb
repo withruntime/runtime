@@ -5,10 +5,10 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # An OpenTelemetry export to make.
-  # - +endpoint+: The OTLP/HTTP endpoint's base URL (https).
-  # - +headers+: Headers sent with each request (an API key), at most 16.
-  # - +events+: The events to send it; `["*"]` (every one) when omitted.
+  # An OpenTelemetry export to create.
+  # - +endpoint+: Base URL of the OTLP/HTTP endpoint (https).
+  # - +headers+: Headers to send with each request, such as an API key. At most 16.
+  # - +events+: Events to send. Defaults to `["*"]` (all).
   ExportCreate = Struct.new(:endpoint, :headers, :events, keyword_init: true) do
     include Told
 
@@ -31,14 +31,14 @@ module Withruntime
     end
   end
 
-  # An OpenTelemetry export: the events as OTLP logs, sent by POST to `<endpoint>/v1/logs`.
-  # - +id+: Its ID.
+  # An OpenTelemetry export, which sends events as OTLP logs with POST requests to `<endpoint>/v1/logs`.
+  # - +id+: Export ID.
   # - +object+: Always `otel`.
-  # - +endpoint+: The OTLP/HTTP endpoint's base URL (https); in a list, its origin alone.
-  # - +header_names+: The names of the headers sent with each request; their values are never shown.
-  # - +events+: The events it is sent; `*` for every one.
-  # - +state+: `active` while it is sent to; `deleted` once deleted: a delete's answer.
-  # - +created_at+: When it was made.
+  # - +endpoint+: Base URL of the OTLP/HTTP endpoint (https). Lists only show its origin.
+  # - +header_names+: Names of the headers sent with each request. Their values are never returned.
+  # - +events+: Events to send, or `*` for all.
+  # - +state+: `active`, or `deleted` in the delete call's response.
+  # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted.
   Export = Struct.new(:id, :object, :endpoint, :header_names, :events, :state, :created_at, :deleted_at, keyword_init: true) do
     include Told
@@ -72,7 +72,7 @@ module Withruntime
     end
   end
 
-  # The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint.
+  # Sends the organization's events as OpenTelemetry logs to your OTLP/HTTP endpoint.
   class Otel
     include Told
 
@@ -82,18 +82,18 @@ module Withruntime
       @transport = transport
     end
 
-    # Makes an OpenTelemetry export.
+    # Creates an OpenTelemetry export.
     def create(endpoint: nil, headers: nil, events: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, endpoint: endpoint)
       Export.from(@transport.request("POST", "/v2/otel", body: Withruntime.fields({ "endpoint" => endpoint, "headers" => headers, "events" => events }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Lists the org's, oldest first.
+    # Lists the organization's, oldest first.
     def list(cursor: nil, limit: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/otel", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Export.from(i) }
     end
 
-    # Deletes it: nothing more is sent to it.
+    # Deletes it. No more events are sent to it.
     def delete(id, idempotency_key: nil)
       Export.from(@transport.request("DELETE", "/v2/otel/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

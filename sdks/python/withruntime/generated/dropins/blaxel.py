@@ -60,34 +60,34 @@ class SandboxInstance(_Held):
         pass
 
     def _create(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SandboxInstance.create", "Blaxel's async SandboxInstance is SyncSandboxInstance's methods, each awaited as .aio(...)")
+        raise Refused("blaxel", "SandboxInstance.create", "instead of Blaxel's async SandboxInstance, use SyncSandboxInstance and await its methods as .aio(...)")
 
     async def _create_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SandboxInstance.create", "Blaxel's async SandboxInstance is SyncSandboxInstance's methods, each awaited as .aio(...)")
+        raise Refused("blaxel", "SandboxInstance.create", "instead of Blaxel's async SandboxInstance, use SyncSandboxInstance and await its methods as .aio(...)")
 
     create = aio(_create, _create_async, on_class=True)
 
     def _create_if_not_exists(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SandboxInstance.create_if_not_exists", "Blaxel's async SandboxInstance is SyncSandboxInstance's methods, each awaited as .aio(...)")
+        raise Refused("blaxel", "SandboxInstance.create_if_not_exists", "instead of Blaxel's async SandboxInstance, use SyncSandboxInstance and await its methods as .aio(...)")
 
     async def _create_if_not_exists_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SandboxInstance.create_if_not_exists", "Blaxel's async SandboxInstance is SyncSandboxInstance's methods, each awaited as .aio(...)")
+        raise Refused("blaxel", "SandboxInstance.create_if_not_exists", "instead of Blaxel's async SandboxInstance, use SyncSandboxInstance and await its methods as .aio(...)")
 
     create_if_not_exists = aio(_create_if_not_exists, _create_if_not_exists_async, on_class=True)
 
     def _get(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SandboxInstance.get", "Blaxel's async SandboxInstance is SyncSandboxInstance's methods, each awaited as .aio(...)")
+        raise Refused("blaxel", "SandboxInstance.get", "instead of Blaxel's async SandboxInstance, use SyncSandboxInstance and await its methods as .aio(...)")
 
     async def _get_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SandboxInstance.get", "Blaxel's async SandboxInstance is SyncSandboxInstance's methods, each awaited as .aio(...)")
+        raise Refused("blaxel", "SandboxInstance.get", "instead of Blaxel's async SandboxInstance, use SyncSandboxInstance and await its methods as .aio(...)")
 
     get = aio(_get, _get_async, on_class=True)
 
     def _delete(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SandboxInstance.delete", "Blaxel's async SandboxInstance is SyncSandboxInstance's methods, each awaited as .aio(...)")
+        raise Refused("blaxel", "SandboxInstance.delete", "instead of Blaxel's async SandboxInstance, use SyncSandboxInstance and await its methods as .aio(...)")
 
     async def _delete_async(cls, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SandboxInstance.delete", "Blaxel's async SandboxInstance is SyncSandboxInstance's methods, each awaited as .aio(...)")
+        raise Refused("blaxel", "SandboxInstance.delete", "instead of Blaxel's async SandboxInstance, use SyncSandboxInstance and await its methods as .aio(...)")
 
     delete = aio(_delete, _delete_async, on_class=True)
 
@@ -275,10 +275,10 @@ class _SyncSandboxInstanceProcess:
     exec = aio(_exec, _exec_async)
 
     def _kill(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.process.kill", "a process is ended by kill() on the process exec answers: Runtime names a process by its id")
+        raise Refused("blaxel", "SyncSandboxInstance.process.kill", "to end a process, call kill() on the process that exec returns; Runtime identifies processes by ID")
 
     async def _kill_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.process.kill", "a process is ended by kill() on the process exec answers: Runtime names a process by its id")
+        raise Refused("blaxel", "SyncSandboxInstance.process.kill", "to end a process, call kill() on the process that exec returns; Runtime identifies processes by ID")
 
     kill = aio(_kill, _kill_async)
 
@@ -405,33 +405,33 @@ class _SyncSandboxInstanceFs:
     rm = aio(_rm, _rm_async)
 
     def _ls(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.ls", "a folder is listed with the core's sandboxes.listFiles (withruntime), each entry with its type")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.ls", "to list a folder, use sandboxes.listFiles from withruntime, which returns each entry's type")
 
     async def _ls_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.ls", "a folder is listed with the core's sandboxes.listFiles (withruntime), each entry with its type")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.ls", "to list a folder, use sandboxes.listFiles from withruntime, which returns each entry's type")
 
     ls = aio(_ls, _ls_async)
 
     def _grep(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.grep", "a search is a command: sandboxes.exec with grep or find")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.grep", "to search files, run grep or find with sandboxes.exec")
 
     async def _grep_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.grep", "a search is a command: sandboxes.exec with grep or find")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.grep", "to search files, run grep or find with sandboxes.exec")
 
     grep = aio(_grep, _grep_async)
 
     def _find(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.find", "a search is a command: sandboxes.exec with grep or find")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.find", "to search files, run grep or find with sandboxes.exec")
 
     async def _find_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.find", "a search is a command: sandboxes.exec with grep or find")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.find", "to search files, run grep or find with sandboxes.exec")
 
     find = aio(_find, _find_async)
 
     def _watch(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.watch", "a folder is watched with the core's sandboxes.watchFiles (withruntime; Python: sandboxes.watch_files)")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.watch", "to watch a folder, use sandboxes.watchFiles from withruntime (Python: sandboxes.watch_files)")
 
     async def _watch_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("blaxel", "SyncSandboxInstance.fs.watch", "a folder is watched with the core's sandboxes.watchFiles (withruntime; Python: sandboxes.watch_files)")
+        raise Refused("blaxel", "SyncSandboxInstance.fs.watch", "to watch a folder, use sandboxes.watchFiles from withruntime (Python: sandboxes.watch_files)")
 
     watch = aio(_watch, _watch_async)

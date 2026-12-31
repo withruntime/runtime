@@ -7,70 +7,70 @@ import (
 	"context"
 )
 
-// KeySpendCap The spend cap a key's creates are held to, and what is left under it.
+// KeySpendCap The spend cap that applies to a key, and what is left of it.
 type KeySpendCap struct {
-	// Cap The most everything its holder runs may spend over windowSeconds, in US dollars.
+	// Cap The cap within windowSeconds, in US dollars.
 	Cap string `json:"cap"`
-	// Spent What they spent over the window, in US dollars, as the cap counts it.
+	// Spent Spend within the window, in US dollars.
 	Spent string `json:"spent"`
-	// Remaining What is left: cap less spent, never below 0. Once 0, a create is refused 403 until the window passes it.
+	// Remaining Remaining: cap minus spend, never below 0. At 0, creates return 403 until earlier spend leaves the window.
 	Remaining string `json:"remaining"`
-	// WindowSeconds The rolling window the cap counts over, in seconds.
+	// WindowSeconds Rolling window for the cap, in seconds.
 	WindowSeconds int64 `json:"windowSeconds"`
 }
 
-// Start How far the organization's start has come, as its start page follows it: an agent signed in, and its first create asked for a card.
+// Start Onboarding progress, as shown on the start page: whether an agent has signed in, and whether its first create required a card.
 type Start struct {
-	// Agent The agent whose sign-in made a key of the organization's, by the name it gave ("Claude Code"); none when it gave none.
+	// Agent Name of the agent that signed in ("Claude Code"). Not set if it didn't give one.
 	Agent *string `json:"agent,omitzero"`
-	// Connected An agent signed in: a key its sign-in made is live.
+	// Connected Whether an agent has signed in and its key is active.
 	Connected bool `json:"connected"`
-	// Asked Something you run was refused 402 `card_required` for the organization at least once.
+	// Asked Whether a create in the organization has returned 402 `card_required` at least once.
 	Asked bool `json:"asked"`
-	// Landing The site's page its sign-up landed on (`/ci-cd/vs/github-actions`), when the site kept one: the product the person came for, which its start's prompt sets up first.
+	// Landing The page the sign-up started from (`/ci-cd/vs/github-actions`), if known. It tells which product the person came for, which the start prompt sets up first.
 	Landing *string `json:"landing,omitzero"`
 }
 
-// Me Who is calling: the key, the agent it is, the org it acts for, and what admits it.
+// Me The caller: the key, its agent, its organization and its permissions.
 type Me struct {
 	// Object Always `me`.
 	Object string `json:"object"`
 	// OrgID The organization the key acts for.
 	OrgID string `json:"orgId"`
-	// OrgName The organization's name, as its members see it.
+	// OrgName The organization's name.
 	OrgName string `json:"orgName"`
-	// Plan Its plan on the price card.
+	// Plan The organization's plan.
 	Plan string `json:"plan"`
 	// KeyID The key's ID.
 	KeyID string `json:"keyId"`
-	// AgentID Who the key acts as: an agent, a CI pipeline, a team or a person, by its ID.
+	// AgentID ID of who the key acts as: an agent, CI pipeline, team or person.
 	AgentID *string `json:"agentId,omitzero"`
 	// ProjectID The project the call acts in.
 	ProjectID string `json:"projectId"`
 	// ProjectName The project's name.
 	ProjectName *string `json:"projectName,omitzero"`
-	// Role The built-in role of the grant that admits it (owner, admin, developer, viewer, billing); none for an org's own role.
+	// Role Built-in role (owner, admin, developer, viewer, billing). Not set for a custom role.
 	Role *string `json:"role,omitzero"`
-	// RoleID The role the key acts by, one of the organization's own: `roles.actions` changes what it may do in place, the key's secret the same. Omitted when it may do what a built-in role or several grants of its holder allow.
+	// RoleID The key's custom role. Change the role's permissions with `roles.actions`; the key's secret stays the same. Not set for a key that uses a built-in role or several of its owner's grants.
 	RoleID *string `json:"roleId,omitzero"`
-	// Actions That role's actions: all the key may do, and only while the person it acts for may too. Every key that acts by the role shares them. For a person signed in to the console, every action they may do there.
+	// Actions The role's actions: everything the key is allowed to do, as long as the person it acts for is allowed to as well. Shared by every key with this role. For a person signed in to the console, every action they are allowed there.
 	Actions []string `json:"actions,omitzero"`
-	// Scope What a call that names no resource reaches: `org` (the whole organization) or `project` (the key's project alone).
+	// Scope Scope of calls that don't name a resource: `org` (the whole organization) or `project` (only the key's project).
 	Scope string `json:"scope"`
-	// Billing How the organization pays: `test` (no card yet: every call that creates or changes what you run, a volume or an address answers 402 `card_required`), `trial`, `live`, `grace` (a payment is due; work runs until it pauses) or `paused` (work paused until paid; what it holds is deleted once the days it is kept end).
+	// Billing Billing state: `test` (no card yet; calls that create or change machines, volumes or addresses return 402 `card_required`), `trial`, `live`, `grace` (a payment is due; everything runs until it is paused) or `paused` (everything is paused until you pay, and deleted when the retention period ends).
 	Billing *string `json:"billing,omitzero"`
-	// KeySpendCap The spend cap this key's creates are held to, the tightest of its own and those of the keys it was made with, and what is left under it: the figures `GET /v2/usage` answers, read here by a key that may not read the usage. Omitted when none holds it.
+	// KeySpendCap The spend cap that applies to this key, the lowest of its own and its parent keys', and what is left of it. Same numbers as `GET /v2/usage`, but readable by a key without access to usage. Not set if no cap applies.
 	KeySpendCap *KeySpendCap `json:"keySpendCap,omitzero"`
-	// Start How far its start has come.
+	// Start Onboarding progress.
 	Start *Start `json:"start,omitzero"`
 }
 
-// MeClient Who is calling: the key, the organization it acts for, its project, and the role that admits it.
+// MeClient The caller: the key, its organization, project and role.
 type MeClient struct {
 	t *Transport
 }
 
-// Get Returns who the key is: the agent it acts as, its organization, plan, project, the role that admits it, and what is left under its spend cap when it has one. Every key may read it.
+// Get Returns information about the key: the agent it acts as, its organization, plan, project and role, and what is left of its spend cap, if any. Works with every key.
 func (c *MeClient) Get(ctx context.Context, opts *RequestOptions) (*Me, error) {
 	out := new(Me)
 	if err := c.t.Do(ctx, "GET", "/v2/me", nil, nil, Call{Idempotent: true}, opts, out); err != nil {

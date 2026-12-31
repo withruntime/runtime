@@ -4,61 +4,61 @@
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
 import { One, Paginated, told, NO_UNDO, Transport } from "./runtime.js";
 
-/** A custom domain to add, or to point at something else you run or another port. */
+/** A custom domain to add, or to point to a different machine or port. */
 export interface DomainCreate {
   /** The hostname, at most 253 characters. */
   hostname: string;
-  /** What to serve. */
+  /** The machine to serve, by ID. */
   sandboxId: string;
-  /** The port to serve, 1 to 65535; the one its `url` opens when omitted. */
+  /** Port to serve, 1 to 65535. Defaults to the port that `url` opens. */
   port?: number;
-  /** Where to send visitors on to, path kept: `shop.example.com`. Empty ends it. */
+  /** Redirect visitors to this hostname, keeping the path: `shop.example.com`. An empty string removes the redirect. */
   redirectTo?: string;
-  /** 301, 302, 307 or 308. Default: 308. */
+  /** Redirect status code: 301, 302, 307 or 308. Default: 308. */
   redirectStatus?: number;
 }
 
 /** A domain's certificate. */
 export interface DomainCertificate {
-  /** `ready` once it is issued; one is asked for when the name is proved. */
+  /** `ready` once issued. It is requested when the domain is verified. */
   status: "making" | "ready" | (string & {});
 }
 
-/** A custom domain's settings, as it keeps them: the port it serves, and its proof of ownership as facts. */
+/** A custom domain's settings: the port it serves, and its ownership verification. */
 export interface DomainSettings {
-  /** The port it serves. At least 1. At most 65535. */
+  /** The port it serves on that machine. At least 1. At most 65535. */
   port: number;
-  /** The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`. */
+  /** Verification token: set a TXT record at `_runtime-challenge.<hostname>` to `runtime-verify=<token>`. */
   token: string;
-  /** When the TXT record last held the token. */
+  /** When the TXT record was last verified. */
   verifiedAt?: string;
-  /** When the TXT record was last looked up. */
+  /** When the TXT record was last checked. */
   checkedAt?: string;
-  /** What the last lookup found wrong. */
+  /** Problem found by the last check. */
   checkError?: string;
-  /** The hostname it sends visitors on to. */
+  /** Hostname it redirects to. */
   redirectTo?: string;
-  /** By which status. */
+  /** Redirect status code. */
   redirectStatus?: number;
 }
 
-/** A custom domain: your own hostname serving a port of anything you run. */
+/** A custom domain: your own hostname for a port of one of your machines. */
 export interface DomainInfo extends DomainSettings {
   /** Its ID. */
   id: string;
   /** Always `domain`. */
   object: "domain" | (string & {});
-  /** The hostname, lower case. */
+  /** The hostname, in lower case. */
   hostname: string;
-  /** What it serves. */
+  /** The machine it serves, by ID. */
   sandboxId: string;
-  /** `ready` once every host routes it. */
+  /** `ready` once it is routed everywhere. */
   state: "making" | "ready" | "deleted" | (string & {});
-  /** Turned off by Runtime. */
+  /** Whether Runtime has disabled it. */
   disabled: boolean;
   /** When it was added. */
   createdAt: string;
-  /** The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs. */
+  /** DNS records to set, each with `type`, `name` and `value`: a TXT record that verifies ownership, and a CNAME that points the domain to Runtime. */
   records?: Record<string, string>[];
   /** Its certificate. */
   certificate?: DomainCertificate;
@@ -66,29 +66,29 @@ export interface DomainInfo extends DomainSettings {
   deletedAt?: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type DomainListQuery = {
-  /** Only those of what has this ID or name. */
+  /** Only those of the machine with this ID or name. */
   sandboxId?: string;
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type DomainGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** One of domains: Your own hostname serving a port of anything you run, with HTTPS. */
+/** A resource of `domains`: Your own hostname for a port of one of your machines, with HTTPS. */
 export class Domain {
   static {
     told(this);
   }
   readonly #c: Domains;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: DomainInfo;
 
   constructor(client: Domains, info: DomainInfo) {
@@ -96,47 +96,47 @@ export class Domain {
     this.info = info;
   }
 
-  /** Its hostname. */
+  /** The resource's hostname. */
   get hostname(): string {
     return this.info.hostname;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
 
-  /** The port it serves. At least 1. At most 65535. */
+  /** The port it serves on that machine. At least 1. At most 65535. */
   get port(): number {
     return this.info.port;
   }
 
-  /** The token the TXT record at `_runtime-challenge.<hostname>` holds as `runtime-verify=<token>`. */
+  /** Verification token: set a TXT record at `_runtime-challenge.<hostname>` to `runtime-verify=<token>`. */
   get token(): string {
     return this.info.token;
   }
 
-  /** When the TXT record last held the token. */
+  /** When the TXT record was last verified. */
   get verifiedAt(): string | undefined {
     return this.info.verifiedAt;
   }
 
-  /** When the TXT record was last looked up. */
+  /** When the TXT record was last checked. */
   get checkedAt(): string | undefined {
     return this.info.checkedAt;
   }
 
-  /** What the last lookup found wrong. */
+  /** Problem found by the last check. */
   get checkError(): string | undefined {
     return this.info.checkError;
   }
 
-  /** The hostname it sends visitors on to. */
+  /** Hostname it redirects to. */
   get redirectTo(): string | undefined {
     return this.info.redirectTo;
   }
 
-  /** By which status. */
+  /** Redirect status code. */
   get redirectStatus(): number | undefined {
     return this.info.redirectStatus;
   }
@@ -146,17 +146,17 @@ export class Domain {
     return this.info.object;
   }
 
-  /** What it serves. */
+  /** The machine it serves, by ID. */
   get sandboxId(): string {
     return this.info.sandboxId;
   }
 
-  /** `ready` once every host routes it. */
+  /** `ready` once it is routed everywhere. */
   get state(): "making" | "ready" | "deleted" | (string & {}) {
     return this.info.state;
   }
 
-  /** Turned off by Runtime. */
+  /** Whether Runtime has disabled it. */
   get disabled(): boolean {
     return this.info.disabled;
   }
@@ -166,7 +166,7 @@ export class Domain {
     return this.info.createdAt;
   }
 
-  /** The DNS records to set, each its `type`, `name` and `value`: a TXT that proves the name, and a CNAME that sends visitors here, wherever it runs. */
+  /** DNS records to set, each with `type`, `name` and `value`: a TXT record that verifies ownership, and a CNAME that points the domain to Runtime. */
   get records(): Record<string, string>[] | undefined {
     return this.info.records;
   }
@@ -181,7 +181,7 @@ export class Domain {
     return this.info.deletedAt;
   }
 
-  /** Makes one and returns it, as `new Runtime().domains.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().domains.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: DomainCreate, options: ClientOptions & RequestOptions = {}): Promise<Domain> {
     return new Domains(new Transport(options)).create(input, options);
   }
@@ -192,25 +192,25 @@ export class Domain {
     return this;
   }
 
-  /** Checks the TXT record now; the name is served once it matches. */
+  /** Checks the TXT record now. The domain is served once it matches. */
   async verify(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.verify(this.hostname, options);
     return this;
   }
 
-  /** Stops serving the hostname. Remove its DNS records too. */
+  /** Removes a domain. Remove its DNS records too. */
   delete(options?: RequestOptions): Promise<DomainInfo> {
     return this.#c.delete(this.hostname, options);
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
 
-/** Your own hostname serving a port of anything you run, with HTTPS. */
+/** Your own hostname for a port of one of your machines, with HTTPS. */
 export class Domains {
   static {
     told(this);
@@ -220,12 +220,12 @@ export class Domains {
     this.transport = transport;
   }
 
-  /** Adds a hostname to serve a port of anything you run, checks its TXT record, and returns the DNS records to set. Asked again with something else you run or another port, it points the name there. */
+  /** Adds a hostname for a port of one of your machines, checks its TXT record, and returns the DNS records to set. Call it again with a different machine or port to change where it points. */
   async create(input: DomainCreate, options?: RequestOptions): Promise<Domain> {
     return new Domain(this, await this.transport.request<DomainInfo>("POST", `/v2/domains`, { body: input, options, idempotent: true }));
   }
 
-  /** Lists the org's custom domains, or those of one thing you run, oldest first. A key held to a project is answered that project's. */
+  /** Lists the organization's custom domains, or those of one machine, oldest first. A key limited to a project only sees that project's. */
   list(query: DomainListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Listed<DomainInfo, Domain>> {
     return new Paginated<Listed<DomainInfo, Domain>>((cursor) => this.transport.request<Page<Listed<DomainInfo, Domain>>>("GET", `/v2/domains`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Domain(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
@@ -238,18 +238,18 @@ export class Domains {
     return arguments.length > 1 ? read() : new One(read, (info) => new Domain(this, info as never), { hostname: hostname });
   }
 
-  /** Checks the TXT record now; the name is served once it matches. */
+  /** Checks the TXT record now. The domain is served once it matches. */
   verify(hostname: string, options?: RequestOptions): Promise<DomainInfo> {
     return this.transport.request<DomainInfo>("POST", `/v2/domains/${encodeURIComponent(hostname)}:verify`, { options, idempotent: true });
   }
 
-  /** Stops serving the hostname. Remove its DNS records too. */
+  /** Removes a domain. Remove its DNS records too. */
   delete(hostname: string, options?: RequestOptions): Promise<DomainInfo> {
     return this.transport.request<DomainInfo>("DELETE", `/v2/domains/${encodeURIComponent(hostname)}`, { options, idempotent: true });
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Domain {
   readonly time: Domain["createdAt"];
   readonly timestamp: Domain["createdAt"];

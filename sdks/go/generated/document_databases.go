@@ -11,33 +11,33 @@ import (
 	"strconv"
 )
 
-// DocumentCommand A command to run.
+// DocumentCommand A MongoDB command to run.
 type DocumentCommand struct {
-	// Command One MongoDB command as `runCommand` takes it, its own key first: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. An ID, a date or another type JSON lacks is in extended JSON: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`.
+	// Command One MongoDB command as for `runCommand`, with the command name as the first key: `find` (`{"find": "users", "filter": {"name": "Ada"}}`), `aggregate`, `count`, `distinct`, `insert`, `update`, `delete`, `findAndModify`, `listCollections` or `drop`. Use extended JSON for IDs, dates and other types JSON doesn't have: `{"$oid": "..."}`, `{"$date": "2026-12-29T00:00:00Z"}`.
 	Command any `json:"command"`
-	// Database The database its collection is in, `test` when omitted, as in a driver.
+	// Database Database of the collection (default `test`, as in the drivers).
 	Database *string `json:"database,omitzero"`
-	// TimeoutSeconds Seconds it may take, 45 when omitted. At least 1. At most 50.
+	// TimeoutSeconds Timeout in seconds (default 45). At least 1. At most 50.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitzero"`
 }
 
-// DocumentAnswer What a command answered.
+// DocumentAnswer Result of a command.
 type DocumentAnswer struct {
-	// Documents The documents it found or changed, or the values it told apart; types JSON lacks in extended JSON, a whole number past 2^53 too.
+	// Documents Documents found or changed, or the distinct values. Types JSON doesn't have, and integers above 2^53, are in extended JSON.
 	Documents []any `json:"documents"`
-	// N How many it counted, inserted, matched or deleted.
+	// N Number of documents counted, inserted, matched or deleted.
 	N *int64 `json:"n,omitzero"`
-	// Modified How many an update changed.
+	// Modified Number of documents changed by an update.
 	Modified *int64 `json:"modified,omitzero"`
-	// InsertedIds The `_id` of each document inserted, or made by an update, in order.
+	// InsertedIds The `_id` of each document inserted or created by an update, in order.
 	InsertedIds []any `json:"insertedIds,omitzero"`
-	// Truncated Whether documents past 1 MiB were left out: read on with `skip`, or by a driver.
+	// Truncated Whether documents beyond 1 MiB were left out. To get more, use `skip` or a driver.
 	Truncated bool `json:"truncated"`
 }
 
 // DocumentDatabaseGetRunQuery is what GetRun takes in its query.
 type DocumentDatabaseGetRunQuery struct {
-	// Wait Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60.
+	// Wait Seconds to wait for it to finish, 0 to 60. It returns after at most 50 seconds. At least 0. At most 60.
 	Wait *float64
 }
 
@@ -51,9 +51,9 @@ func (q DocumentDatabaseGetRunQuery) values() url.Values {
 
 // DocumentDatabaseGetQuery is what Get takes in its query.
 type DocumentDatabaseGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -70,17 +70,17 @@ func (q DocumentDatabaseGetQuery) values() url.Values {
 
 // DocumentDatabaseListQuery is what List takes in its query.
 type DocumentDatabaseListQuery struct {
-	// State Only those in these states, comma-separated.
+	// State Filter by state, comma-separated.
 	State *string
-	// Name Only the one of this name.
+	// Name Filter by name.
 	Name *string
-	// CreatedAfter Only those made since.
+	// CreatedAfter Filter by creation time: only those created since.
 	CreatedAfter *string
-	// Label Only those with every label given (repeat it for several): key:value, or a key for any value.
+	// Label Filter by label: key:value, or only the key for any value. Repeat it to require several labels.
 	Label []string
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -123,11 +123,11 @@ func (q DocumentDatabaseReadQuery) values() url.Values {
 type DocumentDatabaseWriteQuery struct {
 	// Path The file's path.
 	Path string
-	// Mode Its mode, in octal (`644`).
+	// Mode File mode in octal (`644`).
 	Mode *string
-	// Offset Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0.
+	// Offset Write at this byte offset, keeping the rest of the file, which is created if missing. If it fails, part of the range may have been written: send it again. To upload in parallel, write parts in any order to a new path, then rename the file with its size and sha256 to move it into place once complete. At least 0.
 	Offset *int64
-	// Sha256 The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset.
+	// Sha256 SHA-256 of the content, in hex. A mismatch returns 409 `checksum_mismatch`. Can't be used with offset.
 	Sha256 *string
 }
 
@@ -148,23 +148,23 @@ func (q DocumentDatabaseWriteQuery) values() url.Values {
 
 // DocumentDatabaseProcessOutputQuery is what ProcessOutput takes in its query.
 type DocumentDatabaseProcessOutputQuery struct {
-	// Cursor Output after this byte. At least 0. Default: 0.
+	// Cursor Return output after this byte offset. At least 0. Default: 0.
 	Cursor *int64
-	// Tail Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0.
+	// Tail Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0.
 	Tail *int64
-	// Since Only what was written from this time on: a time, or how long ago (`10m`).
+	// Since Only output since this time: a timestamp, or how long ago (`10m`).
 	Since *string
-	// Until Only what was written before it.
+	// Until Only output before this time.
 	Until *string
-	// Level Only lines this bad or worse.
+	// Level Only lines with at least this log level.
 	Level *string
-	// Search Only lines that hold this text, in capitals or not.
+	// Search Only lines that contain this text (case-insensitive).
 	Search *string
-	// WaitSeconds Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8.
+	// WaitSeconds Seconds to wait for new output or for the process to exit, at most 8. At least 0. At most 8.
 	WaitSeconds *float64
-	// MaxBytes At most this many bytes. At least 4096. At most 196608. Default: 65536.
+	// MaxBytes Maximum number of bytes. At least 4096. At most 196608. Default: 65536.
 	MaxBytes *int64
-	// Follow Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does.
+	// Follow Stream NDJSON events from the cursor until the process exits, like `Accept: application/x-ndjson`.
 	Follow *bool
 }
 
@@ -204,7 +204,7 @@ func (q DocumentDatabaseProcessOutputQuery) values() url.Values {
 type DocumentDatabaseStatQuery struct {
 	// Path The file's path.
 	Path string
-	// Sha256 Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false.
+	// Sha256 Also return the file's SHA-256, computed from its content, for example to verify an uploaded file. Default: false.
 	Sha256 *bool
 }
 
@@ -219,15 +219,15 @@ func (q DocumentDatabaseStatQuery) values() url.Values {
 
 // DocumentDatabaseListFilesQuery is what ListFiles takes in its query.
 type DocumentDatabaseListFilesQuery struct {
-	// Path The directory; a relative one is as in a command. Default: ".".
+	// Path The directory. Relative paths are resolved from the working directory. Default: ".".
 	Path *string
-	// Depth How deep to list. At least 1. At most 10. Default: 1.
+	// Depth Maximum depth. At least 1. At most 10. Default: 1.
 	Depth *int64
-	// Limit At most this many entries. At least 1. At most 2000. Default: 2000.
+	// Limit Maximum number of entries. At least 1. At most 2000. Default: 2000.
 	Limit *int64
-	// Hidden List entries whose names start with a dot. Default: true.
+	// Hidden Include entries whose names start with a dot. Default: true.
 	Hidden *bool
-	// Glob Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters.
+	// Glob Only entries whose path, relative to the directory, matches this glob: `*` within a name, `**` across directories, `?` for one character, `{a,b}` for alternatives (`**/*.py`). At most 512 characters, 32 wildcards and 64 alternatives. Unless depth is set, it searches as deep as the glob goes (10 levels for `**`), and up to 50,000 entries instead of 2,000. At most 512 characters.
 	Glob *string
 }
 
@@ -253,9 +253,9 @@ func (q DocumentDatabaseListFilesQuery) values() url.Values {
 
 // DocumentDatabaseWatchFilesQuery is what WatchFiles takes in its query.
 type DocumentDatabaseWatchFilesQuery struct {
-	// Path The folder; a relative one is as in a command.
+	// Path The directory. Relative paths are resolved from the working directory.
 	Path string
-	// Recursive Watch every folder under it too, those made later among them. Default: false.
+	// Recursive Also watch all subdirectories, including new ones. Default: false.
 	Recursive *bool
 }
 
@@ -270,13 +270,13 @@ func (q DocumentDatabaseWatchFilesQuery) values() url.Values {
 
 // DocumentDatabaseDownloadFolderQuery is what DownloadFolder takes in its query.
 type DocumentDatabaseDownloadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`; a relative one is as in a command.
+	// Path The directory, such as `/workspace/app`. Relative paths are resolved from the working directory.
 	Path string
 	// Gzip Compress the archive with gzip. Default: false.
 	Gzip *bool
-	// User Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
+	// User User that creates the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`.
 	User *string
-	// Exclude Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32.
+	// Exclude Paths to exclude, relative to the directory and comma-separated (`node_modules,.cache`). No wildcards, at most 32.
 	Exclude *string
 }
 
@@ -297,9 +297,9 @@ func (q DocumentDatabaseDownloadFolderQuery) values() url.Values {
 
 // DocumentDatabaseUploadFolderQuery is what UploadFolder takes in its query.
 type DocumentDatabaseUploadFolderQuery struct {
-	// Path The folder, such as `/workspace/app`, a relative one as in a command: made with its parents.
+	// Path The directory, such as `/workspace/app`, created if missing. Relative paths are resolved from the working directory.
 	Path string
-	// User Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted.
+	// User User that extracts the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`.
 	User *string
 }
 
@@ -314,7 +314,7 @@ func (q DocumentDatabaseUploadFolderQuery) values() url.Values {
 
 // DocumentDatabaseWriteFolderUploadQuery is what WriteFolderUpload takes in its query.
 type DocumentDatabaseWriteFolderUploadQuery struct {
-	// Offset Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0.
+	// Offset Byte offset of the part in the archive, no higher than the number of bytes received so far. Bytes that were already received are skipped, so a retry never extracts them twice. At least 0. Default: 0.
 	Offset *int64
 }
 
@@ -328,7 +328,7 @@ func (q DocumentDatabaseWriteFolderUploadQuery) values() url.Values {
 
 // DocumentDatabaseMetricsQuery is what Metrics takes in its query.
 type DocumentDatabaseMetricsQuery struct {
-	// Range The window: the last `15m` or `1h`. Default: "1h".
+	// Range Time range: the last `15m` or `1h`. Default: "1h".
 	Range *string
 }
 
@@ -342,15 +342,15 @@ func (q DocumentDatabaseMetricsQuery) values() url.Values {
 
 // DocumentDatabaseScreenshotQuery is what Screenshot takes in its query.
 type DocumentDatabaseScreenshotQuery struct {
-	// Format `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png".
+	// Format `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png".
 	Format *string
-	// Quality A jpeg's quality. At least 1. At most 100. Default: 80.
+	// Quality JPEG quality. At least 1. At most 100. Default: 80.
 	Quality *int64
-	// Url A browser's alone: the page it opens first. At most 8192 characters.
+	// Url Browsers only: open this URL first. At most 8192 characters.
 	Url *string
-	// FullPage A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes.
+	// FullPage Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum.
 	FullPage *bool
-	// Region That part: `x,y,width,height`. At most 40 characters.
+	// Region Capture only this area: `x,y,width,height`. At most 40 characters.
 	Region *string
 }
 
@@ -374,12 +374,12 @@ func (q DocumentDatabaseScreenshotQuery) values() url.Values {
 	return v
 }
 
-// DocumentDatabases A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+// DocumentDatabases A document database for apps written for MongoDB. MongoDB drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), and every write is on disk before it is acknowledged. Apps on its private networks connect without a password; other clients need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
 type DocumentDatabases struct {
 	t *Transport
 }
 
-// Create Creates a document database, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one.
+// Create Creates a document database, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one.
 func (c *DocumentDatabases) Create(ctx context.Context, in SandboxCreate, opts *RequestOptions) (*DocumentDatabase, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -388,7 +388,7 @@ func (c *DocumentDatabases) Create(ctx context.Context, in SandboxCreate, opts *
 	return newDocumentDatabase(c, out), nil
 }
 
-// Run Makes a document database with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), answered as that call is; then deletes it, unless `keep`. An exit code is an answer; only a call's own error stops the run, named on its step. Every step is checked before anything is made. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
+// Run Creates a document database, runs `steps` on it in order (exec, runCode, read, write, screenshot, act), and deletes it, unless `keep` is set. Accepts the same settings as a create. A nonzero exit code doesn't stop the run; an API error does, and is reported with its step. All steps are validated before anything is created. With `preview`, it returns the plan without creating anything. With `Accept: application/x-ndjson`, it streams events: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`.
 func (c *DocumentDatabases) Run(ctx context.Context, in RunRequest, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases:run", nil, in, Call{Idempotent: true, Runs: true}, opts, out); err != nil {
@@ -397,7 +397,7 @@ func (c *DocumentDatabases) Run(ctx context.Context, in RunRequest, opts *Reques
 	return out, nil
 }
 
-// RunStream Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice.
+// RunStream Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run.
 func (c *DocumentDatabases) RunStream(in RunRequest, opts *RequestOptions) *EventStream[RunEvent, Run] {
 	return newEventStream[RunEvent, Run](func(ctx context.Context, key string) (*Live, error) {
 		live := new(Live)
@@ -405,7 +405,7 @@ func (c *DocumentDatabases) RunStream(in RunRequest, opts *RequestOptions) *Even
 	}, `{"tag":"type","part":"step","end":"end","begin":{"object":"run","steps":[]},"folds":{"machine":{"set":["machine"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"step":{"push":"steps"},"error":{"set":["error"]},"end":{"set":["machine","endedAt"]}}}`, opts)
 }
 
-// GetRun Returns a document database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step.
+// GetRun Returns a document database's run: the result of each step so far, its error, and `endedAt` once it has finished. Kept for 14 days after the machine is deleted, with the last 256 KiB of output in total. A create's own `run` command is returned as one `exec` step.
 func (c *DocumentDatabases) GetRun(ctx context.Context, id string, q DocumentDatabaseGetRunQuery, opts *RequestOptions) (*Run, error) {
 	out := new(Run)
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/run", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -432,7 +432,7 @@ func (c *DocumentDatabases) List(ctx context.Context, q DocumentDatabaseListQuer
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *DocumentDatabases) ListAll(ctx context.Context, q DocumentDatabaseListQuery, opts *RequestOptions) iter.Seq2[SandboxInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[SandboxInfo], error) {
 		q.Cursor = cursor
@@ -440,7 +440,7 @@ func (c *DocumentDatabases) ListAll(ctx context.Context, q DocumentDatabaseListQ
 	})
 }
 
-// Delete Deletes a document database, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a document database, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted.
 func (c *DocumentDatabases) Delete(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/document-databases/"+url.PathEscape(id), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -449,7 +449,7 @@ func (c *DocumentDatabases) Delete(ctx context.Context, id string, opts *Request
 	return out, nil
 }
 
-// Pause Pauses a document database: stopped with its memory and disk kept, until a call to it resumes it.
+// Pause Pauses a document database: stops it, keeping its memory and disk. The next call to it resumes it.
 func (c *DocumentDatabases) Pause(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":pause", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -458,7 +458,7 @@ func (c *DocumentDatabases) Pause(ctx context.Context, id string, opts *RequestO
 	return out, nil
 }
 
-// Resume Resumes a document database that is paused where it was, its memory and processes as they were.
+// Resume Resumes a document database that is paused, with its memory and processes intact.
 func (c *DocumentDatabases) Resume(ctx context.Context, id string, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":resume", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -467,10 +467,10 @@ func (c *DocumentDatabases) Resume(ctx context.Context, id string, opts *Request
 	return out, nil
 }
 
-// Exec Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`.
+// Exec Runs a command and returns its process and output when it exits, or immediately with wait false. A paused machine is resumed first; with autoWake false, the call returns 409 `sandbox_paused` instead. A retry with the same Idempotency-Key doesn't run the command again: it returns the first run's process. A different command with the same key returns 409 `idempotency_key_reused`. After 20 seconds, the response starts with status 200 and sends spaces until the command exits; an error after that is in the body, with its `status`.
 func (c *DocumentDatabases) Exec(ctx context.Context, id string, in ExecRequest, opts *RequestOptions) (*Process, error) {
 	if in.Stream != nil && *in.Stream {
-		return nil, errors.New("Exec answers once it ends: for its output as it comes, use ExecStream")
+		return nil, errors.New("Exec returns when the command ends. For its output as it is written, use ExecStream")
 	}
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":exec", nil, in, Call{Idempotent: true, Runs: true, RunsSeconds: in.TimeoutSeconds}, opts, out); err != nil {
@@ -479,7 +479,7 @@ func (c *DocumentDatabases) Exec(ctx context.Context, id string, in ExecRequest,
 	return out, nil
 }
 
-// Read Returns a file's bytes.
+// Read Returns a file's content.
 func (c *DocumentDatabases) Read(ctx context.Context, id string, q DocumentDatabaseReadQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/files", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -488,7 +488,7 @@ func (c *DocumentDatabases) Read(ctx context.Context, id string, q DocumentDatab
 	return out, nil
 }
 
-// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place.
 func (c *DocumentDatabases) Write(ctx context.Context, id string, data []byte, q DocumentDatabaseWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	out := new(FileWritten)
 	if err := c.t.Do(ctx, "PUT", "/v2/document-databases/"+url.PathEscape(id)+"/files", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -497,7 +497,7 @@ func (c *DocumentDatabases) Write(ctx context.Context, id string, data []byte, q
 	return out, nil
 }
 
-// ProcessOutput Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// ProcessOutput Returns a process's output (logs) after a cursor, and the cursor to continue from. Use `start` as the process ID for the machine's start command. The latest 1 MiB is kept; truncated is true if the cursor is older than that.
 func (c *DocumentDatabases) ProcessOutput(ctx context.Context, id string, process string, q DocumentDatabaseProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	if q.Follow != nil && *q.Follow {
 		return nil, errors.New("ProcessOutput answers what is written so far: to follow it, use FollowProcess")
@@ -509,7 +509,7 @@ func (c *DocumentDatabases) ProcessOutput(ctx context.Context, id string, proces
 	return out, nil
 }
 
-// WriteProcess Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
+// WriteProcess Sends input to a process started with stdinOpen or a pty, and returns how much input it has received.
 func (c *DocumentDatabases) WriteProcess(ctx context.Context, id string, process string, in ProcessInput, opts *RequestOptions) (*ProcessWritten, error) {
 	out := new(ProcessWritten)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":write", nil, in, Call{}, opts, out); err != nil {
@@ -518,7 +518,7 @@ func (c *DocumentDatabases) WriteProcess(ctx context.Context, id string, process
 	return out, nil
 }
 
-// SignalProcess Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
+// SignalProcess Sends a signal to a process and its process group; SIGKILL goes to everything it started. A process that has exited is left alone, so it is safe to retry.
 func (c *DocumentDatabases) SignalProcess(ctx context.Context, id string, process string, in ProcessSignal, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":signal", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -527,7 +527,7 @@ func (c *DocumentDatabases) SignalProcess(ctx context.Context, id string, proces
 	return out, nil
 }
 
-// ResizeProcess Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
+// ResizeProcess Resizes the terminal of a process started with a pty (columns and rows; the process gets SIGWINCH), and returns the process. Returns 409 if it has no pty. A process that has exited is left alone, so it is safe to retry.
 func (c *DocumentDatabases) ResizeProcess(ctx context.Context, id string, process string, in Terminal, opts *RequestOptions) (*Process, error) {
 	out := new(Process)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/processes/"+url.PathEscape(process)+":resize", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -536,7 +536,7 @@ func (c *DocumentDatabases) ResizeProcess(ctx context.Context, id string, proces
 	return out, nil
 }
 
-// ListProcesses Lists a document database's processes, newest first: those running and those that ended lately.
+// ListProcesses Lists a document database's processes, newest first: running and recently exited ones.
 func (c *DocumentDatabases) ListProcesses(ctx context.Context, id string, opts *RequestOptions) (*ProcessList, error) {
 	out := new(ProcessList)
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/processes", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -545,7 +545,7 @@ func (c *DocumentDatabases) ListProcesses(ctx context.Context, id string, opts *
 	return out, nil
 }
 
-// Remove Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
+// Remove Removes a file, link or directory (use recursive for a directory that isn't empty). If it doesn't exist, the call succeeds with removed false.
 func (c *DocumentDatabases) Remove(ctx context.Context, id string, in FileRemove, opts *RequestOptions) (*FileRemoved, error) {
 	out := new(FileRemoved)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/files:remove", nil, in, Call{}, opts, out); err != nil {
@@ -554,7 +554,7 @@ func (c *DocumentDatabases) Remove(ctx context.Context, id string, in FileRemove
 	return out, nil
 }
 
-// Stat Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
+// Stat Returns information about a path: a file, directory or link, or exists false if there is nothing. With sha256=true, it includes the file's SHA-256.
 func (c *DocumentDatabases) Stat(ctx context.Context, id string, q DocumentDatabaseStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	out := new(FileInfo)
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/files/stat", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -563,7 +563,7 @@ func (c *DocumentDatabases) Stat(ctx context.Context, id string, q DocumentDatab
 	return out, nil
 }
 
-// ListFiles Lists a directory's entries in path order, to a depth.
+// ListFiles Lists a directory's entries by path, down to a given depth.
 func (c *DocumentDatabases) ListFiles(ctx context.Context, id string, q DocumentDatabaseListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	out := new(FileList)
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/files/list", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -572,15 +572,15 @@ func (c *DocumentDatabases) ListFiles(ctx context.Context, id string, q Document
 	return out, nil
 }
 
-// WatchFiles Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+// WatchFiles Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported.
 func (c *DocumentDatabases) WatchFiles(id string, q DocumentDatabaseWatchFilesQuery, opts *RequestOptions) *EventStream[FileEvent, struct{}] {
 	return newEventStream[FileEvent, struct{}](func(ctx context.Context, key string) (*Live, error) {
 		live := new(Live)
 		return live, c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/watch", q.values(), nil, Call{Idempotent: true, Events: true}, &RequestOptions{IdempotencyKey: key}, live)
-	}, `{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."}`, opts)
+	}, `{"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since then are not reported, so watch the folder again, then list it."}`, opts)
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a document database. A paused one is woken first.
+// DownloadFolder Streams a directory of any size as a tar archive (`application/x-tar`, or `application/gzip` with gzip). Paths in it are relative to the directory (`./a.txt`). If it fails partway, for example at a file it can't read, the archive is truncated so that every tar reader rejects it. At most 4 at a time in a document database. A paused machine is resumed first.
 func (c *DocumentDatabases) DownloadFolder(ctx context.Context, id string, q DocumentDatabaseDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/files/archive", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -589,7 +589,7 @@ func (c *DocumentDatabases) DownloadFolder(ctx context.Context, id string, q Doc
 	return out, nil
 }
 
-// UploadFolder Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+// UploadFolder Extracts a tar archive of any size (plain, gzip, bzip2, xz or zstd) from the request body into a directory as it arrives. The directory is created if missing. If tar fails, the error includes its message: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A paused machine is resumed first.
 func (c *DocumentDatabases) UploadFolder(ctx context.Context, id string, data []byte, q DocumentDatabaseUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "PUT", "/v2/document-databases/"+url.PathEscape(id)+"/files/archive", q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -598,7 +598,7 @@ func (c *DocumentDatabases) UploadFolder(ctx context.Context, id string, data []
 	return out, nil
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
+// BeginFolderUpload Starts uploading a directory in parts, which are extracted as they arrive. Send the parts in order by offset with writeFolderUpload, then call commitFolderUpload. An upload is cancelled after 10 minutes without a call. A paused machine is resumed first.
 func (c *DocumentDatabases) BeginFolderUpload(ctx context.Context, id string, in FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
 	out := new(FolderUpload)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/files/archive/uploads", nil, in, Call{}, opts, out); err != nil {
@@ -607,7 +607,7 @@ func (c *DocumentDatabases) BeginFolderUpload(ctx context.Context, id string, in
 	return out, nil
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
+// WriteFolderUpload Uploads one part of the archive, of any size, at its offset, and returns the total number of bytes received. If earlier bytes are missing, it returns 409 `upload_incomplete` with the number received: send the parts in order. If tar has failed, it returns the same error as the commit.
 func (c *DocumentDatabases) WriteFolderUpload(ctx context.Context, id string, upload string, data []byte, q DocumentDatabaseWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	out := new(FolderUploadReceived)
 	if err := c.t.Do(ctx, "PUT", "/v2/document-databases/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload), q.values(), data, Call{Idempotent: true}, opts, out); err != nil {
@@ -616,7 +616,7 @@ func (c *DocumentDatabases) WriteFolderUpload(ctx context.Context, id string, up
 	return out, nil
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Completes a directory upload. Returns the directory once everything is extracted, or tar's error: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A retry returns the same result. An upload is removed 10 minutes after its last part or commit.
 func (c *DocumentDatabases) CommitFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	out := new(FolderUnpacked)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":commit", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -625,7 +625,7 @@ func (c *DocumentDatabases) CommitFolderUpload(ctx context.Context, id string, u
 	return out, nil
 }
 
-// AbortFolderUpload Stops a folder upload's tar; what it unpacked so far stays.
+// AbortFolderUpload Cancels a directory upload. Files that were already extracted are kept.
 func (c *DocumentDatabases) AbortFolderUpload(ctx context.Context, id string, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	out := new(FolderUploadAborted)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/files/archive/uploads/"+url.PathEscape(upload)+":abort", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -634,7 +634,7 @@ func (c *DocumentDatabases) AbortFolderUpload(ctx context.Context, id string, up
 	return out, nil
 }
 
-// Mkdir Makes a directory, and its parents unless parents is false. One there already is success, created false.
+// Mkdir Creates a directory, and its parents unless parents is false. If it already exists, the call succeeds with created false.
 func (c *DocumentDatabases) Mkdir(ctx context.Context, id string, in FileMkdir, opts *RequestOptions) (*FileMade, error) {
 	out := new(FileMade)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/files:mkdir", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -643,7 +643,7 @@ func (c *DocumentDatabases) Mkdir(ctx context.Context, id string, in FileMkdir, 
 	return out, nil
 }
 
-// Rename Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again.
+// Rename Moves a file, link or directory. Returns 409 if the new path exists, unless overwrite is set. With size or sha256, a file uploaded in parts is only moved if it is complete and matches; otherwise it returns 409 `upload_incomplete` or `checksum_mismatch` and nothing is moved. Safe to retry with sha256.
 func (c *DocumentDatabases) Rename(ctx context.Context, id string, in FileRename, opts *RequestOptions) (*FileRenamed, error) {
 	out := new(FileRenamed)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/files:rename", nil, in, Call{}, opts, out); err != nil {
@@ -652,7 +652,7 @@ func (c *DocumentDatabases) Rename(ctx context.Context, id string, in FileRename
 	return out, nil
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false.
+// Link Creates an expiring URL for one file that works without an API key. GET downloads it (Range requests work; archive: true downloads a directory as .tar.gz), and PUT with the raw body uploads it (up to maxBytes; Content-Length is required). The link has the permissions of the key that created it, so an upload link needs write. It stops working when the key is revoked, with revokeLinks, or when the machine is deleted. A paused machine is resumed when the link is used, unless wake is false.
 func (c *DocumentDatabases) Link(ctx context.Context, id string, in FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	out := new(FileLink)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/files:link", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -661,7 +661,7 @@ func (c *DocumentDatabases) Link(ctx context.Context, id string, in FileLinkCrea
 	return out, nil
 }
 
-// RevokeLinks Ends every file link made for a document database so far; links made after work.
+// RevokeLinks Revokes all existing file links of a document database. New links can still be created.
 func (c *DocumentDatabases) RevokeLinks(ctx context.Context, id string, opts *RequestOptions) (*FileLinksRevoked, error) {
 	out := new(FileLinksRevoked)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+"/files:revokeLinks", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -670,7 +670,7 @@ func (c *DocumentDatabases) RevokeLinks(ctx context.Context, id string, opts *Re
 	return out, nil
 }
 
-// GetNetwork Returns where a document database may connect out.
+// GetNetwork Returns the outbound network rules of a document database.
 func (c *DocumentDatabases) GetNetwork(ctx context.Context, id string, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/network", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -679,7 +679,7 @@ func (c *DocumentDatabases) GetNetwork(ctx context.Context, id string, opts *Req
 	return out, nil
 }
 
-// Metrics Returns a document database's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Returns a document database's CPU, memory, disk and pressure metrics, measured on the host over 0.2 seconds. Reading them doesn't resume a paused machine or prevent an idle pause. A machine that isn't running has no current values.
 func (c *DocumentDatabases) Metrics(ctx context.Context, id string, q DocumentDatabaseMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	out := new(SandboxMetrics)
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/metrics", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -688,7 +688,7 @@ func (c *DocumentDatabases) Metrics(ctx context.Context, id string, q DocumentDa
 	return out, nil
 }
 
-// SetNetwork Replaces where a document database may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
+// SetNetwork Replaces the outbound network rules of a document database. They apply to new connections immediately. Open connections that are no longer allowed are closed within a second.
 func (c *DocumentDatabases) SetNetwork(ctx context.Context, id string, in NetworkRules, opts *RequestOptions) (*SandboxNetwork, error) {
 	out := new(SandboxNetwork)
 	if err := c.t.Do(ctx, "PUT", "/v2/document-databases/"+url.PathEscape(id)+"/network", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -697,7 +697,7 @@ func (c *DocumentDatabases) SetNetwork(ctx context.Context, id string, in Networ
 	return out, nil
 }
 
-// Fork Clones a document database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+// Fork Clones a document database, with its current memory and disk, into `count` running copies on the same server. A retry with the same Idempotency-Key returns the same copies.
 func (c *DocumentDatabases) Fork(ctx context.Context, id string, in ForkRequest, opts *RequestOptions) (*Forked, error) {
 	out := new(Forked)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":fork", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -706,7 +706,7 @@ func (c *DocumentDatabases) Fork(ctx context.Context, id string, in ForkRequest,
 	return out, nil
 }
 
-// Restore Restores a document database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
+// Restore Restores a document database's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result.
 func (c *DocumentDatabases) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -715,7 +715,7 @@ func (c *DocumentDatabases) Restore(ctx context.Context, id string, in RestoreRe
 	return out, nil
 }
 
-// Snapshot Keeps a document database's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Takes a snapshot of a document database's memory and disk, as a backup or to create new ones from. With `image`, saves its disk as the next version of that image, including its memory with `memory`. It keeps running. A retry with the same Idempotency-Key returns the same snapshot.
 func (c *DocumentDatabases) Snapshot(ctx context.Context, id string, in SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	out := new(Stored)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":snapshot", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -724,7 +724,7 @@ func (c *DocumentDatabases) Snapshot(ctx context.Context, id string, in Snapshot
 	return out, nil
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); omitted fields stay unchanged. Sending a lifetime (`deleteAfterSeconds`) again before it ends restarts it from now; 0 removes it. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one has the changed environment before this returns (a paused one, on resume): each process it starts after the response has it, and running processes keep the one they started with, until `restart: true` restarts its start command. Its vCPUs, memory and disk grow live, without interrupting its commands. One paused or stopped is not resumed for it: it is checked at once like a live resize (more vCPUs than it was created with room for: 409; over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next resume applies them before the call that resumed it runs. A smaller size, or one that failed, returns 409 with the reason, and nothing is changed. With If-Match, applied only if its revision matches, else 412. Retrying with the same Idempotency-Key and body while it is the latest change returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (c *DocumentDatabases) Update(ctx context.Context, id string, in MachineUpdate, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":update", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -733,7 +733,7 @@ func (c *DocumentDatabases) Update(ctx context.Context, id string, in MachineUpd
 	return out, nil
 }
 
-// Screenshot Returns what a document database's screen shows now: its X display `:1`. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Screenshot Takes a screenshot of a document database: the X display `:1`. Returns 409 `display_not_running` if no display is running. A paused machine is resumed first.
 func (c *DocumentDatabases) Screenshot(ctx context.Context, id string, q DocumentDatabaseScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var out []byte
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/screenshot", q.values(), nil, Call{Idempotent: true}, opts, &out); err != nil {
@@ -742,7 +742,7 @@ func (c *DocumentDatabases) Screenshot(ctx context.Context, id string, q Documen
 	return out, nil
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a document database's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Controls the mouse and keyboard of a document database (the X display `:1`): moves, clicks, drags, scrolls and types, one step after another, and returns the mouse position. It stops at the first step that fails and returns 409 `act_failed` with that step. Returns 409 `display_not_running` if no display is running. A paused machine is resumed first.
 func (c *DocumentDatabases) Act(ctx context.Context, id string, in ActRequest, opts *RequestOptions) (*Acted, error) {
 	out := new(Acted)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":act", nil, in, Call{}, opts, out); err != nil {
@@ -751,7 +751,7 @@ func (c *DocumentDatabases) Act(ctx context.Context, id string, in ActRequest, o
 	return out, nil
 }
 
-// RunCode Runs a cell of Python, JavaScript, TypeScript or bash in a document database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first.
+// RunCode Runs Python, JavaScript, TypeScript or bash code in a document database, like a notebook cell. Each `context` and `language` has its own kernel, so variables, imports and functions are kept for the next call. Returns the output, values and displayed results (text, HTML, images), and any exception with its traceback, or streams them with `Accept: application/x-ndjson`. Code is interrupted after `timeoutSeconds` or when you disconnect, and its context is kept. Returns 409 `kernel_not_installed` if the image doesn't have python3, Node.js 22 or bash. A paused machine is resumed first.
 func (c *DocumentDatabases) RunCode(ctx context.Context, id string, in RunCode, opts *RequestOptions) (*CodeRun, error) {
 	out := new(CodeRun)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":runCode", nil, in, Call{}, opts, out); err != nil {
@@ -760,15 +760,15 @@ func (c *DocumentDatabases) RunCode(ctx context.Context, id string, in RunCode, 
 	return out, nil
 }
 
-// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+// RunCodeStream Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice.
 func (c *DocumentDatabases) RunCodeStream(id string, in RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
 	return newEventStream[CodeEvent, CodeRun](func(ctx context.Context, key string) (*Live, error) {
 		live := new(Live)
 		return live, c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":runCode", nil, in, Call{Events: true, QuietSeconds: in.TimeoutSeconds}, &RequestOptions{IdempotencyKey: key}, live)
-	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."}`, opts)
+	}, `{"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so the result of the call is unknown. It is not retried, as that would run it twice."}`, opts)
 }
 
-// Query Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission.
+// Query Runs one MongoDB command and returns its documents, without a driver or connection. A paused database is resumed first. If a write fails for one document, the error says which one and how many were written. Requires the `documentDatabases:exec` permission.
 func (c *DocumentDatabases) Query(ctx context.Context, id string, in DocumentCommand, opts *RequestOptions) (*DocumentAnswer, error) {
 	out := new(DocumentAnswer)
 	if err := c.t.Do(ctx, "POST", "/v2/document-databases/"+url.PathEscape(id)+":query", nil, in, Call{}, opts, out); err != nil {
@@ -777,7 +777,7 @@ func (c *DocumentDatabases) Query(ctx context.Context, id string, in DocumentCom
 	return out, nil
 }
 
-// Connection Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+// Connection Returns how to connect to a document database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
 func (c *DocumentDatabases) Connection(ctx context.Context, id string, opts *RequestOptions) (*Connection, error) {
 	out := new(Connection)
 	if err := c.t.Do(ctx, "GET", "/v2/document-databases/"+url.PathEscape(id)+"/connection", nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -786,18 +786,18 @@ func (c *DocumentDatabases) Connection(ctx context.Context, id string, opts *Req
 	return out, nil
 }
 
-// ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
+// ExecStream Runs a command and streams its output, with stdout and stderr in order. After it exits, wait() returns the process with its exit code. If output is written faster than you read it, truncated is true and droppedBytes is the number of bytes missing: write large output to a file and read that instead.
 func (c *DocumentDatabases) ExecStream(id string, in ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	in.Wait = Ptr(false)
 	return c.followed(id, func(ctx context.Context) (*Process, error) { return c.Exec(ctx, id, in, opts) }, 0, opts)
 }
 
-// FollowProcess Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+// FollowProcess Streams the output of a running process by its ID, from cursor (default: the beginning, or the last lines with tail). After it exits, wait() returns the process with its exit code. For cursor, use nextCursor from an earlier read, or a chunk's offset to get that chunk again.
 func (c *DocumentDatabases) FollowProcess(id string, process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	return c.followed(id, func(ctx context.Context) (*Process, error) {
 		a, err := c.ProcessOutput(ctx, id, process, DocumentDatabaseProcessOutputQuery{Cursor: Ptr(cursor), MaxBytes: Ptr(int64(4096))}, opts)
 		if err == nil && a.Process == nil {
-			err = errors.New("the answer names no process, so " + process + " can't be followed")
+			err = errors.New("the response has no process, so " + process + " can't be followed")
 		}
 		if err != nil {
 			return nil, err
@@ -827,7 +827,7 @@ type DocumentDatabaseRun struct {
 	id string
 }
 
-// Get Returns a document database's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step.
+// Get Returns a document database's run: the result of each step so far, its error, and `endedAt` once it has finished. Kept for 14 days after the machine is deleted, with the last 256 KiB of output in total. A create's own `run` command is returned as one `exec` step.
 func (g *DocumentDatabaseRun) Get(ctx context.Context, q *DocumentDatabaseGetRunQuery, opts *RequestOptions) (*Run, error) {
 	var qb DocumentDatabaseGetRunQuery
 	if q != nil {
@@ -842,7 +842,7 @@ type DocumentDatabaseFiles struct {
 	id string
 }
 
-// Read Returns a file's bytes.
+// Read Returns a file's content.
 func (g *DocumentDatabaseFiles) Read(ctx context.Context, path string, q *DocumentDatabaseReadQuery, opts *RequestOptions) ([]byte, error) {
 	var qb DocumentDatabaseReadQuery
 	if q != nil {
@@ -852,7 +852,7 @@ func (g *DocumentDatabaseFiles) Read(ctx context.Context, path string, q *Docume
 	return g.c.Read(ctx, g.id, qb, opts)
 }
 
-// Write Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place.
+// Write Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place.
 func (g *DocumentDatabaseFiles) Write(ctx context.Context, path string, data []byte, q *DocumentDatabaseWriteQuery, opts *RequestOptions) (*FileWritten, error) {
 	var qb DocumentDatabaseWriteQuery
 	if q != nil {
@@ -862,7 +862,7 @@ func (g *DocumentDatabaseFiles) Write(ctx context.Context, path string, data []b
 	return g.c.Write(ctx, g.id, data, qb, opts)
 }
 
-// Remove Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false.
+// Remove Removes a file, link or directory (use recursive for a directory that isn't empty). If it doesn't exist, the call succeeds with removed false.
 func (g *DocumentDatabaseFiles) Remove(ctx context.Context, path string, in *FileRemove, opts *RequestOptions) (*FileRemoved, error) {
 	var b FileRemove
 	if in != nil {
@@ -872,7 +872,7 @@ func (g *DocumentDatabaseFiles) Remove(ctx context.Context, path string, in *Fil
 	return g.c.Remove(ctx, g.id, b, opts)
 }
 
-// Stat Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too.
+// Stat Returns information about a path: a file, directory or link, or exists false if there is nothing. With sha256=true, it includes the file's SHA-256.
 func (g *DocumentDatabaseFiles) Stat(ctx context.Context, path string, q *DocumentDatabaseStatQuery, opts *RequestOptions) (*FileInfo, error) {
 	var qb DocumentDatabaseStatQuery
 	if q != nil {
@@ -882,7 +882,7 @@ func (g *DocumentDatabaseFiles) Stat(ctx context.Context, path string, q *Docume
 	return g.c.Stat(ctx, g.id, qb, opts)
 }
 
-// List Lists a directory's entries in path order, to a depth.
+// List Lists a directory's entries by path, down to a given depth.
 func (g *DocumentDatabaseFiles) List(ctx context.Context, q *DocumentDatabaseListFilesQuery, opts *RequestOptions) (*FileList, error) {
 	var qb DocumentDatabaseListFilesQuery
 	if q != nil {
@@ -891,7 +891,7 @@ func (g *DocumentDatabaseFiles) List(ctx context.Context, q *DocumentDatabaseLis
 	return g.c.ListFiles(ctx, g.id, qb, opts)
 }
 
-// DownloadFolder Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a document database. A paused one is woken first.
+// DownloadFolder Streams a directory of any size as a tar archive (`application/x-tar`, or `application/gzip` with gzip). Paths in it are relative to the directory (`./a.txt`). If it fails partway, for example at a file it can't read, the archive is truncated so that every tar reader rejects it. At most 4 at a time in a document database. A paused machine is resumed first.
 func (g *DocumentDatabaseFiles) DownloadFolder(ctx context.Context, path string, q *DocumentDatabaseDownloadFolderQuery, opts *RequestOptions) ([]byte, error) {
 	var qb DocumentDatabaseDownloadFolderQuery
 	if q != nil {
@@ -901,7 +901,7 @@ func (g *DocumentDatabaseFiles) DownloadFolder(ctx context.Context, path string,
 	return g.c.DownloadFolder(ctx, g.id, qb, opts)
 }
 
-// UploadFolder Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first.
+// UploadFolder Extracts a tar archive of any size (plain, gzip, bzip2, xz or zstd) from the request body into a directory as it arrives. The directory is created if missing. If tar fails, the error includes its message: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A paused machine is resumed first.
 func (g *DocumentDatabaseFiles) UploadFolder(ctx context.Context, path string, data []byte, q *DocumentDatabaseUploadFolderQuery, opts *RequestOptions) (*FolderUnpacked, error) {
 	var qb DocumentDatabaseUploadFolderQuery
 	if q != nil {
@@ -911,7 +911,7 @@ func (g *DocumentDatabaseFiles) UploadFolder(ctx context.Context, path string, d
 	return g.c.UploadFolder(ctx, g.id, data, qb, opts)
 }
 
-// BeginFolderUpload Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first.
+// BeginFolderUpload Starts uploading a directory in parts, which are extracted as they arrive. Send the parts in order by offset with writeFolderUpload, then call commitFolderUpload. An upload is cancelled after 10 minutes without a call. A paused machine is resumed first.
 func (g *DocumentDatabaseFiles) BeginFolderUpload(ctx context.Context, path string, in *FolderUploadBegin, opts *RequestOptions) (*FolderUpload, error) {
 	var b FolderUploadBegin
 	if in != nil {
@@ -921,7 +921,7 @@ func (g *DocumentDatabaseFiles) BeginFolderUpload(ctx context.Context, path stri
 	return g.c.BeginFolderUpload(ctx, g.id, b, opts)
 }
 
-// WriteFolderUpload Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be.
+// WriteFolderUpload Uploads one part of the archive, of any size, at its offset, and returns the total number of bytes received. If earlier bytes are missing, it returns 409 `upload_incomplete` with the number received: send the parts in order. If tar has failed, it returns the same error as the commit.
 func (g *DocumentDatabaseFiles) WriteFolderUpload(ctx context.Context, upload string, data []byte, q *DocumentDatabaseWriteFolderUploadQuery, opts *RequestOptions) (*FolderUploadReceived, error) {
 	var qb DocumentDatabaseWriteFolderUploadQuery
 	if q != nil {
@@ -930,17 +930,17 @@ func (g *DocumentDatabaseFiles) WriteFolderUpload(ctx context.Context, upload st
 	return g.c.WriteFolderUpload(ctx, g.id, upload, data, qb, opts)
 }
 
-// CommitFolderUpload Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended.
+// CommitFolderUpload Completes a directory upload. Returns the directory once everything is extracted, or tar's error: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A retry returns the same result. An upload is removed 10 minutes after its last part or commit.
 func (g *DocumentDatabaseFiles) CommitFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUnpacked, error) {
 	return g.c.CommitFolderUpload(ctx, g.id, upload, opts)
 }
 
-// AbortFolderUpload Stops a folder upload's tar; what it unpacked so far stays.
+// AbortFolderUpload Cancels a directory upload. Files that were already extracted are kept.
 func (g *DocumentDatabaseFiles) AbortFolderUpload(ctx context.Context, upload string, opts *RequestOptions) (*FolderUploadAborted, error) {
 	return g.c.AbortFolderUpload(ctx, g.id, upload, opts)
 }
 
-// Mkdir Makes a directory, and its parents unless parents is false. One there already is success, created false.
+// Mkdir Creates a directory, and its parents unless parents is false. If it already exists, the call succeeds with created false.
 func (g *DocumentDatabaseFiles) Mkdir(ctx context.Context, path string, in *FileMkdir, opts *RequestOptions) (*FileMade, error) {
 	var b FileMkdir
 	if in != nil {
@@ -950,7 +950,7 @@ func (g *DocumentDatabaseFiles) Mkdir(ctx context.Context, path string, in *File
 	return g.c.Mkdir(ctx, g.id, b, opts)
 }
 
-// Rename Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again.
+// Rename Moves a file, link or directory. Returns 409 if the new path exists, unless overwrite is set. With size or sha256, a file uploaded in parts is only moved if it is complete and matches; otherwise it returns 409 `upload_incomplete` or `checksum_mismatch` and nothing is moved. Safe to retry with sha256.
 func (g *DocumentDatabaseFiles) Rename(ctx context.Context, in *FileRename, opts *RequestOptions) (*FileRenamed, error) {
 	var b FileRename
 	if in != nil {
@@ -959,7 +959,7 @@ func (g *DocumentDatabaseFiles) Rename(ctx context.Context, in *FileRename, opts
 	return g.c.Rename(ctx, g.id, b, opts)
 }
 
-// Link Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false.
+// Link Creates an expiring URL for one file that works without an API key. GET downloads it (Range requests work; archive: true downloads a directory as .tar.gz), and PUT with the raw body uploads it (up to maxBytes; Content-Length is required). The link has the permissions of the key that created it, so an upload link needs write. It stops working when the key is revoked, with revokeLinks, or when the machine is deleted. A paused machine is resumed when the link is used, unless wake is false.
 func (g *DocumentDatabaseFiles) Link(ctx context.Context, path string, in *FileLinkCreate, opts *RequestOptions) (*FileLink, error) {
 	var b FileLinkCreate
 	if in != nil {
@@ -969,7 +969,7 @@ func (g *DocumentDatabaseFiles) Link(ctx context.Context, path string, in *FileL
 	return g.c.Link(ctx, g.id, b, opts)
 }
 
-// RevokeLinks Ends every file link made for a document database so far; links made after work.
+// RevokeLinks Revokes all existing file links of a document database. New links can still be created.
 func (g *DocumentDatabaseFiles) RevokeLinks(ctx context.Context, opts *RequestOptions) (*FileLinksRevoked, error) {
 	return g.c.RevokeLinks(ctx, g.id, opts)
 }
@@ -980,7 +980,7 @@ type DocumentDatabaseProcesses struct {
 	id string
 }
 
-// Output Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind.
+// Output Returns a process's output (logs) after a cursor, and the cursor to continue from. Use `start` as the process ID for the machine's start command. The latest 1 MiB is kept; truncated is true if the cursor is older than that.
 func (g *DocumentDatabaseProcesses) Output(ctx context.Context, process string, q *DocumentDatabaseProcessOutputQuery, opts *RequestOptions) (*ProcessOutput, error) {
 	var qb DocumentDatabaseProcessOutputQuery
 	if q != nil {
@@ -989,7 +989,7 @@ func (g *DocumentDatabaseProcesses) Output(ctx context.Context, process string, 
 	return g.c.ProcessOutput(ctx, g.id, process, qb, opts)
 }
 
-// Write Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken.
+// Write Sends input to a process started with stdinOpen or a pty, and returns how much input it has received.
 func (g *DocumentDatabaseProcesses) Write(ctx context.Context, process string, in *ProcessInput, opts *RequestOptions) (*ProcessWritten, error) {
 	var b ProcessInput
 	if in != nil {
@@ -998,7 +998,7 @@ func (g *DocumentDatabaseProcesses) Write(ctx context.Context, process string, i
 	return g.c.WriteProcess(ctx, g.id, process, b, opts)
 }
 
-// Signal Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe.
+// Signal Sends a signal to a process and its process group; SIGKILL goes to everything it started. A process that has exited is left alone, so it is safe to retry.
 func (g *DocumentDatabaseProcesses) Signal(ctx context.Context, process string, in *ProcessSignal, opts *RequestOptions) (*Process, error) {
 	var b ProcessSignal
 	if in != nil {
@@ -1007,7 +1007,7 @@ func (g *DocumentDatabaseProcesses) Signal(ctx context.Context, process string, 
 	return g.c.SignalProcess(ctx, g.id, process, b, opts)
 }
 
-// Resize Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe.
+// Resize Resizes the terminal of a process started with a pty (columns and rows; the process gets SIGWINCH), and returns the process. Returns 409 if it has no pty. A process that has exited is left alone, so it is safe to retry.
 func (g *DocumentDatabaseProcesses) Resize(ctx context.Context, process string, in *Terminal, opts *RequestOptions) (*Process, error) {
 	var b Terminal
 	if in != nil {
@@ -1016,12 +1016,12 @@ func (g *DocumentDatabaseProcesses) Resize(ctx context.Context, process string, 
 	return g.c.ResizeProcess(ctx, g.id, process, b, opts)
 }
 
-// List Lists a document database's processes, newest first: those running and those that ended lately.
+// List Lists a document database's processes, newest first: running and recently exited ones.
 func (g *DocumentDatabaseProcesses) List(ctx context.Context, opts *RequestOptions) (*ProcessList, error) {
 	return g.c.ListProcesses(ctx, g.id, opts)
 }
 
-// Follow Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again.
+// Follow Streams the output of a running process by its ID, from cursor (default: the beginning, or the last lines with tail). After it exits, wait() returns the process with its exit code. For cursor, use nextCursor from an earlier read, or a chunk's offset to get that chunk again.
 func (g *DocumentDatabaseProcesses) Follow(process string, cursor int64, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	return g.c.FollowProcess(g.id, process, cursor, opts)
 }
@@ -1032,12 +1032,12 @@ type DocumentDatabaseNetwork struct {
 	id string
 }
 
-// Get Returns where a document database may connect out.
+// Get Returns the outbound network rules of a document database.
 func (g *DocumentDatabaseNetwork) Get(ctx context.Context, opts *RequestOptions) (*SandboxNetwork, error) {
 	return g.c.GetNetwork(ctx, g.id, opts)
 }
 
-// Set Replaces where a document database may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut.
+// Set Replaces the outbound network rules of a document database. They apply to new connections immediately. Open connections that are no longer allowed are closed within a second.
 func (g *DocumentDatabaseNetwork) Set(ctx context.Context, in *NetworkRules, opts *RequestOptions) (*SandboxNetwork, error) {
 	var b NetworkRules
 	if in != nil {
@@ -1046,10 +1046,10 @@ func (g *DocumentDatabaseNetwork) Set(ctx context.Context, in *NetworkRules, opt
 	return g.c.SetNetwork(ctx, g.id, b, opts)
 }
 
-// DocumentDatabase is one of documentDatabases: A document database for apps written for MongoDB: its drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), every write on its disk before it is answered. Apps on its private networks connect with no password, any other client with its made password. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running.
+// DocumentDatabase is a resource of documentDatabases: A document database for apps written for MongoDB. MongoDB drivers and connection strings work unchanged on port 27017 (runtime/documentdb: PostgreSQL 18 with DocumentDB), and every write is on disk before it is acknowledged. Apps on its private networks connect without a password; other clients need the generated password. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running.
 type DocumentDatabase struct {
 	c *DocumentDatabases
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info      *SandboxInfo
 	Run       *DocumentDatabaseRun
 	Files     *DocumentDatabaseFiles
@@ -1078,12 +1078,12 @@ func (s *DocumentDatabase) Refresh(ctx context.Context, q *DocumentDatabaseGetQu
 	return nil
 }
 
-// Delete Deletes a document database, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes.
+// Delete Deletes a document database, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted.
 func (s *DocumentDatabase) Delete(ctx context.Context, opts *RequestOptions) (*SandboxInfo, error) {
 	return s.c.Delete(ctx, s.Info.ID, opts)
 }
 
-// Pause Pauses a document database: stopped with its memory and disk kept, until a call to it resumes it.
+// Pause Pauses a document database: stops it, keeping its memory and disk. The next call to it resumes it.
 func (s *DocumentDatabase) Pause(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Pause(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1093,7 +1093,7 @@ func (s *DocumentDatabase) Pause(ctx context.Context, opts *RequestOptions) erro
 	return nil
 }
 
-// Resume Resumes a document database that is paused where it was, its memory and processes as they were.
+// Resume Resumes a document database that is paused, with its memory and processes intact.
 func (s *DocumentDatabase) Resume(ctx context.Context, opts *RequestOptions) error {
 	got, err := s.c.Resume(ctx, s.Info.ID, opts)
 	if err != nil {
@@ -1103,7 +1103,7 @@ func (s *DocumentDatabase) Resume(ctx context.Context, opts *RequestOptions) err
 	return nil
 }
 
-// Exec Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`.
+// Exec Runs a command and returns its process and output when it exits, or immediately with wait false. A paused machine is resumed first; with autoWake false, the call returns 409 `sandbox_paused` instead. A retry with the same Idempotency-Key doesn't run the command again: it returns the first run's process. A different command with the same key returns 409 `idempotency_key_reused`. After 20 seconds, the response starts with status 200 and sends spaces until the command exits; an error after that is in the body, with its `status`.
 func (s *DocumentDatabase) Exec(ctx context.Context, cmd string, in *ExecRequest, opts *RequestOptions) (*Process, error) {
 	var b ExecRequest
 	if in != nil {
@@ -1115,7 +1115,7 @@ func (s *DocumentDatabase) Exec(ctx context.Context, cmd string, in *ExecRequest
 	return s.c.Exec(ctx, s.Info.ID, b, opts)
 }
 
-// WatchFiles Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said.
+// WatchFiles Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported.
 func (s *DocumentDatabase) WatchFiles(path string, q *DocumentDatabaseWatchFilesQuery, opts *RequestOptions) *EventStream[FileEvent, struct{}] {
 	var qb DocumentDatabaseWatchFilesQuery
 	if q != nil {
@@ -1125,7 +1125,7 @@ func (s *DocumentDatabase) WatchFiles(path string, q *DocumentDatabaseWatchFiles
 	return s.c.WatchFiles(s.Info.ID, qb, opts)
 }
 
-// Metrics Returns a document database's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading.
+// Metrics Returns a document database's CPU, memory, disk and pressure metrics, measured on the host over 0.2 seconds. Reading them doesn't resume a paused machine or prevent an idle pause. A machine that isn't running has no current values.
 func (s *DocumentDatabase) Metrics(ctx context.Context, q *DocumentDatabaseMetricsQuery, opts *RequestOptions) (*SandboxMetrics, error) {
 	var qb DocumentDatabaseMetricsQuery
 	if q != nil {
@@ -1134,7 +1134,7 @@ func (s *DocumentDatabase) Metrics(ctx context.Context, q *DocumentDatabaseMetri
 	return s.c.Metrics(ctx, s.Info.ID, qb, opts)
 }
 
-// Fork Clones a document database as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies.
+// Fork Clones a document database, with its current memory and disk, into `count` running copies on the same server. A retry with the same Idempotency-Key returns the same copies.
 func (s *DocumentDatabase) Fork(ctx context.Context, in *ForkRequest, opts *RequestOptions) (*Forked, error) {
 	var b ForkRequest
 	if in != nil {
@@ -1143,7 +1143,7 @@ func (s *DocumentDatabase) Fork(ctx context.Context, in *ForkRequest, opts *Requ
 	return s.c.Fork(ctx, s.Info.ID, b, opts)
 }
 
-// Restore Restores a document database's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same.
+// Restore Restores a document database's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result.
 func (s *DocumentDatabase) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
 	var b RestoreRequest
 	if in != nil {
@@ -1158,7 +1158,7 @@ func (s *DocumentDatabase) Restore(ctx context.Context, at string, in *RestoreRe
 	return nil
 }
 
-// Snapshot Keeps a document database's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot.
+// Snapshot Takes a snapshot of a document database's memory and disk, as a backup or to create new ones from. With `image`, saves its disk as the next version of that image, including its memory with `memory`. It keeps running. A retry with the same Idempotency-Key returns the same snapshot.
 func (s *DocumentDatabase) Snapshot(ctx context.Context, in *SnapshotRequest, opts *RequestOptions) (*Stored, error) {
 	var b SnapshotRequest
 	if in != nil {
@@ -1167,7 +1167,7 @@ func (s *DocumentDatabase) Snapshot(ctx context.Context, in *SnapshotRequest, op
 	return s.c.Snapshot(ctx, s.Info.ID, b, opts)
 }
 
-// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
+// Update Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); omitted fields stay unchanged. Sending a lifetime (`deleteAfterSeconds`) again before it ends restarts it from now; 0 removes it. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one has the changed environment before this returns (a paused one, on resume): each process it starts after the response has it, and running processes keep the one they started with, until `restart: true` restarts its start command. Its vCPUs, memory and disk grow live, without interrupting its commands. One paused or stopped is not resumed for it: it is checked at once like a live resize (more vCPUs than it was created with room for: 409; over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next resume applies them before the call that resumed it runs. A smaller size, or one that failed, returns 409 with the reason, and nothing is changed. With If-Match, applied only if its revision matches, else 412. Retrying with the same Idempotency-Key and body while it is the latest change returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused.
 func (s *DocumentDatabase) Update(ctx context.Context, in *MachineUpdate, opts *RequestOptions) error {
 	var b MachineUpdate
 	if in != nil {
@@ -1181,7 +1181,7 @@ func (s *DocumentDatabase) Update(ctx context.Context, in *MachineUpdate, opts *
 	return nil
 }
 
-// Screenshot Returns what a document database's screen shows now: its X display `:1`. Refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Screenshot Takes a screenshot of a document database: the X display `:1`. Returns 409 `display_not_running` if no display is running. A paused machine is resumed first.
 func (s *DocumentDatabase) Screenshot(ctx context.Context, q *DocumentDatabaseScreenshotQuery, opts *RequestOptions) ([]byte, error) {
 	var qb DocumentDatabaseScreenshotQuery
 	if q != nil {
@@ -1190,7 +1190,7 @@ func (s *DocumentDatabase) Screenshot(ctx context.Context, q *DocumentDatabaseSc
 	return s.c.Screenshot(ctx, s.Info.ID, qb, opts)
 }
 
-// Act Moves, clicks, drags and scrolls the mouse and types on the keyboard of a document database's screen (its X display `:1`), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` when no display runs. A paused one is resumed first.
+// Act Controls the mouse and keyboard of a document database (the X display `:1`): moves, clicks, drags, scrolls and types, one step after another, and returns the mouse position. It stops at the first step that fails and returns 409 `act_failed` with that step. Returns 409 `display_not_running` if no display is running. A paused machine is resumed first.
 func (s *DocumentDatabase) Act(ctx context.Context, actions []Action, in *ActRequest, opts *RequestOptions) (*Acted, error) {
 	var b ActRequest
 	if in != nil {
@@ -1200,7 +1200,7 @@ func (s *DocumentDatabase) Act(ctx context.Context, actions []Action, in *ActReq
 	return s.c.Act(ctx, s.Info.ID, b, opts)
 }
 
-// RunCodeStream Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice.
+// RunCodeStream Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice.
 func (s *DocumentDatabase) RunCodeStream(code string, in *RunCode, opts *RequestOptions) *EventStream[CodeEvent, CodeRun] {
 	var b RunCode
 	if in != nil {
@@ -1210,7 +1210,7 @@ func (s *DocumentDatabase) RunCodeStream(code string, in *RunCode, opts *Request
 	return s.c.RunCodeStream(s.Info.ID, b, opts)
 }
 
-// RunCode Runs a cell of Python, JavaScript, TypeScript or bash in a document database as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first.
+// RunCode Runs Python, JavaScript, TypeScript or bash code in a document database, like a notebook cell. Each `context` and `language` has its own kernel, so variables, imports and functions are kept for the next call. Returns the output, values and displayed results (text, HTML, images), and any exception with its traceback, or streams them with `Accept: application/x-ndjson`. Code is interrupted after `timeoutSeconds` or when you disconnect, and its context is kept. Returns 409 `kernel_not_installed` if the image doesn't have python3, Node.js 22 or bash. A paused machine is resumed first.
 func (s *DocumentDatabase) RunCode(ctx context.Context, code string, in *RunCode, opts *RequestOptions) (*CodeRun, error) {
 	var b RunCode
 	if in != nil {
@@ -1220,7 +1220,7 @@ func (s *DocumentDatabase) RunCode(ctx context.Context, code string, in *RunCode
 	return s.c.RunCode(ctx, s.Info.ID, b, opts)
 }
 
-// Query Runs one MongoDB command in the database and answers its documents, with no driver and no connection of yours; a paused one is resumed first. A write that one document refuses says which and how many were written. Needs the `documentDatabases:exec` permission.
+// Query Runs one MongoDB command and returns its documents, without a driver or connection. A paused database is resumed first. If a write fails for one document, the error says which one and how many were written. Requires the `documentDatabases:exec` permission.
 func (s *DocumentDatabase) Query(ctx context.Context, command any, in *DocumentCommand, opts *RequestOptions) (*DocumentAnswer, error) {
 	var b DocumentCommand
 	if in != nil {
@@ -1230,12 +1230,12 @@ func (s *DocumentDatabase) Query(ctx context.Context, command any, in *DocumentC
 	return s.c.Query(ctx, s.Info.ID, b, opts)
 }
 
-// Connection Returns how to connect to a document database from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing.
+// Connection Returns how to connect to a document database from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine.
 func (s *DocumentDatabase) Connection(ctx context.Context, opts *RequestOptions) (*Connection, error) {
 	return s.c.Connection(ctx, s.Info.ID, opts)
 }
 
-// ExecStream Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that.
+// ExecStream Runs a command and streams its output, with stdout and stderr in order. After it exits, wait() returns the process with its exit code. If output is written faster than you read it, truncated is true and droppedBytes is the number of bytes missing: write large output to a file and read that instead.
 func (s *DocumentDatabase) ExecStream(cmd string, in *ExecRequest, opts *RequestOptions) *Stream[OutputChunk, Process] {
 	var b ExecRequest
 	if in != nil {

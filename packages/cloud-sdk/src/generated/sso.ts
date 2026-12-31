@@ -4,73 +4,73 @@
 import type { RequestOptions, Transport } from "./runtime.js";
 import { told } from "./runtime.js";
 
-/** An identity provider's SAML side. */
+/** SAML settings of an identity provider. */
 export interface SsoSaml {
-  /** Its entity ID (issuer). */
+  /** Entity ID (issuer). */
   entityId: string;
-  /** Where it signs a person in. */
+  /** Sign-in URL. */
   ssoUrl: string;
-  /** Its signing certificates, DER in base64: one, or two while they change. */
+  /** Signing certificates, as DER in base64: one, or two during rotation. */
   certificates: string[];
 }
 
-/** A directory token as the connection holds it. */
+/** A directory token, without its secret. */
 export interface SsoToken {
   /** Its last characters. */
   hint: string;
-  /** Whether your directory has called with it. */
+  /** Whether your directory has used it. */
   used: boolean;
-  /** When it was made. */
+  /** When it was created. */
   at: string;
 }
 
-/** An organization's single sign-on. */
+/** An organization's single sign-on settings. */
 export interface Sso {
-  /** The connection's ID, the same before anything is set. */
+  /** Connection ID, which exists before anything is configured. */
   id: string;
-  /** Where the provider sends a sign-in: its ACS URL. */
+  /** ACS URL to enter at your identity provider. */
   acsUrl: string;
-  /** Our entity ID, the provider's audience. */
+  /** Our entity ID, used as the audience at your identity provider. */
   spEntityId: string;
-  /** Where your directory sends its people. */
+  /** SCIM URL for your directory. */
   scimUrl: string;
-  /** The TXT value that proves a domain yours, at `_runtime-challenge.<domain>`. */
+  /** Value of the TXT record that verifies your domain, at `_runtime-challenge.<domain>`. */
   proof: string;
-  /** The email domain whose people it signs in. */
+  /** Email domain that uses this connection. */
   domain?: string;
-  /** Whether members sign in only through it. Owners always have another way. */
+  /** Whether members can only sign in through it. Owners always have another way. */
   require?: boolean;
-  /** The role it gives a person it signs in first. */
+  /** Role for people who sign in for the first time. */
   role?: "admin" | "developer" | "viewer" | "billing" | (string & {});
-  /** The identity provider. */
+  /** Its SAML settings. */
   saml?: SsoSaml;
-  /** Its directory's tokens, never their secrets. */
+  /** Directory tokens, without their secrets. */
   tokens: SsoToken[];
 }
 
-/** A single sign-on connection, whole. */
+/** A complete single sign-on connection. */
 export interface SsoSet {
-  /** The email domain whose people it signs in. At most 253 characters. */
+  /** Email domain that uses this connection. At most 253 characters. */
   domain: string;
-  /** Whether members sign in only through it. Owners always have another way. Default: false. */
+  /** Whether members can only sign in through it. Owners always have another way. Default: false. */
   require?: boolean;
-  /** The role it gives a person it signs in first. Default: "developer". */
+  /** Role for people who sign in for the first time. Default: "developer". */
   role?: "admin" | "developer" | "viewer" | "billing" | (string & {});
-  /** The identity provider. */
+  /** Its SAML settings. */
   saml: SsoSaml;
 }
 
-/** A new directory token, answered once. */
+/** A new directory token. */
 export interface SsoTokenMade {
-  /** The token, shown this once. */
+  /** The token, shown only once. */
   token: string;
   /** Its last characters. */
   hint: string;
-  /** Where your directory sends its people. */
+  /** SCIM URL for your directory. */
   scimUrl: string;
 }
 
-/** The organization's single sign-on: its people sign in through your own identity provider (SAML), and your directory keeps them current (SCIM). Your owners set it, and nobody at Runtime can. */
+/** The organization's single sign-on: members sign in through your identity provider (SAML), and your directory keeps them up to date (SCIM). Only your owners can configure it; nobody at Runtime can. */
 export class SsoClient {
   static {
     told(this);
@@ -80,17 +80,17 @@ export class SsoClient {
     this.transport = transport;
   }
 
-  /** Gets the single sign-on: what to enter at your identity provider, the TXT value that proves your domain, and the connection, once set. */
+  /** Returns the single sign-on settings: the values to enter at your identity provider, the TXT record value that verifies your domain, and the connection, once configured. */
   get(options?: RequestOptions): Promise<Sso> {
     return this.transport.request<Sso>("GET", `/v2/sso`, { options, idempotent: true });
   }
 
-  /** Sets the organization's single sign-on, only once its domain is proved yours: until the TXT record is found it returns 409 `domain_unproved` with the record in `details.record`, and the connection in force stays as it was. Only for one who may do all an owner does. The first connection needs a plan with single sign-on (403 `plan_required`). A domain another organization signs in returns 409. With another provider or domain, each person is linked again at their next sign-in. */
+  /** Configures single sign-on. The domain has to be verified: until the TXT record is found, it returns 409 `domain_unproved` with the record in `details.record`, and the current connection stays unchanged. Requires all permissions of an owner. The first connection requires a plan with single sign-on (403 `plan_required`). Returns 409 if another organization uses the domain. After a change of provider or domain, each person is linked again at their next sign-in. */
   set(input: SsoSet, options?: RequestOptions): Promise<Sso> {
     return this.transport.request<Sso>("PUT", `/v2/sso`, { body: input, options });
   }
 
-  /** Makes a token for your directory (SCIM), shown this once. The one before works until the new one is first used. Only for one who may do all an owner does; with no connection it returns 409. */
+  /** Creates a token for your directory (SCIM), shown only once. The previous token works until the new one is first used. Requires all permissions of an owner. Returns 409 if there is no connection. */
   token(options?: RequestOptions): Promise<SsoTokenMade> {
     return this.transport.request<SsoTokenMade>("POST", `/v2/sso:token`, { options, hides: {"token":true} });
   }

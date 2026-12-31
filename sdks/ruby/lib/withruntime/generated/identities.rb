@@ -6,13 +6,13 @@ require_relative "runtime"
 require_relative "projects"
 
 module Withruntime
-  # An agent or CI pipeline: who a key acts as, besides a person.
+  # An agent or CI pipeline that a key can act as.
   # - +id+: Its ID, a key's `agentId`.
   # - +object+: Always `identity`.
   # - +kind+: `agent` or `ci`.
   # - +name+: Its name, unique in the organization for its kind.
-  # - +created_at+: When it was made.
-  # - +state+: `active`; `deleted` once deleted: a delete's answer.
+  # - +created_at+: When it was created.
+  # - +state+: `active`, or `deleted` in the delete call's response.
   # - +deleted_at+: When it was deleted.
   IdentityInfo = Struct.new(:id, :object, :kind, :name, :created_at, :state, :deleted_at, keyword_init: true) do
     include Told
@@ -45,11 +45,11 @@ module Withruntime
   end
 
 
-  # One of identities: An agent or CI pipeline: who a key acts as besides a person, holding grants of its own.
+  # A resource of +identities+: An agent or CI pipeline that a key can act as, with its own grants.
   class Identity
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -57,7 +57,7 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -77,12 +77,12 @@ module Withruntime
       @info.name
     end
 
-    # When it was made.
+    # When it was created.
     def created_at
       @info.created_at
     end
 
-    # `active`; `deleted` once deleted: a delete's answer.
+    # `active`, or `deleted` in the delete call's response.
     def state
       @info.state
     end
@@ -96,25 +96,25 @@ module Withruntime
       "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
-    # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+    # Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
     def refresh(wait: nil, if_state: nil, **given)
       @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409.
+    # Renames an agent or CI pipeline, keeping its keys and grants. Returns 409 if another one of the same kind has the name.
     def update(name = nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, name: name, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Deletes an agent or CI pipeline with its grants and keys, which stop working immediately. Its name can be used again. Also requires `grants:delete`. Resources it created are kept. Deleting it again returns its ID with state `deleted` and the time it was deleted.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
   end
 
-  # An agent or CI pipeline: who a key acts as besides a person, holding grants of its own.
+  # An agent or CI pipeline that a key can act as, with its own grants.
   class Identities
     include Told
 
@@ -129,18 +129,18 @@ module Withruntime
       Withruntime.page(@transport.request("GET", "/v2/identities", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| IdentityInfo.from(i) }
     end
 
-    # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+    # Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
     def get(id, wait: nil, if_state: nil, **given)
       Identity.new(self, IdentityInfo.from(@transport.request("GET", "/v2/identities/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Renames an agent or CI pipeline; its keys and grants stay as they are. A name another of its kind has returns 409.
+    # Renames an agent or CI pipeline, keeping its keys and grants. Returns 409 if another one of the same kind has the name.
     def update(id, name: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, name: name)
       IdentityInfo.from(@transport.request("POST", "/v2/identities/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deletes an agent or CI pipeline and frees its name, with its grants and keys: refused from their next call. The caller needs `grants:delete` as well, as the grants go with it. What it made stays. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Deletes an agent or CI pipeline with its grants and keys, which stop working immediately. Its name can be used again. Also requires `grants:delete`. Resources it created are kept. Deleting it again returns its ID with state `deleted` and the time it was deleted.
     def delete(id, idempotency_key: nil)
       IdentityInfo.from(@transport.request("DELETE", "/v2/identities/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

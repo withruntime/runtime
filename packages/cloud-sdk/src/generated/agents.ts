@@ -8,55 +8,55 @@ import type { SandboxInfo } from "./sandboxes.js";
 
 /** A tool's policy in an agent's sessions. */
 export interface AgentTool {
-  /** The tool's name, as its harness names it (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of one of its MCP servers. */
+  /** Tool name as used by the harness (`Bash`, `WebFetch`), or `mcp:<server>` for every tool of an MCP server. */
   name: string;
-  /** `allow` (it runs), `ask` (it waits for an answer to its ask), or `deny` (it never runs); `allow` when omitted. Default: "allow". */
+  /** `allow` (default), `ask` (wait for approval) or `deny`. Default: "allow". */
   policy?: "allow" | "ask" | "deny" | (string & {});
 }
 
-/** An MCP server an agent's sessions connect to. Its credentials are a secret whose hosts name its URL's host. */
+/** An MCP server for an agent's sessions. For credentials, use a secret whose hosts include the server's host. */
 export interface McpServer {
-  /** Its name, unique in the agent: its tools are `mcp:<name>`. */
+  /** Name, unique in the agent. Its tools are referred to as `mcp:<name>`. */
   name: string;
   /** Its URL (Streamable HTTP). */
   url: string;
 }
 
-/** An agent's settings: what each of its sessions is made with. */
+/** An agent's settings, used for each of its sessions. */
 export interface AgentSettings {
-  /** The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted. Default: "claude-code". */
+  /** The harness: `claude-code` (default), `codex`, or `custom` (runs the `start` command of `image`). Default: "claude-code". */
   harness?: "claude-code" | "codex" | "custom" | (string & {});
-  /** The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`. */
+  /** The image for each session: a name (latest version), `name:version` or ID. Defaults to the harness's image. Required for `custom`. */
   image?: string;
-  /** The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted. */
+  /** Model name as used by the provider (`claude-opus-5-5`). Defaults to the harness's default. */
   model?: string;
-  /** The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit. At least 1 item. At most 16 items. */
+  /** Model accounts for sessions, as 1 to 16 names of secrets with an API key or subscription token. A session uses the one with the most remaining quota, and switches to the next when the provider rejects it for its limit. At least 1 item. At most 16 items. */
   accounts?: string[];
-  /** The instructions each session starts with: its system prompt. */
+  /** System prompt. */
   instructions?: string;
-  /** Each tool's policy, by name; a tool none names is allowed. At most 128 items. */
+  /** Tool policies. Tools that aren't listed are allowed. At most 128 items. */
   tools?: AgentTool[];
-  /** The MCP servers each session connects to. At most 32 items. */
+  /** MCP servers for each session. At most 32 items. */
   mcpServers?: McpServer[];
-  /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
+  /** Names of other secrets for each session, at most 64. Only those whose scope allows it are used. `[]` for none. At most 64 items. */
   secrets?: string[];
-  /** Each session's vCPUs. At least 1. At most 32. Default: 2. */
+  /** vCPUs per session. At least 1. At most 32. Default: 2. */
   vcpu?: number;
-  /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4. */
+  /** Memory per session in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. At least 0. Default: 4. */
   memoryGB?: number;
-  /** Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16. */
+  /** Disk per session in GB (10^9 bytes), up to 8 GB per GB of memory. At least 1. Default: 16. */
   diskGB?: number;
-  /** Where each session may connect out; the open internet behind its walls when omitted. */
+  /** Outbound network rules for each session. Defaults to every public host. */
   network?: NetworkRules;
-  /** Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300. */
+  /** Idle seconds before a session pauses, 60 to 86400, or 0 to never pause. Defaults to 300. A paused session uses no CPU and resumes when it gets a message. At least 0. At most 86400. Default: 300. */
   idlePauseSeconds?: number;
-  /** The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider. */
+  /** Maximum compute cost per session in US dollars (`"1.00"`). A session pauses when it reaches it. Model usage is billed by the model provider. */
   maxCost?: string;
-  /** The most sessions open at once; a start past it is refused 429. At least 1. At most 10000. */
+  /** Maximum number of open sessions. Starting another returns 429. At least 1. At most 10000. */
   maxConcurrent?: number;
 }
 
-/** An agent: a stored, versioned definition its sessions are made from. */
+/** An agent: a stored, versioned definition for sessions. */
 export interface AgentInfo extends AgentSettings {
   /** Its ID. */
   id: string;
@@ -64,43 +64,43 @@ export interface AgentInfo extends AgentSettings {
   object: "agent" | (string & {});
   /** Its name, unique in its project. */
   name: string;
-  /** Its version, from 1: each update makes the next. A session keeps the version it was started on. */
+  /** Version number, starting at 1 and increased by each update. A session keeps the version it was started with. */
   version: number;
-  /** `active`, or `deleted` in a delete's answer. */
+  /** `active`, or `deleted` in the delete call's response. */
   state: "active" | "deleted" | (string & {});
   /** Its labels. */
   labels: Record<string, string>;
   /** When it was created. */
   createdAt?: string;
-  /** When its current version was made. */
+  /** When its current version was created. */
   updatedAt?: string;
   /** When it was deleted. */
   deletedAt?: string;
 }
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type AgentGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type AgentListQuery = {
-  /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+  /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
   label?: string[];
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** One of agents: A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
+/** A resource of `agents`: A stored, versioned definition of an agent: its harness (Claude Code, Codex or your own image), model, model accounts, instructions, tools and size. Each start creates a session: a sandbox that runs the harness, billed like any sandbox. Model usage is billed by the model provider. An update creates a new version; a session stays on the version it started with. */
 export class Agent {
   static {
     told(this);
   }
   readonly #c: Agents;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: AgentInfo;
 
   constructor(client: Agents, info: AgentInfo) {
@@ -108,82 +108,82 @@ export class Agent {
     this.info = info;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
 
-  /** The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted. Default: "claude-code". */
+  /** The harness: `claude-code` (default), `codex`, or `custom` (runs the `start` command of `image`). Default: "claude-code". */
   get harness(): "claude-code" | "codex" | "custom" | (string & {}) | undefined {
     return this.info.harness;
   }
 
-  /** The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`. */
+  /** The image for each session: a name (latest version), `name:version` or ID. Defaults to the harness's image. Required for `custom`. */
   get image(): string | undefined {
     return this.info.image;
   }
 
-  /** The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted. */
+  /** Model name as used by the provider (`claude-opus-5-5`). Defaults to the harness's default. */
   get model(): string | undefined {
     return this.info.model;
   }
 
-  /** The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit. At least 1 item. At most 16 items. */
+  /** Model accounts for sessions, as 1 to 16 names of secrets with an API key or subscription token. A session uses the one with the most remaining quota, and switches to the next when the provider rejects it for its limit. At least 1 item. At most 16 items. */
   get accounts(): string[] | undefined {
     return this.info.accounts;
   }
 
-  /** The instructions each session starts with: its system prompt. */
+  /** System prompt. */
   get instructions(): string | undefined {
     return this.info.instructions;
   }
 
-  /** Each tool's policy, by name; a tool none names is allowed. At most 128 items. */
+  /** Tool policies. Tools that aren't listed are allowed. At most 128 items. */
   get tools(): AgentTool[] | undefined {
     return this.info.tools;
   }
 
-  /** The MCP servers each session connects to. At most 32 items. */
+  /** MCP servers for each session. At most 32 items. */
   get mcpServers(): McpServer[] | undefined {
     return this.info.mcpServers;
   }
 
-  /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
+  /** Names of other secrets for each session, at most 64. Only those whose scope allows it are used. `[]` for none. At most 64 items. */
   get secrets(): string[] | undefined {
     return this.info.secrets;
   }
 
-  /** Each session's vCPUs. At least 1. At most 32. Default: 2. */
+  /** vCPUs per session. At least 1. At most 32. Default: 2. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }
 
-  /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4. */
+  /** Memory per session in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. At least 0. Default: 4. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
 
-  /** Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16. */
+  /** Disk per session in GB (10^9 bytes), up to 8 GB per GB of memory. At least 1. Default: 16. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
 
-  /** Where each session may connect out; the open internet behind its walls when omitted. */
+  /** Outbound network rules for each session. Defaults to every public host. */
   get network(): NetworkRules | undefined {
     return this.info.network;
   }
 
-  /** Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300. */
+  /** Idle seconds before a session pauses, 60 to 86400, or 0 to never pause. Defaults to 300. A paused session uses no CPU and resumes when it gets a message. At least 0. At most 86400. Default: 300. */
   get idlePauseSeconds(): number | undefined {
     return this.info.idlePauseSeconds;
   }
 
-  /** The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider. */
+  /** Maximum compute cost per session in US dollars (`"1.00"`). A session pauses when it reaches it. Model usage is billed by the model provider. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
   }
 
-  /** The most sessions open at once; a start past it is refused 429. At least 1. At most 10000. */
+  /** Maximum number of open sessions. Starting another returns 429. At least 1. At most 10000. */
   get maxConcurrent(): number | undefined {
     return this.info.maxConcurrent;
   }
@@ -198,12 +198,12 @@ export class Agent {
     return this.info.name;
   }
 
-  /** Its version, from 1: each update makes the next. A session keeps the version it was started on. */
+  /** Version number, starting at 1 and increased by each update. A session keeps the version it was started with. */
   get version(): number {
     return this.info.version;
   }
 
-  /** `active`, or `deleted` in a delete's answer. */
+  /** `active`, or `deleted` in the delete call's response. */
   get state(): "active" | "deleted" | (string & {}) {
     return this.info.state;
   }
@@ -218,7 +218,7 @@ export class Agent {
     return this.info.createdAt;
   }
 
-  /** When its current version was made. */
+  /** When its current version was created. */
   get updatedAt(): string | undefined {
     return this.info.updatedAt;
   }
@@ -229,16 +229,16 @@ export class Agent {
   }
 
   /**
-   * Makes one and returns it, as `new Runtime().agents.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Creates one and returns it. Same as `new Runtime().agents.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   static async create(options: ClientOptions & RequestOptions = {}): Promise<Agent> {
     return new Agents(new Transport(options)).create(options);
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   async refresh(query: AgentGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
@@ -246,8 +246,8 @@ export class Agent {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   async update(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, options);
@@ -255,29 +255,29 @@ export class Agent {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   delete(options?: RequestOptions): Promise<AgentInfo> {
     return this.#c.delete(this.id, options);
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   start(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.start(this.id, options);
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
 
-/** A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
+/** A stored, versioned definition of an agent: its harness (Claude Code, Codex or your own image), model, model accounts, instructions, tools and size. Each start creates a session: a sandbox that runs the harness, billed like any sandbox. Model usage is billed by the model provider. An update creates a new version; a session stays on the version it started with. */
 export class Agents {
   static {
     told(this);
@@ -288,16 +288,16 @@ export class Agents {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   async create(options?: RequestOptions): Promise<Agent> {
     return new Agent(this, await this.transport.request<AgentInfo>("POST", `/v2/agents`, { options, idempotent: true }));
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   get(id: string): Got<Agent, keyof AgentInfo>;
   get(id: string, query?: AgentGetQuery & RequestOptions, options?: RequestOptions): Promise<Agent>;
@@ -315,31 +315,31 @@ export class Agents {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   update(id: string, options?: RequestOptions): Promise<AgentInfo> {
     return this.transport.request<AgentInfo>("POST", `/v2/agents/${encodeURIComponent(id)}:update`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   delete(id: string, options?: RequestOptions): Promise<AgentInfo> {
     return this.transport.request<AgentInfo>("DELETE", `/v2/agents/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   start(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("POST", `/v2/agents/${encodeURIComponent(id)}:start`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Agent {
   readonly idleTimeout: Agent["idlePauseSeconds"];
   readonly idleTimeoutSeconds: Agent["idlePauseSeconds"];

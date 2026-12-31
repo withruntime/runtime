@@ -6,11 +6,11 @@ require_relative "runtime"
 require_relative "me"
 
 module Withruntime
-  # One meter's use and charges this month.
-  # - +meter+: The card's meter (`cpu`, `memory`, `traffic-out`, ...).
-  # - +quantity+: Used this month, in the meter's base unit, as an integer in text.
+  # Usage and charges of one meter this month.
+  # - +meter+: The meter on the price card (`cpu`, `memory`, `traffic-out`, ...).
+  # - +quantity+: Usage this month in the meter's base unit, as an integer string.
   # - +unit+: The base unit: `core-microseconds`, `vcpu-microseconds`, `byte-seconds`, `bytes`, `calls` or `seconds`.
-  # - +charged+: Charged this month at the card's rate, in US dollars.
+  # - +charged+: Charges this month, in US dollars.
   MeterUse = Struct.new(:meter, :quantity, :unit, :charged, keyword_init: true) do
     include Told
 
@@ -35,11 +35,11 @@ module Withruntime
     end
   end
 
-  # One limit the org is held to, and what it uses of it now.
-  # - +name+: `running.vcpus`, `running.memory`, `machine.vcpus`, `machine.memory`, `starts.per-second` or `stored.bytes` (what it stores, as its bill counts it: past it, nothing new that stores is made).
-  # - +unit+: What `max` and `used` count.
-  # - +max+: The most it may hold; none for no limit.
-  # - +used+: What it holds now.
+  # A limit of the organization, and its current usage.
+  # - +name+: `running.vcpus`, `running.memory`, `machine.vcpus`, `machine.memory`, `starts.per-second` or `stored.bytes` (billed storage; above it, nothing new that stores data can be created).
+  # - +unit+: Unit of `max` and `used`.
+  # - +max+: The limit. Not set: unlimited.
+  # - +used+: Current usage.
   Limit = Struct.new(:name, :unit, :max, :used, keyword_init: true) do
     include Told
 
@@ -64,15 +64,15 @@ module Withruntime
     end
   end
 
-  # One key's spend and what its holder runs: a coordinator reads what each worker's key spent.
+  # One key's spend and running resources.
   # - +key_id+: The key's ID.
   # - +name+: Its name.
   # - +agent_id+: The agent or CI pipeline it acts as.
-  # - +account_id+: The person it acts as or for.
-  # - +day_spent+: What its calls committed in the last 24 hours, in US dollars, as its spend caps count it.
-  # - +period_spent+: What its calls committed this month (UTC), in US dollars.
-  # - +running+: What its holder has running now.
-  # - +machines+: Everything its holder runs, not deleted.
+  # - +account_id+: The person it acts as, or on behalf of.
+  # - +day_spent+: Spend committed in the last 24 hours, in US dollars, as counted by its spend caps.
+  # - +period_spent+: Spend committed this month (UTC), in US dollars.
+  # - +running+: Number of machines its owner has running now.
+  # - +machines+: Number of machines its owner has, except deleted ones.
   KeyUsage = Struct.new(:key_id, :name, :agent_id, :account_id, :day_spent, :period_spent, :running, :machines, keyword_init: true) do
     include Told
 
@@ -105,11 +105,11 @@ module Withruntime
     end
   end
 
-  # One product's use in one hour, at the card's prices.
-  # - +at+: The hour's first moment (UTC).
-  # - +product+: What it was used by: the product that ran (`sandbox`, `app`, `function`, `ci`, ...), what is kept on disk (`disk`, `volume`, `snapshot`, `image`), or `traffic`, what was sent out; `machine` or `storage` when what used it was deleted too long ago to name. With `meter`, never `traffic`: what sent it out.
-  # - +charged+: What it costs on the price card, before any credit, in US dollars.
-  # - +quantity+: With `meter`: what it used of that meter in the hour, in the meter's base unit, as an integer in text.
+  # One product's usage in one hour, at list prices.
+  # - +at+: Start of the hour (UTC).
+  # - +product+: The product (`sandbox`, `app`, `function`, `ci`, ...), the kind of storage (`disk`, `volume`, `snapshot`, `image`), or `traffic` for outbound traffic. `machine` or `storage` if the resource was deleted too long ago to identify. With `meter`, traffic is attributed to the product that sent it.
+  # - +charged+: Cost in US dollars at list price, before credits.
+  # - +quantity+: With `meter`: usage of that meter in the hour, in the meter's base unit, as an integer string.
   UsageHour = Struct.new(:at, :product, :charged, :quantity, keyword_init: true) do
     include Told
 
@@ -134,14 +134,14 @@ module Withruntime
     end
   end
 
-  # One meter's part of one product's month: a quantity at the card's rate.
-  # - +product+: What it was used by, as `hours` names it (`sandbox`, `disk`, `traffic`, ...).
-  # - +meter+: The card's meter (`cpu`, `memory`, `traffic-out`, ...).
-  # - +name+: The meter's name on the card (`CPU`, `Memory`), from `names::METERS`.
-  # - +quantity+: Used this month, in `unit`, as a decimal in text.
-  # - +unit+: What `quantity` counts: `active vCPU-hours`, `GiB-hours`, `GiB-months`, `GB`, ...
-  # - +rate+: The card's price for one of `unit`, as the card writes it (`$0.03 per active vCPU-hour`).
-  # - +charged+: What it costs on the price card, before any credit, in US dollars.
+  # One meter's share of a product's monthly cost.
+  # - +product+: The product or kind of storage, as in `hours` (`sandbox`, `disk`, `traffic`, ...).
+  # - +meter+: The meter on the price card (`cpu`, `memory`, `traffic-out`, ...).
+  # - +name+: Display name of the meter (`CPU`, `Memory`).
+  # - +quantity+: Usage this month in `unit`, as a decimal string.
+  # - +unit+: Unit of `quantity`: `active vCPU-hours`, `GiB-hours`, `GiB-months`, `GB`, ...
+  # - +rate+: Price per `unit` (`$0.03 per active vCPU-hour`).
+  # - +charged+: Cost in US dollars at list price, before credits.
   ProductLine = Struct.new(:product, :meter, :name, :quantity, :unit, :rate, :charged, keyword_init: true) do
     include Told
 
@@ -172,14 +172,14 @@ module Withruntime
     end
   end
 
-  # What one key, or what was made with no key, used this month.
-  # - +key_id+: The key everything it counts, storage included, was made with. Omitted for what was made with no key (signed in to the console), and for `others`.
+  # This month's usage of one key, or of resources created without a key.
+  # - +key_id+: The key that created these resources. Not set for resources created in the console, or for `others`.
   # - +name+: The key's name.
-  # - +account_id+: The person the key acts for, or who made it signed in to the console.
+  # - +account_id+: The person the key acts for, or who created the resources in the console.
   # - +email+: That person's email address.
   # - +agent_id+: The agent or CI pipeline the key acts as.
-  # - +source+: `key`: one key's. `console`: made signed in, with no key. `others`: keys the caller may not see, together. `unknown`: made by something deleted too long ago to name.
-  # - +charged+: Charged this month at the card's rates, in US dollars.
+  # - +source+: `key`: a single key. `console`: created in the console, without a key. `others`: keys you don't have access to, combined. `unknown`: the creator was deleted too long ago to identify.
+  # - +charged+: Charges this month, in US dollars.
   KeySpend = Struct.new(:key_id, :name, :account_id, :email, :agent_id, :source, :charged, keyword_init: true) do
     include Told
 
@@ -210,22 +210,22 @@ module Withruntime
     end
   end
 
-  # What the org has used and has left, at the card's prices.
+  # The organization's usage and remaining credit, at list prices.
   # - +org_id+: The organization.
-  # - +period_start+: The month's first moment (UTC).
-  # - +credited+: Every credit ever added, in US dollars.
-  # - +spent+: Every charge ever settled, in US dollars.
-  # - +available+: What can still be spent: credited less spent, in US dollars.
+  # - +period_start+: Start of the month (UTC).
+  # - +credited+: Total credits ever added, in US dollars.
+  # - +spent+: Total settled charges, in US dollars.
+  # - +available+: Remaining balance: credits minus charges, in US dollars.
   # - +period_spent+: Charged this month, in US dollars.
-  # - +meters+: This month's use and charges by meter.
-  # - +plan+: Its plan on the price card.
-  # - +limits+: Every limit it is held to, with what it uses of each now: the figures a create past one is refused by.
-  # - +spend_cap+: The org's own cap on a month's charges, in US dollars.
-  # - +key+: One key's spend, when the call names it (`key`).
-  # - +key_spend_cap+: The spend cap this key's creates are held to: the tightest of its own and those of the keys it was made with. Omitted when none holds it.
-  # - +hours+: With `by=hour`: what each product used each hour, since the month began or 7 days ago, whichever is earlier (or since `since`, if later), oldest first. Only hours that cost something; with `meter`, only hours that used it.
-  # - +lines+: With `by=hour`: what each product's month is made of, a line for each meter it used, its quantity at the card's rate. A product's lines sum to its hours since the month began (or since `since`, if later).
-  # - +keys+: With `by=key`: what everything made with each key, storage included, used this month, most first. A key the caller may not see is counted under `others`.
+  # - +meters+: This month's usage and charges by meter.
+  # - +plan+: The organization's plan.
+  # - +limits+: The organization's limits with current usage. A create that would exceed one is rejected.
+  # - +spend_cap+: The monthly spend cap you set, in US dollars.
+  # - +key+: One key's spend, if requested with `key`.
+  # - +key_spend_cap+: The spend cap that applies to this key: the lowest of its own and its parent keys'. Not set if no cap applies.
+  # - +hours+: With `by=hour`: hourly usage per product, oldest first, since the start of the month or 7 days ago, whichever is earlier (or since `since`, if later). Only includes hours with a cost, or with `meter`, hours that used that meter.
+  # - +lines+: With `by=hour`: this month's cost breakdown per product, one line per meter. A product's lines add up to its hours since the start of the month (or since `since`, if later).
+  # - +keys+: With `by=key`: this month's usage of everything created with each key, including storage, highest first. Keys you don't have access to are combined under `others`.
   Usage = Struct.new(:org_id, :period_start, :credited, :spent, :available, :period_spent, :meters, :plan, :limits, :spend_cap, :key, :key_spend_cap, :hours, :lines, :keys, keyword_init: true) do
     include Told
 
@@ -272,21 +272,21 @@ module Withruntime
     end
   end
 
-  # One meter of one hour of something you run, a disk or an address, as measured, at the card's price.
-  # - +id+: The line's ID: the same line has the same ID on every read.
-  # - +subject_id+: The resource it was used by: something you run, a disk or an address.
-  # - +resource_id+: The ID its product names it by (for what you run, its own ID).
+  # Measured usage of one meter in one hour, for one machine, disk or address, at list price.
+  # - +id+: Line ID, which is stable across reads.
+  # - +subject_id+: The kind of resource: a machine, disk or address.
+  # - +resource_id+: The resource's ID.
   # - +project_id+: Its project.
-  # - +meter+: The card's meter (`cpu`, `memory`, `standard`, `traffic-out`, ...).
-  # - +starts_at+: The hour's first moment (UTC).
-  # - +ends_at+: The hour's end.
-  # - +quantity+: What was used, in the meter's base unit, as an integer in text.
+  # - +meter+: The meter on the price card (`cpu`, `memory`, `standard`, `traffic-out`, ...).
+  # - +starts_at+: Start of the hour (UTC).
+  # - +ends_at+: End of the hour.
+  # - +quantity+: Usage in the meter's base unit, as an integer string.
   # - +unit+: The base unit: `core-microseconds`, `vcpu-microseconds`, `byte-seconds`, `bytes`, `calls` or `seconds`.
-  # - +charged_micros+: The hour alone at the card's rate, rounded down, in integer microdollars as text.
-  # - +rate_micros+: The card's rate, in microdollars per priced unit, as an integer in text.
-  # - +settled_at+: When the line settles: its hour's end (UTC). A line can change only until the page's `finalThrough` reaches it.
-  # - +final+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final: its `settledAt` is at or before the page's `finalThrough`, and it never changes again.
-  # - +resource_final+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and every line it will ever have is final.
+  # - +charged_micros+: Cost of this hour, rounded down, in microdollars, as an integer string.
+  # - +rate_micros+: Price in microdollars per unit, as an integer string.
+  # - +settled_at+: When the line settles: the end of its hour (UTC). A line can change until the page's `finalThrough` reaches this time.
+  # - +final+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether the line is final and won't change: its `settledAt` is at or before the page's `finalThrough`.
+  # - +resource_final+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Whether its resource is deleted and all of its lines are final.
   UsageLine = Struct.new(:id, :subject_id, :resource_id, :project_id, :meter, :starts_at, :ends_at, :quantity, :unit, :charged_micros, :rate_micros, :settled_at, :final, :resource_final, keyword_init: true) do
     include Told
 
@@ -331,14 +331,14 @@ module Withruntime
     end
   end
 
-  # The organization's measured usage in a time range, oldest hour first.
-  # - +since+: The range's first moment, inclusive (UTC).
-  # - +until+: The range's end, exclusive (UTC).
-  # - +final_through+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Every line whose `settledAt` is at or before this moment is final: all usage before it has been measured. It never moves back; a later hour stays open until its usage is measured. None: no line is final yet.
-  # - +charged+: Beside `resourceId`, on the first page: what those resources cost in the whole range, every page of it, in US dollars at the card's prices, before any credit. The hour still open is in it as far as it is measured. Left out past 20,000 resource-hours: ask by `since` and `until`.
-  # - +items+: Each meter of each resource's hour.
-  # - +next+: Pass as cursor, with the same range, for the next page; none on the last.
-  # - +cursor+: The cursor this page was asked from; none on the first page.
+  # The organization's usage in a time range, oldest hour first.
+  # - +since+: Start of the range, inclusive (UTC).
+  # - +until+: End of the range, exclusive (UTC).
+  # - +final_through+: Deprecated: to charge for usage, use `POST /v2/usage:follow`. Lines whose `settledAt` is at or before this time are final: all usage before it has been measured. It never moves back; later hours stay open until measured. Not set: no line is final yet.
+  # - +charged+: With `resourceId`, on the first page: total cost of those resources over the whole range, in US dollars at list price, before credits. Includes the current hour as far as it has been measured. Not set above 20,000 resource-hours: use a shorter range with `since` and `until`.
+  # - +items+: One line per resource, hour and meter.
+  # - +next+: Cursor for the next page, with the same range. Not set on the last page.
+  # - +cursor+: Cursor of this page. Not set on the first page.
   UsageExport = Struct.new(:since, :until, :final_through, :charged, :items, :next, :cursor, keyword_init: true) do
     include Told
     include Listed
@@ -370,10 +370,10 @@ module Withruntime
     end
   end
 
-  # Where to follow the organization's usage from: the last follow's state, or on the first, the hour to start.
-  # - +state+: What the last follow answered as its state, as it answered it; none on the first follow.
-  # - +since+: On the first follow alone (no state): the hour to charge from (UTC, RFC 3339); the hour now when omitted.
-  # - +limit+: At most this many resource-hours read in one follow; `more` says when there is more to read now. At least 1. At most 500. Default: 100.
+  # Where to continue: the state from the previous call or, on the first call, the hour to start from.
+  # - +state+: The `state` returned by the previous call, unchanged. Omit it on the first call.
+  # - +since+: First call only (without state): the hour to start from (UTC, RFC 3339). Defaults to the current hour.
+  # - +limit+: Maximum resource-hours to read per call. `more` tells you if there is more to read now. At least 1. At most 500. Default: 100.
   UsageFollow = Struct.new(:state, :since, :limit, keyword_init: true) do
     include Told
 
@@ -396,14 +396,14 @@ module Withruntime
     end
   end
 
-  # What one line of usage cost since the last follow.
-  # - +id+: The line's ID, as the usage export names it.
-  # - +resource_id+: The ID its product names the resource by (for what you run, its own ID).
+  # Cost increase of one usage line since the previous call.
+  # - +id+: Line ID, as in the usage export.
+  # - +resource_id+: The resource's ID.
   # - +project_id+: Its project.
-  # - +meter+: The card's meter (`cpu`, `memory`, `disk`, `traffic-out`, ...).
-  # - +starts_at+: The hour's first moment (UTC).
-  # - +micros+: What it cost since the last follow, in integer microdollars as text: charge it once.
-  # - +charged_micros+: What the line has cost in all so far, in integer microdollars as text.
+  # - +meter+: The meter on the price card (`cpu`, `memory`, `disk`, `traffic-out`, ...).
+  # - +starts_at+: Start of the hour (UTC).
+  # - +micros+: Cost since the previous call, in microdollars, as an integer string. Charge it once.
+  # - +charged_micros+: Total cost of the line so far, in microdollars, as an integer string.
   UsageIncrease = Struct.new(:id, :resource_id, :project_id, :meter, :starts_at, :micros, :charged_micros, keyword_init: true) do
     include Told
 
@@ -434,10 +434,10 @@ module Withruntime
     end
   end
 
-  # The organization's usage since the last follow: each line's increase, once, and the state to follow from next.
-  # - +items+: Each line that cost more since the last follow, and by how much.
-  # - +state+: Save it in the same transaction as what you charge for `items`, and send it on the next follow.
-  # - +more+: Whether more is ready to read now: follow again at once; else, follow again when you next want to charge.
+  # The organization's usage since the previous call: each increase exactly once, and the state for the next call.
+  # - +items+: Lines whose cost increased since the previous call, and by how much.
+  # - +state+: Save this in the same transaction as your charges for `items`, and send it with the next call.
+  # - +more+: Whether there is more to read now. If true, call again immediately; otherwise, when you next want to charge.
   UsageFollowed = Struct.new(:items, :state, :more, keyword_init: true) do
     include Told
     include Listed
@@ -461,7 +461,7 @@ module Withruntime
     end
   end
 
-  # What the organization has used and has left at the price card's rates, and its plan's limits.
+  # The organization's usage, remaining credit and plan limits.
   class UsageClient
     include Told
 
@@ -471,17 +471,17 @@ module Withruntime
       @transport = transport
     end
 
-    # Returns the organization's credit and charges (everything credited and spent, what is left, and this month's use and its cost by meter), its plan and its plan's limits; with key, that key's spend.
+    # Returns what the organization has spent: its credits, charges and balance, this month's usage and cost by meter, and its plan with limits. With key, also what that key spent.
     def get(key: nil, by: nil, meter: nil, since: nil, **given)
       Usage.from(@transport.request("GET", "/v2/usage", query: Withruntime.fields({ "key" => key, "by" => by, "meter" => meter, "since" => since }, given), idempotent: true))
     end
 
-    # Returns the organization's measured usage in a time range, of every resource or only those named: each meter of each hour of each thing you run, disk or address, what it used and its price at the card, oldest first, paginated. Each line settles at its hour's end and is final once finalThrough reaches it, so closed hours can be read while resources run. To charge your own users for what they ran, within seconds, use `POST /v2/usage:follow`.
+    # Returns measured usage in a time range, for all or selected resources, oldest first and paginated. Each line is one meter in one hour for one machine, disk or address, with usage and cost at list price. A line settles at the end of its hour and is final once finalThrough reaches it, so you can read past hours while resources are running. To bill your own users within seconds, use `POST /v2/usage:follow`.
     def export(since: nil, until: nil, by: nil, resource_id: nil, cursor: nil, limit: nil, **given)
       UsageExport.from(@transport.request("GET", "/v2/usage/export", query: Withruntime.fields({ "since" => since, "until" => binding.local_variable_get(:until), "by" => by, "resourceId" => resource_id, "cursor" => cursor, "limit" => limit }, given), idempotent: true))
     end
 
-    # Returns what each line of the organization's usage cost since the state you send, once, and the state to send next: the way to charge your own users for what they ran, within seconds of each minute. Save the state in the same transaction as what you charge, and send each state once; a line is followed until it can no longer change, so a late minute is charged when it lands, and none is charged twice, across restarts too.
+    # Returns the cost of each usage line since the state you send, exactly once, and the state for the next call. Use it to bill your own users within seconds of each minute. Save the state in the same transaction as your charges, and send each state once. Lines are followed until they are final, so late usage is included when it arrives and nothing is charged twice, even across restarts.
     def follow(state: nil, since: nil, limit: nil, idempotency_key: nil, **given)
       UsageFollowed.from(@transport.request("POST", "/v2/usage:follow", body: Withruntime.fields({ "state" => state, "since" => since, "limit" => limit }, given), idempotency_key: idempotency_key, idempotent: true))
     end

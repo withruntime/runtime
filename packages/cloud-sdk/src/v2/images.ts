@@ -1,6 +1,3 @@
-/* What `up` sets in the images that a project's own Dockerfiles make, on its machine alone: each setting stands under the image its step begins from,
-   once, so every stage made of that one has it, and an image with no such step is as its author wrote it. */
-
 type Read = (file: string) => string;
 /** `env` (`NAME=value`), for each image that a step `where` holds for is run in; `key`: what the project is told it by. */
 export type Setting = { key: string; env: string; where: (line: string) => boolean };
@@ -15,7 +12,6 @@ export function withSettings(file: string, text: string, settings: Setting[]): {
     const [, from, as] = (within !== undefined || (at && /\\\s*$/.test(lines[at - 1]!)) ? null : /^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(line)) ?? [], stage = stages.at(-1);
     if (from) stages.push({ at, from: from.toLowerCase(), ...(as && { as: as.toLowerCase() }), asks: [] });
     else if (stage && !/^\s*#/.test(line)) stage.asks.push(...settings.filter((s) => !stage.asks.includes(s) && s.where(line)));
-    // What a heredoc holds may begin a line as an image's does.
     if (within === undefined) within = /^\s*(?:RUN|COPY|ADD)\b.*<<-?\s*["']?(\w+)/i.exec(line)?.[1];
     else if (line.trim() === within) within = undefined;
   }

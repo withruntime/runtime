@@ -57,151 +57,151 @@ import type { Stored } from "./sandboxes.js";
 import type { MachineUpdateGiven } from "./sandboxes.js";
 import type { CodeEvent } from "./sandboxes.js";
 
-/** What getRun takes in its query. */
+/** The query parameters of getRun. */
 export type MachineGetRunQuery = {
-  /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
+  /** Seconds to wait for it to finish, 0 to 60. It returns after at most 50 seconds. At least 0. At most 60. */
   wait?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type MachineGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type MachineListQuery = {
-  /** Only those in these states, comma-separated. */
+  /** Filter by state, comma-separated. */
   state?: string;
-  /** Only the one of this name. */
+  /** Filter by name. */
   name?: string;
-  /** Only those made since. */
+  /** Filter by creation time: only those created since. */
   createdAfter?: string;
-  /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+  /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
   label?: string[];
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What read takes in its query. */
+/** The query parameters of read. */
 export type MachineReadQuery = {
   /** The file's path. */
   path: string;
 };
 
-/** What write takes in its query. */
+/** The query parameters of write. */
 export type MachineWriteQuery = {
   /** The file's path. */
   path: string;
-  /** Its mode, in octal (`644`). */
+  /** File mode in octal (`644`). */
   mode?: string;
-  /** Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+  /** Write at this byte offset, keeping the rest of the file, which is created if missing. If it fails, part of the range may have been written: send it again. To upload in parallel, write parts in any order to a new path, then rename the file with its size and sha256 to move it into place once complete. At least 0. */
   offset?: number;
-  /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset. */
+  /** SHA-256 of the content, in hex. A mismatch returns 409 `checksum_mismatch`. Can't be used with offset. */
   sha256?: string;
 };
 
-/** What processOutput takes in its query. */
+/** The query parameters of processOutput. */
 export type MachineProcessOutputQuery = {
-  /** Output after this byte. At least 0. Default: 0. */
+  /** Return output after this byte offset. At least 0. Default: 0. */
   cursor?: number;
-  /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+  /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
   tail?: number;
-  /** Only what was written from this time on: a time, or how long ago (`10m`). */
+  /** Only output since this time: a timestamp, or how long ago (`10m`). */
   since?: string;
-  /** Only what was written before it. */
+  /** Only output before this time. */
   until?: string;
-  /** Only lines this bad or worse. */
+  /** Only lines with at least this log level. */
   level?: "error" | "warn" | "info" | "debug" | (string & {});
-  /** Only lines that hold this text, in capitals or not. */
+  /** Only lines that contain this text (case-insensitive). */
   search?: string;
-  /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
+  /** Seconds to wait for new output or for the process to exit, at most 8. At least 0. At most 8. */
   waitSeconds?: number;
-  /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
+  /** Maximum number of bytes. At least 4096. At most 196608. Default: 65536. */
   maxBytes?: number;
-  /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. */
+  /** Stream NDJSON events from the cursor until the process exits, like `Accept: application/x-ndjson`. */
   follow?: boolean;
 };
 
-/** What stat takes in its query. */
+/** The query parameters of stat. */
 export type MachineStatQuery = {
   /** The file's path. */
   path: string;
-  /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
+  /** Also return the file's SHA-256, computed from its content, for example to verify an uploaded file. Default: false. */
   sha256?: boolean;
 };
 
-/** What listFiles takes in its query. */
+/** The query parameters of listFiles. */
 export type MachineListFilesQuery = {
-  /** The directory; a relative one is as in a command. Default: ".". */
+  /** The directory. Relative paths are resolved from the working directory. Default: ".". */
   path?: string;
-  /** How deep to list. At least 1. At most 10. Default: 1. */
+  /** Maximum depth. At least 1. At most 10. Default: 1. */
   depth?: number;
-  /** At most this many entries. At least 1. At most 2000. Default: 2000. */
+  /** Maximum number of entries. At least 1. At most 2000. Default: 2000. */
   limit?: number;
-  /** List entries whose names start with a dot. Default: true. */
+  /** Include entries whose names start with a dot. Default: true. */
   hidden?: boolean;
-  /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
+  /** Only entries whose path, relative to the directory, matches this glob: `*` within a name, `**` across directories, `?` for one character, `{a,b}` for alternatives (`**\/*.py`). At most 512 characters, 32 wildcards and 64 alternatives. Unless depth is set, it searches as deep as the glob goes (10 levels for `**`), and up to 50,000 entries instead of 2,000. At most 512 characters. */
   glob?: string;
 };
 
-/** What watchFiles takes in its query. */
+/** The query parameters of watchFiles. */
 export type MachineWatchFilesQuery = {
-  /** The folder; a relative one is as in a command. */
+  /** The directory. Relative paths are resolved from the working directory. */
   path: string;
-  /** Watch every folder under it too, those made later among them. Default: false. */
+  /** Also watch all subdirectories, including new ones. Default: false. */
   recursive?: boolean;
 };
 
-/** What downloadFolder takes in its query. */
+/** The query parameters of downloadFolder. */
 export type MachineDownloadFolderQuery = {
-  /** The folder, such as `/workspace/app`; a relative one is as in a command. */
+  /** The directory, such as `/workspace/app`. Relative paths are resolved from the working directory. */
   path: string;
   /** Compress the archive with gzip. Default: false. */
   gzip?: boolean;
-  /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+  /** User that creates the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
   user?: string;
-  /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
+  /** Paths to exclude, relative to the directory and comma-separated (`node_modules,.cache`). No wildcards, at most 32. */
   exclude?: string;
 };
 
-/** What uploadFolder takes in its query. */
+/** The query parameters of uploadFolder. */
 export type MachineUploadFolderQuery = {
-  /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
+  /** The directory, such as `/workspace/app`, created if missing. Relative paths are resolved from the working directory. */
   path: string;
-  /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+  /** User that extracts the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
   user?: string;
 };
 
-/** What writeFolderUpload takes in its query. */
+/** The query parameters of writeFolderUpload. */
 export type MachineWriteFolderUploadQuery = {
-  /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
+  /** Byte offset of the part in the archive, no higher than the number of bytes received so far. Bytes that were already received are skipped, so a retry never extracts them twice. At least 0. Default: 0. */
   offset?: number;
 };
 
-/** What metrics takes in its query. */
+/** The query parameters of metrics. */
 export type MachineMetricsQuery = {
-  /** The window: the last `15m` or `1h`. Default: "1h". */
+  /** Time range: the last `15m` or `1h`. Default: "1h". */
   range?: "15m" | "1h" | (string & {});
 };
 
-/** What screenshot takes in its query. */
+/** The query parameters of screenshot. */
 export type MachineScreenshotQuery = {
-  /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
+  /** `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png". */
   format?: "png" | "jpeg" | "pdf" | (string & {});
-  /** A jpeg's quality. At least 1. At most 100. Default: 80. */
+  /** JPEG quality. At least 1. At most 100. Default: 80. */
   quality?: number;
-  /** A browser's alone: the page it opens first. At most 8192 characters. */
+  /** Browsers only: open this URL first. At most 8192 characters. */
   url?: string;
-  /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
+  /** Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum. */
   fullPage?: boolean;
-  /** That part: `x,y,width,height`. At most 40 characters. */
+  /** Capture only this area: `x,y,width,height`. At most 40 characters. */
   region?: string;
 };
 
-/** A machine's run. */
+/** The run of a machine. */
 export class MachineRun {
   static {
     told(this);
@@ -213,13 +213,13 @@ export class MachineRun {
     this.#id = id;
   }
 
-  /** Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. */
+  /** Returns a machine's run: the result of each step so far, its error, and `endedAt` once it has finished. Kept for 14 days after the machine is deleted, with the last 256 KiB of output in total. A create's own `run` command is returned as one `exec` step. */
   get(query: MachineGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
     return this.#c.getRun(this.#id, query, options);
   }
 }
 
-/** A machine's files. */
+/** The files of a machine. */
 export class MachineFiles {
   static {
     told(this);
@@ -236,95 +236,95 @@ export class MachineFiles {
     return [this.#c, this.#id];
   }
 
-  /** Returns a file's bytes. */
+  /** Returns a file's content. */
   read(path: string, query: Omit<MachineReadQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     return this.#c.read(this.#id, { ...query, path: path } as MachineReadQuery, options);
   }
 
-  /** Yields a file's bytes as they come, never held whole, so a file of any size: one read of one version of it. A connection lost once it began raises StreamCutError, never a short end. */
+  /** Reads a file of any size in chunks, without loading it all into memory. All chunks come from the same version of the file. A connection lost before the end raises StreamCutError. */
   readStream(path: string, query: Omit<MachineReadQuery, "path"> & RequestOptions = {}, options?: RequestOptions): AsyncGenerator<Uint8Array, void> {
     return this.#c.readStream(this.#id, { ...query, path: path } as MachineReadQuery, options);
   }
 
-  /** Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
+  /** Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place. */
   write(path: string, data: Data, query: Omit<MachineWriteQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileWritten> {
     if (typeof path === "object") return writeEach(this, path, data);
     return this.#c.write(this.#id, data, { ...query, path: path } as MachineWriteQuery, options);
   }
 
-  /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
+  /** Removes a file, link or directory (use recursive for a directory that isn't empty). If it doesn't exist, the call succeeds with removed false. */
   remove(path: string | FileRemove, input: Omit<FileRemove, "path"> = {}, options?: RequestOptions): Promise<FileRemoved> {
     if (path && typeof path === "object" && !Array.isArray(path)) return (this as any).remove(...apart(arguments, 0, "path"));
     return this.#c.remove(this.#id, { ...input, path: path } as FileRemove, options);
   }
 
-  /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
+  /** Returns information about a path: a file, directory or link, or exists false if there is nothing. With sha256=true, it includes the file's SHA-256. */
   stat(path: string, query: Omit<MachineStatQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FileInfo> {
     return this.#c.stat(this.#id, { ...query, path: path } as MachineStatQuery, options);
   }
 
-  /** Lists a directory's entries in path order, to a depth. */
+  /** Lists a directory's entries by path, down to a given depth. */
   list(query: string | MachineListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     return this.#c.listFiles(this.#id, typeof query === "string" ? { path: query } : query, options);
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a machine. A paused one is woken first. */
+  /** Streams a directory of any size as a tar archive (`application/x-tar`, or `application/gzip` with gzip). Paths in it are relative to the directory (`./a.txt`). If it fails partway, for example at a file it can't read, the archive is truncated so that every tar reader rejects it. At most 4 at a time in a machine. A paused machine is resumed first. */
   downloadFolder(path: string, query: Omit<MachineDownloadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return unpacked(this, path, query, options);
     return this.#c.downloadFolder(this.#id, { ...query, path: path } as MachineDownloadFolderQuery, options);
   }
 
-  /** Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
+  /** Extracts a tar archive of any size (plain, gzip, bzip2, xz or zstd) from the request body into a directory as it arrives. The directory is created if missing. If tar fails, the error includes its message: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A paused machine is resumed first. */
   uploadFolder(path: string, data: Data, query: Omit<MachineUploadFolderQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.#c.uploadFolder(this.#id, data, { ...query, path: path } as MachineUploadFolderQuery, options);
   }
 
-  /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
+  /** Starts uploading a directory in parts, which are extracted as they arrive. Send the parts in order by offset with writeFolderUpload, then call commitFolderUpload. An upload is cancelled after 10 minutes without a call. A paused machine is resumed first. */
   beginFolderUpload(path: string | FolderUploadBegin, input: Omit<FolderUploadBegin, "path"> = {}, options?: RequestOptions): Promise<FolderUpload> {
     if (path && typeof path === "object" && !Array.isArray(path)) return (this as any).beginFolderUpload(...apart(arguments, 0, "path"));
     return this.#c.beginFolderUpload(this.#id, { ...input, path: path } as FolderUploadBegin, options);
   }
 
-  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be. */
+  /** Uploads one part of the archive, of any size, at its offset, and returns the total number of bytes received. If earlier bytes are missing, it returns 409 `upload_incomplete` with the number received: send the parts in order. If tar has failed, it returns the same error as the commit. */
   writeFolderUpload(upload: string, data: Data, query: MachineWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
     return this.#c.writeFolderUpload(this.#id, upload, data, query, options);
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Completes a directory upload. Returns the directory once everything is extracted, or tar's error: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A retry returns the same result. An upload is removed 10 minutes after its last part or commit. */
   commitFolderUpload(upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.#c.commitFolderUpload(this.#id, upload, options);
   }
 
-  /** Stops a folder upload's tar; what it unpacked so far stays. */
+  /** Cancels a directory upload. Files that were already extracted are kept. */
   abortFolderUpload(upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
     return this.#c.abortFolderUpload(this.#id, upload, options);
   }
 
-  /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
+  /** Creates a directory, and its parents unless parents is false. If it already exists, the call succeeds with created false. */
   mkdir(path: string | FileMkdir, input: Omit<FileMkdir, "path"> = {}, options?: RequestOptions): Promise<FileMade> {
     if (path && typeof path === "object" && !Array.isArray(path)) return (this as any).mkdir(...apart(arguments, 0, "path"));
     return this.#c.mkdir(this.#id, { ...input, path: path } as FileMkdir, options);
   }
 
-  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again. */
+  /** Moves a file, link or directory. Returns 409 if the new path exists, unless overwrite is set. With size or sha256, a file uploaded in parts is only moved if it is complete and matches; otherwise it returns 409 `upload_incomplete` or `checksum_mismatch` and nothing is moved. Safe to retry with sha256. */
   rename(input: FileRename, options?: RequestOptions): Promise<FileRenamed> {
     if (typeof input === "string") return this.rename({ from: input, to: options as unknown as string }, arguments[2] as RequestOptions);
     return this.#c.rename(this.#id, input, options);
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. */
+  /** Creates an expiring URL for one file that works without an API key. GET downloads it (Range requests work; archive: true downloads a directory as .tar.gz), and PUT with the raw body uploads it (up to maxBytes; Content-Length is required). The link has the permissions of the key that created it, so an upload link needs write. It stops working when the key is revoked, with revokeLinks, or when the machine is deleted. A paused machine is resumed when the link is used, unless wake is false. */
   link(path: string | FileLinkCreate, input: Omit<FileLinkCreate, "path"> = {}, options?: RequestOptions): Promise<FileLink> {
     if (path && typeof path === "object" && !Array.isArray(path)) return (this as any).link(...apart(arguments, 0, "path"));
     return this.#c.link(this.#id, { ...input, path: path } as FileLinkCreate, options);
   }
 
-  /** Ends every file link made for a machine so far; links made after work. */
+  /** Revokes all existing file links of a machine. New links can still be created. */
   revokeLinks(options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.#c.revokeLinks(this.#id, options);
   }
 }
 
-/** A machine's processes. */
+/** The processes of a machine. */
 export class MachineProcesses {
   static {
     told(this);
@@ -341,38 +341,38 @@ export class MachineProcesses {
     return [this.#c, this.#id];
   }
 
-  /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Returns a process's output (logs) after a cursor, and the cursor to continue from. Use `start` as the process ID for the machine's start command. The latest 1 MiB is kept; truncated is true if the cursor is older than that. */
   output(process: string, query: MachineProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     return this.#c.processOutput(this.#id, process, query, options);
   }
 
-  /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
+  /** Sends input to a process started with stdinOpen or a pty, and returns how much input it has received. */
   write(process: string, input: ProcessInput = {}, options?: RequestOptions): Promise<ProcessWritten> {
     return this.#c.writeProcess(this.#id, process, input, options);
   }
 
-  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its process group; SIGKILL goes to everything it started. A process that has exited is left alone, so it is safe to retry. */
   signal(process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
     return this.#c.signalProcess(this.#id, process, input, options);
   }
 
-  /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
+  /** Resizes the terminal of a process started with a pty (columns and rows; the process gets SIGWINCH), and returns the process. Returns 409 if it has no pty. A process that has exited is left alone, so it is safe to retry. */
   resize(process: string, input: Terminal, options?: RequestOptions): Promise<Process> {
     return this.#c.resizeProcess(this.#id, process, input, options);
   }
 
-  /** Lists a machine's processes, newest first: those running and those that ended lately. */
+  /** Lists a machine's processes, newest first: running and recently exited ones. */
   list(options?: RequestOptions): Promise<ProcessList> {
     return this.#c.listProcesses(this.#id, options);
   }
 
-  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
+  /** Streams the output of a running process by its ID, from cursor (default: the beginning, or the last lines with tail). After it exits, wait() returns the process with its exit code. For cursor, use nextCursor from an earlier read, or a chunk's offset to get that chunk again. */
   follow(process: string, query: { cursor?: number; tail?: number; level?: "error" | "warn" | "info" | "debug"; search?: string; since?: string } = {}, options?: RequestOptions): Stream<OutputChunk, Finished<Process>> {
     return this.#c.followProcess(this.#id, process, query, options);
   }
 }
 
-/** A machine's network. */
+/** The network of a machine. */
 export class MachineNetwork {
   static {
     told(this);
@@ -389,24 +389,24 @@ export class MachineNetwork {
     return [this.#c, this.#id];
   }
 
-  /** Returns where a machine may connect out. */
+  /** Returns the outbound network rules of a machine. */
   get(options?: RequestOptions): Promise<SandboxNetwork> {
     return this.#c.getNetwork(this.#id, options);
   }
 
-  /** Replaces where a machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
+  /** Replaces the outbound network rules of a machine. They apply to new connections immediately. Open connections that are no longer allowed are closed within a second. */
   set(input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.#c.setNetwork(this.#id, input, options);
   }
 }
 
-/** One of machines: What every product you run does. */
+/** A resource of `machines`: The calls shared by all machine products. */
 export class Machine {
   static {
     told(this);
   }
   readonly #c: Machines & { get(id: string, query?: MachineGetQuery, options?: RequestOptions): Promise<{ info: SandboxInfo }> };
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: SandboxInfo;
   readonly run: MachineRun & Machine["exec"];
   readonly files: MachineFiles;
@@ -427,77 +427,77 @@ export class Machine {
     return [this.#c, this.id];
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
 
-  /** Its vCPUs, 1 to 32; its product's default when omitted. At least 1. At most 32. */
+  /** Number of vCPUs, 1 to 32. Defaults to the product's default. At least 1. At most 32. */
   get vcpu(): number | undefined {
     return this.info.vcpu;
   }
 
-  /** Its memory in GB (10^9 bytes), 1 to 8 GB per vCPU. One under the least sold is raised to it, one over is refused; `2.5` is taken. When omitted, 2 GB per vCPU it names, else its product's default. A Max machine (`cpu: max`) has 2 GB to 4 GiB per vCPU, 4 GiB when omitted. At least 0. */
+  /** Memory in GB (10^9 bytes), 1 to 8 GB per vCPU. Fractions such as `2.5` are allowed. A value below the minimum is raised to it; a value above the maximum is rejected. Defaults to 2 GB per vCPU if you set `vcpu`, else to the product's default. Max machines (`cpu: max`) have 2 GB to 4 GiB per vCPU, 4 GiB by default. At least 0. */
   get memoryGB(): number | undefined {
     return this.info.memoryGB;
   }
 
-  /** Its disk in GB (10^9 bytes), at most 8 GB per GB of its memory. A larger one raises its memory and vCPUs to hold it. When omitted, the largest of 8 GB, 4 GB per GB of its memory and its image's size. At least 1. */
+  /** Disk size in GB (10^9 bytes), up to 8 GB per GB of memory. A larger disk raises the memory and vCPUs to match. Defaults to the largest of 8 GB, 4 GB per GB of memory and the image's size. At least 1. */
   get diskGB(): number | undefined {
     return this.info.diskGB;
   }
 
-  /** `standard` when omitted, or `max`. Max: our fastest vCPUs, AMD Zen 5, at most 8, for CI runners and sandboxes. */
+  /** CPU type: `standard` (default) or `max`. Max is our fastest CPU, AMD Zen 5, up to 8 vCPUs, for CI runners and sandboxes. */
   get cpu(): "standard" | "max" | (string & {}) | undefined {
     return this.info.cpu;
   }
 
-  /** The image it boots, by name (its newest version), `name:version`, `name:tag` or ID; Runtime's own when omitted. */
+  /** The image to boot: a name (latest version), `name:version`, `name:tag` or ID. Defaults to Runtime's image. */
   get image(): string | undefined {
     return this.info.image;
   }
 
-  /** Who all in it runs as when a call names no `user`: `runtime` (uid 1000, with sudo), `root`, or any user of its image, by name or uid. Its image's when omitted (an OCI image's `USER`, root when it names none), else `runtime`. */
+  /** Default user for commands. `runtime` (uid 1000, with sudo), `root`, or any user in the image, by name or uid. Defaults to the image's user (an OCI image's `USER`, or root if it has none), else `runtime`. */
   get user(): string | undefined {
     return this.info.user;
   }
 
-  /** Ports reached from the internet, each at its own address. A paused one resumes when its door lets a client in. None if omitted, but a database's own; [] opens none. Its first named door's address: `RUNTIME_DOOR`. At most 8 items. */
+  /** TCP ports to expose to the internet, each at its own address. An allowed connection resumes a paused machine. None by default, except a database's own port; `[]` exposes none. `RUNTIME_DOOR` holds the first named door's address. At most 8 items. */
   get doors(): Door[] | undefined {
     return this.info.doors;
   }
 
-  /** How many of it run, each billed as one. For a web service or a worker. An update replaces them in turn, dropping no request; each one's own disk goes with it. A cron job's are the runs it makes at once at each of its times, numbered from 0 in `RUNTIME_TASK_INDEX`. Not with `volumes` or `maxCost`. At least 1. At most 16. */
+  /** Number of instances of a web service or worker. Each is billed as one machine. Updates replace them one at a time without dropping requests; each instance's disk is deleted with it. For a cron job, the number of parallel runs at each scheduled time, numbered from 0 in `RUNTIME_TASK_INDEX`. Can't be combined with `volumes` or `maxCost`. At least 1. At most 16. */
   get copies(): number | undefined {
     return this.info.copies;
   }
 
-  /** It grows from `copies` to this many while busy. Requests that wait grow it too; it shrinks once quiet. At least 1. At most 16. */
+  /** Autoscale up to this many instances. Adds instances when they are busy or requests are queued, and goes back down to `copies` when idle. At least 1. At most 16. */
   get maxCopies(): number | undefined {
     return this.info.maxCopies;
   }
 
-  /** Runtime makes it a password at create. It is in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, shown in its create's answer, never in a get's; a fork keeps it. A database's always. */
+  /** Generate a password at create. It is available in `RUNTIME_PASSWORD` and /run/secrets/RUNTIME_PASSWORD, and returned by the create call but not by get; forks keep it. Always on for databases. */
   get makePassword(): boolean | undefined {
     return this.info.makePassword;
   }
 
-  /** The secrets it may get, by name, a stored one's or its own; [] none. Omitted, or its own alone, where it gets every stored one its scope admits. */
+  /** Names of the secrets it can use, stored or its own; `[]` for none. Not set, or only its own secrets, when it gets every stored secret whose scope allows it. */
   get secrets(): string[] | undefined {
     return this.info.secrets;
   }
 
-  /** When it runs on its own, whether that is paused, its next run, and why its last time made none; none with no schedule. */
+  /** Its schedule, if it has one: when it runs, whether it is paused, the next run, and why the last run couldn't be started. */
   get schedule(): Schedule | undefined {
     return this.info.schedule;
   }
 
-  /** The path each new version answers before it serves; none when its port alone says it is ready. */
+  /** The health check for new versions. Not set when only the port is checked. */
   get healthCheck(): HealthCheck | undefined {
     return this.info.healthCheck;
   }
 
-  /** Its product's kind: `sandbox` for a sandbox, `app` for an app, and so on. */
+  /** The kind of product: `sandbox` for a sandbox, `app` for an app, and so on. */
   get object(): "sandbox" | "function" | "app" | "worker" | "site" | "ci" | "browser" | "desktop" | "container" | "build" | "job" | "postgres" | "mysql" | "cache" | "docdb" | "search" | "queue" | "stream" | "analytics" | "workflows" | "auth" | (string & {}) {
     return this.info.object;
   }
@@ -507,7 +507,7 @@ export class Machine {
     return this.info.name;
   }
 
-  /** Where it is: the machine, never its run. A cron job never runs itself, so its state is its schedule's: `scheduled`, `paused`, `finished` once its one time ran, or `error` when its last time made no run (`schedule.lastError` says why); only a cron job is `scheduled` or `finished`. Its run is over once `endedAt` is set. */
+  /** State of the machine, not of its `run` command, which has exited once `endedAt` is set. For a cron job, the state of its schedule: `scheduled`, `paused`, `finished` (a one-time schedule has run) or `error` (the last run couldn't be started; see `schedule.lastError`). Only cron jobs are `scheduled` or `finished`. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | "scheduled" | "finished" | (string & {}) {
     return this.info.state;
   }
@@ -522,152 +522,152 @@ export class Machine {
     return this.info.createdAt;
   }
 
-  /** When it was deleted: a delete's answer alone. */
+  /** When it was deleted. Only returned by the delete call. */
   get deletedAt(): string | undefined {
     return this.info.deletedAt;
   }
 
-  /** Undoes this delete once, by `POST /v2/undo`; told in its answer alone. None: it is final. */
+  /** Token to undo this delete once, with `POST /v2/undo`. Only returned by the delete call; not set if the delete is final. */
   get undo(): string | undefined {
     return this.info.undo;
   }
 
-  /** Until when `undo` works: 24 hours. What it keeps is billed as a disk until then, or until undone or ended. */
+  /** When `undo` expires: 24 hours after the delete. The kept data is billed as disk until then, or until you undo or end it. */
   get undoUntil(): string | undefined {
     return this.info.undoUntil;
   }
 
-  /** Its revision, changed by every change to it: what an update's If-Match names. */
+  /** Revision number, changed by every update. Use it in `If-Match`. */
   get revision(): number | undefined {
     return this.info.revision;
   }
 
-  /** Seconds with nothing happening before it pauses; 0 never. Default: 60. */
+  /** Idle seconds before it pauses; 0 means never. Default: 60. */
   get idlePauseSeconds(): number | undefined {
     return this.info.idlePauseSeconds;
   }
 
-  /** Days of its disk's history kept off-site; 0 none. Default: 0. */
+  /** Days of disk history kept off-site; 0 for none. Default: 0. */
   get restoreHistoryDays(): number | undefined {
     return this.info.restoreHistoryDays;
   }
 
-  /** The second its disk was restored or branched to, once laid: the `at` asked or, where its disk rewrote blocks faster than they reached off-site, the last second before that, the latest kept whole. None for one never restored. */
+  /** The point in time its disk was restored or branched to: the requested `at`, or the latest complete second before it if the disk was changing faster than it was copied off-site. Not set if never restored. */
   get restoredTo(): string | undefined {
     return this.info.restoredTo;
   }
 
-  /** The most it may cost in all, in US dollars; none when it has no such cap. */
+  /** Maximum total cost in US dollars, if set. */
   get maxCost(): string | undefined {
     return this.info.maxCost;
   }
 
-  /** What it has cost so far, in US dollars, as its `maxCost` counts it: once this reaches `maxCost`, it pauses. Only for one with a `maxCost`; what any other costs is read by `usage.export` with its ID. */
+  /** Cost so far in US dollars, counted towards `maxCost`. Only set with a `maxCost`; for other machines, use `usage.export` with the ID. */
   get spent(): string | undefined {
     return this.info.spent;
   }
 
-  /** Whether a call that reaches it paused resumes it; false: only its own resume does, and such a call answers 409 `sandbox_paused`. Default: true. */
+  /** Whether a call resumes it when paused. If false, only a resume call does, and other calls return 409 `sandbox_paused`. Default: true. */
   get autoWake(): boolean | undefined {
     return this.info.autoWake;
   }
 
-  /** Its run's exit code, once its run ended; none for one a signal or its timeout ended. */
+  /** Exit code of `run`, once it has exited. Not set if a signal or its timeout ended it. */
   get exitCode(): number | undefined {
     return this.info.exitCode;
   }
 
-  /** When its run ended: said once, and kept in every state after. Wait for it with getRun's `wait`. */
+  /** When `run` exited. Stays set afterwards. To wait for it, use getRun's `wait`. */
   get endedAt(): string | undefined {
     return this.info.endedAt;
   }
 
-  /** The last lines of its run's output, stdout and stderr together, at most 20 (its last 4 KiB), once its run ended: read without waking it. */
+  /** The last lines of `run`'s output (stdout and stderr, up to 20 lines or 4 KiB), once it has exited. Reading them doesn't resume the machine. */
   get lastLines(): string | undefined {
     return this.info.lastLines;
   }
 
-  /** When its pause began (or its run ended), while it is paused. */
+  /** When it was paused (or its `run` exited), while it is paused. */
   get pausedAt(): string | undefined {
     return this.info.pausedAt;
   }
 
-  /** The command it starts, where it came from, and how it went in this life, when it has one. */
+  /** Its start command, if any: where it came from, and its status since the last boot. */
   get start(): MachineStartState | undefined {
     return this.info.start ?? (calledAs(this, "start") as never);
   }
 
-  /** An update's answer alone, for one with `files` and a start with a ready check: how its wait went. */
+  /** Readiness check result. Only returned by an update with `files`, when the start command has a readiness check. */
   get ready(): MachineReady | undefined {
     return this.info.ready;
   }
 
-  /** `true`: others on its project's private network open connections to it, and it opens none to them, since its image may be code you did not write and its create named no `networks`. A create that names them has it reach what is on each. */
+  /** If `true`, it accepts connections on the project's private network but can't open any, because its image may be third-party code and no `networks` were set at create. List `networks` at create to give it access to them. */
   get onlyAnswers(): boolean | undefined {
     return this.info.onlyAnswers;
   }
 
-  /** After an update of its `image`: the image that holds its disk as the version before left it, made once that version gave its last answer, kept 7 days (an images update of its lifetime keeps it longer) and billed as disk for the bytes it holds. An update to it brings that disk back; an images delete ends it, and its cost. */
+  /** After an update of `image`: an image with the previous version's disk, saved once that version finished its last request. Kept for 7 days (extend it with an images update) and billed as disk. Update to this image to roll back, or delete it to stop the cost. */
   get previousImage(): string | undefined {
     return this.info.previousImage;
   }
 
-  /** What it was asked and does not hold, each field to why: a size past the room it was made with, files it could not write. The change is kept: send another to change it. */
+  /** Settings that couldn't be applied, each with the reason: for example, a size it can't grow to, or files that couldn't be written. The requested change is kept until you send another. */
   get refused(): Record<string, string> | undefined {
     return this.info.refused;
   }
 
-  /** The password it made (`makePassword`): in its create's answer and that of a `getOrCreate` that found it, for a key that may run commands in it, never in a get's. In a database's, `user` is who signs in with it. A database's `connection` answers it again. */
+  /** The generated password (`makePassword`). Returned by create, and by a `getOrCreate` that finds an existing one, if the API key can run commands in it; never by get. For a database, `user` is the matching user name, and `connection` returns the password again. */
   get password(): string | undefined {
     return this.info.password;
   }
 
-  /** Beside `password`, for a data product with its door open, but MySQL: what its clients connect with from anywhere, its password in it. */
+  /** Returned with `password` for databases other than MySQL that are exposed to the internet: the full connection string, password included. */
   get connectionString(): string | undefined {
     return this.info.connectionString;
   }
 
-  /** For one that serves a port of its own (an app, a site or a function on 8080, a container on 80, a desktop on 6080, a browser's DevTools on 9222): a link that opens it. In every answer but a list's; none for a key that may not share its ports, or when its link could not be signed. It works a day, or to the calling key's end if sooner. A `public` one's is its plain address. previews.create shares another port. */
+  /** URL that opens it, for products that serve a port: 8080 for an app, site or function, 80 for a container, 6080 for a desktop, 9222 for a browser's DevTools. Valid for a day, or until the calling key expires if sooner; a `public` one is a permanent plain URL. Not returned in lists, for keys that can't share ports, or if the link couldn't be signed. To share another port, use previews.create. */
   get url(): string | undefined {
     return this.info.url ?? (calledAs(this, "url") as never);
   }
 
-  /** A browser's DevTools WebSocket, with its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
+  /** A browser's DevTools WebSocket URL, including its token. Pass it to Playwright's `connectOverCDP` or Puppeteer's `connect`. */
   get cdpUrl(): string | undefined {
     return this.info.cdpUrl;
   }
 
-  /** When Runtime deletes it for good (`deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused); none: kept until deleted. */
+  /** When it will be deleted permanently (from `deleteAfterSeconds`, or `deletePausedAfterSeconds` while paused). Not set: kept until you delete it. */
   get deleteAt(): string | undefined {
     return this.info.deleteAt;
   }
 
-  /** Seconds a pause by its caller or its own idling may last until Runtime deletes it; none: kept. */
+  /** Seconds it can stay paused, by you or from idling, before it is deleted. Not set: kept. */
   get deletePausedAfterSeconds(): number | undefined {
     return this.info.deletePausedAfterSeconds;
   }
 
-  /** Its snapshots on a timer. */
+  /** Its automatic snapshot schedule. */
   get snapshotSchedule(): SnapshotSchedule | undefined {
     return this.info.snapshotSchedule;
   }
 
-  /** Seconds it runs before it pauses, from each wake; none on one with no time limit. */
+  /** Seconds it runs after each resume before it pauses. Not set without a time limit. */
   get timeoutSeconds(): number | undefined {
     return this.info.timeoutSeconds;
   }
 
-  /** When its time limit pauses it, its disk and memory kept; none while it does not run, and on one with no time limit. */
+  /** When its time limit pauses it, with disk and memory kept. Not set while it isn't running, or without a time limit. */
   get pausesAt(): string | undefined {
     return this.info.pausesAt;
   }
 
-  /** Whether its delete is refused (409 `delete_protected`) until an update turns this off. */
+  /** Whether deletes are blocked (409 `delete_protected`) until an update turns this off. */
   get deleteProtection(): boolean | undefined {
     return this.info.deleteProtection;
   }
 
-  /** Its time limit in 1.0's words, read-only, whose end a v1 call may have made a delete; none on one with no time limit. */
+  /** Its time limit as in 1.0, read-only, which a v1 call may have set to delete it; none without a time limit. */
   get v1Limit(): V1Limit | undefined {
     return this.info.v1Limit;
   }
@@ -678,51 +678,51 @@ export class Machine {
     return this;
   }
 
-  /** Deletes a machine, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes. */
+  /** Deletes a machine, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted. */
   delete(options?: RequestOptions): Promise<SandboxInfo> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Pauses a machine: stopped with its memory and disk kept, until a call to it resumes it. */
+  /** Pauses a machine: stops it, keeping its memory and disk. The next call to it resumes it. */
   async pause(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.pause(this.id, options);
     return this;
   }
 
-  /** Resumes a machine that is paused where it was, its memory and processes as they were. */
+  /** Resumes a machine that is paused, with its memory and processes intact. */
   async resume(options?: RequestOptions): Promise<this> {
     this.info = await this.#c.resume(this.id, options);
     return this;
   }
 
-  /** With `stream: true`, its output as it comes, as `execStream` answers it. */
+  /** With `stream: true`, returns the output while the command runs, like `execStream`. */
   exec(cmd: string | string[] | (ExecRequest & Hears), input: Omit<ExecRequest, "cmd"> & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Finished<Process>>;
   exec(cmd: ExecRequest & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Finished<Process>>;
   exec(cmd: string | string[], input?: Omit<ExecRequest, "cmd"> & Hears & Waited, options?: RequestOptions): Promise<Ran<Process>>;
   exec(cmd: ExecRequest & Hears & Waited, options?: RequestOptions): Promise<Ran<Process>>;
   exec(cmd: string | string[] | (ExecRequest & Hears), input?: Omit<ExecRequest, "cmd"> & Hears, options?: RequestOptions): Promise<Process>;
-  /** Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`. */
+  /** Runs a command and returns its process and output when it exits, or immediately with wait false. A paused machine is resumed first; with autoWake false, the call returns 409 `sandbox_paused` instead. A retry with the same Idempotency-Key doesn't run the command again: it returns the first run's process. A different command with the same key returns 409 `idempotency_key_reused`. After 20 seconds, the response starts with status 200 and sends spaces until the command exits; an error after that is in the body, with its `status`. */
   exec(cmd: string | string[] | (ExecRequest & Hears), input: any = {}, options?: RequestOptions): any {
     if (cmd && typeof cmd === "object" && !Array.isArray(cmd)) return (this as any).exec(...apart(arguments, 0, "cmd"));
     return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
   }
 
-  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  /** Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported. */
   watchFiles(path: string, query: Omit<MachineWatchFilesQuery, "path"> & RequestOptions = {}, options?: RequestOptions): EventStream<FileEvent, void> {
     return this.#c.watchFiles(this.id, { ...query, path: path } as MachineWatchFilesQuery, options);
   }
 
-  /** Returns a machine's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Returns a machine's CPU, memory, disk and pressure metrics, measured on the host over 0.2 seconds. Reading them doesn't resume a paused machine or prevent an idle pause. A machine that isn't running has no current values. */
   metrics(query: MachineMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.#c.metrics(this.id, query, options);
   }
 
-  /** Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Clones a machine, with its current memory and disk, into `count` running copies on the same server. A retry with the same Idempotency-Key returns the same copies. */
   fork(input: ForkRequest = {}, options?: RequestOptions): Promise<Forked & { sandboxes: Listed<SandboxInfo, Machine>[] }> {
     return this.#c.fork(this.id, input, options);
   }
 
-  /** Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
+  /** Restores a machine's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result. */
   async restore(at: string, input: Omit<RestoreRequest, "at"> = {}, options?: RequestOptions): Promise<this> {
     const now = await this.#c.restore(this.id, { ...input, ...led("at", at) } as RestoreRequest, options);
     if (now.id !== this.id) return new (this.constructor as new (client: unknown, info: unknown) => this)(this.#c, now);
@@ -730,12 +730,12 @@ export class Machine {
     return this;
   }
 
-  /** Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Takes a snapshot of a machine's memory and disk, as a backup or to create new ones from. With `image`, saves its disk as the next version of that image, including its memory with `memory`. It keeps running. A retry with the same Idempotency-Key returns the same snapshot. */
   snapshot(input: SnapshotRequest = {}, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     return this.#c.snapshot(this.id, input, options);
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); omitted fields stay unchanged. Sending a lifetime (`deleteAfterSeconds`) again before it ends restarts it from now; 0 removes it. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one has the changed environment before this returns (a paused one, on resume): each process it starts after the response has it, and running processes keep the one they started with, until `restart: true` restarts its start command. Its vCPUs, memory and disk grow live, without interrupting its commands. One paused or stopped is not resumed for it: it is checked at once like a live resize (more vCPUs than it was created with room for: 409; over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next resume applies them before the call that resumed it runs. A smaller size, or one that failed, returns 409 with the reason, and nothing is changed. With If-Match, applied only if its revision matches, else 412. Retrying with the same Idempotency-Key and body while it is the latest change returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   async update(input: MachineUpdateGiven = {}, options?: RequestOptions): Promise<this> {
     const rules = rulesOf(input);
     if (rules) return this.#c.setNetwork(this.id, rules, options).then(() => this);
@@ -743,47 +743,47 @@ export class Machine {
     return this;
   }
 
-  /** Returns what a machine's screen shows now: its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol). Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Takes a screenshot of a machine: the X display `:1`, or a browser's page. Returns 409 `display_not_running` (`browser_not_running` for a browser) if it isn't running. A paused machine is resumed first. */
   screenshot(query: string | { path?: string } & MachineScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     return this.#c.screenshot(this.id, query, options);
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Controls the mouse and keyboard of a machine (the X display `:1`, or a browser's page): moves, clicks, drags, scrolls and types, one step after another, and returns the mouse position. It stops at the first step that fails and returns 409 `act_failed` with that step. Returns 409 `display_not_running` (`browser_not_running` for a browser) if it isn't running. A paused machine is resumed first. */
   act(actions: Action[], input: Omit<ActRequest, "actions"> = {}, options?: RequestOptions): Promise<Acted> {
     return this.#c.act(this.id, { ...input, actions: actions } as ActRequest, options);
   }
 
-  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  /** Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice. */
   runCodeStream(code: string | RunCode, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
     if (code && typeof code === "object" && !Array.isArray(code)) return (this as any).runCodeStream(...apart(arguments, 0, "code"));
     return this.#c.runCodeStream(this.id, { ...input, code: code } as RunCode, options);
   }
 
-  /** Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first. */
+  /** Runs Python, JavaScript, TypeScript or bash code in a machine, like a notebook cell. Each `context` and `language` has its own kernel, so variables, imports and functions are kept for the next call. Returns the output, values and displayed results (text, HTML, images), and any exception with its traceback, or streams them with `Accept: application/x-ndjson`. Code is interrupted after `timeoutSeconds` or when you disconnect, and its context is kept. Returns 409 `kernel_not_installed` if the image doesn't have python3, Node.js 22 or bash. A paused machine is resumed first. */
   runCode(code: string | RunCode, input: Omit<RunCode, "code"> = {}, options?: RequestOptions): Promise<CodeRun> {
     if (code && typeof code === "object" && !Array.isArray(code)) return (this as any).runCode(...apart(arguments, 0, "code"));
     return this.#c.runCode(this.id, { ...input, code: code } as RunCode, options);
   }
 
-  /** Starts a command and returns its process at once, while the command runs on. Its output is read with `processes.output` and it is stopped with `processes.signal`. */
+  /** Starts a command and returns its process immediately while it keeps running. Read its output with `processes.output` and stop it with `processes.signal`. */
   spawn(cmd: string | string[], input: Omit<ExecRequest, "cmd" | "wait"> = {}, options?: RequestOptions): Promise<Process> {
     if (typeof cmd !== "string" && !Array.isArray(cmd)) return spawned(this.#c as never, this.id, cmd, input) as never;
     return this.exec(cmd, { ...input, wait: false }, options);
   }
 
-  /** Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that. */
+  /** Runs a command and streams its output, with stdout and stderr in order. After it exits, wait() returns the process with its exit code. If output is written faster than you read it, truncated is true and droppedBytes is the number of bytes missing: write large output to a file and read that instead. */
   execStream(cmd: string | string[] | ExecRequest, input: Omit<ExecRequest, "cmd"> = {}, options?: RequestOptions): Stream<OutputChunk, Finished<Process>> {
     if (cmd && typeof cmd === "object" && !Array.isArray(cmd)) return (this as any).execStream(...apart(arguments, 0, "cmd"));
     return this.#c.execStream(this.id, { ...input, cmd }, options);
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Machine {
   restart(...args: any[]): Promise<any>;
   reboot(...args: any[]): Promise<any>;
@@ -909,13 +909,13 @@ export interface Machine {
   readonly git: { clone(...args: any[]): Promise<any> };
 }
 
-/** What every product you run does. */
+/** The calls shared by all machine products. */
 export class Machines {
   static {
     told(this);
   }
   readonly transport: Transport;
-  /** Its product's part of each path. */
+  /** The product's path in the API. */
   protected readonly at: string;
   constructor(transport: Transport, at: string) {
     this.transport = transport;
@@ -932,13 +932,13 @@ export class Machines {
     return this[ONE](it.id);
   }
 
-  /** Makes a machine with a create's settings, runs its `steps` on it in order, each a call by its own name and input (exec, runCode, read, write, screenshot, act), answered as that call is; then deletes it, unless `keep`. An exit code is an answer; only a call's own error stops the run, named on its step. Every step is checked before anything is made. With `preview`, answers the plan and makes nothing. With `Accept: application/x-ndjson`, answers its events as they come: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
+  /** Creates a machine, runs `steps` on it in order (exec, runCode, read, write, screenshot, act), and deletes it, unless `keep` is set. Accepts the same settings as a create. A nonzero exit code doesn't stop the run; an API error does, and is reported with its step. All steps are validated before anything is created. With `preview`, it returns the plan without creating anything. With `Accept: application/x-ndjson`, it streams events: `machine`, each command's `stdout` and `stderr`, each `step`, then `end`. */
   run(input: RunRequestGiven, options?: RequestOptions): Promise<Run> {
     if (typeof input === "string" && this.at === "cron-jobs") return ranNow(this.transport, arguments);
     return this.transport.request<Run>("POST", `/v2/${this.at}:run`, { body: input, options, idempotent: true, runs: true, hides: {"machine":{"url":true}} });
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. */
   runStream(input: RunRequestGiven, options?: RequestOptions): EventStream<RunEvent, Run> {
     return new EventStream<RunEvent, Run>(
       (o) => this.transport.request<unknown>("POST", `/v2/${this.at}:run`, { body: input, options: o, idempotent: true, events: true, hides: {"machine":{"url":true}} }),
@@ -947,7 +947,7 @@ export class Machines {
     );
   }
 
-  /** Returns a machine's run: each step's answer so far, its error, and `endedAt` once it ended, kept 14 days past its delete, each step's output its last bytes (256 KiB in all); the run of its create's own `run` too, as one `exec` step. */
+  /** Returns a machine's run: the result of each step so far, its error, and `endedAt` once it has finished. Kept for 14 days after the machine is deleted, with the last 256 KiB of output in total. A create's own `run` command is returned as one `exec` step. */
   getRun(id: string, query: MachineGetRunQuery & RequestOptions = {}, options?: RequestOptions): Promise<Run> {
     return this.transport.request<Run>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/run`, { query: { ...query }, options, idempotent: true, hides: {"machine":{"url":true}} });
   }
@@ -957,23 +957,23 @@ export class Machines {
     return new Paginated<Listed<SandboxInfo, Machine>>((cursor) => this.transport.request<Page<Listed<SandboxInfo, Machine>>>("GET", `/v2/${this.at}`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ITS](it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Deletes a machine, its memory, disk and restore history, final but for its answer's `undo`, and answers it as it was. Its snapshots stay; its `previousImage` goes. */
+  /** Deletes a machine, with its memory, disk and restore history, and returns its last state. Only the `undo` in the response can bring it back. Snapshots are kept; its `previousImage` is deleted. */
   delete(id: string, options?: RequestOptions): Promise<SandboxInfo> {
     return this.transport.request<SandboxInfo>("DELETE", `/v2/${this.at}/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} });
   }
 
-  /** Pauses a machine: stopped with its memory and disk kept, until a call to it resumes it. */
+  /** Pauses a machine: stops it, keeping its memory and disk. The next call to it resumes it. */
   pause(id: string, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
     return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:pause`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
-  /** Resumes a machine that is paused where it was, its memory and processes as they were. */
+  /** Resumes a machine that is paused, with its memory and processes intact. */
   resume(id: string, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
     return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:resume`, { options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
-  /** Runs a command and returns its process once it ended, with its output; with wait false, at once. A paused one is resumed first; with autoWake false, it is refused 409 `sandbox_paused`. The same Idempotency-Key again runs nothing: it returns the first run's process. Another command under it: 409 `idempotency_key_reused`. After 20 seconds it answers 200, then spaces; a late error is in its body, with its `status`. */
-  /** With `stream: true`, its output as it comes, as `execStream` answers it. */
+  /** Runs a command and returns its process and output when it exits, or immediately with wait false. A paused machine is resumed first; with autoWake false, the call returns 409 `sandbox_paused` instead. A retry with the same Idempotency-Key doesn't run the command again: it returns the first run's process. A different command with the same key returns 409 `idempotency_key_reused`. After 20 seconds, the response starts with status 200 and sends spaces until the command exits; an error after that is in the body, with its `status`. */
+  /** With `stream: true`, returns the output while the command runs, like `execStream`. */
   exec(id: string, input: ExecRequest & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Finished<Process>>;
   exec(id: string, input: ExecRequest & Hears & Waited, options?: RequestOptions): Promise<Ran<Process>>;
   exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): Promise<Process>;
@@ -998,214 +998,214 @@ export class Machines {
     return this.transport.request<Process>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:exec`, { body: input, options, idempotent: true, runs: true, runsSeconds: input.timeoutSeconds }).then((it) => doing(this, id, it));
   }
 
-  /** Returns a file's bytes. */
+  /** Returns a file's content. */
   read(id: string, query: MachineReadQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return byOne(this, "read", arguments);
     return this.transport.request<Uint8Array>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/files`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Yields a file's bytes as they come, never held whole, so a file of any size: one read of one version of it. A connection lost once it began raises StreamCutError, never a short end. */
+  /** Reads a file of any size in chunks, without loading it all into memory. All chunks come from the same version of the file. A connection lost before the end raises StreamCutError. */
   readStream(id: string, query: MachineReadQuery & RequestOptions, options?: RequestOptions): AsyncGenerator<Uint8Array, void> {
     return chunks((options) => this.transport.request<Live>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/files`, { query: { ...query }, raw: true, events: true, options, idempotent: true }), options);
   }
 
-  /** Writes the request's bytes to a file as they come, of any size, its folders made: the file whole when they all came, or as it was. With offset, they are written into it in place. */
+  /** Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place. */
   write(id: string, data: Data, query: MachineWriteQuery & RequestOptions, options?: RequestOptions): Promise<FileWritten> {
     if (typeof query === "string") return byOne(this, "write", arguments);
     if ((query as { append?: unknown }).append === true) return appended(this, id, query.path, data, options);
     return this.transport.request<FileWritten>("PUT", `/v2/${this.at}/${encodeURIComponent(id)}/files`, { data, packs: true, query: { ...query }, options, idempotent: true });
   }
 
-  /** Returns a process's output, its logs, after a cursor, and the cursor to read on from. The process `start` is the one the machine's start command runs in now. The latest 1 MiB is kept; truncated says when the cursor fell behind. */
+  /** Returns a process's output (logs) after a cursor, and the cursor to continue from. Use `start` as the process ID for the machine's start command. The latest 1 MiB is kept; truncated is true if the cursor is older than that. */
   processOutput(id: string, process: string, query: MachineProcessOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<ProcessOutput> {
     if (query.follow) return Promise.reject(new TypeError("processOutput answers what is written so far: to follow it, use followProcess"));
     return this.transport.request<ProcessOutput>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}/output`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Sends input to a process started with stdinOpen or a pty, and returns how much of its input it has taken. */
+  /** Sends input to a process started with stdinOpen or a pty, and returns how much input it has received. */
   writeProcess(id: string, process: string, input: ProcessInput = {}, options?: RequestOptions): Promise<ProcessWritten> {
     if (typeof input === "string" || input instanceof Uint8Array) input = text(input) as never;
     return this.transport.request<ProcessWritten>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:write`, { body: input, options });
   }
 
-  /** Sends a signal to a process and its group, SIGKILL to all it started; one that ended is not signalled, so a retry is safe. */
+  /** Sends a signal to a process and its process group; SIGKILL goes to everything it started. A process that has exited is left alone, so it is safe to retry. */
   signalProcess(id: string, process: string, input: ProcessSignal = {}, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:signal`, { body: input, options, idempotent: true });
   }
 
-  /** Resizes the terminal of a process started with a pty (its window's columns and rows, which the process is told by SIGWINCH), and returns the process; refused 409 for a process without one. A process that ended is left as it is, so a retry is safe. */
+  /** Resizes the terminal of a process started with a pty (columns and rows; the process gets SIGWINCH), and returns the process. Returns 409 if it has no pty. A process that has exited is left alone, so it is safe to retry. */
   resizeProcess(id: string, process: string, input: Terminal, options?: RequestOptions): Promise<Process> {
     return this.transport.request<Process>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/processes/${encodeURIComponent(process)}:resize`, { body: input, options, idempotent: true });
   }
 
-  /** Lists a machine's processes, newest first: those running and those that ended lately. */
+  /** Lists a machine's processes, newest first: running and recently exited ones. */
   listProcesses(id: string, options?: RequestOptions): Promise<ProcessList> {
     return this.transport.request<ProcessList>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/processes`, { options, idempotent: true });
   }
 
-  /** Removes a file, a link or a directory (recursive for one with contents). One missing is success, removed false. */
+  /** Removes a file, link or directory (use recursive for a directory that isn't empty). If it doesn't exist, the call succeeds with removed false. */
   remove(id: string, input: FileRemove, options?: RequestOptions): Promise<FileRemoved> {
     if (typeof input === "string") return byOne(this, "remove", arguments);
     return this.transport.request<FileRemoved>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files:remove`, { body: input, options });
   }
 
-  /** Returns what is at a path: a file, a directory or a link, or nothing (exists false). With sha256=true, a file's SHA-256 too. */
+  /** Returns information about a path: a file, directory or link, or exists false if there is nothing. With sha256=true, it includes the file's SHA-256. */
   stat(id: string, query: MachineStatQuery & RequestOptions, options?: RequestOptions): Promise<FileInfo> {
     if (typeof query === "string") return byOne(this, "stat", arguments);
     return this.transport.request<FileInfo>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/files/stat`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Lists a directory's entries in path order, to a depth. */
+  /** Lists a directory's entries by path, down to a given depth. */
   listFiles(id: string, query: MachineListFilesQuery & RequestOptions = {}, options?: RequestOptions): Promise<FileList> {
     if (typeof query === "string") return byOne(this, "listFiles", arguments);
     return this.transport.request<FileList>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/files/list`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  /** Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported. */
   watchFiles(id: string, query: MachineWatchFilesQuery & RequestOptions, options?: RequestOptions): EventStream<FileEvent, void> {
     return new EventStream<FileEvent, void>(
       (o) => this.transport.request<unknown>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/watch`, { query: { ...query }, options: o, idempotent: true, events: true }),
-      {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it."},
+      {"tag":"type","part":"","end":"error","begin":{},"folds":{},"cut":"The watch ended: its machine paused, or the connection was lost. Changes since then are not reported, so watch the folder again, then list it."},
       options,
     );
   }
 
-  /** Returns a folder as a tar archive (`application/x-tar`, or `application/gzip` with gzip), packed by tar inside it as it streams, of any size; its entries are relative to the folder (`./a.txt`). One that fails part way (a file it may not read) ends as an archive every tar reader refuses. At most 4 at once in a machine. A paused one is woken first. */
+  /** Streams a directory of any size as a tar archive (`application/x-tar`, or `application/gzip` with gzip). Paths in it are relative to the directory (`./a.txt`). If it fails partway, for example at a file it can't read, the archive is truncated so that every tar reader rejects it. At most 4 at a time in a machine. A paused machine is resumed first. */
   downloadFolder(id: string, query: MachineDownloadFolderQuery & RequestOptions, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof query === "string") return byOne(this, "downloadFolder", arguments);
     return this.transport.request<Uint8Array>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/files/archive`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Unpacks the request's tar archive (plain, gzip, bzip2, xz or zstd) into a folder, made with its parents, by tar inside it as the bytes arrive, of any size. Where tar fails, the refusal says what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. A paused one is woken first. */
+  /** Extracts a tar archive of any size (plain, gzip, bzip2, xz or zstd) from the request body into a directory as it arrives. The directory is created if missing. If tar fails, the error includes its message: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A paused machine is resumed first. */
   uploadFolder(id: string, data: Data, query: MachineUploadFolderQuery & RequestOptions, options?: RequestOptions): Promise<FolderUnpacked> {
     if (typeof query === "string") return byOne(this, "uploadFolder", arguments);
     return this.transport.request<FolderUnpacked>("PUT", `/v2/${this.at}/${encodeURIComponent(id)}/files/archive`, { data, query: { ...query }, options, idempotent: true });
   }
 
-  /** Begins a folder's upload in parts: tar starts inside it, unpacking into the folder each part as it arrives. Send the parts in order by offset (writeFolderUpload), then commitFolderUpload; an upload no call names for 10 minutes is ended. A paused one is woken first. */
+  /** Starts uploading a directory in parts, which are extracted as they arrive. Send the parts in order by offset with writeFolderUpload, then call commitFolderUpload. An upload is cancelled after 10 minutes without a call. A paused machine is resumed first. */
   beginFolderUpload(id: string, input: FolderUploadBegin, options?: RequestOptions): Promise<FolderUpload> {
     return this.transport.request<FolderUpload>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files/archive/uploads`, { body: input, options });
   }
 
-  /** Sends the request's bytes, a part of the archive at its offset, into tar's input as they arrive, of any size, and returns the bytes received in all once tar took them. A part past them is refused 409 `upload_incomplete`, naming them: send the parts in order. One sent after tar failed is refused as the commit would be. */
+  /** Uploads one part of the archive, of any size, at its offset, and returns the total number of bytes received. If earlier bytes are missing, it returns 409 `upload_incomplete` with the number received: send the parts in order. If tar has failed, it returns the same error as the commit. */
   writeFolderUpload(id: string, upload: string, data: Data, query: MachineWriteFolderUploadQuery & RequestOptions = {}, options?: RequestOptions): Promise<FolderUploadReceived> {
     return this.transport.request<FolderUploadReceived>("PUT", `/v2/${this.at}/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}`, { data, query: { ...query }, options, idempotent: true });
   }
 
-  /** Ends a folder upload's input and returns once tar has ended, as an exec returns once its command has: the folder, or what tar said: 400 `invalid_archive`, 403 `disk_full` or `volume_full` when no room is left, or 403 `permission_denied` for a path its user may not write. Sent again, it returns how tar ended. An upload no call has named for 10 minutes since its last part or commit is ended. */
+  /** Completes a directory upload. Returns the directory once everything is extracted, or tar's error: 400 `invalid_archive`, 403 `disk_full` or `volume_full`, or 403 `permission_denied` for a path the user can't write. A retry returns the same result. An upload is removed 10 minutes after its last part or commit. */
   commitFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUnpacked> {
     return this.transport.request<FolderUnpacked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:commit`, { options, idempotent: true });
   }
 
-  /** Stops a folder upload's tar; what it unpacked so far stays. */
+  /** Cancels a directory upload. Files that were already extracted are kept. */
   abortFolderUpload(id: string, upload: string, options?: RequestOptions): Promise<FolderUploadAborted> {
     return this.transport.request<FolderUploadAborted>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files/archive/uploads/${encodeURIComponent(upload)}:abort`, { options, idempotent: true });
   }
 
-  /** Makes a directory, and its parents unless parents is false. One there already is success, created false. */
+  /** Creates a directory, and its parents unless parents is false. If it already exists, the call succeeds with created false. */
   mkdir(id: string, input: FileMkdir, options?: RequestOptions): Promise<FileMade> {
     if (typeof input === "string") return byOne(this, "mkdir", arguments);
     return this.transport.request<FileMade>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files:mkdir`, { body: input, options, idempotent: true });
   }
 
-  /** Moves a file, a link or a directory; refused 409 when something is at its new path, unless overwrite. With sha256 or size, a file written in parts is put in place only when whole: of that size and whose bytes hash to it; refused 409 `upload_incomplete` or `checksum_mismatch`, nothing moved. With sha256 it is safe to send again. */
+  /** Moves a file, link or directory. Returns 409 if the new path exists, unless overwrite is set. With size or sha256, a file uploaded in parts is only moved if it is complete and matches; otherwise it returns 409 `upload_incomplete` or `checksum_mismatch` and nothing is moved. Safe to retry with sha256. */
   rename(id: string, input: FileRename, options?: RequestOptions): Promise<FileRenamed> {
     if (typeof input === "string") return byOne(this, "rename", arguments);
     return this.transport.request<FileRenamed>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files:rename`, { body: input, options });
   }
 
-  /** Makes an expiring address for one file that anyone may open with no API key: GET downloads it (Range works; archive: true downloads a folder as .tar.gz), PUT with the raw body uploads it (up to maxBytes, written whole; Content-Length required). The link acts as the key that made it: an upload link needs write, and the link ends with its key, with revokeLinks or with it. A paused one is woken for it unless wake is false. */
+  /** Creates an expiring URL for one file that works without an API key. GET downloads it (Range requests work; archive: true downloads a directory as .tar.gz), and PUT with the raw body uploads it (up to maxBytes; Content-Length is required). The link has the permissions of the key that created it, so an upload link needs write. It stops working when the key is revoked, with revokeLinks, or when the machine is deleted. A paused machine is resumed when the link is used, unless wake is false. */
   link(id: string, input: FileLinkCreate, options?: RequestOptions): Promise<FileLink> {
     return this.transport.request<FileLink>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files:link`, { body: input, options, idempotent: true, hides: {"url":true} });
   }
 
-  /** Ends every file link made for a machine so far; links made after work. */
+  /** Revokes all existing file links of a machine. New links can still be created. */
   revokeLinks(id: string, options?: RequestOptions): Promise<FileLinksRevoked> {
     return this.transport.request<FileLinksRevoked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}/files:revokeLinks`, { options, idempotent: true });
   }
 
-  /** Returns where a machine may connect out. */
+  /** Returns the outbound network rules of a machine. */
   getNetwork(id: string, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.transport.request<SandboxNetwork>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/network`, { options, idempotent: true });
   }
 
-  /** Returns a machine's CPU, memory, disks and pressure, as its host reads them from its own cgroup over a fifth of a second: never a call into it, so it does not wake a paused one nor keep one from its idle pause. One that is not running has no reading. */
+  /** Returns a machine's CPU, memory, disk and pressure metrics, measured on the host over 0.2 seconds. Reading them doesn't resume a paused machine or prevent an idle pause. A machine that isn't running has no current values. */
   metrics(id: string, query: MachineMetricsQuery & RequestOptions = {}, options?: RequestOptions): Promise<SandboxMetrics> {
     return this.transport.request<SandboxMetrics>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/metrics`, { query: { ...query }, options, idempotent: true });
   }
 
-  /** Replaces where a machine may connect out, for its next connection and within a second for its open ones: those the new rules refuse are cut. */
+  /** Replaces the outbound network rules of a machine. They apply to new connections immediately. Open connections that are no longer allowed are closed within a second. */
   setNetwork(id: string, input: NetworkRules = {}, options?: RequestOptions): Promise<SandboxNetwork> {
     return this.transport.request<SandboxNetwork>("PUT", `/v2/${this.at}/${encodeURIComponent(id)}/network`, { body: input, options, idempotent: true });
   }
 
-  /** Clones a machine as it is now, memory and disk, into `count` copies of its own, each running on its host. Asked again with the same Idempotency-Key, it returns the same copies. */
+  /** Clones a machine, with its current memory and disk, into `count` running copies on the same server. A retry with the same Idempotency-Key returns the same copies. */
   fork(id: string, input: ForkRequest = {}, options?: RequestOptions): Promise<Forked & { sandboxes: Listed<SandboxInfo, Machine>[] }> {
     if (typeof input === "string") return named(this, "fork", arguments, id);
     return copied(this.transport.request<Forked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true, hides: {"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ITS](it));
   }
 
-  /** Restores a machine's disk to a past second, as after a power cut at that second: the same one, its id, name, settings and network address kept, its memory not. What it wrote after stays in its history, so a later restore can go back to it. One that is running boots fresh from that disk and is returned once it runs; one that is paused stays so, and boots from it when it next wakes. Asked again with the same Idempotency-Key, it returns the same. */
+  /** Restores a machine's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result. */
   restore(id: string, input: RestoreRequest, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
     return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
-  /** Keeps a machine's memory and disk as they are now, a snapshot (a backup) to start new ones from; with `image`, its disk as that image's next version, its memory too with `memory`. It runs on. Asked again with the same Idempotency-Key, it returns the same snapshot. */
+  /** Takes a snapshot of a machine's memory and disk, as a backup or to create new ones from. With `image`, saves its disk as the next version of that image, including its memory with `memory`. It keeps running. A retry with the same Idempotency-Key returns the same snapshot. */
   snapshot(id: string, input: SnapshotRequest = {}, options?: RequestOptions): Promise<Listed<Stored, import("./snapshots.js").Snapshot>> {
     if (typeof input === "string") return named(this, "snapshot", arguments, id);
     return snapped(this.transport, this.transport.request<Stored>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:snapshot`, { body: input, options, idempotent: true, hides: {"undo":true} }));
   }
 
-  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); each field left out stays as it is. A lifetime (`deleteAfterSeconds`) sent again before its end moves the end to that many seconds from now; 0 takes it off. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one holds a changed environment before this answers (a paused one's at its wake): each process it starts after the answer has it, and its running processes keep the one they started with, until `restart: true` begins its start again. Its vCPUs, memory and disk grow while it runs, its commands running on. One paused or stopped is not woken for it: judged at once as a live resize is (past the vCPUs it was made with 409, over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next wake grows it to them before the call that woke it runs. A smaller size, or one failed, is refused 409 naming why, and nothing is changed. With If-Match, made only while its revision is that one, else 412. Sent again with the same Idempotency-Key and body while it is the latest change, it returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
+  /** Changes its name, labels, idle pause, maxCost, autoWake, lifetime, delete protection, environment, files, start (or restarts it), CPU, memory and disk sizes (scale it up or down), doors or volumes (attach or detach one); omitted fields stay unchanged. Sending a lifetime (`deleteAfterSeconds`) again before it ends restarts it from now; 0 removes it. A lifetime is refused (409 `delete_protected`) while `deleteProtection` is true. A running one has the changed environment before this returns (a paused one, on resume): each process it starts after the response has it, and running processes keep the one they started with, until `restart: true` restarts its start command. Its vCPUs, memory and disk grow live, without interrupting its commands. One paused or stopped is not resumed for it: it is checked at once like a live resize (more vCPUs than it was created with room for: 409; over its organization's limits `quota_exceeded`), its new sizes are returned at once, and its next resume applies them before the call that resumed it runs. A smaller size, or one that failed, returns 409 with the reason, and nothing is changed. With If-Match, applied only if its revision matches, else 412. Retrying with the same Idempotency-Key and body while it is the latest change returns the current state and changes nothing; the same key with a different body returns 409 idempotency_key_reused. */
   update(id: string, input: MachineUpdateGiven = {}, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
     const rules = rulesOf(input);
     if (rules) return this.setNetwork(id, rules, options) as never;
     return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
 
-  /** Returns what a machine's screen shows now: its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol). Refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Takes a screenshot of a machine: the X display `:1`, or a browser's page. Returns 409 `display_not_running` (`browser_not_running` for a browser) if it isn't running. A paused machine is resumed first. */
   screenshot(id: string | { url: string; fullPage?: boolean; path?: string }, query: string | { path?: string } & MachineScreenshotQuery & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
     if (typeof id !== "string" || typeof query === "string" || "path" in query) return pictured(this, arguments) as never;
     return this.transport.request<Uint8Array>("GET", `/v2/${this.at}/${encodeURIComponent(id)}/screenshot`, { query: { ...query }, raw: true, options, idempotent: true });
   }
 
-  /** Moves, clicks, drags and scrolls the mouse and types on the keyboard of a machine's screen (its screen (its X display `:1`; a browser's page, over the Chrome DevTools Protocol)), each step in turn, and returns where the mouse is then. It stops at the first step that fails, refused 409 `act_failed` naming it; refused 409 `display_not_running` (`browser_not_running` for a browser) when nothing answers there. A paused one is resumed first. */
+  /** Controls the mouse and keyboard of a machine (the X display `:1`, or a browser's page): moves, clicks, drags, scrolls and types, one step after another, and returns the mouse position. It stops at the first step that fails and returns 409 `act_failed` with that step. Returns 409 `display_not_running` (`browser_not_running` for a browser) if it isn't running. A paused machine is resumed first. */
   act(id: string, input: ActRequest, options?: RequestOptions): Promise<Acted> {
     return this.transport.request<Acted>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:act`, { body: input, options });
   }
 
-  /** Runs a cell of Python, JavaScript, TypeScript or bash in a machine as a notebook does, in a kernel it keeps running for the cell's `context` and `language`: variables, imports and functions stay for the next cell. Returns what it printed, its values and displays (text, HTML, images), and its exception with its traceback; or each as it comes (`Accept: application/x-ndjson`). A cell past `timeoutSeconds`, or whose caller left, is interrupted and its context kept. Refused 409 `kernel_not_installed` when the image has no python3, node 22 or bash for it. A paused one is resumed first. */
+  /** Runs Python, JavaScript, TypeScript or bash code in a machine, like a notebook cell. Each `context` and `language` has its own kernel, so variables, imports and functions are kept for the next call. Returns the output, values and displayed results (text, HTML, images), and any exception with its traceback, or streams them with `Accept: application/x-ndjson`. Code is interrupted after `timeoutSeconds` or when you disconnect, and its context is kept. Returns 409 `kernel_not_installed` if the image doesn't have python3, Node.js 22 or bash. A paused machine is resumed first. */
   runCode(id: string, input: RunCode, options?: RequestOptions): Promise<CodeRun> {
     return this.transport.request<CodeRun>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:runCode`, { body: input, options });
   }
 
-  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  /** Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice. */
   runCodeStream(id: string, input: RunCode, options?: RequestOptions): EventStream<CodeEvent, CodeRun> {
     return new EventStream<CodeEvent, CodeRun>(
       (o) => this.transport.request<unknown>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:runCode`, { body: input, options: o, idempotent: false, events: true, runsSeconds: input.timeoutSeconds }),
-      {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so how the call ended is not known. It is not sent again, as that would run it twice."},
+      {"tag":"type","part":"","end":"end","begin":{"stdout":"","stderr":"","results":[]},"folds":{"start":{"set":["context","language","started"]},"stdout":{"text":"data"},"stderr":{"text":"data"},"result":{"push":"results"},"end":{"set":["status","executionCount","durationSeconds","error"]},"error":{"raise":502}},"cut":"The connection ended before the last event, so the result of the call is unknown. It is not retried, as that would run it twice."},
       options,
     );
   }
 
-  /** Runs a command and yields its output as it is written, stdout and stderr in order; once it ends, wait() returns the process with its exit code. When some output was written faster than it was read, its truncated is true and droppedBytes says how much is missing: write large output to a file and read that. */
+  /** Runs a command and streams its output, with stdout and stderr in order. After it exits, wait() returns the process with its exit code. If output is written faster than you read it, truncated is true and droppedBytes is the number of bytes missing: write large output to a file and read that instead. */
   execStream(id: string, input: ExecRequest, options?: RequestOptions): Stream<OutputChunk, Finished<Process>> {
     return this.#followed(id, () => this.exec(id, { ...input, wait: false }, options), 0, options);
   }
 
-  /** Follows a process that was started already, by its id: yields its output as it is written, from cursor on (from its start when omitted, or from its last tail lines), and once it ends, wait() returns the process with its exit code. The cursor is an output's nextCursor, or a chunk's offset to have that chunk again. */
+  /** Streams the output of a running process by its ID, from cursor (default: the beginning, or the last lines with tail). After it exits, wait() returns the process with its exit code. For cursor, use nextCursor from an earlier read, or a chunk's offset to get that chunk again. */
   followProcess(id: string, process: string, query: { cursor?: number; tail?: number; level?: "error" | "warn" | "info" | "debug"; search?: string; since?: string } = {}, options?: RequestOptions): Stream<OutputChunk, Finished<Process>> {
     const { cursor: from, tail, level, search, since } = query;
     const start = async () => {
       const now = (await this.processOutput(id, process, { cursor: from, maxBytes: 4096 }, options)).process;
-      if (!now) throw new Error(`The answer names no process, so ${process} can't be followed.`);
+      if (!now) throw new Error(`The response has no process, so ${process} can't be followed.`);
       return now;
     };
     return this.#followed(id, start, from ?? 0, options, tail, { level, search, since });
   }
 
   #followed(id: string, start: () => Promise<Process>, from: number, options?: RequestOptions, tail?: number, only: object = {}): Stream<OutputChunk, Finished<Process>> {
-    // Said once: what is read next goes on from there.
+    // Only for the first read; later reads continue from the cursor.
     let last: { tail?: number } = tail === undefined ? {} : { tail };
     return new Stream<OutputChunk, Process>(
       start,
@@ -1220,7 +1220,7 @@ export class Machines {
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Machine {
   readonly idleTimeout: Machine["idlePauseSeconds"];
   readonly idleTimeoutSeconds: Machine["idlePauseSeconds"];
@@ -1268,7 +1268,7 @@ export interface Machine {
   readonly databaseName: any;
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface MachineFiles {
   writeFiles(...args: any[]): Promise<any>;
   writeMany(...args: any[]): Promise<any>;
@@ -1333,7 +1333,7 @@ export interface MachineFiles {
   push(...args: any[]): Promise<any>;
 }
 
-/** What another cloud's words for its calls do here: each is one of its own. */
+/** Method names from other clouds' SDKs, as aliases. */
 export interface Machines {
   restart(id: string, ...args: any[]): Promise<any>;
   reboot(id: string, ...args: any[]): Promise<any>;

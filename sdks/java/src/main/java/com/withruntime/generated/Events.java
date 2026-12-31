@@ -6,7 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days. */
+/** Lifecycle events in the organization, the same as those sent to webhooks and OpenTelemetry exports. Kept for 14 days. */
 public final class Events {
   final Transport t;
 
@@ -14,30 +14,30 @@ public final class Events {
     this.t = t;
   }
 
-  /** A lifecycle event: what changed, as a webhook is sent it. */
+  /** A lifecycle event, as sent to webhooks. */
   public static final class Event {
-    /** Its ID (`evt_...`), the `runtime-webhook-id` of its webhook delivery. */
+    /** Event ID (`evt_...`), the same as `runtime-webhook-id` in the webhook delivery. */
     public String id;
 
     /** Always `event`. */
     public String object;
 
-    /** What happened (`sandbox.created`, `sandbox.paused`), a webhook's `runtime-event-type`. */
+    /** Event type (`sandbox.created`, `sandbox.paused`), the same as `runtime-event-type` in the webhook delivery. */
     public String type;
 
-    /** The ID of the resource it happened to. */
+    /** ID of the resource. */
     public String resourceId;
 
-    /** The resource's state after it, when it says one. */
+    /** State of the resource after the event, if known. */
     public String state;
 
-    /** Why, when it says why: what woke it (`woken`: `resume`, `call`, `door`, `network` or `runtime`), a stop's, a failure's, a pause Runtime made (one that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`), or how its start's ready check went at a boot or wake and how long it waited (`ready`: `timeout in 30000 ms`); on a cron job (`job.run_failed`, `job.run_missed`), which run failed and its last lines, or which of its times made no run and why. */
+    /** Details, if there are any. On `woken`: what woke it (`resume`, `call`, `door`, `network` or `runtime`). Otherwise the reason for a stop, a failure or a pause by Runtime (a machine that rebooted itself 5 times within 10 minutes), the last lines of output of a start command (`start_ended`) or run (`stopped`) that ended, why a start command isn't restarted (`start_given_up`), or the result of a readiness check at a boot or wake and how long it took (`ready`: `timeout in 30000 ms`). On a cron job (`job.run_failed`, `job.run_missed`): which run failed and its last lines, or which run was missed and why. */
     public String reason;
 
-    /** The exit code of a run or a start that ended. */
+    /** Exit code of a run or start command that ended. */
     public Long exitCode;
 
-    /** When the resource's pause began (or its run ended), on an event of it paused or stopped. */
+    /** For a paused or stopped event, when the pause began or the run ended. */
     public String pausedAt;
 
     /** When it happened. */
@@ -118,21 +118,21 @@ public final class Events {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class EventListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
-    /** Only events of this type (`sandbox.created`). */
+    /** Filter by event type (`sandbox.created`). */
     public String type;
 
-    /** Only the events of this resource, by its ID, or a machine's name. */
+    /** Filter by resource: its ID, or a machine's name. */
     public String resourceId;
 
-    /** `newest` first, or `oldest` first. Default: "newest". */
+    /** Sort order: `newest` or `oldest` first. Default: "newest". */
     public String order;
 
     public EventListQuery cursor(String v) {
@@ -171,17 +171,17 @@ public final class Events {
     }
   }
 
-  /** Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's. */
+  /** Lists the organization's lifecycle events from the last 14 days, with the same `id` and `type` as in webhook deliveries. A key limited to a project only sees that project's. */
   public Page<Event> list(EventListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/events", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Event.of(i));
   }
 
-  /** As {@link #list(EventListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(EventListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Event> list(EventListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(EventListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(EventListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Event> list() {
     return list(null, null);
   }

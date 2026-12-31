@@ -380,10 +380,10 @@ class Sandbox(_Held):
     pause = aio(_pause, _pause_async)
 
     def _get_host(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "Sandbox.get_host", "a port opens at its preview's URL, with its token when private: previews.create (withruntime)")
+        raise Refused("e2b_code_interpreter", "Sandbox.get_host", "to open a port, create a preview with previews.create from withruntime and use its URL, with the token if it is private")
 
     async def _get_host_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "Sandbox.get_host", "a port opens at its preview's URL, with its token when private: previews.create (withruntime)")
+        raise Refused("e2b_code_interpreter", "Sandbox.get_host", "to open a port, create a preview with previews.create from withruntime and use its URL, with the token if it is private")
 
     get_host = aio(_get_host, _get_host_async)
 
@@ -418,18 +418,18 @@ class _E2BSandbox:
         self._owner = owner
 
     def _create(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Sandbox.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Sandbox.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     async def _create_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Sandbox.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Sandbox.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     create = aio(_create, _create_async)
 
     def _list(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Sandbox.list", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Sandbox.list", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     async def _list_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Sandbox.list", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Sandbox.list", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     list = aio(_list, _list_async)
 
@@ -439,10 +439,10 @@ class _E2BAsyncSandbox:
         self._owner = owner
 
     def _create(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.AsyncSandbox.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.AsyncSandbox.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     async def _create_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.AsyncSandbox.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.AsyncSandbox.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     create = aio(_create, _create_async)
 
@@ -452,10 +452,10 @@ class _E2BVolume:
         self._owner = owner
 
     def _create(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Volume.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Volume.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     async def _create_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Volume.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Volume.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     create = aio(_create, _create_async)
 
@@ -465,10 +465,10 @@ class _E2BTemplate:
         self._owner = owner
 
     def _exists(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Template.exists", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Template.exists", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     async def _exists_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Template.exists", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Template.exists", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     exists = aio(_exists, _exists_async)
 
@@ -478,10 +478,10 @@ class _E2BSecret:
         self._owner = owner
 
     def _create(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Secret.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Secret.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     async def _create_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "E2B.Secret.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox")
+        raise Refused("e2b_code_interpreter", "E2B.Secret.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY")
 
     create = aio(_create, _create_async)
 
@@ -535,18 +535,18 @@ class _SandboxCommands:
     run = aio(_run, _run_async)
 
     def _kill(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "Sandbox.commands.kill", "a command is ended by kill() on the handle run(background=True) answers")
+        raise Refused("e2b_code_interpreter", "Sandbox.commands.kill", "to end a command, call kill() on the handle that run(background=True) returns")
 
     async def _kill_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "Sandbox.commands.kill", "a command is ended by kill() on the handle run(background=True) answers")
+        raise Refused("e2b_code_interpreter", "Sandbox.commands.kill", "to end a command, call kill() on the handle that run(background=True) returns")
 
     kill = aio(_kill, _kill_async)
 
     def _send_stdin(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "Sandbox.commands.send_stdin", "a command's input is the core's sandboxes.write_process (withruntime)")
+        raise Refused("e2b_code_interpreter", "Sandbox.commands.send_stdin", "to send input to a command, use sandboxes.write_process from withruntime")
 
     async def _send_stdin_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("e2b_code_interpreter", "Sandbox.commands.send_stdin", "a command's input is the core's sandboxes.write_process (withruntime)")
+        raise Refused("e2b_code_interpreter", "Sandbox.commands.send_stdin", "to send input to a command, use sandboxes.write_process from withruntime")
 
     send_stdin = aio(_send_stdin, _send_stdin_async)
 

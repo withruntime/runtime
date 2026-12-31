@@ -5,18 +5,18 @@ require "uri"
 require_relative "runtime"
 
 module Withruntime
-  # A person who holds a role in the organization.
-  # - +id+: Their ID: their account's, the same in every organization they are in.
+  # A member of the organization.
+  # - +id+: Account ID, the same in every organization.
   # - +object+: Always `member`.
-  # - +email+: The address they sign in with.
-  # - +role+: Their built-in role; none when they hold one of the organization's own roles.
-  # - +role_id+: The organization's own role they hold, by its ID.
-  # - +project_id+: The one project their role is held to; none: the whole organization.
-  # - +via+: How they came in: `invitation`, `sign-up` or `directory`. A directory's member is changed only by the directory.
-  # - +two_step+: Whether their account signs in with a second step.
-  # - +joined_at+: When they came in.
-  # - +last_sign_in_at+: When they last signed in to the console, while a session of theirs lasts.
-  # - +state+: `active`; `deleted`: a removal's answer.
+  # - +email+: Email address used to sign in.
+  # - +role+: Built-in role. Not set for a custom role.
+  # - +role_id+: ID of the custom role.
+  # - +project_id+: Limits the role to one project. Not set: the whole organization.
+  # - +via+: How they joined: `invitation`, `sign-up` or `directory`. A member from a directory can only be changed in the directory.
+  # - +two_step+: Whether their account uses two-factor authentication.
+  # - +joined_at+: When they joined.
+  # - +last_sign_in_at+: When they last signed in to the console, if they have an active session.
+  # - +state+: `active`, or `deleted` in the response to a removal.
   Member = Struct.new(:id, :object, :email, :role, :role_id, :project_id, :via, :two_step, :joined_at, :last_sign_in_at, :state, keyword_init: true) do
     include Told
 
@@ -55,10 +55,10 @@ module Withruntime
     end
   end
 
-  # A member's new role: a built-in one or one of the organization's own, the whole organization or one project.
-  # - +role+: A built-in role.
-  # - +role_id+: One of the organization's own roles, by its ID: an organization whose plan has custom roles.
-  # - +project_id+: The one project it is held to; none: the whole organization. One project: an organization whose plan has custom roles.
+  # A new role for a member: built-in or custom, for the whole organization or one project.
+  # - +role+: Built-in role.
+  # - +role_id+: ID of the custom role. Requires a plan with custom roles.
+  # - +project_id+: Limits the role to one project. Not set: the whole organization. Requires a plan with custom roles.
   MemberUpdate = Struct.new(:role, :role_id, :project_id, keyword_init: true) do
     include Told
 
@@ -81,13 +81,13 @@ module Withruntime
     end
   end
 
-  # A member removed.
-  # - +id+: Their account's ID.
+  # A removed member.
+  # - +id+: Account ID.
   # - +object+: Always `member`.
   # - +state+: Always `deleted`.
   # - +deleted_at+: When they were removed.
-  # - +email+: The address they signed in with.
-  # - +keys_revoked+: How many API keys of theirs here the removal revoked.
+  # - +email+: Email address they signed in with.
+  # - +keys_revoked+: Number of their API keys in this organization that were revoked.
   MemberRemoved = Struct.new(:id, :object, :state, :deleted_at, :email, :keys_revoked, keyword_init: true) do
     include Told
 
@@ -116,7 +116,7 @@ module Withruntime
     end
   end
 
-  # A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation.
+  # A member of the organization. List members, change their role or remove them. New members join through an invitation.
   class Members
     include Told
 
@@ -126,17 +126,17 @@ module Withruntime
       @transport = transport
     end
 
-    # Lists the people who hold a role in the organization, owners first, then by address.
+    # Lists the organization's members, owners first, then by email address.
     def list(cursor: nil, limit: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/members", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Member.from(i) }
     end
 
-    # Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after.
+    # Changes a member's role, effective from their next call. You can't grant more than your own permissions: an admin can't make someone an owner (403). Custom roles and roles for one project require a plan with custom roles (403 `plan_required`). Returns 409 `last_owner` for the last owner, and 409 `managed_by_directory` for a member deactivated by the organization's directory. Each change creates one `members:update` audit log entry with the old and new role.
     def update(id, role: nil, role_id: nil, project_id: nil, idempotency_key: nil, **given)
       Member.from(@transport.request("POST", "/v2/members/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "role" => role, "roleId" => role_id, "projectId" => project_id }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Removes a person from the organization, or the caller themselves when the ID is theirs (they leave), in one step: every role they hold here, their place in its teams, every API key of theirs here revoked at once, and the invitations they sent. What they made stays: it is the organization's. The last owner returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Answers `keysRevoked`. One audit log entry, `members:delete`.
+    # Removes a member from the organization, or leaves it if the ID is your own. This removes their roles, team memberships and pending invitations, and revokes their API keys in the organization immediately (`keysRevoked`). Resources they created are kept. Returns 409 `last_owner` for the last owner, and 409 `managed_by_directory` for a member managed by the organization's directory. Creates one `members:delete` audit log entry.
     def delete(id, idempotency_key: nil)
       MemberRemoved.from(@transport.request("DELETE", "/v2/members/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

@@ -4,7 +4,7 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated, told } from "./runtime.js";
 
-/** One of the org's own computers or routers on a tunnel. */
+/** One of your own computers or routers in a tunnel. */
 export interface TunnelPeer {
   /** Its ID. */
   id: string;
@@ -14,57 +14,57 @@ export interface TunnelPeer {
   publicKey: string;
   /** Its address in the tunnel's subnet. */
   address: string;
-  /** The org's own ranges behind it that everything the org runs may reach. */
+  /** Your own IP ranges behind it that your machines can reach. */
   routes: string[];
   /** When it was added. */
   createdAt: string;
-  /** When its key was last replaced. */
+  /** When its key was last rotated. */
   rotatedAt?: string;
 }
 
-/** The address of one thing you run in a tunnel's subnet. */
+/** A machine's address in a tunnel's subnet. */
 export interface TunnelMember {
-  /** What has the address. */
+  /** The machine's ID. */
   sandboxId: string;
   /** Its address in the subnet. */
   address: string;
 }
 
-/** A WireGuard tunnel's settings, as it keeps them; its gateway's private key is kept sealed and never answered. */
+/** A WireGuard tunnel's settings. The gateway's private key is stored encrypted and never returned. */
 export interface TunnelSettings {
   /** Its private IPv4 range, /16 to /24. */
   subnet: string;
   /** The gateway's address in the subnet. */
   gatewayAddress: string;
-  /** Where peers send WireGuard: address:port. */
+  /** WireGuard endpoint for peers, as address:port. */
   endpoint: string;
-  /** The gateway's WireGuard public key; none until the gateway has made its pair. */
+  /** The gateway's WireGuard public key. Not set until the gateway has generated it. */
   gatewayPublicKey?: string;
-  /** Its monthly price when it was made, in US dollars (`"5.00"`); it does not change. */
+  /** Its monthly price, fixed when it was created, in US dollars (`"5.00"`). */
   rate: string;
-  /** The org's own computers and routers on it. */
+  /** Your own computers and routers in the tunnel. */
   peers: TunnelPeer[];
-  /** The addresses in the subnet of everything in it. */
+  /** Your machines' addresses in the subnet. */
   members: TunnelMember[];
 }
 
-/** A WireGuard tunnel from the org's own network into everything it runs. */
+/** A WireGuard tunnel from your own network to your machines. */
 export interface Tunnel extends TunnelSettings {
   /** Its ID. */
   id: string;
   /** Always `tunnel`. */
   object: "tunnel" | (string & {});
-  /** Its state: `ready` once its gateway answers. */
+  /** `ready` once its gateway responds. */
   state: "making" | "ready" | "deleted" | (string & {});
-  /** Turned off: no traffic passes. */
+  /** Whether it is disabled, which blocks all traffic. */
   disabled: boolean;
-  /** When it was made. */
+  /** When it was created. */
   createdAt: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type TunnelListQuery = {
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
@@ -79,8 +79,8 @@ export class Tunnels {
   }
 
   /**
-   * Deprecated: always answers an empty page, as WireGuard tunnels are no longer offered.
-   * @deprecated Always answers an empty page, as WireGuard tunnels are no longer offered.
+   * Deprecated: always returns an empty page, because WireGuard tunnels are no longer offered.
+   * @deprecated Always returns an empty page, because WireGuard tunnels are no longer offered.
    */
   list(query: TunnelListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Tunnel> {
     return new Paginated<Tunnel>((cursor) => this.transport.request<Page<Tunnel>>("GET", `/v2/tunnels`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);

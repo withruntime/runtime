@@ -34,7 +34,7 @@ import com.withruntime.generated.Sandboxes.SandboxMetrics;
 import com.withruntime.generated.Sandboxes.SandboxNetwork;
 import com.withruntime.generated.Sandboxes.Stored;
 
-/** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is made, paused or woken. */
+/** A sandbox that ran an agent's harness. Not offered: a list is empty, and no session is created, paused or resumed. */
 public final class AgentSessions {
   final Transport t;
 
@@ -42,9 +42,9 @@ public final class AgentSessions {
     this.t = t;
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class AgentSessionGetRunQuery {
-    /** Seconds to wait for its end, 0 to 60; it answers by 50 at the most. At least 0. At most 60. */
+    /** Seconds to wait for it to finish, 0 to 60. It returns after at most 50 seconds. At least 0. At most 60. */
     public Double wait;
 
     public AgentSessionGetRunQuery wait(Double v) {
@@ -59,12 +59,12 @@ public final class AgentSessions {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class AgentSessionGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public AgentSessionGetQuery wait(Double v) {
@@ -85,24 +85,24 @@ public final class AgentSessions {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class AgentSessionListQuery {
-    /** Only those in these states, comma-separated. */
+    /** Filter by state, comma-separated. */
     public String state;
 
-    /** Only the one of this name. */
+    /** Filter by name. */
     public String name;
 
-    /** Only those made since. */
+    /** Filter by creation time: only those created since. */
     public String createdAfter;
 
-    /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+    /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
     public List<String> label;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public AgentSessionListQuery state(String v) {
@@ -147,7 +147,7 @@ public final class AgentSessions {
     }
   }
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class AgentSessionReadQuery {
     /** The file's path. */
     public String path;
@@ -164,18 +164,18 @@ public final class AgentSessions {
     }
   }
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class AgentSessionWriteQuery {
     /** The file's path. */
     public String path;
 
-    /** Its mode, in octal (`644`). */
+    /** File mode in octal (`644`). */
     public String mode;
 
-    /** Write into the file in place from this byte, the rest kept, made when there is none; one that fails part way may leave its range written in part: send it again. Parts go at once, in any order: write them to a new path, then rename it with its size and sha256 to put it in place whole. At least 0. */
+    /** Write at this byte offset, keeping the rest of the file, which is created if missing. If it fails, part of the range may have been written: send it again. To upload in parallel, write parts in any order to a new path, then rename the file with its size and sha256 to move it into place once complete. At least 0. */
     public Long offset;
 
-    /** The bytes' SHA-256 in hex: refused 409 `checksum_mismatch` when they differ. Not with offset. */
+    /** SHA-256 of the content, in hex. A mismatch returns 409 `checksum_mismatch`. Can't be used with offset. */
     public String sha256;
 
     public AgentSessionWriteQuery path(String v) {
@@ -208,33 +208,33 @@ public final class AgentSessions {
     }
   }
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class AgentSessionProcessOutputQuery {
-    /** Output after this byte. At least 0. Default: 0. */
+    /** Return output after this byte offset. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+    /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
     public Long tail;
 
-    /** Only what was written from this time on: a time, or how long ago (`10m`). */
+    /** Only output since this time: a timestamp, or how long ago (`10m`). */
     public String since;
 
-    /** Only what was written before it. */
+    /** Only output before this time. */
     public String until;
 
-    /** Only lines this bad or worse. */
+    /** Only lines with at least this log level. */
     public String level;
 
-    /** Only lines that hold this text, in capitals or not. */
+    /** Only lines that contain this text (case-insensitive). */
     public String search;
 
-    /** Seconds to wait for output past the cursor or its exit, at most 8. At least 0. At most 8. */
+    /** Seconds to wait for new output or for the process to exit, at most 8. At least 0. At most 8. */
     public Double waitSeconds;
 
-    /** At most this many bytes. At least 4096. At most 196608. Default: 65536. */
+    /** Maximum number of bytes. At least 4096. At most 196608. Default: 65536. */
     public Long maxBytes;
 
-    /** Answer as NDJSON events from the cursor until it exits, as `Accept: application/x-ndjson` does. Deprecated: true is refused: processOutput answers what is written so far: to follow it, use followProcess. */
+    /** Stream NDJSON events from the cursor until the process exits, like `Accept: application/x-ndjson`. Deprecated: true is refused: processOutput answers what is written so far: to follow it, use followProcess. */
     public Boolean follow;
 
     public AgentSessionProcessOutputQuery cursor(Long v) {
@@ -297,12 +297,12 @@ public final class AgentSessions {
     }
   }
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class AgentSessionStatQuery {
     /** The file's path. */
     public String path;
 
-    /** Also return a file's SHA-256, read from its bytes: to check a file you put in place (files:rename with sha256) is whole. Default: false. */
+    /** Also return the file's SHA-256, computed from its content, for example to verify an uploaded file. Default: false. */
     public Boolean sha256;
 
     public AgentSessionStatQuery path(String v) {
@@ -323,21 +323,21 @@ public final class AgentSessions {
     }
   }
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class AgentSessionListFilesQuery {
-    /** The directory; a relative one is as in a command. Default: ".". */
+    /** The directory. Relative paths are resolved from the working directory. Default: ".". */
     public String path;
 
-    /** How deep to list. At least 1. At most 10. Default: 1. */
+    /** Maximum depth. At least 1. At most 10. Default: 1. */
     public Long depth;
 
-    /** At most this many entries. At least 1. At most 2000. Default: 2000. */
+    /** Maximum number of entries. At least 1. At most 2000. Default: 2000. */
     public Long limit;
 
-    /** List entries whose names start with a dot. Default: true. */
+    /** Include entries whose names start with a dot. Default: true. */
     public Boolean hidden;
 
-    /** Only entries whose path relative to the directory matches: `*` within a name, `**` across folders, `?` one character, `{a,b}` either (`**\/*.py`); at most 512 characters, 32 wildcards and 64 texts in braces. The listing then reaches as deep as the glob does (10 folders for `**`) unless depth says, and is searched past its first 2,000 entries, up to 50,000. At most 512 characters. */
+    /** Only entries whose path, relative to the directory, matches this glob: `*` within a name, `**` across directories, `?` for one character, `{a,b}` for alternatives (`**\/*.py`). At most 512 characters, 32 wildcards and 64 alternatives. Unless depth is set, it searches as deep as the glob goes (10 levels for `**`), and up to 50,000 entries instead of 2,000. At most 512 characters. */
     public String glob;
 
     public AgentSessionListFilesQuery path(String v) {
@@ -376,12 +376,12 @@ public final class AgentSessions {
     }
   }
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class AgentSessionWatchFilesQuery {
-    /** The folder; a relative one is as in a command. */
+    /** The directory. Relative paths are resolved from the working directory. */
     public String path;
 
-    /** Watch every folder under it too, those made later among them. Default: false. */
+    /** Also watch all subdirectories, including new ones. Default: false. */
     public Boolean recursive;
 
     public AgentSessionWatchFilesQuery path(String v) {
@@ -402,18 +402,18 @@ public final class AgentSessions {
     }
   }
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class AgentSessionDownloadFolderQuery {
-    /** The folder, such as `/workspace/app`; a relative one is as in a command. */
+    /** The directory, such as `/workspace/app`. Relative paths are resolved from the working directory. */
     public String path;
 
     /** Compress the archive with gzip. Default: false. */
     public Boolean gzip;
 
-    /** Who packs it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+    /** User that creates the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
     public String user;
 
-    /** Paths in the folder to leave out, relative to it and comma-separated (`node_modules,.cache`): plain names, no wildcards, at most 32. */
+    /** Paths to exclude, relative to the directory and comma-separated (`node_modules,.cache`). No wildcards, at most 32. */
     public String exclude;
 
     public AgentSessionDownloadFolderQuery path(String v) {
@@ -446,12 +446,12 @@ public final class AgentSessions {
     }
   }
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class AgentSessionUploadFolderQuery {
-    /** The folder, such as `/workspace/app`, a relative one as in a command: made with its parents. */
+    /** The directory, such as `/workspace/app`, created if missing. Relative paths are resolved from the working directory. */
     public String path;
 
-    /** Who unpacks it: `runtime`, `root`, or any user its image holds; its own `user` when omitted. */
+    /** User that extracts the archive: `runtime`, `root` or any user in the image. Defaults to the machine's `user`. */
     public String user;
 
     public AgentSessionUploadFolderQuery path(String v) {
@@ -472,9 +472,9 @@ public final class AgentSessions {
     }
   }
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class AgentSessionWriteFolderUploadQuery {
-    /** Where the part starts in the archive: at most the bytes received so far. Bytes before them were taken already and are skipped, so a part sent again is never unpacked twice. At least 0. Default: 0. */
+    /** Byte offset of the part in the archive, no higher than the number of bytes received so far. Bytes that were already received are skipped, so a retry never extracts them twice. At least 0. Default: 0. */
     public Long offset;
 
     public AgentSessionWriteFolderUploadQuery offset(Long v) {
@@ -489,9 +489,9 @@ public final class AgentSessions {
     }
   }
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class AgentSessionMetricsQuery {
-    /** The window: the last `15m` or `1h`. Default: "1h". */
+    /** Time range: the last `15m` or `1h`. Default: "1h". */
     public String range;
 
     public AgentSessionMetricsQuery range(String v) {
@@ -506,21 +506,21 @@ public final class AgentSessions {
     }
   }
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class AgentSessionScreenshotQuery {
-    /** `png`; `jpeg`, smaller; `pdf`, a browser's page. Default: "png". */
+    /** `png`, `jpeg` (smaller) or `pdf` (browsers only). Default: "png". */
     public String format;
 
-    /** A jpeg's quality. At least 1. At most 100. Default: 80. */
+    /** JPEG quality. At least 1. At most 100. Default: 80. */
     public Long quality;
 
-    /** A browser's alone: the page it opens first. At most 8192 characters. */
+    /** Browsers only: open this URL first. At most 8192 characters. */
     public String url;
 
-    /** A browser's alone: its whole page, down to 16,384 pixels, the tallest picture Chromium makes. */
+    /** Browsers only: the full page, up to 16,384 pixels high, Chromium's maximum. */
     public Boolean fullPage;
 
-    /** That part: `x,y,width,height`. At most 40 characters. */
+    /** Capture only this area: `x,y,width,height`. At most 40 characters. */
     public String region;
 
     public AgentSessionScreenshotQuery format(String v) {
@@ -560,9 +560,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Sandbox create(Transport.RequestOptions opts) {
@@ -570,22 +570,22 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Run run(Transport.RequestOptions opts) {
     return Run.of(t.request("POST", "/v2/agent-sessions:run", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. */
   public EventStream<RunEvent, Run> runStream(Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/agent-sessions:run", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"step\",\"end\":\"end\",\"begin\":{\"object\":\"run\",\"steps\":[]},\"folds\":{\"machine\":{\"set\":[\"machine\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"step\":{\"push\":\"steps\"},\"error\":{\"set\":[\"error\"]},\"end\":{\"set\":[\"machine\",\"endedAt\"]}}}", RunEvent::of, Run::of, opts);
   }
 
-  /** As {@link #runStream(Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runStream(Transport.RequestOptions)}, without the other options. */
   public EventStream<RunEvent, Run> runStream() {
     return runStream(null);
   }
@@ -601,9 +601,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
    *
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   @Deprecated
   public Sandbox get(String id, AgentSessionGetQuery query, Transport.RequestOptions opts) {
@@ -621,9 +621,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Sandbox delete(String id, Transport.RequestOptions opts) {
@@ -631,9 +631,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Sandbox pause(String id, Transport.RequestOptions opts) {
@@ -641,9 +641,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Sandbox resume(String id, Transport.RequestOptions opts) {
@@ -651,9 +651,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Process exec(String id, Transport.RequestOptions opts) {
@@ -661,9 +661,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
    *
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   @Deprecated
   public void read(String id, AgentSessionReadQuery query, Transport.RequestOptions opts) {
@@ -671,9 +671,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FileWritten write(String id, AgentSessionWriteQuery query, Transport.RequestOptions opts) {
@@ -692,9 +692,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public ProcessWritten writeProcess(String id, String process, Transport.RequestOptions opts) {
@@ -702,9 +702,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Process signalProcess(String id, String process, Transport.RequestOptions opts) {
@@ -712,9 +712,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Process resizeProcess(String id, String process, Transport.RequestOptions opts) {
@@ -732,9 +732,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FileRemoved remove(String id, Transport.RequestOptions opts) {
@@ -761,26 +761,26 @@ public final class AgentSessions {
     return FileList.of(t.request("GET", "/v2/agent-sessions/" + Transport.path(id) + "/files/list", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** Watches a folder and yields each change to its files as it happens: `start` once the watch is on, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` when changes were lost, so list the folder again; `error`, the last, when it can watch no more. Leaving the loop ends it. An open watch does not keep an idle one from pausing, which ends it, as a lost connection does: that raises an error, and changes until you watch again are not said. */
+  /** Watches a directory and streams file changes: `start` once the watch is active, then `create`, `write`, `remove`, `rename` and `chmod`, each with its `path`; `truncated` if changes were lost, so list the directory again; and `error` as the last event if watching fails. Leave the loop to stop. An open watch doesn't prevent an idle pause. A pause or lost connection ends the watch with an error, and changes until you watch again aren't reported. */
   public EventStream<FileEvent, Void> watchFiles(String id, AgentSessionWatchFilesQuery query, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("GET", "/v2/agent-sessions/" + Transport.path(id) + "/watch", query == null ? null : query.query(), null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
-        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"error\",\"begin\":{},\"folds\":{},\"cut\":\"The watch ended: its machine paused, or the connection was lost. Changes since are not said, so watch the folder again, then list it.\"}", FileEvent::of, whole -> null, opts);
+        "{\"tag\":\"type\",\"part\":\"\",\"end\":\"error\",\"begin\":{},\"folds\":{},\"cut\":\"The watch ended: its machine paused, or the connection was lost. Changes since then are not reported, so watch the folder again, then list it.\"}", FileEvent::of, whole -> null, opts);
   }
 
-  /** As {@link #watchFiles(String, AgentSessionWatchFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #watchFiles(String, AgentSessionWatchFilesQuery, Transport.RequestOptions)}, without the other options. */
   public EventStream<FileEvent, Void> watchFiles(String id, AgentSessionWatchFilesQuery query) {
     return watchFiles(id, query, null);
   }
 
-  /** As {@link #watchFiles(String, AgentSessionWatchFilesQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #watchFiles(String, AgentSessionWatchFilesQuery, Transport.RequestOptions)}, without the other options. */
   public EventStream<FileEvent, Void> watchFiles(String id, String path) {
     return watchFiles(id, new AgentSessionWatchFilesQuery().path(path), null);
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
    *
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   @Deprecated
   public void downloadFolder(String id, AgentSessionDownloadFolderQuery query, Transport.RequestOptions opts) {
@@ -788,9 +788,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FolderUnpacked uploadFolder(String id, AgentSessionUploadFolderQuery query, Transport.RequestOptions opts) {
@@ -798,9 +798,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FolderUpload beginFolderUpload(String id, Transport.RequestOptions opts) {
@@ -808,9 +808,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FolderUploadReceived writeFolderUpload(String id, String upload, AgentSessionWriteFolderUploadQuery query, Transport.RequestOptions opts) {
@@ -818,9 +818,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FolderUnpacked commitFolderUpload(String id, String upload, Transport.RequestOptions opts) {
@@ -828,9 +828,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FolderUploadAborted abortFolderUpload(String id, String upload, Transport.RequestOptions opts) {
@@ -838,9 +838,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FileMade mkdir(String id, Transport.RequestOptions opts) {
@@ -848,9 +848,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FileRenamed rename(String id, Transport.RequestOptions opts) {
@@ -858,9 +858,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FileLink link(String id, Transport.RequestOptions opts) {
@@ -868,9 +868,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public FileLinksRevoked revokeLinks(String id, Transport.RequestOptions opts) {
@@ -898,9 +898,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public SandboxNetwork setNetwork(String id, Transport.RequestOptions opts) {
@@ -908,9 +908,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Forked fork(String id, Transport.RequestOptions opts) {
@@ -918,9 +918,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Sandbox restore(String id, Transport.RequestOptions opts) {
@@ -928,9 +928,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Snapshots.Snapshot snapshot(String id, Transport.RequestOptions opts) {
@@ -938,9 +938,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Sandbox update(String id, Transport.RequestOptions opts) {
@@ -948,9 +948,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
    *
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   @Deprecated
   public void screenshot(String id, AgentSessionScreenshotQuery query, Transport.RequestOptions opts) {
@@ -958,9 +958,9 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Acted act(String id, Transport.RequestOptions opts) {
@@ -968,22 +968,22 @@ public final class AgentSessions {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public CodeRun runCode(String id, Transport.RequestOptions opts) {
     return CodeRun.of(t.request("POST", "/v2/agent-sessions/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** Runs the code as runCode does and yields its events as they come: `start`, `stdout` and `stderr` as it prints, each `result` it returns or displays, then `end`. wait() returns the run as runCode answers it. Code that prints nothing for a while is waited for, to its `timeoutSeconds`, here up to 3600. Closing the stream interrupts the code. A connection cut before the end raises an error and is never sent again, so the code never runs twice. */
+  /** Like runCode, but streams events: `start`, `stdout` and `stderr`, each `result` returned or displayed, then `end`. wait() returns the same result as runCode. `timeoutSeconds` can be up to 3600, even if the code prints nothing for a while. Closing the stream interrupts the code. If the connection is lost, an error is raised and the call isn't retried, so the code never runs twice. */
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id, Transport.RequestOptions opts) {
     return new EventStream<>(key -> t.requestEvents("POST", "/v2/agent-sessions/" + Transport.path(id) + ":runCode", null, null, new Transport.Call(true, null), new Transport.RequestOptions().idempotencyKey(key), null),
         "{\"tag\":\"type\",\"part\":\"\",\"end\":\"end\",\"begin\":{\"stdout\":\"\",\"stderr\":\"\",\"results\":[]},\"folds\":{\"start\":{\"set\":[\"context\",\"language\",\"started\"]},\"stdout\":{\"text\":\"data\"},\"stderr\":{\"text\":\"data\"},\"result\":{\"push\":\"results\"},\"end\":{\"set\":[\"status\",\"executionCount\",\"durationSeconds\",\"error\"]},\"error\":{\"raise\":502}}}", CodeEvent::of, CodeRun::of, opts);
   }
 
-  /** As {@link #runCodeStream(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #runCodeStream(String, Transport.RequestOptions)}, without the other options. */
   public EventStream<CodeEvent, CodeRun> runCodeStream(String id) {
     return runCodeStream(id, null);
   }

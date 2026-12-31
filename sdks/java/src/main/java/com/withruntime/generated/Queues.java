@@ -7,13 +7,13 @@ import com.withruntime.generated.Postgres.Connection;
 import com.withruntime.generated.Sandboxes.Sandbox;
 import com.withruntime.generated.Sandboxes.SandboxCreate;
 
-/** A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. None is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A message queue on Redis streams, with every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: producers add messages to a stream (XADD), and a consumer group reads them (XREADGROUP). A message stays pending until its consumer acknowledges it (XACK), so if a consumer dies, another can take it over. Works with every Redis client and with job libraries built on Redis streams. Messages are never evicted. Apps on its private networks connect without a password; other connections need the generated password. It doesn't pause when idle unless you set `idlePauseSeconds`. */
 public final class Queues extends Machines {
   public Queues(Transport t) {
     super(t, "/v2/queues");
   }
 
-  /** One of queues: A message queue on Redis streams, every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: a message is added to a stream (XADD) and taken by a consumer group (XREADGROUP), and stays pending until its consumer acknowledges it (XACK), so one taken by a consumer that dies is taken again; every Redis client and the job libraries built on Redis streams speak it. None is evicted. An app sharing one of its private networks connects with no password; any other connection is asked its made password before its first command. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+  /** A resource of queues: A message queue on Redis streams, with every message on disk before it is acknowledged. Valkey (runtime/valkey) on port 6379: producers add messages to a stream (XADD), and a consumer group reads them (XREADGROUP). A message stays pending until its consumer acknowledges it (XACK), so if a consumer dies, another can take it over. Works with every Redis client and with job libraries built on Redis streams. Messages are never evicted. Apps on its private networks connect without a password; other connections need the generated password. It doesn't pause when idle unless you set `idlePauseSeconds`. */
   public static final class Queue extends Sandbox {
     private final transient Queues own;
 
@@ -22,7 +22,7 @@ public final class Queues extends Machines {
       this.own = own;
     }
 
-    /** Returns how to connect to a queue from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+    /** Returns how to connect to a queue from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
     public Connection connection() {
       return own.connection(id, null);
     }
@@ -65,54 +65,54 @@ public final class Queues extends Machines {
     return (Queue) super.get(id);
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class QueueGetRunQuery extends Machines.GetRunQuery<QueueGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class QueueGetQuery extends Machines.GetQuery<QueueGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class QueueListQuery extends Machines.ListQuery<QueueListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class QueueReadQuery extends Machines.ReadQuery<QueueReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class QueueWriteQuery extends Machines.WriteQuery<QueueWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class QueueProcessOutputQuery extends Machines.ProcessOutputQuery<QueueProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class QueueStatQuery extends Machines.StatQuery<QueueStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class QueueListFilesQuery extends Machines.ListFilesQuery<QueueListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class QueueWatchFilesQuery extends Machines.WatchFilesQuery<QueueWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class QueueDownloadFolderQuery extends Machines.DownloadFolderQuery<QueueDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class QueueUploadFolderQuery extends Machines.UploadFolderQuery<QueueUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class QueueWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<QueueWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class QueueMetricsQuery extends Machines.MetricsQuery<QueueMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class QueueScreenshotQuery extends Machines.ScreenshotQuery<QueueScreenshotQuery> {}
 
-  /** Returns how to connect to a queue from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a queue from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   public Connection connection(String id, Transport.RequestOptions opts) {
     return Connection.of(t.request("GET", "/v2/queues/" + Transport.path(id) + "/connection", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #connection(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #connection(String, Transport.RequestOptions)}, without the other options. */
   public Connection connection(String id) {
     return connection(id, null);
   }

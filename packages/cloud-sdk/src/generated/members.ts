@@ -4,45 +4,45 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated, told } from "./runtime.js";
 
-/** A person who holds a role in the organization. */
+/** A member of the organization. */
 export interface Member {
-  /** Their ID: their account's, the same in every organization they are in. */
+  /** Account ID, the same in every organization. */
   id: string;
   /** Always `member`. */
   object: "member" | (string & {});
-  /** The address they sign in with. */
+  /** Email address used to sign in. */
   email: string;
-  /** Their built-in role; none when they hold one of the organization's own roles. */
+  /** Built-in role. Not set for a custom role. */
   role?: "owner" | "admin" | "developer" | "billing" | "viewer" | (string & {});
-  /** The organization's own role they hold, by its ID. */
+  /** ID of the custom role. */
   roleId?: string;
-  /** The one project their role is held to; none: the whole organization. */
+  /** Limits the role to one project. Not set: the whole organization. */
   projectId?: string;
-  /** How they came in: `invitation`, `sign-up` or `directory`. A directory's member is changed only by the directory. */
+  /** How they joined: `invitation`, `sign-up` or `directory`. A member from a directory can only be changed in the directory. */
   via: "invitation" | "sign-up" | "directory" | (string & {});
-  /** Whether their account signs in with a second step. */
+  /** Whether their account uses two-factor authentication. */
   twoStep: boolean;
-  /** When they came in. */
+  /** When they joined. */
   joinedAt: string;
-  /** When they last signed in to the console, while a session of theirs lasts. */
+  /** When they last signed in to the console, if they have an active session. */
   lastSignInAt?: string;
-  /** `active`; `deleted`: a removal's answer. */
+  /** `active`, or `deleted` in the response to a removal. */
   state: "active" | "deleted" | (string & {});
 }
 
-/** A member's new role: a built-in one or one of the organization's own, the whole organization or one project. Give exactly one of `role` and `roleId`. */
+/** A new role for a member: built-in or custom, for the whole organization or one project. Give exactly one of `role` and `roleId`. */
 export interface MemberUpdate {
-  /** A built-in role. */
+  /** Built-in role. */
   role?: "owner" | "admin" | "developer" | "billing" | "viewer" | (string & {});
-  /** One of the organization's own roles, by its ID: an organization whose plan has custom roles. */
+  /** ID of the custom role. Requires a plan with custom roles. */
   roleId?: string;
-  /** The one project it is held to; none: the whole organization. One project: an organization whose plan has custom roles. */
+  /** Limits the role to one project. Not set: the whole organization. Requires a plan with custom roles. */
   projectId?: string;
 }
 
-/** A member removed. */
+/** A removed member. */
 export interface MemberRemoved {
-  /** Their account's ID. */
+  /** Account ID. */
   id: string;
   /** Always `member`. */
   object: "member" | (string & {});
@@ -50,19 +50,19 @@ export interface MemberRemoved {
   state: "active" | "deleted" | (string & {});
   /** When they were removed. */
   deletedAt: string;
-  /** The address they signed in with. */
+  /** Email address they signed in with. */
   email?: string;
-  /** How many API keys of theirs here the removal revoked. */
+  /** Number of their API keys in this organization that were revoked. */
   keysRevoked?: number;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type MemberListQuery = {
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** A person who holds a role in the organization: each listed, their role changed, and removed. New people come in by an invitation. */
+/** A member of the organization. List members, change their role or remove them. New members join through an invitation. */
 export class Members {
   static {
     told(this);
@@ -72,17 +72,17 @@ export class Members {
     this.transport = transport;
   }
 
-  /** Lists the people who hold a role in the organization, owners first, then by address. */
+  /** Lists the organization's members, owners first, then by email address. */
   list(query: MemberListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Member> {
     return new Paginated<Member>((cursor) => this.transport.request<Page<Member>>("GET", `/v2/members`, { query: { ...query, cursor }, options, idempotent: true }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Sets a member's role, in place of the one they hold, from their next call. Only into a role within the caller's own reach: an admin makes no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The last owner's change returns 409 `last_owner`; a member the organization's directory deactivated returns 409 `managed_by_directory`. Each change is one audit log entry, `members:update`, naming the role before and after. */
+  /** Changes a member's role, effective from their next call. You can't grant more than your own permissions: an admin can't make someone an owner (403). Custom roles and roles for one project require a plan with custom roles (403 `plan_required`). Returns 409 `last_owner` for the last owner, and 409 `managed_by_directory` for a member deactivated by the organization's directory. Each change creates one `members:update` audit log entry with the old and new role. */
   update(id: string, input: MemberUpdate = {}, options?: RequestOptions): Promise<Member> {
     return this.transport.request<Member>("POST", `/v2/members/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Removes a person from the organization, or the caller themselves when the ID is theirs (they leave), in one step: every role they hold here, their place in its teams, every API key of theirs here revoked at once, and the invitations they sent. What they made stays: it is the organization's. The last owner returns 409 `last_owner`; a member the organization's directory manages returns 409 `managed_by_directory`. Answers `keysRevoked`. One audit log entry, `members:delete`. */
+  /** Removes a member from the organization, or leaves it if the ID is your own. This removes their roles, team memberships and pending invitations, and revokes their API keys in the organization immediately (`keysRevoked`). Resources they created are kept. Returns 409 `last_owner` for the last owner, and 409 `managed_by_directory` for a member managed by the organization's directory. Creates one `members:delete` audit log entry. */
   delete(id: string, options?: RequestOptions): Promise<MemberRemoved> {
     return this.transport.request<MemberRemoved>("DELETE", `/v2/members/${encodeURIComponent(id)}`, { options, idempotent: true });
   }

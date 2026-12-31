@@ -32,18 +32,15 @@ finally:
 `RuntimeExecutor(additional_imports, logger=None, allow_pickle=False, *, sandbox=None, timeout_seconds=50, **create)`:
 
 - `**create` takes sandbox fields for a new sandbox, such as `image`, `vcpu`,
-  `memory_gb`, `network` or `labels`. The executor owns that sandbox:
-  `cleanup()` deletes it (smolagents calls it from `agent.cleanup()` and at
-  the end of `with CodeAgent(...) as agent:`), and so do garbage collection
-  and the interpreter's exit. Unless you set `delete_after_seconds`, it is
-  also deleted ten minutes after its process stops renewing it, so a crashed
-  process leaves nothing behind.
-- `sandbox=` runs in a `withruntime.Sandbox` you already have; `cleanup()`
-  leaves it as it is.
-- `timeout_seconds` bounds each code step, at most 50 seconds (the sandbox
-  interpreter's limit; a longer value is read as 50).
-- A cell's main result comes back as its value; a figure a cell shows, such as
-  a matplotlib plot, comes back as a PIL image.
+  `memory_gb`, `network` or `labels`. `cleanup()` deletes that
+  sandbox. smolagents calls it from `agent.cleanup()` and at the end of
+  `with CodeAgent(...) as agent:`. The sandbox is also deleted at garbage
+  collection and when the interpreter exits. Unless you set
+  `delete_after_seconds`, it is also deleted ten minutes after its process
+  crashes.
+- `sandbox=` runs in a `withruntime.Sandbox` you already have; `cleanup()` does not delete it.
+- `timeout_seconds` limits each code step, up to 50 seconds (the sandbox interpreter's limit; larger values are capped at 50).
+- A cell's main result is returned as its value; a figure, such as a matplotlib plot, is returned as a PIL image.
 
 The package registers `runtime` in the `smolagents.executors` entry point
 group, so once smolagents loads executors from it

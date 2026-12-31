@@ -9,7 +9,7 @@ import java.util.Map;
 import com.withruntime.generated.Sandboxes.NetworkRules;
 import com.withruntime.generated.Sandboxes.Sandbox;
 
-/** A stored, versioned definition of an agent: its harness (Claude Code, Codex or an image of your own), model, model accounts, instructions, tools and size. Each start makes a session, a sandbox of its own that runs the harness, billed as any sandbox is; model use is billed by the account's provider. An update makes a new version; a session keeps the version it started on. */
+/** A stored, versioned definition of an agent: its harness (Claude Code, Codex or your own image), model, model accounts, instructions, tools and size. Each start creates a session: a sandbox that runs the harness, billed like any sandbox. Model usage is billed by the model provider. An update creates a new version; a session stays on the version it started with. */
 public final class Agents {
   final Transport t;
 
@@ -19,10 +19,10 @@ public final class Agents {
 
   /** A tool's policy in an agent's sessions. */
   public static final class AgentTool {
-    /** The tool's name, as its harness names it (`Bash`, `WebFetch`), or `mcp:&lt;server&gt;` for every tool of one of its MCP servers. */
+    /** Tool name as used by the harness (`Bash`, `WebFetch`), or `mcp:&lt;server&gt;` for every tool of an MCP server. */
     public String name;
 
-    /** `allow` (it runs), `ask` (it waits for an answer to its ask), or `deny` (it never runs); `allow` when omitted. Default: "allow". */
+    /** `allow` (default), `ask` (wait for approval) or `deny`. Default: "allow". */
     public String policy;
 
     public AgentTool name(String v) {
@@ -51,9 +51,9 @@ public final class Agents {
     }
   }
 
-  /** An MCP server an agent's sessions connect to. Its credentials are a secret whose hosts name its URL's host. */
+  /** An MCP server for an agent's sessions. For credentials, use a secret whose hosts include the server's host. */
   public static final class McpServer {
-    /** Its name, unique in the agent: its tools are `mcp:&lt;name&gt;`. */
+    /** Name, unique in the agent. Its tools are referred to as `mcp:&lt;name&gt;`. */
     public String name;
 
     /** Its URL (Streamable HTTP). */
@@ -85,51 +85,51 @@ public final class Agents {
     }
   }
 
-  /** An agent's settings: what each of its sessions is made with. */
+  /** An agent's settings, used for each of its sessions. */
   public static final class AgentSettings {
-    /** The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted. Default: "claude-code". */
+    /** The harness: `claude-code` (default), `codex`, or `custom` (runs the `start` command of `image`). Default: "claude-code". */
     public String harness;
 
-    /** The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`. */
+    /** The image for each session: a name (latest version), `name:version` or ID. Defaults to the harness's image. Required for `custom`. */
     public String image;
 
-    /** The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted. */
+    /** Model name as used by the provider (`claude-opus-5-5`). Defaults to the harness's default. */
     public String model;
 
-    /** The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit. At least 1 item. At most 16 items. */
+    /** Model accounts for sessions, as 1 to 16 names of secrets with an API key or subscription token. A session uses the one with the most remaining quota, and switches to the next when the provider rejects it for its limit. At least 1 item. At most 16 items. */
     public List<String> accounts;
 
-    /** The instructions each session starts with: its system prompt. */
+    /** System prompt. */
     public String instructions;
 
-    /** Each tool's policy, by name; a tool none names is allowed. At most 128 items. */
+    /** Tool policies. Tools that aren't listed are allowed. At most 128 items. */
     public List<AgentTool> tools;
 
-    /** The MCP servers each session connects to. At most 32 items. */
+    /** MCP servers for each session. At most 32 items. */
     public List<McpServer> mcpServers;
 
-    /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
+    /** Names of other secrets for each session, at most 64. Only those whose scope allows it are used. `[]` for none. At most 64 items. */
     public List<String> secrets;
 
-    /** Each session's vCPUs. At least 1. At most 32. Default: 2. */
+    /** vCPUs per session. At least 1. At most 32. Default: 2. */
     public Long vcpu;
 
-    /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4. */
+    /** Memory per session in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. At least 0. Default: 4. */
     public Double memoryGB;
 
-    /** Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16. */
+    /** Disk per session in GB (10^9 bytes), up to 8 GB per GB of memory. At least 1. Default: 16. */
     public Double diskGB;
 
-    /** Where each session may connect out; the open internet behind its walls when omitted. */
+    /** Outbound network rules for each session. Defaults to every public host. */
     public NetworkRules network;
 
-    /** Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300. */
+    /** Idle seconds before a session pauses, 60 to 86400, or 0 to never pause. Defaults to 300. A paused session uses no CPU and resumes when it gets a message. At least 0. At most 86400. Default: 300. */
     public Long idlePauseSeconds;
 
-    /** The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider. */
+    /** Maximum compute cost per session in US dollars (`"1.00"`). A session pauses when it reaches it. Model usage is billed by the model provider. */
     public String maxCost;
 
-    /** The most sessions open at once; a start past it is refused 429. At least 1. At most 10000. */
+    /** Maximum number of open sessions. Starting another returns 429. At least 1. At most 10000. */
     public Long maxConcurrent;
 
     public AgentSettings harness(String v) {
@@ -249,51 +249,51 @@ public final class Agents {
     }
   }
 
-  /** An agent: a stored, versioned definition its sessions are made from. */
+  /** An agent: a stored, versioned definition for sessions. */
   public static final class Agent {
-    /** The harness each session runs: `claude-code`, `codex`, or `custom` (the `start` of `image`); `claude-code` when omitted. Default: "claude-code". */
+    /** The harness: `claude-code` (default), `codex`, or `custom` (runs the `start` command of `image`). Default: "claude-code". */
     public String harness;
 
-    /** The image each session boots, by name (its newest version), `name:version` or ID; the harness's image when omitted. Required for `custom`. */
+    /** The image for each session: a name (latest version), `name:version` or ID. Defaults to the harness's image. Required for `custom`. */
     public String image;
 
-    /** The model, as its provider names it (`claude-opus-5-5`); the harness's default when omitted. */
+    /** Model name as used by the provider (`claude-opus-5-5`). Defaults to the harness's default. */
     public String model;
 
-    /** The model accounts each session may use, by secret name, 1 to 16: an API key or a subscription's token. A session takes the one with the most room left and moves to the next when a provider refuses it for its limit. At least 1 item. At most 16 items. */
+    /** Model accounts for sessions, as 1 to 16 names of secrets with an API key or subscription token. A session uses the one with the most remaining quota, and switches to the next when the provider rejects it for its limit. At least 1 item. At most 16 items. */
     public List<String> accounts;
 
-    /** The instructions each session starts with: its system prompt. */
+    /** System prompt. */
     public String instructions;
 
-    /** Each tool's policy, by name; a tool none names is allowed. At most 128 items. */
+    /** Tool policies. Tools that aren't listed are allowed. At most 128 items. */
     public List<AgentTool> tools;
 
-    /** The MCP servers each session connects to. At most 32 items. */
+    /** MCP servers for each session. At most 32 items. */
     public List<McpServer> mcpServers;
 
-    /** The other secrets each session may get, by name, at most 64: only those of them whose scope admits it; [] none. At most 64 items. */
+    /** Names of other secrets for each session, at most 64. Only those whose scope allows it are used. `[]` for none. At most 64 items. */
     public List<String> secrets;
 
-    /** Each session's vCPUs. At least 1. At most 32. Default: 2. */
+    /** vCPUs per session. At least 1. At most 32. Default: 2. */
     public Long vcpu;
 
-    /** Each session's memory in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the least memory the price card sells. At least 0. Default: 4. */
+    /** Memory per session in GB (10^9 bytes), 1 to 8 GB per vCPU and at least the smallest size on the price card. At least 0. Default: 4. */
     public Double memoryGB;
 
-    /** Each session's disk in GB (10^9 bytes), at most 8 GB per GB of its memory. At least 1. Default: 16. */
+    /** Disk per session in GB (10^9 bytes), up to 8 GB per GB of memory. At least 1. Default: 16. */
     public Double diskGB;
 
-    /** Where each session may connect out; the open internet behind its walls when omitted. */
+    /** Outbound network rules for each session. Defaults to every public host. */
     public NetworkRules network;
 
-    /** Seconds with nothing happening before a session pauses, 60 to 86400; 0 never; 300 when omitted. A paused session costs no CPU and wakes when a message is sent to it. At least 0. At most 86400. Default: 300. */
+    /** Idle seconds before a session pauses, 60 to 86400, or 0 to never pause. Defaults to 300. A paused session uses no CPU and resumes when it gets a message. At least 0. At most 86400. Default: 300. */
     public Long idlePauseSeconds;
 
-    /** The most one session may cost in running time, in US dollars (`"1.00"`): a session pauses once it has cost that. Model use is billed by the account's provider. */
+    /** Maximum compute cost per session in US dollars (`"1.00"`). A session pauses when it reaches it. Model usage is billed by the model provider. */
     public String maxCost;
 
-    /** The most sessions open at once; a start past it is refused 429. At least 1. At most 10000. */
+    /** Maximum number of open sessions. Starting another returns 429. At least 1. At most 10000. */
     public Long maxConcurrent;
 
     /** Its ID. */
@@ -305,10 +305,10 @@ public final class Agents {
     /** Its name, unique in its project. */
     public String name;
 
-    /** Its version, from 1: each update makes the next. A session keeps the version it was started on. */
+    /** Version number, starting at 1 and increased by each update. A session keeps the version it was started with. */
     public Long version;
 
-    /** `active`, or `deleted` in a delete's answer. */
+    /** `active`, or `deleted` in the delete call's response. */
     public String state;
 
     /** Its labels. */
@@ -317,7 +317,7 @@ public final class Agents {
     /** When it was created. */
     public String createdAt;
 
-    /** When its current version was made. */
+    /** When its current version was created. */
     public String updatedAt;
 
     /** When it was deleted. */
@@ -454,14 +454,14 @@ public final class Agents {
     }
 
     private Agents on() {
-      if (on == null) throw new IllegalStateException("This Agent came from no call: get it by its id first");
+      if (on == null) throw new IllegalStateException("This Agent isn't connected to a client: get it by its id first");
       return on;
     }
 
     /**
-     * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+     * Deprecated: agents are not offered. Always returns 404.
      *
-     * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+     * @deprecated Agents are not offered. Always returns 404.
      */
     @Deprecated
     public Agent refresh(AgentGetQuery query) {
@@ -470,9 +470,9 @@ public final class Agents {
     }
 
     /**
-     * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     * Deprecated: agents are not offered. Always returns 409 `not_supported`.
      *
-     * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     * @deprecated Agents are not offered. Always returns 409 `not_supported`.
      */
     @Deprecated
     public Agent update() {
@@ -481,9 +481,9 @@ public final class Agents {
     }
 
     /**
-     * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     * Deprecated: agents are not offered. Always returns 409 `not_supported`.
      *
-     * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     * @deprecated Agents are not offered. Always returns 409 `not_supported`.
      */
     @Deprecated
     public Agent delete() {
@@ -491,9 +491,9 @@ public final class Agents {
     }
 
     /**
-     * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     * Deprecated: agents are not offered. Always returns 409 `not_supported`.
      *
-     * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+     * @deprecated Agents are not offered. Always returns 409 `not_supported`.
      */
     @Deprecated
     public Sandbox start() {
@@ -572,12 +572,12 @@ public final class Agents {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class AgentGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public AgentGetQuery wait(Double v) {
@@ -598,15 +598,15 @@ public final class Agents {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class AgentListQuery {
-    /** Only those with every label given (repeat it for several): key:value, or a key for any value. */
+    /** Filter by label: key:value, or only the key for any value. Repeat it to require several labels. */
     public List<String> label;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public AgentListQuery label(List<String> v) {
@@ -634,9 +634,9 @@ public final class Agents {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Agent create(Transport.RequestOptions opts) {
@@ -644,9 +644,9 @@ public final class Agents {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 404: there is no such agent or session.
+   * Deprecated: agents are not offered. Always returns 404.
    *
-   * @deprecated Agents are not offered. Returns 404: there is no such agent or session.
+   * @deprecated Agents are not offered. Always returns 404.
    */
   @Deprecated
   public Agent get(String id, AgentGetQuery query, Transport.RequestOptions opts) {
@@ -664,9 +664,9 @@ public final class Agents {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Agent update(String id, Transport.RequestOptions opts) {
@@ -674,9 +674,9 @@ public final class Agents {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Agent delete(String id, Transport.RequestOptions opts) {
@@ -684,9 +684,9 @@ public final class Agents {
   }
 
   /**
-   * Deprecated: agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * Deprecated: agents are not offered. Always returns 409 `not_supported`.
    *
-   * @deprecated Agents are not offered. Returns 409 `not_supported`: nothing is made, started, sent, paused or woken.
+   * @deprecated Agents are not offered. Always returns 409 `not_supported`.
    */
   @Deprecated
   public Sandbox start(String id, Transport.RequestOptions opts) {

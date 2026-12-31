@@ -11,11 +11,11 @@ module Withruntime
   WorkerProcesses = MachineProcesses
   WorkerNetwork = MachineNetwork
 
-  # One of workers: A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
+  # A resource of +workers+: A background worker that runs the code in /app without a public URL, such as a queue consumer or a bot. It starts the Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku do. To deploy new code, send it as `files` in an update, which restarts the worker; if you write code another way, restart it with `restart: true` in an update. It is always restarted when it exits, and doesn't pause when idle unless you set `idlePauseSeconds`.
   class Worker < Machine
   end
 
-  # A background worker that keeps code in /app running with no public address, such as a queue consumer or a bot (its Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku start one). An update's `files` are its new code: it starts again on them; code written any other way runs once an update's `restart: true` starts it again. It is started again however it ends, and does not pause for being idle unless its `idlePauseSeconds` asks.
+  # A background worker that runs the code in /app without a public URL, such as a queue consumer or a bot. It starts the Procfile's `worker:`, else `npm start`, else `python3 worker.py`, as Render and Heroku do. To deploy new code, send it as `files` in an update, which restarts the worker; if you write code another way, restart it with `restart: true` in an update. It is always restarted when it exits, and doesn't pause when idle unless you set `idlePauseSeconds`.
   class Workers < Machines
     AT = "workers"
     ONE = Worker

@@ -27,7 +27,6 @@ type At = { exists: boolean; type?: string; mode?: string; symlinkTarget?: strin
 
 /** `runtime cp <from> <to>`, one of the two `<sandbox>:<path>`: a file with its mode, a folder's contents, or `-`, what is piped to this or to the next. */
 export async function cp(t: Transport, routes: Record<string, Route>, args: string[], of: "sandbox" | "volume" = "sandbox"): Promise<number> {
-  // A folder is copied whole with no word for it, which `scp` and `cp` want one for.
   args = args.filter((a) => !/^(-[rRap]+|--recursive|--archive)$/.test(a));
   const [from, to] = args.map((a) => /^([^/:\\]{2,}):(.*)$/s.exec(a));
   if (args.length !== 2 || (!from && !to)) {
@@ -45,13 +44,12 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
       if (at.type !== "symlink" || !at.symlinkTarget) return [path, at];
       path = posix.isAbsolute(at.symlinkTarget) ? at.symlinkTarget : `${posix.dirname(path)}/${at.symlinkTarget}`;
     }
-    throw new Error(`${args[0] ?? path}: its links lead nowhere.`);
+    throw new Error(`${args[0] ?? path}: broken symbolic link.`);
   };
   if (to && !from) {
-    // What is piped to this is one file's bytes: its path says its name.
     if (args[0] === "-") {
       const path = to[2]!;
-      if (/(^|\/)\.{0,2}$/.test(path) || (await look(path))[1].type === "directory") throw new Error(`${args[1]}: what is piped here has no name of its own: end the path with one.`);
+      if (/(^|\/)\.{0,2}$/.test(path) || (await look(path))[1].type === "directory") throw new Error(`${args[1]}: piped input has no file name: end the path with one.`);
       await call("write", { path, data: await ofPipe(process.stdin) });
       return 0;
     }
@@ -60,7 +58,6 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
     if (folder(file)) await call("uploadFolder", { path, data: tarOf(file) });
     else {
       const stat = statSync(file);
-      // A pipe's length, or a kernel's own file's, is known once it is read.
       const [mode, data] = [(stat.mode & 0o777).toString(8), stat.isFile() && stat.size > 0 ? await openAsBlob(file) : readFileSync(file)];
       if ((await look(path))[1].type === "directory") path = posix.join(path, name);
       await call("write", { path, mode, data });
@@ -81,15 +78,13 @@ export async function cp(t: Transport, routes: Record<string, Route>, args: stri
     return 0;
   }
   if (args[1] === "-") {
-    if (at.type === "directory") throw new Error(`${args[0]} is a folder: name a folder here for it to go to.`);
+    if (at.type === "directory") throw new Error(`${args[0]} is a folder: give a local folder to copy it to.`);
     for await (const part of read("read", { path })) if (!process.stdout.write(part)) await once(process.stdout, "drain");
     return 0;
   }
   let here = lands(args[1]!, name);
   if (at.type === "directory") {
-    // The sandbox packs it, and what runs there may be anyone's: unpacked over files of yours, a link left by one copy
-    // would carry the next one's files out of the folder.
-    if (existsSync(here) && !(folder(here) && readdirSync(here).length === 0)) throw new Error(`${here} is there already: a folder is copied to a new path, or into one by its name (${posix.join(here, "/")}).`);
+    if (existsSync(here) && !(folder(here) && readdirSync(here).length === 0)) throw new Error(`${here} already exists: copy a folder to a new path, or into an existing one under its own name (${posix.join(here, "/")}).`);
     await untarred(read("downloadFolder", { path, gzip: true }), here);
     return 0;
   }

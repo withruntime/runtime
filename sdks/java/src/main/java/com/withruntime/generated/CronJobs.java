@@ -9,7 +9,7 @@ import java.util.Map;
 import com.withruntime.generated.JobRuns.JobRun;
 import com.withruntime.generated.JobRuns.JobRunOutput;
 
-/** A command run on a schedule; each run boots fresh. A cron job never runs itself, so an exec or a file call on it is refused (its `trigger` makes a run now): at each time of its `schedule` (or once, at its one time) a fork of it boots fresh over its image (ours as it is then, when it names none), runs its `run` command to its end and is deleted. Each run's exit code and the last 256 KiB of its output stay readable for 7 days. Its pause stops its runs and its resume starts them again. Each run is billed as a sandbox is, for the CPU it uses and the memory it holds. */
+/** A command that runs on a schedule, each time on a fresh machine. At each time in `schedule` (or once), a new machine boots from its image (by default, the current Runtime image), runs the `run` command and is deleted. The cron job itself isn't a running machine, so exec and file calls on it fail; use `trigger` to start a run immediately. Each run's exit code and the last 256 KiB of its output are kept for 7 days. Pause it to stop scheduled runs, and resume it to continue. Each run is billed like a sandbox, for the CPU and memory it uses. */
 public final class CronJobs extends Machines {
   public CronJobs(Transport t) {
     super(t, "/v2/cron-jobs");
@@ -17,10 +17,10 @@ public final class CronJobs extends Machines {
 
   /** A page of runs: a cron job's, or every cron job's. */
   public static final class JobRunPage {
-    /** Each run. */
+    /** The runs. */
     public List<JobRun> items;
 
-    /** The cursor of the page after it; none on the last. */
+    /** Cursor for the next page. Not set on the last page. */
     public String next;
 
     public JobRunPage items(List<JobRun> v) {
@@ -53,60 +53,60 @@ public final class CronJobs extends Machines {
     }
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class CronJobGetRunQuery extends Machines.GetRunQuery<CronJobGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class CronJobGetQuery extends Machines.GetQuery<CronJobGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class CronJobListQuery extends Machines.ListQuery<CronJobListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class CronJobReadQuery extends Machines.ReadQuery<CronJobReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class CronJobWriteQuery extends Machines.WriteQuery<CronJobWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class CronJobProcessOutputQuery extends Machines.ProcessOutputQuery<CronJobProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class CronJobStatQuery extends Machines.StatQuery<CronJobStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class CronJobListFilesQuery extends Machines.ListFilesQuery<CronJobListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class CronJobWatchFilesQuery extends Machines.WatchFilesQuery<CronJobWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class CronJobDownloadFolderQuery extends Machines.DownloadFolderQuery<CronJobDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class CronJobUploadFolderQuery extends Machines.UploadFolderQuery<CronJobUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class CronJobWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<CronJobWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class CronJobMetricsQuery extends Machines.MetricsQuery<CronJobMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class CronJobScreenshotQuery extends Machines.ScreenshotQuery<CronJobScreenshotQuery> {}
 
-  /** What listRuns takes in its query. */
+  /** The query parameters of listRuns. */
   public static final class CronJobListRunsQuery {
-    /** Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`. */
+    /** Filter by state: `running`, `succeeded` (exit code 0) or `failed`. */
     public String state;
 
-    /** `newest` first, or `oldest` first. Default: "oldest". */
+    /** Sort order: `newest` or `oldest` first. Default: "oldest". */
     public String order;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public CronJobListRunsQuery state(String v) {
@@ -139,18 +139,18 @@ public final class CronJobs extends Machines {
     }
   }
 
-  /** What listAllRuns takes in its query. */
+  /** The query parameters of listAllRuns. */
   public static final class CronJobListAllRunsQuery {
-    /** Only the runs that are `running`, or ended: `succeeded` (it exited 0) or `failed`. */
+    /** Filter by state: `running`, `succeeded` (exit code 0) or `failed`. */
     public String state;
 
-    /** `newest` first, or `oldest` first. Default: "oldest". */
+    /** Sort order: `newest` or `oldest` first. Default: "oldest". */
     public String order;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public CronJobListAllRunsQuery state(String v) {
@@ -183,21 +183,21 @@ public final class CronJobs extends Machines {
     }
   }
 
-  /** What getJobRunOutput takes in its query. */
+  /** The query parameters of getJobRunOutput. */
   public static final class CronJobGetJobRunOutputQuery {
-    /** Output after this byte. At least 0. Default: 0. */
+    /** Return output after this byte offset. At least 0. Default: 0. */
     public Long cursor;
 
-    /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+    /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
     public Long tail;
 
-    /** Only lines this bad or worse. */
+    /** Only lines with at least this log level. */
     public String level;
 
-    /** Only lines that hold this text, in capitals or not. */
+    /** Only lines that contain this text (case-insensitive). */
     public String search;
 
-    /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
+    /** Maximum number of bytes. At least 1. At most 262144. Default: 65536. */
     public Long maxBytes;
 
     public CronJobGetJobRunOutputQuery cursor(Long v) {
@@ -236,67 +236,67 @@ public final class CronJobs extends Machines {
     }
   }
 
-  /** Makes a run now, beside its schedule, and returns it; a paused cron job stays paused. Refused 409 while a run of it is in flight. Asked again with the same Idempotency-Key, it makes nothing more. */
+  /** Runs a cron job now, in addition to its schedule, and returns the run. A paused cron job stays paused. Returns 409 if a run is already in progress. A retry with the same Idempotency-Key doesn't start another run. */
   public JobRun trigger(String id, Transport.RequestOptions opts) {
     return JobRun.of(new JobRuns(t), t.request("POST", "/v2/cron-jobs/" + Transport.path(id) + ":trigger", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #trigger(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #trigger(String, Transport.RequestOptions)}, without the other options. */
   public JobRun trigger(String id) {
     return trigger(id, null);
   }
 
-  /** Lists a cron job's runs, oldest first unless `order` is `newest`, each kept 7 days past its end: its time, attempt, exit code and output's size. */
+  /** Lists a cron job's runs, with time, attempt, exit code and output size. Oldest first unless `order` is `newest`. Runs are kept for 7 days after they end. */
   public JobRunPage listRuns(String id, CronJobListRunsQuery query, Transport.RequestOptions opts) {
     return JobRunPage.of(new JobRuns(t), t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #listRuns(String, CronJobListRunsQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #listRuns(String, CronJobListRunsQuery, Transport.RequestOptions)}, without the other options. */
   public JobRunPage listRuns(String id, CronJobListRunsQuery query) {
     return listRuns(id, query, null);
   }
 
-  /** As {@link #listRuns(String, CronJobListRunsQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #listRuns(String, CronJobListRunsQuery, Transport.RequestOptions)}, without the other options. */
   public JobRunPage listRuns(String id) {
     return listRuns(id, null, null);
   }
 
-  /** Lists the runs of the project's cron jobs, deleted cron jobs' included, oldest first unless `order` is `newest`, each kept 7 days past its end and naming its cron job in `job`. */
+  /** Lists runs of all cron jobs in the project, including deleted ones, with the cron job in `job`. Oldest first unless `order` is `newest`. Runs are kept for 7 days after they end. */
   public JobRunPage listAllRuns(CronJobListAllRunsQuery query, Transport.RequestOptions opts) {
     return JobRunPage.of(new JobRuns(t), t.request("GET", "/v2/cron-jobs/runs", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #listAllRuns(CronJobListAllRunsQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #listAllRuns(CronJobListAllRunsQuery, Transport.RequestOptions)}, without the other options. */
   public JobRunPage listAllRuns(CronJobListAllRunsQuery query) {
     return listAllRuns(query, null);
   }
 
-  /** As {@link #listAllRuns(CronJobListAllRunsQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #listAllRuns(CronJobListAllRunsQuery, Transport.RequestOptions)}, without the other options. */
   public JobRunPage listAllRuns() {
     return listAllRuns(null, null);
   }
 
-  /** Returns one run of a cron job: its state, time, attempt and, once it ended, its exit code. */
+  /** Returns one run of a cron job: its state, time, attempt and, once finished, exit code. */
   public JobRun getJobRun(String id, String run, Transport.RequestOptions opts) {
     return JobRun.of(new JobRuns(t), t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs/" + Transport.path(run), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #getJobRun(String, String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #getJobRun(String, String, Transport.RequestOptions)}, without the other options. */
   public JobRun getJobRun(String id, String run) {
     return getJobRun(id, run, null);
   }
 
-  /** Returns a run's output (the newest run's, by `latest` in place of its ID) after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them. */
+  /** Returns a run's output after a cursor, with stdout and stderr interleaved, and the cursor to continue from. Use `latest` as the ID for the most recent run. The last 256 KiB are kept; truncated is true if the cursor is older than that. */
   public JobRunOutput getJobRunOutput(String id, String run, CronJobGetJobRunOutputQuery query, Transport.RequestOptions opts) {
     return JobRunOutput.of(t.request("GET", "/v2/cron-jobs/" + Transport.path(id) + "/runs/" + Transport.path(run) + "/output", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #getJobRunOutput(String, String, CronJobGetJobRunOutputQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #getJobRunOutput(String, String, CronJobGetJobRunOutputQuery, Transport.RequestOptions)}, without the other options. */
   public JobRunOutput getJobRunOutput(String id, String run, CronJobGetJobRunOutputQuery query) {
     return getJobRunOutput(id, run, query, null);
   }
 
-  /** As {@link #getJobRunOutput(String, String, CronJobGetJobRunOutputQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #getJobRunOutput(String, String, CronJobGetJobRunOutputQuery, Transport.RequestOptions)}, without the other options. */
   public JobRunOutput getJobRunOutput(String id, String run) {
     return getJobRunOutput(id, run, null, null);
   }

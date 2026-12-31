@@ -1,13 +1,13 @@
-"""Inspect AI's evals with each sample in a sandbox of its own:
+"""Runs Inspect AI evals with each sample in its own sandbox:
 
     pip install inspect-ai withruntime
     inspect eval task.py --sandbox runtime
 
-Inspect finds this by the package's entry point, and hands it what a task gives its Docker sandbox: a Dockerfile, a
-compose file, or nothing. A task's image is built or pulled once and kept a week. One service that only waits for commands
-is the sandbox itself; anything else in a compose file runs in the sandbox's own Docker, by Docker Compose. As under Docker,
-a sample reaches the internet only where its compose file lets it. ``RUNTIME_PULL_SECRET=NAME`` pulls by the registry
-login that secret holds. A sample's sandbox is deleted when it ends, or within ten minutes of its process dying.
+It accepts the same configuration as Inspect's Docker sandbox: a Dockerfile, a compose file, or nothing. A task's image is
+built or pulled once and kept for a week. A compose file with one service that only waits for commands runs directly as
+the sandbox; any other compose file runs with Docker Compose inside the sandbox. As with Docker, a sample can only reach
+the internet if its compose file allows it. ``RUNTIME_PULL_SECRET=NAME`` pulls images with the registry login in that
+secret. A sample's sandbox is deleted when the sample ends, or within ten minutes if the process stops.
 """
 import base64
 import hashlib
@@ -43,7 +43,6 @@ from withruntime.adapters import (
     packed,
 )
 
-# Inspect's newer names; an older Inspect takes the plain error each one is.
 _TimedOut = getattr(util, "SandboxTimeoutError", TimeoutError)
 _Unavailable = getattr(util, "SandboxUnavailableError", RuntimeError)
 _NoSuchUser = getattr(util, "SandboxUserUnsupportedError", RuntimeError)
@@ -88,7 +87,7 @@ def _gb(size: Union[str, int, float, None]) -> float:
         return 0
     said = re.match(r"^\s*([\d.]+)\s*([kmgt]?)i?b?\s*$", str(size).lower())
     if not said:
-        raise ValueError(f"The memory limit {size} is no size.")
+        raise ValueError(f"The memory limit {size} isn't a valid size.")
     return float(said[1]) * 1024 ** " kmgt".index(said[2] or " ") / 2**30 * GB_PER_GIB
 
 
@@ -118,14 +117,13 @@ class _Task:
                 self.file = path
             else:
                 self.services = {"default": {**idle, "image": config}}
-        else:  # Inspect's own ComposeConfig, its paths absolute
+        else:
             text = yaml.safe_dump(config.model_dump(exclude_none=True, by_alias=True), sort_keys=False)
             self.file = Path(os.getcwd(), "inspect-compose.yaml")
             self._read(self.file, text)
         named = [f.parent for f in self.texts] + [p if p.is_dir() else p.parent for p in self.builds | self.mounts]
         self.root = Path(os.path.commonpath(named)) if named else Path.cwd()
         if self.root == Path(self.root.anchor) and not isinstance(config, (str, type(None))) and named[1:]:
-            # One written in code is no file here, so it goes beside what it names.
             self.root = Path(os.path.commonpath(named[1:]))
             self.file, self.texts = self.root / "inspect-compose.yaml", {self.root / "inspect-compose.yaml": text}
 
@@ -158,13 +156,13 @@ class _Task:
         self.texts[file] = text
         said = self._filled(yaml.safe_load(text) or {})
         if not isinstance(said, dict) or not isinstance(said.get("services") or {}, dict):
-            raise ValueError(f"{file} is no compose file.")
+            raise ValueError(f"{file} isn't a valid compose file.")
         self.said = self.said or said
         at = lambda path: Path(os.path.abspath(file.parent / os.path.expanduser(str(path))))  # noqa: E731
         env = file.parent / ".env"
         if env.is_file():
             self.mounts.add(env)
-            self.odd = True  # Compose reads it itself
+            self.odd = True
         for held in _list(said.get("include")):
             held = held if isinstance(held, dict) else {"path": held}
             self.mounts.update(at(p) for p in _list(held.get("env_file")))
@@ -192,7 +190,6 @@ class _Task:
                 source = volume.get("source") if isinstance(volume, dict) and volume.get("type") == "bind" else None
                 if isinstance(volume, str) and re.match(r"[.~/]", volume) and ":" in volume:
                     source = volume.split(":")[0]
-                # A path of the machine's own (/var/run/docker.sock, /dev/shm) is its sandbox's.
                 if source and (not str(source).startswith("/") or at(source).is_relative_to(file.parent)):
                     self.mounts.add(at(source))
 
@@ -321,7 +318,6 @@ async def _up(task: _Task, sandbox: Any) -> Dict[str, Tuple[str, str]]:
     """The containers of the services that run, by name: each one's id and working directory."""
     await _stage(task, sandbox, False)
     compose = task.compose()
-    # Its exit is no answer: it is not 0 where a service has done its work and ended.
     said = await must(sandbox, f"""sudo enable-docker >&2
 {compose} up -d --no-build --wait --wait-timeout {WAIT_SECONDS} > /tmp/.up 2>&1
 for name in $({compose} ps --services --status running); do
@@ -353,7 +349,8 @@ class RuntimeSandboxEnvironment(SandboxEnvironment):
 
     @classmethod
     async def task_init(cls, task_name: str, config: Any) -> None:
-        """A task's image made before its first sample; one that a sample's own metadata names is made by that sample."""
+        """Builds or pulls the task's image before its first sample. An image named in a sample's metadata is prepared
+        by that sample."""
         task = _Task(config, {})
         gpu = task.gpu()
         if gpu:
@@ -436,7 +433,6 @@ class RuntimeSandboxEnvironment(SandboxEnvironment):
             flags = ["-w", given["cwd"], *(["-i"] if data is not None else []), *(["-u", user] if user else [])]
             for name, value in (env or {}).items():
                 flags += ["-e", f"{name}={value}"]
-            # Docker leaves a command running when the one that asked for it is stopped, so what ends it is beside it.
             stop = ["/usr/bin/timeout", "-k", "5", str(timeout)] if timeout else []
             cmd = ["docker", "exec", *flags, self._container, *stop, *cmd]
             given = {"user": "root", "timeout_seconds": timeout + 10 if timeout else None}
@@ -473,8 +469,7 @@ class RuntimeSandboxEnvironment(SandboxEnvironment):
         code = 128 - code if code < 0 else code
         late = self._container and timeout and code in (124, 137, 143) and time.monotonic() - since >= timeout
         if ran.state == "timed_out" or late:
-            raise _TimedOut(f"{cmd[0]} ran past {timeout} seconds", (out + err) or None)
-        # What Docker says of a command it did not start, and `timeout` of one it could not: on either stream.
+            raise _TimedOut(f"{cmd[0]} ran for more than {timeout} seconds", (out + err) or None)
         said = (err or out).strip() if self._container and code in (1, 126, 127) else ""
         if said.startswith(("Error response from daemon", "OCI runtime exec failed", "/usr/bin/timeout: failed to run", "timeout: failed to run")):
             if "unable to find user" in said:
@@ -509,7 +504,7 @@ class RuntimeSandboxEnvironment(SandboxEnvironment):
             raise util.OutputLimitExceededError(limits.MAX_READ_FILE_SIZE_STR if limits else "100 MiB", None)
         if done.success:
             data = base64.b64decode(done.stdout)
-        elif done.returncode in (75, 127):  # large, or an image with no base64
+        elif done.returncode in (75, 127):
             data = await self._download(path)
         else:
             raise RuntimeError(f"{file} was not read: {done.stderr or done.stdout}")

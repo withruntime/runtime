@@ -4,52 +4,52 @@
 package com.withruntime.generated;
 
 
-/** Sign-in for your app's own users, on Better Auth, its users kept in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, its whole API at `/api/auth` as Better Auth's client calls it: sign-up and sign-in by password, by a code sent by email and by OAuth providers, sessions by cookie or `Authorization: Bearer`. All it keeps is in the `auth` schema of the Postgres its `DATABASE_URL` names, reached with no password from a private network they share, so any number of its copies over one database serve as one. The secret that signs its sessions and seals its keys is never in that database, so a reader of it holds none it can use: Runtime Cloud makes one at its create, in its variable `RUNTIME_PASSWORD`, which its copies keep; your own `BETTER_AUTH_SECRET` (32 characters or more) wins when given. Its tokens are signed ES256, their public keys at `/api/auth/jwks`. Codes and links are sent through your own email provider, named by `SMTP_URL` and `EMAIL_FROM`; each OAuth provider is on when its `&lt;PROVIDER&gt;_CLIENT_ID` and `&lt;PROVIDER&gt;_CLIENT_SECRET` are set; your app's origins go in `BETTER_AUTH_TRUSTED_ORIGINS` and its own public address in `BETTER_AUTH_URL`. After 300 seconds with nothing happening and no connection open it sleeps, its memory kept, until the next connection; an `idlePauseSeconds` of 0 keeps it running. */
+/** Sign-in for your app's users, on Better Auth, with users stored in your own Postgres. Better Auth 1.7.30 (runtime/auth) on port 8080, with its full API at `/api/auth` for Better Auth's client: sign-up and sign-in with a password, an emailed code or OAuth providers, and sessions by cookie or `Authorization: Bearer`. All data is in the `auth` schema of the Postgres in `DATABASE_URL`, which it can reach without a password on a shared private network, so you can run any number of copies over one database. The secret that signs sessions and encrypts keys is never stored in that database, so access to the database doesn't expose it: Runtime Cloud generates one at create, in the `RUNTIME_PASSWORD` variable, and copies keep it. Your own `BETTER_AUTH_SECRET` (32 characters or more) overrides it. Tokens are signed with ES256, with public keys at `/api/auth/jwks`. Codes and links are sent through your own email provider, set with `SMTP_URL` and `EMAIL_FROM`. An OAuth provider is enabled when its `&lt;PROVIDER&gt;_CLIENT_ID` and `&lt;PROVIDER&gt;_CLIENT_SECRET` are set. Set your app's origins in `BETTER_AUTH_TRUSTED_ORIGINS` and the server's public URL in `BETTER_AUTH_URL`. It pauses after 300 idle seconds without open connections, keeping its memory, and resumes on the next connection. Set `idlePauseSeconds` to 0 to keep it running. */
 public final class Auth extends Machines {
   public Auth(Transport t) {
     super(t, "/v2/auth");
   }
 
-  /** What getRun takes in its query. */
+  /** The query parameters of getRun. */
   public static final class AuthGetRunQuery extends Machines.GetRunQuery<AuthGetRunQuery> {}
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class AuthGetQuery extends Machines.GetQuery<AuthGetQuery> {}
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class AuthListQuery extends Machines.ListQuery<AuthListQuery> {}
 
-  /** What read takes in its query. */
+  /** The query parameters of read. */
   public static final class AuthReadQuery extends Machines.ReadQuery<AuthReadQuery> {}
 
-  /** What write takes in its query. */
+  /** The query parameters of write. */
   public static final class AuthWriteQuery extends Machines.WriteQuery<AuthWriteQuery> {}
 
-  /** What processOutput takes in its query. */
+  /** The query parameters of processOutput. */
   public static final class AuthProcessOutputQuery extends Machines.ProcessOutputQuery<AuthProcessOutputQuery> {}
 
-  /** What stat takes in its query. */
+  /** The query parameters of stat. */
   public static final class AuthStatQuery extends Machines.StatQuery<AuthStatQuery> {}
 
-  /** What listFiles takes in its query. */
+  /** The query parameters of listFiles. */
   public static final class AuthListFilesQuery extends Machines.ListFilesQuery<AuthListFilesQuery> {}
 
-  /** What watchFiles takes in its query. */
+  /** The query parameters of watchFiles. */
   public static final class AuthWatchFilesQuery extends Machines.WatchFilesQuery<AuthWatchFilesQuery> {}
 
-  /** What downloadFolder takes in its query. */
+  /** The query parameters of downloadFolder. */
   public static final class AuthDownloadFolderQuery extends Machines.DownloadFolderQuery<AuthDownloadFolderQuery> {}
 
-  /** What uploadFolder takes in its query. */
+  /** The query parameters of uploadFolder. */
   public static final class AuthUploadFolderQuery extends Machines.UploadFolderQuery<AuthUploadFolderQuery> {}
 
-  /** What writeFolderUpload takes in its query. */
+  /** The query parameters of writeFolderUpload. */
   public static final class AuthWriteFolderUploadQuery extends Machines.WriteFolderUploadQuery<AuthWriteFolderUploadQuery> {}
 
-  /** What metrics takes in its query. */
+  /** The query parameters of metrics. */
   public static final class AuthMetricsQuery extends Machines.MetricsQuery<AuthMetricsQuery> {}
 
-  /** What screenshot takes in its query. */
+  /** The query parameters of screenshot. */
   public static final class AuthScreenshotQuery extends Machines.ScreenshotQuery<AuthScreenshotQuery> {}
 
 }

@@ -37,7 +37,7 @@ class RunCodeResult:
 
     @property
     def exit_code(self) -> Any:
-        raise Refused("fly", "RunCodeResult.exit_code", "a code run answers its error, not an exit code")
+        raise Refused("fly", "RunCodeResult.exit_code", "running code returns an error, not an exit code")
 
 
 class ListOptions(_Held):
@@ -60,7 +60,7 @@ class Sprite(_Held):
 
     @property
     def labels(self) -> Any:
-        raise Refused("fly", "Sprite.labels", "a Runtime label is a key and a value, not a word: sandboxes.update's labels")
+        raise Refused("fly", "Sprite.labels", "Runtime labels are key-value pairs; set them with sandboxes.update")
 
     def _run(self, *cmd: str, **o: Any) -> Any:
         refuse_others("fly", "Sprite.run", o, ["capture_output", "cwd", "env", "text", "timeout"])
@@ -93,10 +93,10 @@ class Sprite(_Held):
     run = aio(_run, _run_async)
 
     def _command(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.command", "a command is run with run(); its output as it is written is the core's sandboxes.processOutput (withruntime)")
+        raise Refused("fly", "Sprite.command", "to run a command, use run(); to stream its output, use sandboxes.processOutput from withruntime")
 
     async def _command_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.command", "a command is run with run(); its output as it is written is the core's sandboxes.processOutput (withruntime)")
+        raise Refused("fly", "Sprite.command", "to run a command, use run(); to stream its output, use sandboxes.processOutput from withruntime")
 
     command = aio(_command, _command_async)
 
@@ -131,90 +131,90 @@ class Sprite(_Held):
     destroy = aio(_destroy, _destroy_async)
 
     def _filesystem(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.filesystem", "a sprite's files are the core's sandboxes.read and sandboxes.write (withruntime)")
+        raise Refused("fly", "Sprite.filesystem", "to read and write files, use sandboxes.read and sandboxes.write from withruntime")
 
     async def _filesystem_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.filesystem", "a sprite's files are the core's sandboxes.read and sandboxes.write (withruntime)")
+        raise Refused("fly", "Sprite.filesystem", "to read and write files, use sandboxes.read and sandboxes.write from withruntime")
 
     filesystem = aio(_filesystem, _filesystem_async)
 
     def _list_checkpoints(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.list_checkpoints", "a checkpoint is a snapshot: the core's sandboxes.snapshot (withruntime)")
+        raise Refused("fly", "Sprite.list_checkpoints", "to create a checkpoint, use sandboxes.snapshot from withruntime")
 
     async def _list_checkpoints_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.list_checkpoints", "a checkpoint is a snapshot: the core's sandboxes.snapshot (withruntime)")
+        raise Refused("fly", "Sprite.list_checkpoints", "to create a checkpoint, use sandboxes.snapshot from withruntime")
 
     list_checkpoints = aio(_list_checkpoints, _list_checkpoints_async)
 
     def _create_checkpoint(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.create_checkpoint", "a checkpoint is a snapshot: the core's sandboxes.snapshot (withruntime)")
+        raise Refused("fly", "Sprite.create_checkpoint", "to create a checkpoint, use sandboxes.snapshot from withruntime")
 
     async def _create_checkpoint_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.create_checkpoint", "a checkpoint is a snapshot: the core's sandboxes.snapshot (withruntime)")
+        raise Refused("fly", "Sprite.create_checkpoint", "to create a checkpoint, use sandboxes.snapshot from withruntime")
 
     create_checkpoint = aio(_create_checkpoint, _create_checkpoint_async)
 
     def _restore_checkpoint(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.restore_checkpoint", "a checkpoint is a snapshot: the core's sandboxes.snapshot (withruntime)")
+        raise Refused("fly", "Sprite.restore_checkpoint", "to create a checkpoint, use sandboxes.snapshot from withruntime")
 
     async def _restore_checkpoint_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.restore_checkpoint", "a checkpoint is a snapshot: the core's sandboxes.snapshot (withruntime)")
+        raise Refused("fly", "Sprite.restore_checkpoint", "to create a checkpoint, use sandboxes.snapshot from withruntime")
 
     restore_checkpoint = aio(_restore_checkpoint, _restore_checkpoint_async)
 
     def _create_service(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.create_service", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.create_service", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     async def _create_service_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.create_service", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.create_service", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     create_service = aio(_create_service, _create_service_async)
 
     def _list_services(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.list_services", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.list_services", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     async def _list_services_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.list_services", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.list_services", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     list_services = aio(_list_services, _list_services_async)
 
     def _get_service(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.get_service", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.get_service", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     async def _get_service_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.get_service", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.get_service", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     get_service = aio(_get_service, _get_service_async)
 
     def _stop_service(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.stop_service", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.stop_service", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     async def _stop_service_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.stop_service", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.stop_service", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     stop_service = aio(_stop_service, _stop_service_async)
 
     def _start_service(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.start_service", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.start_service", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     async def _start_service_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.start_service", "a service is a sandbox's own command, opened by a preview (previews.create)")
+        raise Refused("fly", "Sprite.start_service", "to run a service, start it as the sandbox's command and open its port with previews.create")
 
     start_service = aio(_start_service, _start_service_async)
 
     def _list_sessions(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.list_sessions", "a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id")
+        raise Refused("fly", "Sprite.list_sessions", "to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID")
 
     async def _list_sessions_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.list_sessions", "a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id")
+        raise Refused("fly", "Sprite.list_sessions", "to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID")
 
     list_sessions = aio(_list_sessions, _list_sessions_async)
 
     def _attach_session(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.attach_session", "a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id")
+        raise Refused("fly", "Sprite.attach_session", "to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID")
 
     async def _attach_session_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "Sprite.attach_session", "a detached command is the core's sandboxes.exec with wait false (withruntime), read by its id")
+        raise Refused("fly", "Sprite.attach_session", "to run a command in the background, use sandboxes.exec with wait: false from withruntime and read its output by ID")
 
     attach_session = aio(_attach_session, _attach_session_async)
 
@@ -352,10 +352,10 @@ class SpritesClient(_Held):
     list_sprites = aio(_list_sprites, _list_sprites_async)
 
     def _update_sprite(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "SpritesClient.update_sprite", "a Runtime label is a key and a value, not a word: sandboxes.update's labels")
+        raise Refused("fly", "SpritesClient.update_sprite", "Runtime labels are key-value pairs; set them with sandboxes.update")
 
     async def _update_sprite_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "SpritesClient.update_sprite", "a Runtime label is a key and a value, not a word: sandboxes.update's labels")
+        raise Refused("fly", "SpritesClient.update_sprite", "Runtime labels are key-value pairs; set them with sandboxes.update")
 
     update_sprite = aio(_update_sprite, _update_sprite_async)
 
@@ -389,41 +389,41 @@ class AsyncSpritesClient(_Held):
         return None
 
     def _create_sprite(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.create_sprite", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.create_sprite", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     async def _create_sprite_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.create_sprite", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.create_sprite", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     create_sprite = aio(_create_sprite, _create_sprite_async)
 
     def _sprite(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.sprite", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.sprite", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     async def _sprite_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.sprite", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.sprite", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     sprite = aio(_sprite, _sprite_async)
 
     def _get_sprite(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.get_sprite", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.get_sprite", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     async def _get_sprite_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.get_sprite", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.get_sprite", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     get_sprite = aio(_get_sprite, _get_sprite_async)
 
     def _list_sprites(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.list_sprites", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.list_sprites", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     async def _list_sprites_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.list_sprites", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.list_sprites", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     list_sprites = aio(_list_sprites, _list_sprites_async)
 
     def _destroy_sprite(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.destroy_sprite", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.destroy_sprite", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     async def _destroy_sprite_async(self, *_: Any, **__: Any) -> Any:
-        raise Refused("fly", "AsyncSpritesClient.destroy_sprite", "Sprites' async client is SpritesClient's methods, each awaited as .aio(...)")
+        raise Refused("fly", "AsyncSpritesClient.destroy_sprite", "instead of the async client, use SpritesClient and await its methods as .aio(...)")
 
     destroy_sprite = aio(_destroy_sprite, _destroy_sprite_async)

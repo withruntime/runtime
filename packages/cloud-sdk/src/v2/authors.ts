@@ -1,7 +1,3 @@
-/* How a project runs in its author's own words: the commands of its README, or of the page beside it that says how to set it up, in their order. Each is
-   put in the folder it can run in and judged by what it runs, through package scripts and Makefile targets, never by its name: it installs, builds, sets up
-   once, or serves. One that is none of these, or that this cannot follow, is left out and never run (28 Dec: of 403 strangers' projects that did not come
-   online, 195 say how they start there and in no file made for a machine). */
 import { answers, projectOf, type Project } from "./project.js";
 
 type Read = (file: string) => string;
@@ -43,7 +39,7 @@ const scriptsOf = (text: string): Record<string, string> => { try { return (JSON
 /** What takes rows or files away, or acts elsewhere: a start that holds one is no start. */
 export const HARMS = /\b(reset|drop(db)?|wipe|destroy|truncate|flushall|push --force|down -v|rm -rf (?!(\.\/)?(dist|build|out|\.next|node_modules)\b))\b|--(force-reset|accept-data-loss)\b/;
 export const AFAR = /\b(terraform|vercel|netlify|wrangler (deploy|publish|secret)|flyctl|fly (deploy|launch)|heroku|kubectl|helm|aws|gcloud|az|gh|git (push|commit|tag)|npm publish|docker (push|login)|ssh|scp|rsync)\b/;
-const SERVES = /(^|[\s;&|/])(vite( dev| preview| serve)?(?=\s|$)(?! build)|next (dev|start)|nuxt (dev|start|preview)|nuxi (dev|preview)|astro (dev|preview)|remix\S* (dev|vite:dev)|react-router dev|react-scripts start|ng serve|vue-cli-service serve|webpack(-dev-server| serve)|parcel (?!build)|rsbuild (dev|preview)|nest start|nodemon|ts-node-dev|gatsby develop|eleventy --serve|docusaurus start|vitepress dev|svelte-kit dev|expo start --web|wrangler (dev|pages dev)|uvicorn|gunicorn|hypercorn|daphne|granian|waitress-serve|flask\s(.*\s)?run|fastapi (run|dev)|streamlit run|chainlit run|gradio|manage\.py runserver|mkdocs serve|php -S|artisan serve|rails s(erver)?|puma|rackup|bin\/dev|mix phx\.server|spring-boot:run|quarkus:dev|bootRun|dotnet (run|watch)|cargo run|go run|air|deno (serve|task (dev|start|serve))|http-server|serve -s|concurrently|turbo (run )?dev)(?=\s|$)/;
+const SERVES = /(^|[\s;&|/])(vite( dev| preview| serve)?(?=\s|$)(?! build)|next (dev|start)|nuxt (dev|start|preview)|nuxi (dev|preview)|astro (dev|preview)|remix\S* (dev|vite:dev)|react-router dev|react-scripts start|ng serve|vue-cli-service serve|webpack(-dev-server| serve)|parcel (?!build)|rsbuild (dev|preview)|nest start|nodemon|ts-node-dev|gatsby develop|eleventy --serve|docusaurus start|vitepress dev|svelte-kit dev|expo start --web|wrangler (dev|pages dev)|uvicorn|gunicorn|hypercorn|daphne|granian|waitress-serve|flask\s(.*\s)?run|fastapi (run|dev)|(streamlit|chainlit|marimo|shiny|solara|reflex) run|(panel|bokeh) serve|gradio|manage\.py runserver|mkdocs serve|php -S|artisan serve|rails s(erver)?|puma|rackup|bin\/dev|mix phx\.server|spring-boot:run|quarkus:dev|bootRun|dotnet (run|watch)|cargo run|go run|air|deno (serve|task (dev|start|serve))|http-server|serve -s|concurrently|turbo (run )?dev)(?=\s|$)/;
 
 /** A command as it is on a machine that has the project's own packages before all others. */
 const plain = (run: string) => run.replace(/^\.?\/?(?:\.venv|venv|env)\/bin\//, "").replace(/^python3\.\d+\b/, "python3");
@@ -70,8 +66,7 @@ export function doesOf(run: string, at: string, files: string[], read: Read): St
   if ((python || node) && !has(file!)) return undefined;
   const managed = /\bmanage\.py(?:\s+(\S+))?/.exec(said);
   if (managed) return managed[1] === "runserver" ? "serve" : /^(migrate|loaddata|seed\w*|createcachetable|compilemessages)$/.test(managed[1] ?? "") ? "once" : undefined;
-  // What a server is told to serve is there.
-  const [, page, app] = /\b(?:streamlit run|chainlit run|fastapi (?:run|dev))\s+([\w./-]+)|\b(?:uvicorn|gunicorn|hypercorn|daphne|granian)\s(?:.*\s)?([\w.]+):\w+/.exec(said) ?? [];
+  const [, page, app] = /\b(?:(?:streamlit|chainlit|marimo|shiny|solara) run|(?:panel|bokeh) serve|fastapi (?:run|dev))\s+([\w./-]+)|\b(?:uvicorn|gunicorn|hypercorn|daphne|granian)\s(?:.*\s)?([\w.]+):\w+/.exec(said) ?? [];
   if ((page && !has(page.replace(/^\.\//, ""))) || (app && !files.some((f) => new RegExp(`(^|/)${app.replaceAll(".", "/")}(\\.py|/__init__\\.py)$`).test(f)))) return undefined;
   if (SERVES.test(all)) return "serve";
   if (file) return answers(read(of(file))) || (module && answers(files.filter((f) => f.startsWith(of(file.replace(/[^/]*$/, ""))) && f.endsWith(".py")).map(read).join("\n"))) ? "serve" : /\b(create|init|seed|setup|migrat|load|prepare|generate|download)\w*/i.test(file) ? "once" : undefined;
@@ -111,7 +106,6 @@ export function stepsOf(page: string, files: string[], read: Read): Step[] {
       if (/^git clone\b/.test(run)) at = "";
       else if (cd) at = to(at, cd) ?? at;
       else if (run && !VENV.test(run)) {
-        // Where it can run: here, at the top, or in the one folder that has what it names.
         const place = [at, ""].find((d) => doesOf(run, d, files, read)), does = place === undefined ? undefined : doesOf(run, place, files, read);
         if (does && !steps.some((s) => s.at === place && s.run === run)) steps.push({ at: place!, run, does });
       }
@@ -126,7 +120,7 @@ const within = (at: string, run: string) => (at ? `(cd ${at} && ${run})` : run);
 export const quiet = (run: string) => `{ ${run}; } < /dev/null || echo ${JSON.stringify(`Its own step did not end well, and is passed over: ${run.replace(/["$`\\]/g, "")}`)} && bad=1; }`.replace("} < /dev/null || echo", "} < /dev/null || { echo");
 export const PIP = /^(?:uv pip|pip[\d.]*|python[\d.]* -m pip) install\b/;
 /** What a Python program is begun by. */
-const PYTHONS = /^(python3?|uv run|poetry run|pipenv run|uvicorn|gunicorn|hypercorn|daphne|granian|waitress-serve|flask|fastapi|streamlit|chainlit)\b/;
+const PYTHONS = /^(python3?|uv run|poetry run|pipenv run|uvicorn|gunicorn|hypercorn|daphne|granian|waitress-serve|flask|fastapi|streamlit|chainlit|marimo|shiny|solara|panel|bokeh|reflex)\b/;
 /** The Python its author makes its packages' folder by. */
 const PYTHON = /(?:^|&&|;)\s*(?:\$ )?(?:uv venv\b.*--python[ =](3\.\d+)|uv python install (3\.\d+)|python(3\.\d+) -m venv)/m;
 
@@ -148,23 +142,16 @@ export function authorsOf(files: string[], read: Read, guess?: { at: string; pro
   if (!by) return undefined;
   const { steps, page } = by, starts = steps.filter((s) => s.does === "serve" && !/(^|[\s/])(examples?|tests?|playground)\//.test(`${s.at}/ ${s.run}`)).map((s) => ({ ...s, to: guess?.at === s.at ? s.at : endsIn(s.run, s.at, files, read) }));
   const start = starts.find((s) => s.to === guess?.at) ?? starts.find((s) => s.to === "") ?? starts[0], at = start?.to ?? guess?.at;
-  // Its files say how it runs from its top, or by a Compose file in a folder of deployment: no folder of it alone is the project.
   if (at === undefined || (guess && (at !== guess.at ? guess.at === "" : guess.project.kind === "compose" && !guess.project.text))) return undefined;
   const own = under(at, files), its = (f: string) => read(at ? `${at}/${f}` : f), made = guess?.at === at ? guess.project : projectOf(own, its);
   if (made?.kind === "compose" && !made.text) return undefined;
   const run = words(start?.run ?? ""), python = own.some((f) => /\.py$/.test(f)) && (made?.kind === "app" || !made) && !own.includes("package.json"), by_ = PYTHONS.test(run) || isOwn(run, own, its);
-  // What its files make of it is made for a machine (its app under gunicorn, never `python app.py`, its author's own server): the author's start is
-  // taken where they name none, or where it names another program by the server it runs under.
-  const web = made?.kind === "app" ? made.web ?? (own.includes("package.json") ? "npm start" : "python3 app.py") : undefined, program = (r: string) => /(?:streamlit|chainlit) run (\S+?)(?:\.py)?(?=\s|$)|([\w.]+):\w+/.exec(r)?.slice(1).find(Boolean)?.replaceAll("/", ".");
+  const web = made?.kind === "app" ? made.web ?? (own.includes("package.json") ? "npm start" : "python3 app.py") : undefined, program = (r: string) => /(?:(?:streamlit|chainlit|marimo|shiny|solara) run|(?:panel|bokeh) serve) (\S+?)(?:\.py)?(?=\s|$)|([\w.]+):\w+/.exec(r)?.slice(1).find(Boolean)?.replaceAll("/", ".");
   const says = python && start && start.at === at && by_ && (!web || (web !== run.replace(/^python /, "python3 ") && (made?.kind === "app" && !made.web ? true : program(run) !== undefined && program(web) !== undefined && program(run) !== program(web))));
-  // The page before it, or a page before that: what an author does first is said once.
   const first = pages[0]!.page === page ? steps : [...pages[0]!.steps, ...steps], before = start && first.some((s) => s.at === start.at && s.run === start.run) ? first.slice(0, first.findIndex((s) => s.at === start.at && s.run === start.run)) : first;
-  // What its machine installs and builds by itself is not done twice; another folder's is, before it.
   const beside = at ? [] : before.filter((s) => s.at !== at && (s.does === "build" || (s.does === "install" && before.some((b) => b.at === s.at && b.does === "build"))));
   const once = [...new Set(before.filter((s) => s.does === "once" && s.at === at).map((s) => s.run))], version = python && !own.includes(".python-version") ? PYTHON.exec(read(page))?.slice(1).find(Boolean) : undefined;
-  // One online by a start of the author's goes on by it, while that still serves, whatever its page says since.
   const begins = kept && doesOf(kept, at, files, read) === "serve" ? kept : start?.run;
-  // Its packages, where its author installs them by a list of another name; and the project itself, where its start is a command of its own.
   const list = python ? before.flatMap((s) => (s.at === at && s.does === "install" ? /\s-r\s+(\S+)/.exec(s.run)?.[1] ?? [] : [])).at(0) : undefined, itself = says && !own.includes("uv.lock") && isOwn(begins!, own, its);
   const packages = [list && !own.includes("requirements.txt") && !own.includes("uv.lock") && `cp ${list} requirements.txt`, itself && "printf '\\n-e .\\n' >> requirements.txt"].filter(Boolean).join(" && ");
   let project: Project | undefined = made?.kind === "app" && says ? { ...made, web: made.django ? made.web : begins } : made ?? (says ? { kind: "app", web: begins } : undefined);
@@ -172,9 +159,7 @@ export function authorsOf(files: string[], read: Read, guess?: { at: string; pro
   if (project?.kind === "compose") return php !== undefined && project.text ? { at, by: page, project: { ...project, text: project.text.replace(/^( +CMD ).*$/m, (_, c: string) => `${c}php -S 0.0.0.0:8080${php}`) } } : undefined;
   if (!project || (project.kind === "app" && project.worker)) return undefined;
   const build = [...beside.map((s) => within(s.at, s.run)), version && `echo ${version} > .python-version`, project.build, packages].filter(Boolean).join(" && ");
-  // A step that runs the project's own code needs its packages first.
   const lists = python ? before.filter((s) => s.at === at && s.does === "install").map((s) => s.run.replace(PIP, "uv pip install")).concat(own.includes("requirements.txt") && !before.some((s) => s.at === at && s.does === "install") ? ["uv pip install -r requirements.txt"] : []) : own.includes("package.json") ? ["bun install"] : [];
-  // Its settings are made of its example by `up` itself, each secret of them drawn; the rest is done there.
   const copied = once.flatMap((r): [string, string][] => { const [, from, to] = /^cp (?:-\w+ )?(?:\.\/)?([\w./-]+) (?:\.\/)?((?:[\w-]+\/)*\.(?:env|dev\.vars)[\w.-]*)$/.exec(r) ?? []; return from && to ? [[from, to]] : []; }), settings = copied.filter(([, to]) => !own.includes(to));
   for (const r of [...once]) if (/^cp .*\s\S*\.(env|dev\.vars)[\w.-]*$/.test(r)) once.splice(once.indexOf(r), 1);
   const does = once.length ? [...(once.some((r) => !r.startsWith("cp ")) ? lists : []), ...once].map(quiet).join("; ") : undefined;

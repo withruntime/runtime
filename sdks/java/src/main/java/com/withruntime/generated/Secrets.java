@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/&lt;envName&gt;. */
+/** A secret value for your machines, encrypted at rest and never returned. Hidden (default): code sees a placeholder, and the egress proxy replaces it with the value, only in HTTPS requests to the secret's hosts. Visible: machines get the value itself, in an environment variable and in /run/secrets/&lt;envName&gt;. */
 public final class Secrets {
   final Transport t;
 
@@ -15,15 +15,15 @@ public final class Secrets {
     this.t = t;
   }
 
-  /** Which of what you run may use a secret. */
+  /** Which machines can use a secret. */
   public static final class SecretScope {
-    /** What runs in these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items. */
+    /** Only machines in these projects, by ID (at most 100). With `labelsAny`, they must also match one of its label sets. Set this, `labelsAny` or both, or `none`. At most 100 items. */
     public List<String> projects;
 
-    /** What you run with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`. */
+    /** Only machines that have all labels of at least one of these sets, in every project unless `projects` is set. Set this, `projects` or both, or `none`. */
     public List<Map<String, String>> labelsAny;
 
-    /** `true`: none. Runtime alone uses the secret: nothing you run has it in its requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`. */
+    /** If `true`, no machine gets the secret in its requests or environment; only Runtime uses it, for example as a registry login for image imports (`pullSecret`). Can't be combined with `projects` or `labelsAny`. */
     public Boolean none;
 
     public SecretScope projects(List<String> v) {
@@ -59,12 +59,12 @@ public final class Secrets {
     }
   }
 
-  /** Which requests to a secret's hosts may carry it. */
+  /** Which requests to a secret's hosts can use it. */
   public static final class SecretRule {
-    /** Only these methods (`POST`); every method when omitted. */
+    /** Allowed HTTP methods (`POST`). Defaults to all. */
     public List<String> methods;
 
-    /** Only these paths: exact (`/v1/chat/completions`), or a prefix ending in `/*`. */
+    /** Allowed paths: exact (`/v1/chat/completions`), or a prefix ending in `/*`. */
     public List<String> paths;
 
     public SecretRule methods(List<String> v) {
@@ -93,9 +93,9 @@ public final class Secrets {
     }
   }
 
-  /** What a git push carrying a secret may update. */
+  /** What a git push with this secret can update. */
   public static final class SecretGit {
-    /** The branches a push may update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` then a branch name, `*` only at the end, and `{label.&lt;key&gt;}` for a label of what pushes, right below a fixed first segment (`refs/heads/task/{label.task}`). A tag, a delete or any other ref is refused, and so is every API write that moves a ref. Opening or editing a pull request, reviewing it, and commenting on a pull request or an issue go under any rule that allows the path. Any other API write goes only when a rule names its exact path, with no `*`. A secret with no rules makes no API write. */
+    /** Branches a push can update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` followed by a branch name. `*` is allowed only at the end, and `{label.&lt;key&gt;}`, directly below a fixed first segment, is replaced by a label of the machine that pushes (`refs/heads/task/{label.task}`). Tags, deletes, other refs and API writes that move a ref are rejected. Opening, editing and reviewing pull requests, and commenting on pull requests or issues, is allowed by any rule that allows the path. Other API writes need a rule with the exact path, without `*`. A secret with no rules can't make API writes. */
     public List<String> push;
 
     public SecretGit push(List<String> v) {
@@ -117,12 +117,12 @@ public final class Secrets {
     }
   }
 
-  /** The GraphQL mutations a request carrying a secret may make. */
+  /** The GraphQL mutations that requests with this secret can make. */
   public static final class SecretGraphql {
-    /** The GraphQL endpoint's path; `/graphql` when omitted. */
+    /** Path of the GraphQL endpoint. Defaults to `/graphql`. */
     public String path;
 
-    /** Only these mutations, by name (at most 64); a request making any other is refused. */
+    /** Allowed mutations, by name (at most 64). A request with any other is rejected. */
     public List<String> mutations;
 
     public SecretGraphql path(String v) {
@@ -151,9 +151,9 @@ public final class Secrets {
     }
   }
 
-  /** What API calls carrying a secret may do. */
+  /** What API calls with this secret can do. */
   public static final class SecretApi {
-    /** Its GraphQL mutations. */
+    /** GraphQL limits. */
     public SecretGraphql graphql;
 
     public SecretApi graphql(SecretGraphql v) {
@@ -175,15 +175,15 @@ public final class Secrets {
     }
   }
 
-  /** How a secret may be used, beyond its hosts: a request carries it only when every policy it holds allows it. */
+  /** Limits on how a secret can be used, in addition to its hosts. The secret is added to a request only if every policy allows it. */
   public static final class SecretPolicies {
-    /** Only requests one of these rules allows carry it; every request to its hosts when omitted. A set with its value and without rules removes them; one without its value keeps them, or narrows them to these. */
+    /** Add the secret only to requests that match one of these rules. Defaults to every request to its hosts. Setting the secret with its value but without rules removes them; without its value, the current rules are kept or narrowed to these. */
     public List<SecretRule> rules;
 
-    /** Its git pushes' branches. Only a set with the value changes it; one that leaves it out removes it. */
+    /** Branch limits for git pushes. Can only be changed together with the value; omitting it then removes it. */
     public SecretGit git;
 
-    /** Its API calls' limits. Only a set with the value changes it; one that leaves it out removes it. */
+    /** Limits for API calls. Can only be changed together with the value; omitting it then removes it. */
     public SecretApi api;
 
     public SecretPolicies rules(List<SecretRule> v) {
@@ -219,27 +219,27 @@ public final class Secrets {
     }
   }
 
-  /** A secret's settings: what it keeps beside its sealed value. */
+  /** A secret's settings, without its value. */
   public static final class SecretSettings {
-    /** What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/&lt;envName&gt;` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted. */
+    /** Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/&lt;envName&gt;` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false. */
     public Boolean visible;
 
-    /** The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible. */
+    /** Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets. */
     public List<String> hosts;
 
-    /** The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only. */
+    /** Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only. */
     public String header;
 
-    /** The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only. */
+    /** Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only. */
     public String format;
 
-    /** The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name. */
+    /** Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins. */
     public String envName;
 
-    /** What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026). */
+    /** Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026). */
     public SecretScope scope;
 
-    /** How it may be used. Hidden secrets only. */
+    /** Limits on how it can be used. Hidden secrets only. */
     public SecretPolicies policies;
 
     public SecretSettings visible(Boolean v) {
@@ -305,25 +305,25 @@ public final class Secrets {
 
   /** A secret, without its value. */
   public static final class Secret {
-    /** What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/&lt;envName&gt;` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted. */
+    /** Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/&lt;envName&gt;` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false. */
     public Boolean visible;
 
-    /** The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible. */
+    /** Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets. */
     public List<String> hosts;
 
-    /** The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only. */
+    /** Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only. */
     public String header;
 
-    /** The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only. */
+    /** Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only. */
     public String format;
 
-    /** The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name. */
+    /** Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins. */
     public String envName;
 
-    /** What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026). */
+    /** Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026). */
     public SecretScope scope;
 
-    /** How it may be used. Hidden secrets only. */
+    /** Limits on how it can be used. Hidden secrets only. */
     public SecretPolicies policies;
 
     /** Its name. */
@@ -332,16 +332,16 @@ public final class Secrets {
     /** Always `secret`. */
     public String object;
 
-    /** `active` while requests carry it; `deleted` once deleted: a delete's answer. */
+    /** `active`, or `deleted` in the delete call's response. */
     public String state;
 
-    /** What it reaches holds in the value's place; none when visible. */
+    /** Placeholder that machines see instead of the value. Not set when visible. */
     public String placeholder;
 
-    /** Raised by each change. */
+    /** Version number, increased by each change. */
     public Long version;
 
-    /** Its value's length in bytes. */
+    /** Length of the value in bytes. */
     public Long valueBytes;
 
     /** When it was last changed. */
@@ -436,7 +436,7 @@ public final class Secrets {
     }
 
     private Secrets on() {
-      if (on == null) throw new IllegalStateException("This Secret came from no call: get it by its name first");
+      if (on == null) throw new IllegalStateException("This Secret isn't connected to a client: get it by its name first");
       return on;
     }
 
@@ -446,25 +446,25 @@ public final class Secrets {
       return this;
     }
 
-    /** As {@link #refresh(SecretGetQuery)}, with the rest left out. */
+    /** As {@link #refresh(SecretGetQuery)}, without the other options. */
     public Secret refresh() {
       take(on().get(name, null, null));
       return this;
     }
 
-    /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404). */
+    /** Creates a secret, replaces its value, or changes its settings. A new value keeps the placeholder and increases the version; within a second, new requests from all its machines use it, and a visible secret's file contains it. Running processes keep their environment; new commands get the new value. Reusing a deleted secret's name, or making a visible secret hidden, creates a new secret with a new placeholder. Without a value, you can change the hosts, rules (`policies.rules`) and scope. Hosts and rules can only be narrowed this way (409 otherwise): send the value to widen them. A visible secret's scope can also only be narrowed, and its file is removed within a second from machines no longer in scope. Returns 404 without a value if the secret doesn't exist. */
     public Secret set(SecretSet input) {
       take(on().set(name, input, null));
       return this;
     }
 
-    /** As {@link #set(SecretSet)}, with the rest left out. */
+    /** As {@link #set(SecretSet)}, without the other options. */
     public Secret set() {
       take(on().set(name, null, null));
       return this;
     }
 
-    /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404. */
+    /** Deletes a secret and its value. It is no longer added to requests, including on open connections, and a visible secret's file is removed from all machines within a second. A retry with the same Idempotency-Key returns the same deleted secret; otherwise, deleting it again returns 404. */
     public Secret delete() {
       return on().delete(name, null);
     }
@@ -523,33 +523,33 @@ public final class Secrets {
     }
   }
 
-  /** A secret to store or replace, or, without its value, to change. */
+  /** A secret to store or replace, or, without its value, to update. */
   public static final class SecretSet {
-    /** What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/&lt;envName&gt;` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted. */
+    /** Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/&lt;envName&gt;` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false. */
     public Boolean visible;
 
-    /** The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible. */
+    /** Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets. */
     public List<String> hosts;
 
-    /** The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only. */
+    /** Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only. */
     public String header;
 
-    /** The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only. */
+    /** Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only. */
     public String format;
 
-    /** The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name. */
+    /** Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins. */
     public String envName;
 
-    /** What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026). */
+    /** Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026). */
     public SecretScope scope;
 
-    /** How it may be used. Hidden secrets only. */
+    /** Limits on how it can be used. Hidden secrets only. */
     public SecretPolicies policies;
 
-    /** Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole. Without it, the set changes only the hosts, `policies.rules` and scope it names: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope; any other field is refused 400. */
+    /** The value, which is never returned. Hidden secrets: 1 to 8192 printable ASCII characters on one line, because they go into an HTTP header. Visible secrets: 1 byte to 64 KiB of UTF-8 text without NUL, newlines allowed (a PEM file, an SSH key, service account JSON). With a value, the whole secret is replaced. Without it, you can only change hosts, `policies.rules` and scope; hosts, rules and a visible secret's scope can only be narrowed, because widening them requires the value. Other fields return 400. */
     public String value;
 
-    /** Replaced only from this version; 409 otherwise. */
+    /** Replace it only if this is the current version, else 409. */
     public Long expectedVersion;
 
     public SecretSet visible(Boolean v) {
@@ -627,12 +627,12 @@ public final class Secrets {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class SecretListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public SecretListQuery cursor(String v) {
@@ -653,12 +653,12 @@ public final class Secrets {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class SecretGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public SecretGetQuery wait(Double v) {
@@ -684,12 +684,12 @@ public final class Secrets {
     return Page.of(t.request("GET", "/v2/secrets", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Secret.of(this, i));
   }
 
-  /** As {@link #list(SecretListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(SecretListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Secret> list(SecretListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(SecretListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(SecretListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Secret> list() {
     return list(null, null);
   }
@@ -699,37 +699,37 @@ public final class Secrets {
     return Secret.of(this, t.request("GET", "/v2/secrets/" + Transport.path(name), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, SecretGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, SecretGetQuery, Transport.RequestOptions)}, without the other options. */
   public Secret get(String name, SecretGetQuery query) {
     return get(name, query, null);
   }
 
-  /** As {@link #get(String, SecretGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, SecretGetQuery, Transport.RequestOptions)}, without the other options. */
   public Secret get(String name) {
     return get(name, null, null);
   }
 
-  /** Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404). */
+  /** Creates a secret, replaces its value, or changes its settings. A new value keeps the placeholder and increases the version; within a second, new requests from all its machines use it, and a visible secret's file contains it. Running processes keep their environment; new commands get the new value. Reusing a deleted secret's name, or making a visible secret hidden, creates a new secret with a new placeholder. Without a value, you can change the hosts, rules (`policies.rules`) and scope. Hosts and rules can only be narrowed this way (409 otherwise): send the value to widen them. A visible secret's scope can also only be narrowed, and its file is removed within a second from machines no longer in scope. Returns 404 without a value if the secret doesn't exist. */
   public Secret set(String name, SecretSet input, Transport.RequestOptions opts) {
     return Secret.of(this, t.request("PUT", "/v2/secrets/" + Transport.path(name), null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #set(String, SecretSet, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #set(String, SecretSet, Transport.RequestOptions)}, without the other options. */
   public Secret set(String name, SecretSet input) {
     return set(name, input, null);
   }
 
-  /** As {@link #set(String, SecretSet, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #set(String, SecretSet, Transport.RequestOptions)}, without the other options. */
   public Secret set(String name) {
     return set(name, null, null);
   }
 
-  /** Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404. */
+  /** Deletes a secret and its value. It is no longer added to requests, including on open connections, and a visible secret's file is removed from all machines within a second. A retry with the same Idempotency-Key returns the same deleted secret; otherwise, deleting it again returns 404. */
   public Secret delete(String name, Transport.RequestOptions opts) {
     return Secret.of(this, t.request("DELETE", "/v2/secrets/" + Transport.path(name), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Secret delete(String name) {
     return delete(name, null);
   }

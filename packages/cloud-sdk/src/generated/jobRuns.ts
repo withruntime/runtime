@@ -5,7 +5,7 @@ import type { Page, RequestOptions, Listed, Got, Transport } from "./runtime.js"
 import { One, Paginated, told, chunks, running } from "./runtime.js";
 import type { OutputChunk } from "./sandboxes.js";
 
-/** One run of a job: a fresh copy of it made at one of its times, deleted when its command ended. */
+/** One run of a job: a fresh machine, deleted when its command exits. */
 export interface JobRunInfo {
   /** Its ID. */
   id: string;
@@ -13,87 +13,87 @@ export interface JobRunInfo {
   object: "job.run" | (string & {});
   /** Its job's ID. */
   job: string;
-  /** Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
+  /** `starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start. */
   state: "starting" | "running" | "paused" | "deleted" | "error" | (string & {});
-  /** The time it is for: its schedule's, or when it was asked for. */
+  /** The scheduled time, or when it was started manually. */
   at: string;
-  /** Its attempt at that time, from 1. */
+  /** Attempt number for that time, starting at 1. */
   attempt: number;
-  /** Which of its job's `copies` it is, from 0; none for a job of one. */
+  /** Index among the job's parallel `copies`, starting at 0. Not set for a job with one. */
   index?: number;
-  /** Someone asked for it (`run`), rather than its schedule. */
+  /** Whether it was started manually (`run`) rather than by the schedule. */
   manual: boolean;
-  /** When it was made. */
+  /** When it was created. */
   createdAt: string;
-  /** When its command started, as its server said it; none until then, nor when its end was the first word of it. */
+  /** When its command started. Not set before that, or if only the end was reported. */
   startedAt?: string;
-  /** How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness. */
+  /** Start delay in milliseconds: `startedAt` minus `at`. */
   lateMs?: number;
-  /** When its command ended. */
+  /** When its command exited. */
   endedAt?: string;
-  /** Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end. */
+  /** Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first. */
   exitCode?: number;
-  /** It ended with exit code 0. */
+  /** Whether it exited with code 0. */
   succeeded: boolean;
-  /** How many bytes its command wrote, stdout and stderr together. */
+  /** Bytes written to stdout and stderr. */
   outputBytes?: number;
-  /** The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there. */
+  /** The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory. */
   lastLines?: string;
 }
 
-/** A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept. */
+/** A run's output after a cursor, stdout and stderr interleaved in order. The last 256 KiB are kept. */
 export interface JobRunOutput {
-  /** The output, in the order it was written. */
+  /** The output, in order. */
   chunks: OutputChunk[];
-  /** The cursor to read on from. */
+  /** Cursor for the next read. */
   nextCursor: number;
-  /** Output before what is kept was dropped, past the cursor. */
+  /** Whether output after the cursor was dropped because only the last 256 KiB are kept. */
   truncated: boolean;
-  /** The run ended and nothing is left past the next cursor. */
+  /** Whether the run has ended and there is no more output. */
   complete: boolean;
-  /** The run it is of, by ID: a cursor is that run's alone. */
+  /** The run's ID. A cursor is only valid for the same run. */
   run?: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type JobRunListQuery = {
   /** Its job, by ID. */
   job: string;
-  /** `newest` first, or `oldest` first. Default: "oldest". */
+  /** Sort order: `newest` or `oldest` first. Default: "oldest". */
   order?: "oldest" | "newest" | (string & {});
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type JobRunGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** What output takes in its query. */
+/** The query parameters of output. */
 export type JobRunOutputQuery = {
-  /** Output after this byte. At least 0. Default: 0. */
+  /** Return output after this byte offset. At least 0. Default: 0. */
   cursor?: number;
-  /** Begin at its last lines, this many, at most 196608 bytes back; a `cursor` past 0 is read instead. At least 0. */
+  /** Start with this many of the last lines, up to 196608 bytes back. Ignored if `cursor` is above 0. At least 0. */
   tail?: number;
-  /** Only lines this bad or worse. */
+  /** Only lines with at least this log level. */
   level?: "error" | "warn" | "info" | "debug" | (string & {});
-  /** Only lines that hold this text, in capitals or not. */
+  /** Only lines that contain this text (case-insensitive). */
   search?: string;
-  /** At most this many bytes. At least 1. At most 262144. Default: 65536. */
+  /** Maximum number of bytes. At least 1. At most 262144. Default: 65536. */
   maxBytes?: number;
 };
 
-/** One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
+/** A resource of `jobRuns`: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after. */
 export class JobRun {
   static {
     told(this);
   }
   readonly #c: JobRuns;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: JobRunInfo;
 
   constructor(client: JobRuns, info: JobRunInfo) {
@@ -101,7 +101,7 @@ export class JobRun {
     this.info = info;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
@@ -116,67 +116,67 @@ export class JobRun {
     return this.info.job;
   }
 
-  /** Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start. */
+  /** `starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start. */
   get state(): "starting" | "running" | "paused" | "deleted" | "error" | (string & {}) {
     return this.info.state;
   }
 
-  /** The time it is for: its schedule's, or when it was asked for. */
+  /** The scheduled time, or when it was started manually. */
   get at(): string {
     return this.info.at;
   }
 
-  /** Its attempt at that time, from 1. */
+  /** Attempt number for that time, starting at 1. */
   get attempt(): number {
     return this.info.attempt;
   }
 
-  /** Which of its job's `copies` it is, from 0; none for a job of one. */
+  /** Index among the job's parallel `copies`, starting at 0. Not set for a job with one. */
   get index(): number | undefined {
     return this.info.index;
   }
 
-  /** Someone asked for it (`run`), rather than its schedule. */
+  /** Whether it was started manually (`run`) rather than by the schedule. */
   get manual(): boolean {
     return this.info.manual;
   }
 
-  /** When it was made. */
+  /** When it was created. */
   get createdAt(): string {
     return this.info.createdAt;
   }
 
-  /** When its command started, as its server said it; none until then, nor when its end was the first word of it. */
+  /** When its command started. Not set before that, or if only the end was reported. */
   get startedAt(): string | undefined {
     return this.info.startedAt;
   }
 
-  /** How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness. */
+  /** Start delay in milliseconds: `startedAt` minus `at`. */
   get lateMs(): number | undefined {
     return this.info.lateMs;
   }
 
-  /** When its command ended. */
+  /** When its command exited. */
   get endedAt(): string | undefined {
     return this.info.endedAt;
   }
 
-  /** Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end. */
+  /** Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first. */
   get exitCode(): number | undefined {
     return this.info.exitCode;
   }
 
-  /** It ended with exit code 0. */
+  /** Whether it exited with code 0. */
   get succeeded(): boolean {
     return this.info.succeeded;
   }
 
-  /** How many bytes its command wrote, stdout and stderr together. */
+  /** Bytes written to stdout and stderr. */
   get outputBytes(): number | undefined {
     return this.info.outputBytes;
   }
 
-  /** The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there. */
+  /** The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory. */
   get lastLines(): string | undefined {
     return this.info.lastLines;
   }
@@ -191,7 +191,7 @@ export class JobRun {
   }
 
   /**
-   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   output(query: JobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
@@ -230,7 +230,7 @@ export class JobRuns {
   }
 
   /**
-   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+   * Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
    * @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use `runtime.cronJobs` instead.
    */
   output(id: string, query: JobRunOutputQuery & RequestOptions = {}, options?: RequestOptions): Promise<JobRunOutput> {
@@ -238,7 +238,7 @@ export class JobRuns {
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface JobRun {
   readonly time: JobRun["createdAt"];
   readonly timestamp: JobRun["createdAt"];

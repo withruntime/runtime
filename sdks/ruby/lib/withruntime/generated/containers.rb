@@ -11,11 +11,11 @@ module Withruntime
   ContainerProcesses = MachineProcesses
   ContainerNetwork = MachineNetwork
 
-  # One of containers: A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port of the image that answers HTTP.
+  # A resource of +containers+: A container that runs an OCI image from any public registry, as Docker does (entrypoint and command, working directory, user and environment). Its disk persists through crashes, idle pauses and reboots. Set the image with `image` (default `nginx:stable`); it is imported on first use and cached for a day. The `url` in the response opens the image's HTTP port.
   class Container < Machine
   end
 
-  # A container that runs one OCI image from any public registry, as Docker runs it (its entrypoint and command, working directory, user and environment), every write kept on its own disk through crashes, idle stops and fresh starts: its create's `image` names it (`nginx:stable` when omitted), imported on its first use and kept a day for the next; its create's `url` opens the port of the image that answers HTTP.
+  # A container that runs an OCI image from any public registry, as Docker does (entrypoint and command, working directory, user and environment). Its disk persists through crashes, idle pauses and reboots. Set the image with `image` (default `nginx:stable`); it is imported on first use and cached for a day. The `url` in the response opens the image's HTTP port.
   class Containers < Machines
     AT = "containers"
     ONE = Container

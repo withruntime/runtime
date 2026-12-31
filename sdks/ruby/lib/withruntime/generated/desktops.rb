@@ -11,11 +11,11 @@ module Withruntime
   DesktopProcesses = MachineProcesses
   DesktopNetwork = MachineNetwork
 
-  # One of desktops: A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was.
+  # A resource of +desktops+: A remote Linux desktop with Chromium, for computer-use agents: `screenshot` returns the screen, and `act` controls the mouse and keyboard. Watch it in a browser through noVNC on port 6080, using its signed URL; the VNC server itself only accepts connections from inside the desktop. It pauses after 300 idle seconds, keeping its screen as it was.
   class Desktop < Machine
   end
 
-  # A remote Linux desktop with Chromium, for agents that use a computer: screenshot returns what its screen shows and act moves and clicks its mouse and types on its keyboard. It is shown in the browser through noVNC at its preview on port 6080; its VNC server answers only inside the desktop, so a link signed for that preview is the one way to watch it. After 300 seconds with nothing happening it sleeps, its screen kept as it was.
+  # A remote Linux desktop with Chromium, for computer-use agents: `screenshot` returns the screen, and `act` controls the mouse and keyboard. Watch it in a browser through noVNC on port 6080, using its signed URL; the VNC server itself only accepts connections from inside the desktop. It pauses after 300 idle seconds, keeping its screen as it was.
   class Desktops < Machines
     AT = "desktops"
     ONE = Desktop

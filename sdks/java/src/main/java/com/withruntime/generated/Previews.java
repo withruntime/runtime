@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A port of anything you run at a public HTTPS address: private with a signed token, or public. */
+/** An HTTPS URL for a port of one of your machines: private with a signed token, or public. */
 public final class Previews {
   final Transport t;
 
@@ -15,24 +15,24 @@ public final class Previews {
     this.t = t;
   }
 
-  /** A preview of what its path names to create, or its visibility and sites to change. */
+  /** A preview to create or update. */
   public static final class PreviewCreate {
-    /** The port to share; 0 for every port, those of servers listening on `localhost` alone included, each at the `url` with its number in place of `{port}`. A port with a preview of its own keeps that one's visibility. At least 0. At most 65535. */
+    /** Port to share, or 0 for every port, including servers that listen only on `localhost`. With 0, replace `{port}` in `url` with the port number. A port that has its own preview keeps that preview's visibility. At least 0. At most 65535. */
     public Long port;
 
-    /** `private` (default): a token is needed. `public`: anyone with the address. */
+    /** `private` (default) requires a token; `public` is open to anyone with the URL. */
     public String visibility;
 
-    /** The sites that may show it in an iframe; omitted on one that exists, kept as it is; empty for any site. At most 16 items. */
+    /** Origins allowed to embed it in an iframe; an empty list allows any site. If omitted, an existing preview keeps its value. At most 16 items. */
     public List<String> embedOrigins;
 
-    /** The name its program is told it is visited by. `public` (default): its public address's. `localhost`: `localhost` and its port, for a server that refuses any other name (Django, Nuxt, Storybook, Jupyter, a development server); it then takes every visitor for a local one, and links it writes from that name say `localhost`. Omitted on one that exists, kept as it is. */
+    /** The Host header your server receives. `public` (default): the public hostname. `localhost`: `localhost` and the port, for servers that reject other hosts (Django, Nuxt, Storybook, Jupyter, development servers). With `localhost`, the server treats every visitor as local, and links it builds from the Host header point to `localhost`. If omitted, an existing preview keeps its value. */
     public String host;
 
-    /** Asked of whoever opens it, 8 to 128 characters. A browser shows a box for it; a program sends it as Basic auth under any user name. The preview is then `private`, and its `url` alone is what to share. Omitted, kept as it is; empty takes it off, as making it `public` does. A change ends every link and every browser let in before. */
+    /** Protect the preview with a password of 8 to 128 characters. Browsers show a login prompt; other clients send it with Basic auth and any user name. The preview is then `private`, and you share only its `url`. If omitted, the current password is kept; an empty string removes it, as does making it `public`. Changing it invalidates all existing links and sessions. */
     public String password;
 
-    /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
+    /** Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400. */
     public Long ttlSeconds;
 
     public PreviewCreate port(Long v) {
@@ -94,40 +94,40 @@ public final class Previews {
     /** Its ID. */
     public String id;
 
-    /** Its hostname, `&lt;port&gt;-&lt;sandbox hex&gt;.&lt;domain&gt;`: its own calls (`/v2/previews/{name}`) take it or its ID. */
+    /** Hostname, `&lt;port&gt;-&lt;sandbox hex&gt;.&lt;domain&gt;`. `/v2/previews/{name}` accepts it or the ID. */
     public String name;
 
     /** Always `preview`. */
     public String object;
 
-    /** What it shares a port of. */
+    /** The ID of the machine whose port it shares. */
     public String sandboxId;
 
-    /** The port it shares; 0 for every port. */
+    /** Shared port, or 0 for every port. */
     public Long port;
 
     /** `private` or `public`. */
     public String visibility;
 
-    /** Its address, `{port}` standing for the port in one of every port. A private one also needs the token. */
+    /** The URL. When every port is shared, replace `{port}` with the port number. A private preview also needs the token. */
     public String url;
 
-    /** Where it is: `ready` once every serving host routes it. */
+    /** Current state: `ready` once every edge server routes it. */
     public String state;
 
-    /** A token signed for this answer, for a private preview and a key that may create one: send it in the `x-runtime-preview-token` header, or open the url with `?runtime_preview_token=&lt;token&gt;` in a browser. */
+    /** Access token for a private preview, if your API key can create one. Send it in the `x-runtime-preview-token` header, or open the URL with `?runtime_preview_token=&lt;token&gt;` in a browser. */
     public String token;
 
-    /** When this answer's token stops working. */
+    /** When `token` expires. */
     public String tokenExpiresAt;
 
-    /** The sites that may show it in an iframe; none for any site. */
+    /** Origins allowed to embed it in an iframe. Not set: any site. */
     public List<String> embedOrigins;
 
-    /** `localhost` when its program is told it is visited at `localhost`; absent, by its public name. */
+    /** `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname. */
     public String host;
 
-    /** true: whoever opens it is asked for its password. */
+    /** Whether it is protected by a password. */
     public Boolean hasPassword;
 
     /** When it was created. */
@@ -222,7 +222,7 @@ public final class Previews {
     }
 
     private Previews on() {
-      if (on == null) throw new IllegalStateException("This Preview came from no call: get it by its name first");
+      if (on == null) throw new IllegalStateException("This Preview isn't connected to a client: get it by its name first");
       return on;
     }
 
@@ -232,25 +232,25 @@ public final class Previews {
       return this;
     }
 
-    /** As {@link #refresh(PreviewGetQuery)}, with the rest left out. */
+    /** As {@link #refresh(PreviewGetQuery)}, without the other options. */
     public Preview refresh() {
       take(on().get(name, null, null));
       return this;
     }
 
-    /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
+    /** Returns a private preview with a new token; earlier tokens keep their own expiry. */
     public Preview sign(PreviewSignQuery query) {
       take(on().sign(name, query, null));
       return this;
     }
 
-    /** As {@link #sign(PreviewSignQuery)}, with the rest left out. */
+    /** As {@link #sign(PreviewSignQuery)}, without the other options. */
     public Preview sign() {
       take(on().sign(name, null, null));
       return this;
     }
 
-    /** Refuses every token signed for a preview so far, and returns a new one. */
+    /** Revokes all existing tokens of a preview and returns a new one. */
     public Preview rotate() {
       take(on().rotate(name, null));
       return this;
@@ -315,15 +315,15 @@ public final class Previews {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class PreviewListQuery {
-    /** What to list the previews of. */
+    /** The machine to list previews of. */
     public String sandboxId;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public PreviewListQuery sandboxId(String v) {
@@ -350,12 +350,12 @@ public final class Previews {
     }
   }
 
-  /** What get takes in its query. */
+  /** The query parameters of get. */
   public static final class PreviewGetQuery {
-    /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+    /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
     public Double wait;
 
-    /** The state the caller last read, which `wait` waits for it to leave. */
+    /** The state you last read. `wait` waits until it changes. */
     public String ifState;
 
     public PreviewGetQuery wait(Double v) {
@@ -376,9 +376,9 @@ public final class Previews {
     }
   }
 
-  /** What sign takes in its query. */
+  /** The query parameters of sign. */
   public static final class PreviewSignQuery {
-    /** How long the link opens the preview, in seconds: from 60 until the calling key's own end (a year at most); a day when omitted, or the key's end when that is sooner. A browser that opened the link stays in for a day from then, never past the key's end, so a page it opened keeps working; a rotate ends every link and every browser at once. At least 60. At most 31536000. Default: 86400. */
+    /** Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400. */
     public Long ttlSeconds;
 
     public PreviewSignQuery ttlSeconds(Long v) {
@@ -393,32 +393,32 @@ public final class Previews {
     }
   }
 
-  /** Exposes a port of anything you run, a web server's say, at a public or private HTTPS address, and returns its url and, for a private one, a token; or changes its visibility and sites when it is shared. Asked again, the same preview. */
+  /** Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites. */
   public Preview create(String id, PreviewCreate input, Transport.RequestOptions opts) {
     return Preview.of(this, t.request("POST", "/v2/sandboxes/" + Transport.path(id) + "/previews", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(String, PreviewCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(String, PreviewCreate, Transport.RequestOptions)}, without the other options. */
   public Preview create(String id, PreviewCreate input) {
     return create(id, input, null);
   }
 
-  /** As {@link #create(String, PreviewCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(String, PreviewCreate, Transport.RequestOptions)}, without the other options. */
   public Preview create(String id, Long port) {
     return create(id, new PreviewCreate().port(port), null);
   }
 
-  /** Lists the previews of one thing you run, lowest port first. */
+  /** Lists a machine's previews, by port. */
   public Page<Preview> list(PreviewListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/previews", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Preview.of(this, i));
   }
 
-  /** As {@link #list(PreviewListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(PreviewListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Preview> list(PreviewListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(PreviewListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(PreviewListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Preview> list(String sandboxId) {
     return list(new PreviewListQuery().sandboxId(sandboxId), null);
   }
@@ -428,37 +428,37 @@ public final class Previews {
     return Preview.of(this, t.request("GET", "/v2/previews/" + Transport.path(name), query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #get(String, PreviewGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, PreviewGetQuery, Transport.RequestOptions)}, without the other options. */
   public Preview get(String name, PreviewGetQuery query) {
     return get(name, query, null);
   }
 
-  /** As {@link #get(String, PreviewGetQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #get(String, PreviewGetQuery, Transport.RequestOptions)}, without the other options. */
   public Preview get(String name) {
     return get(name, null, null);
   }
 
-  /** Returns a private preview with a new token; tokens signed before keep their own expiry. */
+  /** Returns a private preview with a new token; earlier tokens keep their own expiry. */
   public Preview sign(String name, PreviewSignQuery query, Transport.RequestOptions opts) {
     return Preview.of(this, t.request("POST", "/v2/previews/" + Transport.path(name) + ":sign", query == null ? null : query.query(), null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #sign(String, PreviewSignQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #sign(String, PreviewSignQuery, Transport.RequestOptions)}, without the other options. */
   public Preview sign(String name, PreviewSignQuery query) {
     return sign(name, query, null);
   }
 
-  /** As {@link #sign(String, PreviewSignQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #sign(String, PreviewSignQuery, Transport.RequestOptions)}, without the other options. */
   public Preview sign(String name) {
     return sign(name, null, null);
   }
 
-  /** Refuses every token signed for a preview so far, and returns a new one. */
+  /** Revokes all existing tokens of a preview and returns a new one. */
   public Preview rotate(String name, Transport.RequestOptions opts) {
     return Preview.of(this, t.request("POST", "/v2/previews/" + Transport.path(name) + ":rotate", null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #rotate(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #rotate(String, Transport.RequestOptions)}, without the other options. */
   public Preview rotate(String name) {
     return rotate(name, null);
   }
@@ -468,7 +468,7 @@ public final class Previews {
     return Preview.of(this, t.request("DELETE", "/v2/previews/" + Transport.path(name), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Preview delete(String name) {
     return delete(name, null);
   }

@@ -10,23 +10,23 @@ import (
 	"strconv"
 )
 
-// Event A lifecycle event: what changed, as a webhook is sent it.
+// Event A lifecycle event, as sent to webhooks.
 type Event struct {
-	// ID Its ID (`evt_...`), the `runtime-webhook-id` of its webhook delivery.
+	// ID Event ID (`evt_...`), the same as `runtime-webhook-id` in the webhook delivery.
 	ID string `json:"id"`
 	// Object Always `event`.
 	Object string `json:"object"`
-	// Type What happened (`sandbox.created`, `sandbox.paused`), a webhook's `runtime-event-type`.
+	// Type Event type (`sandbox.created`, `sandbox.paused`), the same as `runtime-event-type` in the webhook delivery.
 	Type string `json:"type"`
-	// ResourceID The ID of the resource it happened to.
+	// ResourceID ID of the resource.
 	ResourceID string `json:"resourceId"`
-	// State The resource's state after it, when it says one.
+	// State State of the resource after the event, if known.
 	State *string `json:"state,omitzero"`
-	// Reason Why, when it says why: what woke it (`woken`: `resume`, `call`, `door`, `network` or `runtime`), a stop's, a failure's, a pause Runtime made (one that rebooted itself 5 times within 10 minutes), the last lines of output of a start that ended (`start_ended`) or of a run that ended (`stopped`), or why its start is not started again (`start_given_up`), or how its start's ready check went at a boot or wake and how long it waited (`ready`: `timeout in 30000 ms`); on a cron job (`job.run_failed`, `job.run_missed`), which run failed and its last lines, or which of its times made no run and why.
+	// Reason Details, if there are any. On `woken`: what woke it (`resume`, `call`, `door`, `network` or `runtime`). Otherwise the reason for a stop, a failure or a pause by Runtime (a machine that rebooted itself 5 times within 10 minutes), the last lines of output of a start command (`start_ended`) or run (`stopped`) that ended, why a start command isn't restarted (`start_given_up`), or the result of a readiness check at a boot or wake and how long it took (`ready`: `timeout in 30000 ms`). On a cron job (`job.run_failed`, `job.run_missed`): which run failed and its last lines, or which run was missed and why.
 	Reason *string `json:"reason,omitzero"`
-	// ExitCode The exit code of a run or a start that ended.
+	// ExitCode Exit code of a run or start command that ended.
 	ExitCode *int64 `json:"exitCode,omitzero"`
-	// PausedAt When the resource's pause began (or its run ended), on an event of it paused or stopped.
+	// PausedAt For a paused or stopped event, when the pause began or the run ended.
 	PausedAt *string `json:"pausedAt,omitzero"`
 	// CreatedAt When it happened.
 	CreatedAt string `json:"createdAt"`
@@ -34,15 +34,15 @@ type Event struct {
 
 // EventListQuery is what List takes in its query.
 type EventListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
-	// Type Only events of this type (`sandbox.created`).
+	// Type Filter by event type (`sandbox.created`).
 	Type *string
-	// ResourceID Only the events of this resource, by its ID, or a machine's name.
+	// ResourceID Filter by resource: its ID, or a machine's name.
 	ResourceID *string
-	// Order `newest` first, or `oldest` first. Default: "newest".
+	// Order Sort order: `newest` or `oldest` first. Default: "newest".
 	Order *string
 }
 
@@ -66,12 +66,12 @@ func (q EventListQuery) values() url.Values {
 	return v
 }
 
-// Events What changed in the organization, as it changed: each event a webhook or an OpenTelemetry export is sent, kept 14 days.
+// Events Lifecycle events in the organization, the same as those sent to webhooks and OpenTelemetry exports. Kept for 14 days.
 type Events struct {
 	t *Transport
 }
 
-// List Lists the organization's lifecycle events of the last 14 days, paginated: each one a webhook is sent, with the same `id` and `type`. A key held to a project is answered that project's.
+// List Lists the organization's lifecycle events from the last 14 days, with the same `id` and `type` as in webhook deliveries. A key limited to a project only sees that project's.
 func (c *Events) List(ctx context.Context, q EventListQuery, opts *RequestOptions) (*Page[Event], error) {
 	out := new(Page[Event])
 	if err := c.t.Do(ctx, "GET", "/v2/events", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -80,7 +80,7 @@ func (c *Events) List(ctx context.Context, q EventListQuery, opts *RequestOption
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Events) ListAll(ctx context.Context, q EventListQuery, opts *RequestOptions) iter.Seq2[Event, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[Event], error) {
 		q.Cursor = cursor

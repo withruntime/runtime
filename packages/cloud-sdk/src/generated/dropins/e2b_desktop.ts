@@ -115,40 +115,40 @@ export class E2B {
 export class E2BSandbox {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   create(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "E2B.Sandbox.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b_desktop", "E2B.Sandbox.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   list(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "E2B.Sandbox.list", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b_desktop", "E2B.Sandbox.list", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
 }
 
 export class E2BVolume {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   create(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "E2B.Volume.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b_desktop", "E2B.Volume.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
 }
 
 export class E2BTemplate {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   exists(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "E2B.Template.exists", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b_desktop", "E2B.Template.exists", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
 }
 
 export class E2BSecret {
   constructor(..._: unknown[]) {
   }
-  /** @deprecated Not served on Runtime: an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox. */
+  /** @deprecated Not supported on Runtime: the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY. */
   create(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "E2B.Secret.create", "an E2B client carries E2B's API key; Runtime reads RUNTIME_API_KEY: use Sandbox");
+    throw new Refused("e2b_desktop", "E2B.Secret.create", "the E2B client uses E2B's API key; use Sandbox, which uses RUNTIME_API_KEY");
   }
 }
 
@@ -236,7 +236,7 @@ export class Sandbox {
       ...(answer.createdAt !== undefined ? { startedAt: answer.createdAt } : {}),
     });
   }
-  /** @deprecated Not served on Runtime: pages of desktops are the core's desktops.list (withruntime). */
+  /** @deprecated Not supported on Runtime: pages of desktops are the core's desktops.list (withruntime). */
   static list(..._: unknown[]): never {
     throw new Refused("e2b_desktop", "Sandbox.list", "pages of desktops are the core's desktops.list (withruntime)");
   }
@@ -267,9 +267,9 @@ export class Sandbox {
     for (const each of [0]) await this.#k.desktops.pause(this.id);
     return true;
   }
-  /** @deprecated Not served on Runtime: a port opens at its preview's URL, with its token when private: previews.create (withruntime). */
+  /** @deprecated Not supported on Runtime: to open a port, create a preview with previews.create from withruntime and use its URL, with the token if it is private. */
   getHost(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "Sandbox.getHost", "a port opens at its preview's URL, with its token when private: previews.create (withruntime)");
+    throw new Refused("e2b_desktop", "Sandbox.getHost", "to open a port, create a preview with previews.create from withruntime and use its URL, with the token if it is private");
   }
   async runCode(code: string, opts: { language?: string; timeoutMs?: number; [option: string]: unknown } = {}): Promise<Execution> {
     refuseOthers("e2b_desktop", "Sandbox.runCode", opts, ["language", "requestTimeoutMs", "timeoutMs"]);
@@ -393,17 +393,17 @@ export class Sandbox {
     });
     return (answer.stdout ?? "").trim() as string;
   }
-  /** @deprecated Not served on Runtime: a program starts on the screen (Openbox, no .desktop entries) as a background command with DISPLAY=:1 in its envs. */
+  /** @deprecated Not supported on Runtime: to open a program on the screen, start it as a background command with DISPLAY=:1 in envs (the desktop runs Openbox, without .desktop entries). */
   launch(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "Sandbox.launch", "a program starts on the screen (Openbox, no .desktop entries) as a background command with DISPLAY=:1 in its envs");
+    throw new Refused("e2b_desktop", "Sandbox.launch", "to open a program on the screen, start it as a background command with DISPLAY=:1 in envs (the desktop runs Openbox, without .desktop entries)");
   }
-  /** @deprecated Not served on Runtime: a desktop's screen is display :1, at 1280x800. */
+  /** @deprecated Not supported on Runtime: the desktop's screen is always display :1, at 1280x800. */
   get display(): never {
-    throw new Refused("e2b_desktop", "Sandbox.display", "a desktop's screen is display :1, at 1280x800");
+    throw new Refused("e2b_desktop", "Sandbox.display", "the desktop's screen is always display :1, at 1280x800");
   }
-  /** @deprecated Not served on Runtime: commands.run in a loop, reading each result. */
+  /** @deprecated Not supported on Runtime: call commands.run in a loop and check each result. */
   waitAndVerify(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "Sandbox.waitAndVerify", "commands.run in a loop, reading each result");
+    throw new Refused("e2b_desktop", "Sandbox.waitAndVerify", "call commands.run in a loop and check each result");
   }
 }
 
@@ -430,13 +430,13 @@ export class SandboxCommands {
     if (opts.background === true) return new CommandHandle(p);
     return await ran.then((r) => { if (r.exitCode !== 0) throw new CommandExitError(r); return new CommandResult(r); });
   }
-  /** @deprecated Not served on Runtime: a command is ended by kill() on the handle run({ background: true }) answers. */
+  /** @deprecated Not supported on Runtime: to end a command, call kill() on the handle that run({ background: true }) returns. */
   kill(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "Sandbox.commands.kill", "a command is ended by kill() on the handle run({ background: true }) answers");
+    throw new Refused("e2b_desktop", "Sandbox.commands.kill", "to end a command, call kill() on the handle that run({ background: true }) returns");
   }
-  /** @deprecated Not served on Runtime: a command's input is the core's sandboxes.writeProcess (withruntime). */
+  /** @deprecated Not supported on Runtime: to send input to a command, use sandboxes.writeProcess from withruntime. */
   sendStdin(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "Sandbox.commands.sendStdin", "a command's input is the core's sandboxes.writeProcess (withruntime)");
+    throw new Refused("e2b_desktop", "Sandbox.commands.sendStdin", "to send input to a command, use sandboxes.writeProcess from withruntime");
   }
 }
 
@@ -515,9 +515,9 @@ export class SandboxStream {
     refuseOthers("e2b_desktop", "Sandbox.stream.start", opts, ["requireAuth"]);
     
   }
-  /** @deprecated Not served on Runtime: noVNC shows the screen for as long as the desktop runs; its link works for a day. */
+  /** @deprecated Not supported on Runtime: noVNC is available while the desktop runs, and its link works for a day. */
   stop(..._: unknown[]): never {
-    throw new Refused("e2b_desktop", "Sandbox.stream.stop", "noVNC shows the screen for as long as the desktop runs; its link works for a day");
+    throw new Refused("e2b_desktop", "Sandbox.stream.stop", "noVNC is available while the desktop runs, and its link works for a day");
   }
   getAuthKey(): string {
     return "" as string;

@@ -6,7 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** A public TCP port carried to a port of anything you run: a database, a game server, anything that is not HTTP. */
+/** A public TCP port that forwards to one of your machines, for databases, game servers and anything else that isn't HTTP. */
 public final class Ports {
   final Transport t;
 
@@ -16,13 +16,13 @@ public final class Ports {
 
   /** A public TCP port to open. */
   public static final class PortCreate {
-    /** What to carry to. */
+    /** The machine to forward to, by ID. */
     public String sandboxId;
 
-    /** The port to carry to, 1 to 65535. */
+    /** Target port on the machine, 1 to 65535. */
     public Long port;
 
-    /** `tcp`, the only one a public port carries: any other is refused, never made as TCP. */
+    /** `tcp`, the only supported protocol. Any other value is rejected. */
     public String protocol;
 
     public PortCreate sandboxId(String v) {
@@ -58,9 +58,9 @@ public final class Ports {
     }
   }
 
-  /** A public TCP port's settings, as it keeps them. */
+  /** A public TCP port's settings. */
   public static final class PortSettings {
-    /** The port it carries to. At least 1. At most 65535. */
+    /** The target port on the machine. At least 1. At most 65535. */
     public Long port;
 
     public PortSettings port(Long v) {
@@ -82,9 +82,9 @@ public final class Ports {
     }
   }
 
-  /** A public TCP port: raw TCP from a public address and port to a port of anything you run. */
+  /** A public TCP port: forwards raw TCP from a public address and port to a port of one of your machines. */
   public static final class Port {
-    /** The port it carries to. At least 1. At most 65535. */
+    /** The target port on the machine. At least 1. At most 65535. */
     public Long port;
 
     /** Its ID. */
@@ -93,7 +93,7 @@ public final class Ports {
     /** Always `port`. */
     public String object;
 
-    /** `address:publicPort` (`[address]:publicPort` for IPv6), for a client's host and port: the name of what it carries to (`&lt;sandbox hex&gt;.runtimehost.com`) and its public port. */
+    /** `address:publicPort` (`[address]:publicPort` for IPv6) for clients to connect to: the machine's hostname (`&lt;sandbox hex&gt;.runtimehost.com`) and the public port. */
     public String connect;
 
     /** The public address to connect to. */
@@ -102,13 +102,13 @@ public final class Ports {
     /** The public port to connect to. */
     public Long publicPort;
 
-    /** What it carries to. */
+    /** The ID of what it forwards to. */
     public String sandboxId;
 
-    /** Its state: `ready` once every edge carries it. */
+    /** `ready` once every edge server forwards it. */
     public String state;
 
-    /** Turned off by Runtime: no connection passes. */
+    /** Whether Runtime has disabled it, which blocks all connections. */
     public Boolean disabled;
 
     /** When it was opened. */
@@ -206,15 +206,15 @@ public final class Ports {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class PortListQuery {
-    /** Only the ports of what has this ID. */
+    /** Only those of the machine with this ID. */
     public String sandboxId;
 
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public PortListQuery sandboxId(String v) {
@@ -241,37 +241,37 @@ public final class Ports {
     }
   }
 
-  /** Opens a public TCP port to a port of anything you run: raw TCP, carried as it is. The public port is assigned from a pool of 10,000; returns 409 when every one is in use. An organization holds at most 1,000. Asked again for the same one and port, it returns the same public port. */
+  /** Opens a public TCP port that forwards raw TCP to a port of one of your machines. The public port is assigned from a pool of 10,000; returns 409 if all are in use. At most 1,000 per organization. Calling it again for the same machine and port returns the same public port. */
   public Port create(PortCreate input, Transport.RequestOptions opts) {
     return Port.of(t.request("POST", "/v2/ports", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(PortCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(PortCreate, Transport.RequestOptions)}, without the other options. */
   public Port create(PortCreate input) {
     return create(input, null);
   }
 
-  /** Lists the org's public TCP ports, or those of one thing you run, oldest first. A key held to a project is answered that project's. */
+  /** Lists the organization's public TCP ports, or those of one machine, oldest first. A key limited to a project only sees that project's. */
   public Page<Port> list(PortListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/ports", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Port.of(i));
   }
 
-  /** As {@link #list(PortListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(PortListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Port> list(PortListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(PortListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(PortListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Port> list() {
     return list(null, null);
   }
 
-  /** Closes a public TCP port and the connections through it. */
+  /** Closes a public TCP port and its open connections. */
   public Port delete(String id, Transport.RequestOptions opts) {
     return Port.of(t.request("DELETE", "/v2/ports/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Port delete(String id) {
     return delete(id, null);
   }

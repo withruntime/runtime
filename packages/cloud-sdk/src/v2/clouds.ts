@@ -1,5 +1,3 @@
-/* What a project's files tell another cloud of its pages, `up` does as it is told there: Vercel's and Netlify's install, build and folder, and the steps
-   by which GitHub's own workflow builds what its Pages shows (28 Dec: of 339 strangers' projects that did not come online, 41 held such a file). */
 import type { Project } from "./project.js";
 
 type Read = (file: string) => string;

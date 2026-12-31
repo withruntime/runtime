@@ -3,8 +3,8 @@
 
 package generated
 
-// Runtime is every product's client over one transport: New(Options{}) reads
-// RUNTIME_API_KEY, and Sandboxes.Create is a sandbox to work in.
+// Runtime is the client, with every product. New(Options{}) uses
+// RUNTIME_API_KEY. To create a sandbox, call Sandboxes.Create.
 type Runtime struct {
 	Transport          *Transport
 	Sandboxes          *Sandboxes
@@ -62,7 +62,7 @@ type Runtime struct {
 	Feedback           *FeedbackClient
 }
 
-// New is a Runtime for o.
+// New creates a Runtime client.
 func New(o Options) *Runtime {
 	t := NewTransport(o)
 	return &Runtime{

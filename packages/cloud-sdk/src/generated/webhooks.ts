@@ -4,41 +4,41 @@
 import type { Page, RequestOptions, Transport } from "./runtime.js";
 import { Paginated, told } from "./runtime.js";
 
-/** A webhook to make. */
+/** A webhook to create. */
 export interface WebhookCreate {
-  /** The https URL to send each event to. */
+  /** HTTPS URL to send events to. */
   url: string;
-  /** The events to send it, at most 32; `["*"]` (every one) when omitted. */
+  /** Events to send, at most 32. Defaults to `["*"]` (all). */
   events?: string[];
 }
 
-/** A webhook: a signed POST to your URL for each event it names. */
+/** A webhook: a signed POST request to your URL for each selected event. */
 export interface Webhook {
-  /** Its ID. */
+  /** Webhook ID. */
   id: string;
   /** Always `webhook`. */
   object: "webhook" | (string & {});
-  /** The https URL each event is sent to; in a list, its origin alone (`https://host/…`). */
+  /** The HTTPS URL events are sent to. Lists only show its origin (`https://host/…`). */
   url: string;
-  /** The events it is sent (`sandbox.created`); `*` for every one. */
+  /** Events to send (`sandbox.created`), or `*` for all. */
   events: string[];
-  /** `active` while it is sent to; `deleted` once deleted: a delete's answer. */
+  /** `active`, or `deleted` in the delete call's response. */
   state: "active" | "deleted" | (string & {});
-  /** When it was made. */
+  /** When it was created. */
   createdAt: string;
-  /** Its signing secret (`whsec_...`): returned when it is made, and never again. */
+  /** Signing secret (`whsec_...`), returned only when the webhook is created. */
   secret?: string;
   /** When it was deleted. */
   deletedAt?: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type WebhookListQuery = {
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** A signed POST to your URL for each event it names. */
+/** A signed POST request to your URL for each selected event. */
 export class Webhooks {
   static {
     told(this);
@@ -48,17 +48,17 @@ export class Webhooks {
     this.transport = transport;
   }
 
-  /** Makes a webhook, returning its signing secret this once. */
+  /** Creates a webhook and returns its signing secret once. */
   create(input: WebhookCreate, options?: RequestOptions): Promise<Webhook> {
     return this.transport.request<Webhook>("POST", `/v2/webhooks`, { body: input, options, idempotent: true, hides: {"secret":true} });
   }
 
-  /** Lists the org's, oldest first. */
+  /** Lists the organization's, oldest first. */
   list(query: WebhookListQuery & RequestOptions = {}, options?: RequestOptions): Paginated<Webhook> {
     return new Paginated<Webhook>((cursor) => this.transport.request<Page<Webhook>>("GET", `/v2/webhooks`, { query: { ...query, cursor }, options, idempotent: true, hides: {"items":{"secret":true}} }), undefined, (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Deletes it: nothing more is sent to it. */
+  /** Deletes it. No more events are sent to it. */
   delete(id: string, options?: RequestOptions): Promise<Webhook> {
     return this.transport.request<Webhook>("DELETE", `/v2/webhooks/${encodeURIComponent(id)}`, { options, idempotent: true, hides: {"secret":true} });
   }

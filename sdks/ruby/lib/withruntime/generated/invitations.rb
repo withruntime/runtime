@@ -6,18 +6,18 @@ require_relative "runtime"
 
 module Withruntime
   # An invitation to join the organization.
-  # - +id+: Its ID.
+  # - +id+: Invitation ID.
   # - +object+: Always `invitation`.
-  # - +email+: The address it was sent to: the only one its link signs in.
-  # - +role+: The built-in role it gives; none when it gives one of the organization's own.
-  # - +role_id+: The organization's own role it gives, by its ID.
-  # - +project_id+: The one project its role is held to; none: the whole organization.
-  # - +invited_by+: Who sent it, by their account's ID.
+  # - +email+: Email address it was sent to, the only one that can accept it.
+  # - +role+: Built-in role it grants. Not set for a custom role.
+  # - +role_id+: ID of the custom role it grants.
+  # - +project_id+: Limits the role to one project. Not set: the whole organization.
+  # - +invited_by+: Account ID of who sent it.
   # - +created_at+: When it was sent.
-  # - +expires_at+: When its link stops working.
-  # - +state+: `pending`; `deleted`: a cancel's answer.
-  # - +link+: Its link, shown once, in a create's answer: the address it was sent to signs in through it to join.
-  # - +emailed+: Whether it was emailed: false when the address asked for no email from Runtime, or the mail did not go. Its link then is the way to send it. A create's answer.
+  # - +expires_at+: When its link expires.
+  # - +state+: `pending`, or `deleted` in the response to a cancellation.
+  # - +link+: The link to join with, shown only once, in the create response. It only works for the address it was sent to.
+  # - +emailed+: Whether it was emailed. False if the address has unsubscribed from Runtime emails or sending failed; in that case, share the link yourself. Only in a create response.
   Invitation = Struct.new(:id, :object, :email, :role, :role_id, :project_id, :invited_by, :created_at, :expires_at, :state, :link, :emailed, keyword_init: true) do
     include Told
 
@@ -62,11 +62,11 @@ module Withruntime
     end
   end
 
-  # People to invite, each into the same role.
-  # - +emails+: Their addresses, 1 to 50. One already invited is sent again: a new link and 7 more days, and the links sent before open the same invitation. At least 1 item. At most 50 items.
-  # - +role+: The built-in role they join in.
-  # - +role_id+: One of the organization's own roles, by its ID, in place of a built-in one: an organization whose plan has custom roles.
-  # - +project_id+: The one project their role is held to; none: the whole organization. One project: an organization whose plan has custom roles.
+  # People to invite, all with the same role.
+  # - +emails+: Email addresses, 1 to 50. If someone is already invited, they get a new link valid for 7 more days; earlier links keep working for the same invitation. At least 1 item. At most 50 items.
+  # - +role+: Built-in role for them.
+  # - +role_id+: ID of the custom role, instead of a built-in one. Requires a plan with custom roles.
+  # - +project_id+: Limits the role to one project. Not set: the whole organization. Requires a plan with custom roles.
   InvitationCreate = Struct.new(:emails, :role, :role_id, :project_id, keyword_init: true) do
     include Told
 
@@ -91,8 +91,8 @@ module Withruntime
     end
   end
 
-  # What one create sent.
-  # - +items+: Each invitation, with its link and whether it was emailed, in the order the addresses came.
+  # Result of a create.
+  # - +items+: The invitations, with their links and whether they were emailed, in the order of the addresses.
   InvitationsSent = Struct.new(:items, keyword_init: true) do
     include Told
     include Listed
@@ -112,12 +112,12 @@ module Withruntime
     end
   end
 
-  # An invitation cancelled.
-  # - +id+: Its ID.
+  # A cancelled invitation.
+  # - +id+: Invitation ID.
   # - +object+: Always `invitation`.
   # - +state+: Always `deleted`.
   # - +deleted_at+: When it was cancelled.
-  # - +email+: The address it was sent to.
+  # - +email+: Email address it was sent to.
   InvitationCancelled = Struct.new(:id, :object, :state, :deleted_at, :email, keyword_init: true) do
     include Told
 
@@ -144,8 +144,8 @@ module Withruntime
     end
   end
 
-  # An invitation's link, by its token.
-  # - +token+: The token its link carries (`invite=`). At least 1 character. At most 200 characters.
+  # An invitation link, identified by its token.
+  # - +token+: The token in the link (`invite=`). At least 1 character. At most 200 characters.
   InvitationToken = Struct.new(:token, keyword_init: true) do
     include Told
 
@@ -164,15 +164,15 @@ module Withruntime
     end
   end
 
-  # What an invitation's link says before anyone signs in.
-  # - +org_id+: The organization it joins.
+  # What an invitation link shows before sign-in.
+  # - +org_id+: The organization's name.
   # - +org_name+: 
-  # - +email+: The address it was sent to: the only one that joins by it.
-  # - +role+: The built-in role it gives; none when it gives one of the organization's own.
-  # - +role_name+: The name of the organization's own role it gives.
-  # - +project_name+: The name of the one project its role is held to.
-  # - +invited_by+: Who sent it: their address.
-  # - +expires_at+: When its link stops working.
+  # - +email+: Email address it was sent to, the only one that can accept it.
+  # - +role+: Built-in role it grants. Not set for a custom role.
+  # - +role_name+: Name of the custom role it grants.
+  # - +project_name+: Name of the project the role is limited to.
+  # - +invited_by+: Email address of who sent it.
+  # - +expires_at+: When the link expires.
   InvitationShown = Struct.new(:org_id, :org_name, :email, :role, :role_name, :project_name, :invited_by, :expires_at, keyword_init: true) do
     include Told
 
@@ -208,7 +208,7 @@ module Withruntime
   # The organization a person joined.
   # - +org_id+: 
   # - +org_name+: 
-  # - +role+: The built-in role they hold there; none when it is one of the organization's own.
+  # - +role+: Built-in role they have. Not set for a custom role.
   InvitationAccepted = Struct.new(:org_id, :org_name, :role, keyword_init: true) do
     include Told
 
@@ -231,7 +231,7 @@ module Withruntime
     end
   end
 
-  # An invitation for one address to join the organization in a role, by email alone: its link works only for that address, signed in by any way in, for 7 days.
+  # An email invitation to join the organization with a role. The link is valid for 7 days and only works for the invited address, with any sign-in method.
   class Invitations
     include Told
 
@@ -241,29 +241,29 @@ module Withruntime
       @transport = transport
     end
 
-    # Lists the invitations still pending, newest first. A link is shown only in its create's answer.
+    # Lists pending invitations, newest first. Links are only shown in the create response.
     def list(cursor: nil, limit: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/invitations", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| Invitation.from(i) }
     end
 
-    # Invites each address to join in one role, by email, and answers each invitation with its link, shown this once. Only into a role within the caller's own reach: an admin invites no owner (403). One of the organization's own roles, or one project, needs a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and sends at most 50 invitations a day (429 `invitations_per_day`). An address already invited is sent again, in this call's role: a new link and 7 more days; the links before open the same invitation. One already a member returns 409 `already_member`; with single sign-on required, one off the organization's domain 400 `sso_domain`. Each is one audit log entry, `invitations:create`.
+    # Invites people by email, all with the same role, and returns each invitation with its link, shown only once. You can't grant more than your own permissions: an admin can't invite an owner (403). Custom roles and roles for one project require a plan with custom roles (403 `plan_required`). The organization needs a card (402 `card_required`) and can send up to 50 invitations a day (429 `invitations_per_day`). If someone is already invited, they get a new link, 7 more days and the role from this call; earlier links keep working for the same invitation. Returns 409 `already_member` for existing members and, if single sign-on is required, 400 `sso_domain` for addresses outside the organization's domain. Each invitation creates one `invitations:create` audit log entry.
     def create(emails: nil, role: nil, role_id: nil, project_id: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, emails: emails)
       InvitationsSent.from(@transport.request("POST", "/v2/invitations", body: Withruntime.fields({ "emails" => emails, "role" => role, "roleId" => role_id, "projectId" => project_id }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Cancels a pending invitation: every link sent for it opens nothing from now. One audit log entry, `invitations:delete`.
+    # Cancels a pending invitation. All its links stop working immediately. Creates one `invitations:delete` audit log entry.
     def delete(id, idempotency_key: nil)
       InvitationCancelled.from(@transport.request("DELETE", "/v2/invitations/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Says what an invitation's link joins, with no sign-in: the organization, the address it is for, the role, who sent it and when it ends. One sent again is shown as it is now, by any of its links. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404.
+    # Returns the details of an invitation link without signing in: the organization, invited address, role, sender and expiry. If the invitation was sent again, every link shows its current details. Returns 404 if it was accepted or cancelled, has expired, or its sender is no longer allowed to grant the role.
     def show(token: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, token: token)
       InvitationShown.from(@transport.request("POST", "/v2/invitations:show", body: Withruntime.fields({ "token" => token }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Joins the organization an invitation's link names, in its role, for the person signed in to the console (a session, never a key) as the address it was sent to; signed in as another address returns 403 `other_address`. One accepted, cancelled or past its end, or whose sender may no longer give its role, returns 404. One audit log entry, `invitations:accept`.
+    # Accepts an invitation and joins the organization with its role. Requires being signed in to the console with the invited address; another address returns 403 `other_address`, and API keys can't make this call. Returns 404 if the invitation was accepted or cancelled, has expired, or its sender is no longer allowed to grant the role. Creates one `invitations:accept` audit log entry.
     def accept(token: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, token: token)
       InvitationAccepted.from(@transport.request("POST", "/v2/invitations:accept", body: Withruntime.fields({ "token" => token }, given), idempotency_key: idempotency_key))

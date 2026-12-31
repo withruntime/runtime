@@ -6,13 +6,13 @@ require_relative "runtime"
 require_relative "projects"
 
 module Withruntime
-  # One of the organization's own roles: the actions a grant of it allows.
+  # A custom role: a set of allowed actions.
   # - +id+: Its ID.
   # - +object+: Always `role`.
   # - +name+: Its name, unique in the organization.
-  # - +actions+: The actions it holds, each `product:action`, `product:*` or `*`.
-  # - +created_at+: When it was made.
-  # - +state+: `active`; `deleted` once deleted: a delete's answer.
+  # - +actions+: Allowed actions, as `product:action`, `product:*` or `*`.
+  # - +created_at+: When it was created.
+  # - +state+: `active`, or `deleted` in the delete call's response.
   # - +deleted_at+: When it was deleted.
   RoleInfo = Struct.new(:id, :object, :name, :actions, :created_at, :state, :deleted_at, keyword_init: true) do
     include Told
@@ -44,9 +44,9 @@ module Withruntime
     end
   end
 
-  # A change to a role's actions: the actions to add and the actions to remove, in one step. Each is `product:action`, `product:*` or `*`.
-  # - +add+: The actions to add. One the role already holds as written is left as it is. At most 100 items.
-  # - +remove+: The actions to remove, each as the role holds it. One the role does not hold is ignored. At most 100 items.
+  # Actions to add to and remove from a role in one step, as `product:action`, `product:*` or `*`.
+  # - +add+: Actions to add. Actions the role already has are ignored. At most 100 items.
+  # - +remove+: Actions to remove, written as they are in the role. Actions the role doesn't have are ignored. At most 100 items.
   RoleActionsChange = Struct.new(:add, :remove, keyword_init: true) do
     include Told
 
@@ -68,11 +68,11 @@ module Withruntime
   end
 
 
-  # One of roles: One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here.
+  # A resource of +roles+: A custom role: a set of allowed actions. Built-in roles (owner, admin, developer, viewer, billing) aren't listed here.
   class Role
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -80,7 +80,7 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -95,12 +95,12 @@ module Withruntime
       @info.name
     end
 
-    # When it was made.
+    # When it was created.
     def created_at
       @info.created_at
     end
 
-    # `active`; `deleted` once deleted: a delete's answer.
+    # `active`, or `deleted` in the delete call's response.
     def state
       @info.state
     end
@@ -114,31 +114,31 @@ module Withruntime
       "#<#{self.class.name.split("::").last} #{@info.inspect}>"
     end
 
-    # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+    # Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
     def refresh(wait: nil, if_state: nil, **given)
       @info = @c.get(@info.id, wait: wait, if_state: if_state, **given).info
       self
     end
 
-    # Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call. Only an owner or an admin may, and only add actions they may perform themselves across the whole organization, else 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, one that removes an action the role still holds through a wildcard such as `images:*`, or one that leaves a role no deny grant gives running commands in a sandbox or reading its files (`sandboxes:exec`, `sandboxes:read`) without `secrets:read`, since the sandbox holds its visible secrets' values. It is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed.
+    # Adds and removes actions of a role in place, and returns the role. Keys and grants with the role get the change from their next call. Requires an owner or admin, who can only add actions they are allowed to perform in the whole organization (otherwise 403). Unknown actions return 400. Returns 409 for a role managed by Runtime (its name starts with `runtime.`), and for a removal that would leave the role without actions, affects a role used by a deny grant (delete that grant instead; adding is allowed), removes an action the role still has through a wildcard such as `images:*`, or leaves `sandboxes:exec` or `sandboxes:read` without `secrets:read` in a role no deny grant uses, because sandboxes contain the values of visible secrets. Safe to retry. Each change creates one `roles:actions` audit log entry that lists the added and removed actions.
     def actions(add: nil, remove: nil, idempotency_key: nil, **given)
       @info = @c.actions(@info.id, add: add, remove: remove, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409, as does renaming a role Runtime manages (its name starts with `runtime.`) or to such a name.
+    # Renames a role, keeping its actions and grants. Returns 409 if a built-in or other role has the name, or for names that start with `runtime.`, which are roles managed by Runtime.
     def update(name = nil, idempotency_key: nil, **given)
       @info = @c.update(@info.id, name: name, idempotency_key: idempotency_key, **given)
       self
     end
 
-    # Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Deletes a role with the grants and invitations that use it. Its name can be used again. Also requires `grants:delete`. Returns 409 if a deny grant uses the role: delete that grant first. Deleting it again returns its ID with state `deleted` and the time it was deleted.
     def delete(idempotency_key: nil)
       @c.delete(@info.id, idempotency_key: idempotency_key)
     end
   end
 
-  # One of the organization's own roles: the actions a grant of it allows. The built-in roles (owner, admin, developer, viewer, billing) are not listed here.
+  # A custom role: a set of allowed actions. Built-in roles (owner, admin, developer, viewer, billing) aren't listed here.
   class Roles
     include Told
 
@@ -148,28 +148,28 @@ module Withruntime
       @transport = transport
     end
 
-    # Lists the organization's own roles, by name.
+    # Lists the organization's custom roles, by name.
     def list(cursor: nil, limit: nil, **given)
       Withruntime.page(@transport.request("GET", "/v2/roles", query: Withruntime.fields({ "cursor" => cursor, "limit" => limit }, given), idempotent: true), limit ? nil : ->(c) { list(cursor: c, limit: limit, **given) }) { |i| RoleInfo.from(i) }
     end
 
-    # Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404.
+    # Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404.
     def get(id, wait: nil, if_state: nil, **given)
       Role.new(self, RoleInfo.from(@transport.request("GET", "/v2/roles/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Adds actions to a role and removes actions from it, in place, and returns the role. Every key and grant that gives the role has the new actions from its next call. Only an owner or an admin may, and only add actions they may perform themselves across the whole organization, else 403. An action no call has returns 400. A role Runtime manages (its name starts with `runtime.`) returns 409, as does a removal from a role that a deny grant gives (a deny is lifted only by deleting that grant; an addition is allowed), a removal that would leave the role with no actions, one that removes an action the role still holds through a wildcard such as `images:*`, or one that leaves a role no deny grant gives running commands in a sandbox or reading its files (`sandboxes:exec`, `sandboxes:read`) without `secrets:read`, since the sandbox holds its visible secrets' values. It is safe to retry. Each change is one audit log entry, `roles:actions`, whose reason lists the actions added and removed.
+    # Adds and removes actions of a role in place, and returns the role. Keys and grants with the role get the change from their next call. Requires an owner or admin, who can only add actions they are allowed to perform in the whole organization (otherwise 403). Unknown actions return 400. Returns 409 for a role managed by Runtime (its name starts with `runtime.`), and for a removal that would leave the role without actions, affects a role used by a deny grant (delete that grant instead; adding is allowed), removes an action the role still has through a wildcard such as `images:*`, or leaves `sandboxes:exec` or `sandboxes:read` without `secrets:read` in a role no deny grant uses, because sandboxes contain the values of visible secrets. Safe to retry. Each change creates one `roles:actions` audit log entry that lists the added and removed actions.
     def actions(id, add: nil, remove: nil, idempotency_key: nil, **given)
       RoleInfo.from(@transport.request("POST", "/v2/roles/#{Withruntime.quoted(id)}:actions", body: Withruntime.fields({ "add" => add, "remove" => remove }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Renames a role; its actions and its grants stay as they are. A built-in role's name, or another role's, returns 409, as does renaming a role Runtime manages (its name starts with `runtime.`) or to such a name.
+    # Renames a role, keeping its actions and grants. Returns 409 if a built-in or other role has the name, or for names that start with `runtime.`, which are roles managed by Runtime.
     def update(id, name: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, name: name)
       RoleInfo.from(@transport.request("POST", "/v2/roles/#{Withruntime.quoted(id)}:update", body: Withruntime.fields({ "name" => name }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Deletes a role and frees its name, with the grants and invitations that give it. The caller needs `grants:delete` as well, as the grants go with it. A role that a deny grant gives returns 409: a deny is lifted only by deleting that grant. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does.
+    # Deletes a role with the grants and invitations that use it. Its name can be used again. Also requires `grants:delete`. Returns 409 if a deny grant uses the role: delete that grant first. Deleting it again returns its ID with state `deleted` and the time it was deleted.
     def delete(id, idempotency_key: nil)
       RoleInfo.from(@transport.request("DELETE", "/v2/roles/#{Withruntime.quoted(id)}", idempotency_key: idempotency_key, idempotent: true))
     end

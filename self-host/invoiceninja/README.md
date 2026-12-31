@@ -1,20 +1,20 @@
 # Self-host Invoice Ninja with Docker Compose
 
-Invoice Ninja: invoices, quotes, payments and time sheets on your own server, in place of FreshBooks. One Compose file, run as it is on a live server before it was put here: used, every
-container removed and started again, and nothing lost.
+Invoice Ninja: invoices, quotes, payments and time tracking on your own server, in place of FreshBooks. This Compose file was tested on a live server: after all containers
+were removed and recreated, no data was lost.
 
-## Online with one command
+## Deploy with one command
 
 ```bash
 npx withruntime up invoiceninja
 ```
 
-It prints an HTTPS address, with every password made for you. You need Node and a [Runtime Cloud](https://withruntime.com) account, and no
-server. [What it costs a month, the first sign-in, and what to know before an update](https://withruntime.com/deploy/invoiceninja).
+It generates the passwords and prints the HTTPS URL. You need Node.js and a [Runtime Cloud](https://withruntime.com) account.
+[Monthly cost, first sign-in and updates](https://withruntime.com/deploy/invoiceninja).
 
-Invoice Ninja 5 in three services: the app with its own web server, MariaDB, and Redis for what it does in the background.
+Invoice Ninja 5 runs in three services: the app with its own web server, MariaDB, and Redis for background jobs.
 
-## On a machine of your own
+## Run it on your own machine
 
 ```bash
 for k in ADMIN_PASSWORD DB_PASSWORD; do echo "$k=$(openssl rand -hex 32)"; done > .env
@@ -24,7 +24,7 @@ echo REQUIRE_HTTPS=false >> .env
 docker compose up -d
 ```
 
-It answers at `http://localhost:8000`. For anyone else to reach it, put a proxy with HTTPS in front and set `PUBLIC_URL` to its address.
-`x-runtime` in the file is the size of machine it was run on, which Docker skips.
+Open `http://localhost:8000`. To make it public, put an HTTPS reverse proxy in front of it and set `PUBLIC_URL` to its address.
+The `x-runtime` field sets the size of the machine on Runtime Cloud. Docker ignores it.
 
-[Every app here](../../README.md#open-source-apps)
+[All apps](../../README.md#open-source-apps)

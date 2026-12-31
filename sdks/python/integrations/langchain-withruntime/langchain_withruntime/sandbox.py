@@ -1,9 +1,9 @@
 """A Runtime sandbox as a LangChain Deep Agents backend.
 
 ``RuntimeSandbox`` implements Deep Agents' ``BaseSandbox``: the agent's ``execute``, ``ls``, ``read_file``,
-``write_file``, ``edit_file``, ``glob`` and ``grep`` tools all run in one Runtime sandbox, a ``withruntime.Sandbox``
-the application made. It never deletes that sandbox: whoever made it does (``with Sandbox.create() as sbx:`` deletes it
-when the block ends; ``RuntimeProvider`` deletes the ones it made).
+``write_file``, ``edit_file``, ``glob`` and ``grep`` tools all run in the ``withruntime.Sandbox`` you
+pass in. It never deletes that sandbox. ``with Sandbox.create() as sbx:`` deletes it when the block ends, and
+``RuntimeProvider`` deletes the sandboxes it created.
 """
 
 from __future__ import annotations
@@ -19,14 +19,14 @@ DEFAULT_TIMEOUT_SECONDS = 1800
 
 
 class RuntimeSandbox(BaseSandbox):
-    """Deep Agents' sandbox backend on a Runtime ``Sandbox`` the application created.
+    """A Deep Agents sandbox backend that uses a Runtime ``Sandbox`` you created.
 
-    ``timeout_seconds`` is the default for a command that names none. Output is
-    returned whole by default: Deep Agents moves a long result out of the
-    model's context itself, and ``read_file``, ``ls``, ``glob`` and ``grep``
-    parse the output of the commands they run, so a cut would break them.
-    ``max_output_chars`` keeps only the end of a longer output and flags it as
-    truncated, for every command, those included.
+    ``timeout_seconds`` is the time limit for commands that don't set their
+    own. By default, the full output is returned: Deep Agents already moves long
+    results out of the model's context, and ``read_file``, ``ls``, ``glob`` and
+    ``grep`` need the full output of their commands. ``max_output_chars`` keeps
+    only the end of a longer output and marks it as truncated, for all commands
+    including those.
     """
 
     def __init__(self, sandbox: Any, *, timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
@@ -44,7 +44,7 @@ class RuntimeSandbox(BaseSandbox):
         result = self.sandbox.exec(command, timeout_seconds=seconds)
         output = (result.stdout or "") + (result.stderr or "")
         if result.state == "timed_out":
-            output += f"\n[Runtime: the command ran past {seconds} seconds and was stopped]"
+            output += f"\n[Runtime: the command ran for more than {seconds} seconds and was stopped]"
         limit = self.max_output_chars
         truncated = bool(result.stdout_truncated or result.stderr_truncated) or (limit is not None and len(output) > limit)
         if limit is not None and len(output) > limit:

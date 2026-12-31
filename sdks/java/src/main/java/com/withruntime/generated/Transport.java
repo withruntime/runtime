@@ -34,9 +34,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** HTTP, retries and errors, shared by every product's client. */
+/** Sends requests, with retries and error handling. Shared by all of a client's products. */
 public final class Transport {
-  /** The API version this client is written for, sent as Runtime-Version. */
+  /** The API version this client uses, sent in the Runtime-Version header. */
   public static final String API_VERSION = "2026-10-27";
 
   /** The longest wait a retry sleeps on: a refusal that names a longer one
@@ -58,7 +58,7 @@ public final class Transport {
   static final long CARD_POLL_MS = 3000L;
   static final long CARD_WAIT_MS = 900000L;
 
-  /** The most times a request is sent again, by default. */
+  /** How many times a request is retried by default. */
   public static final int MAX_RETRIES = 3;
 
   /** An answer sent again after a wait: the server did nothing with the request. */
@@ -77,7 +77,7 @@ public final class Transport {
     return false;
   }
 
-  /** The audience a GitHub Actions job asks its OpenID Connect token for, to assume a key. */
+  /** The audience to request for a GitHub Actions OpenID Connect token. */
   public static final String GITHUB_AUDIENCE = "withruntime.com";
 
   /** How long before an assumed key's end it is assumed again. */
@@ -96,7 +96,9 @@ public final class Transport {
    * kernel gives it up. The calls still on the old one end there. */
   private volatile HttpClient http = HttpClient.newHttpClient();
 
-  /** Reads RUNTIME_API_KEY (else the key {@code npx withruntime login} saved), RUNTIME_PROJECT and RUNTIME_API_URL. */
+  /**
+   * Uses RUNTIME_API_KEY (or the key that {@code npx withruntime login} saved), RUNTIME_PROJECT and RUNTIME_API_URL.
+   */
   public Transport() {
     this(null, null, MAX_RETRIES);
   }
@@ -105,7 +107,7 @@ public final class Transport {
     this(apiKey, baseUrl, maxRetries, null);
   }
 
-  /** {@code apiKey}: a bearer key, acting in {@code project} (default RUNTIME_PROJECT). */
+  /** Uses the API key {@code apiKey} and the project {@code project} (default RUNTIME_PROJECT). */
   public Transport(String apiKey, String baseUrl, int maxRetries, String project) {
     String given = apiKey != null ? apiKey : System.getenv("RUNTIME_API_KEY");
     given = given == null ? "" : given.strip().replaceFirst("^(export\\s+)?RUNTIME_API_KEY\\s*=\\s*", "").replaceAll("^([\"'])(.*)\\1$", "$2").replaceFirst("(?i)^Bearer\\s+", "");
@@ -154,7 +156,7 @@ public final class Transport {
     String asking = System.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN");
     String asks = System.getenv("ACTIONS_ID_TOKEN_REQUEST_URL");
     if (asking == null || asking.isEmpty() || asks == null || asks.isEmpty()) {
-      throw new IllegalStateException("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: give the workflow or job `permissions: id-token: write`.");
+      throw new IllegalStateException("RUNTIME_KEY_ID is set, but this job cannot ask GitHub for its token: add `permissions: id-token: write` to the workflow or job.");
     }
     URI u = URI.create(asks + (asks.contains("?") ? "&" : "?") + "audience=" + URLEncoder.encode(GITHUB_AUDIENCE, StandardCharsets.UTF_8));
     HttpResponse<byte[]> res;
@@ -174,7 +176,7 @@ public final class Transport {
       token = null;
     }
     if (token == null || token.isEmpty()) {
-      throw new IllegalStateException("GitHub did not give this job its token (" + res.statusCode() + "), though the job may ask for one: run the job again.");
+      throw new IllegalStateException("GitHub did not give this job its token (" + res.statusCode() + "), although the job has permission to ask for one: run the job again.");
     }
     Map<String, Object> made = KitJson.object(new Transport(token, baseUrl, maxRetries, null).request("POST", "/v2/keys/" + path(keyId) + ":assume", null, null, new Call(false, null), null));
     String secret = KitJson.asString(made.get("secret"));
@@ -187,16 +189,17 @@ public final class Transport {
   public static final class RequestOptions {
     String idempotencyKey;
 
-    /** Makes a retry safe; one is made for every write when not set. */
+    /** Makes retries safe: the same key never runs a call twice. Generated for every write if you don't set it. */
     public RequestOptions idempotencyKey(String key) {
       this.idempotencyKey = key;
       return this;
     }
   }
 
-  /** An error the API returned: its body's code, message and requestId, what to do next (hint), the field it is about
-   * (param), its case's own fields (details) and where the code is explained (docUrl), each null where the body has none;
-   * the answer's status, and whether it is sent again (the spec's retries) after retryAfterMs (its Retry-After). */
+  /**
+   * An error returned by the API, with its code, message, request ID, hint, param, details, documentation URL and
+   * status, and whether and when the client retries it. Fields that the error doesn't have are null.
+   */
   public static final class ApiException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     public final String code;
@@ -213,7 +216,7 @@ public final class Transport {
       this(answered(Map.of(), code, status, message, requestId, retryable, retryAfterMs));
     }
 
-    /** An error from its body's fields and its answer's: an HTTP answer's ({@link #answered}) and a stream's are both made here. */
+    /** Creates an error from the fields of a response or an event. */
     public ApiException(Map<String, Object> e) {
       super(KitJson.asString(e.get("message")));
       this.code = KitJson.asString(e.get("code"));
@@ -227,7 +230,7 @@ public final class Transport {
       this.details = e.get("details") instanceof Map ? KitJson.object(e.get("details")) : null;
     }
 
-    /** What a stack trace begins with: the error, then what to do next. */
+    /** The error followed by its hint, as shown at the start of a stack trace. */
     @Override
     public String toString() {
       return hint == null ? super.toString() : super.toString() + "\n" + hint;
@@ -246,12 +249,14 @@ public final class Transport {
     }
   }
 
-  /** How one call is sent: whether it is sent again after a lost connection or a timeout (it is
-   * idempotent), and, for a verb that {@code runs} as long as its caller lets it, how long:
-   * {@code runsSeconds}, or to its end when null or 0. A run's answer begins at once; an error after that is
-   * said in its body, and a cut one is followed on by sending it again under the same key. */
+  /**
+   * How a request is sent. {@code idempotent}: safe to repeat after a lost connection or a timeout. {@code runs}: the
+   * call lasts as long as the work it does, {@code runsSeconds}, or until it ends if that is null or 0. An error after
+   * it starts is reported in the response's body. If the connection drops, the client reconnects with the same
+   * Idempotency-Key.
+   */
   public record Call(boolean idempotent, boolean runs, Double runsSeconds) {
-    /** A call to a verb that does not run: {@code runsSeconds} null, or how long one may. */
+    /** A normal call, or one that may run for up to {@code runsSeconds}. */
     public Call(boolean idempotent, Double runsSeconds) {
       this(idempotent, runsSeconds != null, runsSeconds);
     }
@@ -290,7 +295,7 @@ public final class Transport {
         try {
           return answer.get(CALL_TIMEOUT_MS / 10, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-          if (quiet.incrementAndGet() > 10) throw new HttpTimeoutException("nothing sent or answered for " + CALL_TIMEOUT_MS + " ms");
+          if (quiet.incrementAndGet() > 10) throw new HttpTimeoutException("no data sent or received for " + CALL_TIMEOUT_MS + " ms");
         }
       }
     } catch (ExecutionException e) {
@@ -315,16 +320,18 @@ public final class Transport {
     return URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
   }
 
-  /** Sends one request; returns its parsed JSON answer. */
+  /** Sends one request and returns the parsed JSON response. */
   public Object request(String method, String path, Map<String, ?> query, Object body, Call call, RequestOptions opts) {
     byte[] payload = body == null ? null : KitJson.write(body).getBytes(StandardCharsets.UTF_8);
     byte[] text = (byte[]) send(method, path, query, payload, body == null ? null : "application/json", "application/json", call, opts, 0);
     return text.length == 0 ? null : KitJson.parse(new String(text, StandardCharsets.UTF_8));
   }
 
-  /** Sends one request asking for its events ({@code Accept: application/x-ndjson}): a {@link Live} answer of them,
-   * read as they come, each wait for more bounded by its silence (CALL_TIMEOUT_MS, or {@code quiet} seconds and a margin
-   * when that is longer); any other answer read whole and parsed, as every answer is. */
+  /**
+   * Sends one request for events ({@code Accept: application/x-ndjson}) and returns them as a {@link Live} response,
+   * read while they arrive. A read fails if nothing arrives for CALL_TIMEOUT_MS, or for a little more than {@code
+   * quiet} seconds if that is longer. Any other response is read in full and parsed.
+   */
   public Object requestEvents(String method, String path, Map<String, ?> query, Object body, Call call, RequestOptions opts, Long quiet) {
     byte[] payload = body == null ? null : KitJson.write(body).getBytes(StandardCharsets.UTF_8);
     Object got = send(method, path, query, payload, body == null ? null : "application/json", "application/x-ndjson", call, opts, Math.max(CALL_TIMEOUT_MS, quiet == null ? 0 : quiet * 1000 + WAIT_MARGIN_MS));
@@ -333,8 +340,10 @@ public final class Transport {
     return text.length == 0 ? null : KitJson.parse(new String(text, StandardCharsets.UTF_8));
   }
 
-  /** An answer of events read as it comes ({@link EventStream}): its body's bytes handed over as they arrive, a line
-   * at a time; a wait for more longer than {@code silentMs} is a link that stopped answering, dropped as a lost one. */
+  /**
+   * A response of events that is read line by line while it arrives ({@link EventStream}). If nothing arrives for
+   * {@code silentMs}, the connection is treated as lost.
+   */
   public static final class Live implements HttpResponse.BodySubscriber<Object> {
     private static final Object END = new Object();
     private final BlockingQueue<Object> parts = new LinkedBlockingQueue<>();
@@ -430,12 +439,12 @@ public final class Transport {
         : HttpResponse.BodySubscribers.<byte[], Object>mapping(HttpResponse.BodySubscribers.ofByteArray(), b -> b);
   }
 
-  /** Sends {@code data} as raw bytes, or none when null; returns the answer's bytes. */
+  /** Uploads {@code data} as raw bytes, or nothing if null. Returns the response's bytes. */
   public byte[] requestBytes(String method, String path, Map<String, ?> query, byte[] data, Call call, RequestOptions opts) {
     return (byte[]) send(method, path, query, data, data == null ? null : "application/octet-stream", "application/octet-stream", call, opts, 0);
   }
 
-  /** Sends {@code data} as raw bytes; returns its parsed JSON answer. */
+  /** Uploads {@code data} as raw bytes and returns the parsed JSON response. */
   public Object requestData(String method, String path, Map<String, ?> query, byte[] data, Call call, RequestOptions opts) {
     byte[] text = (byte[]) send(method, path, query, data, "application/octet-stream", "application/json", call, opts, 0);
     return text.length == 0 ? null : KitJson.parse(new String(text, StandardCharsets.UTF_8));
@@ -509,7 +518,7 @@ public final class Transport {
         boolean ours = baseUrl.equals("https://api.withruntime.com"), late = e instanceof HttpTimeoutException && call.timeout() != null;
         if (!ours && !late) throw new UncheckedIOException(e);
         String why = late ? "no answer within " + call.timeout().toMillis() + " ms" : e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-        throw new UncheckedIOException("withruntime: " + why + (ours ? ". Runtime's API gave no answer: https://status.withruntime.com says whether it is down. If it is up, this network does not reach it." : ""), e);
+        throw new UncheckedIOException("withruntime: " + why + (ours ? ". Runtime's API did not respond: check https://status.withruntime.com. If it is up, this network can't reach it." : ""), e);
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(e);

@@ -6,10 +6,10 @@
     agent = Agent("anthropic:claude-sonnet-4-6", toolsets=[RuntimeToolset()])
     result = agent.run_sync("Fit a line to (1,2), (2,4.1), (3,6.2) with numpy.")
 
-Each agent run gets its own isolated sandbox, made when the run first lists its tools and deleted when
-the run ends, whether it finished, failed or was cancelled. Pass ``sandbox=`` to use one you created instead; it is
-never deleted for you. The model sees four tools: ``runtime_exec``, ``runtime_read_file``, ``runtime_write_file`` and
-``runtime_list_files``. The key comes from ``RUNTIME_API_KEY`` or this machine's ``withruntime login``.
+Each agent run gets its own isolated sandbox. It is created when the run first lists its tools and deleted when the run
+ends, whether it finished, failed or was cancelled. To use a sandbox you created, pass ``sandbox=``; it is never deleted
+automatically. The model sees four tools: ``runtime_exec``, ``runtime_read_file``, ``runtime_write_file`` and
+``runtime_list_files``. The API key is read from ``RUNTIME_API_KEY`` or ``npx withruntime login``.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from withruntime.adapters import (
 )
 
 __all__ = ["RuntimeToolset"]
-__version__ = "0.2.4"
+__version__ = "0.2.5"
 
 _INSTRUCTIONS = (
     "You have a Linux sandbox (Ubuntu 24.04 with Python, Node.js, git and passwordless sudo). "
@@ -48,21 +48,21 @@ class RuntimeToolset(AbstractToolset[Any]):
     """Four tools bound to a Runtime sandbox, one sandbox per agent run.
 
     Args:
-        sandbox: An ``AsyncSandbox`` you created and own. When given, every run
-            shares it and it is never deleted for you.
+        sandbox: An ``AsyncSandbox`` you created. All runs share it, and it
+            is never deleted automatically.
         create: Fields for ``AsyncRuntime.sandboxes.create`` for each run's
             sandbox, such as ``{"vcpu": 2, "image": "my-image:v1"}``. Unless
-            you set ``delete_after_seconds``, the sandbox is deleted ten minutes
-            after this process stops renewing it, so one that crashes leaves
-            nothing behind.
+            you set ``delete_after_seconds``, the sandbox is also deleted ten
+            minutes after this process crashes.
         runtime: The client to create sandboxes with. Default: a new
             ``AsyncRuntime()`` for each run.
-        root: Where relative paths resolve. Default ``/workspace``.
-        timeout_seconds: Limit for a command the model starts without one.
-        max_output_chars: Characters kept from each output; the rest is cut
-            from the front, keeping the end, where errors are.
-        instructions: Added to the agent's instructions. ``None`` adds none.
-        id: The toolset's id, unique within an agent.
+        root: The directory for relative paths. Default: ``/workspace``.
+        timeout_seconds: The time limit for commands that don't set their own.
+        max_output_chars: The maximum number of characters returned from each
+            output. Longer outputs are cut at the start, because errors are
+            usually at the end.
+        instructions: Text added to the agent's instructions. ``None`` adds nothing.
+        id: The toolset's ID, unique within an agent.
     """
 
     def __init__(
@@ -100,7 +100,7 @@ class RuntimeToolset(AbstractToolset[Any]):
 
     @property
     def sandbox(self) -> AsyncSandbox | None:
-        """The sandbox the tools run in; ``None`` outside a run when the toolset makes its own."""
+        """The sandbox that the tools run in. ``None`` outside a run if each run has its own."""
         return self._sandbox
 
     def _bind(self, sandbox: AsyncSandbox) -> FunctionToolset[Any]:
@@ -133,7 +133,7 @@ class RuntimeToolset(AbstractToolset[Any]):
             if self._tools is not None:
                 return self._tools
             if self._entered == 0:
-                raise RuntimeError("RuntimeToolset is used outside an agent run; its sandbox starts when the run does.")
+                raise RuntimeError("RuntimeToolset was used outside an agent run. Each run creates its sandbox.")
             try:
                 if self._runtime is None:
                     self._client = AsyncRuntime()

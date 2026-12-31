@@ -4,21 +4,21 @@
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
 import { One, Paginated, told, named, NO_UNDO, Transport } from "./runtime.js";
 
-/** A project's own limits: each of its organization's plan limits set lower for it alone, never higher, by the price card's names and in its units. A start in it is held to both. One not set is its organization's. */
+/** Limits for one project, which can only be lower than the organization's plan limits, with the same names and units as on the price card. Both apply. Limits that aren't set are the organization's. */
 export interface ProjectLimits {
-  /** The most vCPUs everything in it runs at once. At least 0. */
+  /** Maximum total vCPUs running at once. At least 0. */
   runningVcpu?: number;
-  /** The most memory everything in it holds at once, in GB (10^9 bytes). At least 0. */
+  /** Maximum total memory in use at once, in GB (10^9 bytes). At least 0. */
   runningMemoryGib?: number;
-  /** The most vCPUs any one thing in it has. At least 0. */
+  /** Maximum vCPUs per machine. At least 0. */
   machineVcpu?: number;
-  /** The most memory any one thing in it has, in GB (10^9 bytes). At least 0. */
+  /** Maximum memory per machine, in GB (10^9 bytes). At least 0. */
   machineMemoryGib?: number;
-  /** The most it starts a second. At least 0. */
+  /** Maximum starts per second. At least 0. */
   newMachinesPerSecond?: number;
 }
 
-/** A project: where everything you run, its storage, addresses and keys sit. */
+/** A project, which contains machines, storage, addresses and keys. */
 export interface ProjectInfo {
   /** Its ID. */
   id: string;
@@ -26,15 +26,15 @@ export interface ProjectInfo {
   object: "project" | (string & {});
   /** Its name, unique in the organization. */
   name: string;
-  /** Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone. */
+  /** Whether it is the organization's default project, used by calls that don't name a project, unless the caller has access to only one other project. */
   default: boolean;
-  /** When it was made. */
+  /** When it was created. */
   createdAt: string;
-  /** `active`; `deleted` once deleted: a delete's answer. */
+  /** `active`, or `deleted` in the delete call's response. */
   state: "active" | "deleted" | (string & {});
   /** When it was deleted. */
   deletedAt?: string;
-  /** Its own limits: those of its organization's plan limits set lower for it. One not set is its organization's. */
+  /** Project limits, set lower than the organization's plan limits. Limits that aren't set are the organization's. */
   limits: ProjectLimits;
 }
 
@@ -42,43 +42,43 @@ export interface ProjectInfo {
 export interface ProjectCreate {
   /** Its name, unique in the organization. At least 1 character. At most 64 characters. */
   name: string;
-  /** Its own limits ([`ProjectLimits`]); none, its organization's. */
+  /** Project limits ([`ProjectLimits`]). Defaults to the organization's. */
   limits?: ProjectLimits;
 }
 
-/** A project's own limits, set. */
+/** New limits for a project. */
 export interface ProjectLimitsSet {
-  /** Its limits, the whole set: each one given is set, each one left out is its organization's again. */
+  /** The full set of limits. Limits you leave out go back to the organization's. */
   limits: ProjectLimits;
 }
 
-/** A new name; everything else stays as it is. */
+/** A new name. */
 export interface Rename {
   /** Its name. At least 1 character. At most 64 characters. */
   name: string;
 }
 
-/** What list takes in its query. */
+/** The query parameters of list. */
 export type ProjectListQuery = {
-  /** The most items the page holds. At least 1. At most 200. Default: 50. */
+  /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
   limit?: number;
 };
 
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type ProjectGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
-/** One of projects: A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone. */
+/** A resource of `projects`: A project contains machines, storage, addresses and keys. Every organization has a default project, used by calls that don't name one, unless the caller has access to only one other project. */
 export class Project {
   static {
     told(this);
   }
   readonly #c: Projects;
-  /** What it was when last read. */
+  /** The resource's fields, as last read. */
   info: ProjectInfo;
 
   constructor(client: Projects, info: ProjectInfo) {
@@ -86,7 +86,7 @@ export class Project {
     this.info = info;
   }
 
-  /** Its id. */
+  /** The resource's id. */
   get id(): string {
     return this.info.id;
   }
@@ -101,17 +101,17 @@ export class Project {
     return this.info.name;
   }
 
-  /** Whether it is the organization's default project, where a call that names none acts, unless its caller reaches one other project alone. */
+  /** Whether it is the organization's default project, used by calls that don't name a project, unless the caller has access to only one other project. */
   get default(): boolean {
     return this.info.default;
   }
 
-  /** When it was made. */
+  /** When it was created. */
   get createdAt(): string {
     return this.info.createdAt;
   }
 
-  /** `active`; `deleted` once deleted: a delete's answer. */
+  /** `active`, or `deleted` in the delete call's response. */
   get state(): "active" | "deleted" | (string & {}) {
     return this.info.state;
   }
@@ -121,42 +121,42 @@ export class Project {
     return this.info.deletedAt;
   }
 
-  /** Makes one and returns it, as `new Runtime().projects.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().projects.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: ProjectCreate, options: ClientOptions & RequestOptions = {}): Promise<Project> {
     return new Projects(new Transport(options)).create(input, options);
   }
 
-  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  /** Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404. */
   async refresh(query: ProjectGetQuery & RequestOptions = {}, options?: RequestOptions): Promise<this> {
     this.info = (await this.#c.get(this.id, query, options)).info;
     return this;
   }
 
-  /** Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's. */
+  /** Sets a project's limits, which can be lower than the organization's plan limits and have the same names as on the price card. This replaces all of them: limits you leave out go back to the organization's. A limit above the organization's returns 400 `limit_above_org` with the limit and both values. Both the project's and the organization's limits apply. */
   async limits(limits: ProjectLimits, input: Omit<ProjectLimitsSet, "limits"> = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.limits(this.id, { ...input, limits: limits } as ProjectLimitsSet, options);
     return this;
   }
 
-  /** Renames a project; what is in it stays as it is. A name another project has returns 409. */
+  /** Renames a project. Returns 409 if another project has the name. */
   async update(name: string | Rename, input: Omit<Rename, "name"> = {}, options?: RequestOptions): Promise<this> {
     this.info = await this.#c.update(this.id, { ...input, name: name } as Rename, options);
     return this;
   }
 
-  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Deletes a project with its grants, keys and invitations. Its name can be used again. Also requires `grants:delete`. Returns 409 for the default project, or if the project still has machines, storage or addresses. Deleting it again returns its ID with state `deleted` and the time it was deleted. */
   delete(options?: RequestOptions): Promise<ProjectInfo> {
     return this.#c.delete(this.id, options);
   }
 
-  /** Deletes it when the `await using` block that holds it ends. */
+  /** Deletes it at the end of the `await using` block. */
   async [Symbol.asyncDispose](): Promise<void> {
     await this.delete(NO_UNDO);
   }
 }
 
 
-/** A project: where everything you run, its storage, addresses and keys sit, each in one. Every organization has a default project, where a call that names none acts, unless its caller reaches one other project alone. */
+/** A project contains machines, storage, addresses and keys. Every organization has a default project, used by calls that don't name one, unless the caller has access to only one other project. */
 export class Projects {
   static {
     told(this);
@@ -171,7 +171,7 @@ export class Projects {
     return new Paginated<Listed<ProjectInfo, Project>>((cursor) => this.transport.request<Page<Listed<ProjectInfo, Project>>>("GET", `/v2/projects`, { query: { ...query, cursor }, options, idempotent: true }), (it) => new Project(this, it), (query as { limit?: unknown }).limit === undefined && (query as { cursor?: unknown }).cursor === undefined);
   }
 
-  /** Returns one by its ID. Another organization's, one deleted, or one past the key's reach returns 404. */
+  /** Returns one by its ID. If it is deleted, belongs to another organization or the key has no access to it, this returns 404. */
   get(id: string): Got<Project, keyof ProjectInfo>;
   get(id: string, query?: ProjectGetQuery & RequestOptions, options?: RequestOptions): Promise<Project>;
   get(id: string, query: ProjectGetQuery & RequestOptions = {}, options?: RequestOptions): any {
@@ -179,29 +179,29 @@ export class Projects {
     return arguments.length > 1 ? read() : new One(read, (info) => new Project(this, info as never), { id: id });
   }
 
-  /** Creates a project, with its own limits when given. A name another project has returns 409; a limit above its organization's returns 400 `limit_above_org`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a project, optionally with its own limits. Returns 409 if another project has the name, and 400 `limit_above_org` for a limit above the organization's. A retry with the same Idempotency-Key returns the same one. */
   async create(input: ProjectCreate, options?: RequestOptions): Promise<Project> {
     if (typeof input === "string") return named(this, "create", arguments);
     return new Project(this, await this.transport.request<ProjectInfo>("POST", `/v2/projects`, { body: input, options, idempotent: true }));
   }
 
-  /** Sets a project's own limits: each of its organization's plan limits set lower for it alone, by the price card's names. The whole set: a limit left out is its organization's again. One above its organization's returns 400 `limit_above_org`, naming the limit and both figures. Each start in the project is held to its limits and its organization's. */
+  /** Sets a project's limits, which can be lower than the organization's plan limits and have the same names as on the price card. This replaces all of them: limits you leave out go back to the organization's. A limit above the organization's returns 400 `limit_above_org` with the limit and both values. Both the project's and the organization's limits apply. */
   limits(id: string, input: ProjectLimitsSet, options?: RequestOptions): Promise<ProjectInfo> {
     return this.transport.request<ProjectInfo>("POST", `/v2/projects/${encodeURIComponent(id)}:limits`, { body: input, options, idempotent: true });
   }
 
-  /** Renames a project; what is in it stays as it is. A name another project has returns 409. */
+  /** Renames a project. Returns 409 if another project has the name. */
   update(id: string, input: Rename, options?: RequestOptions): Promise<ProjectInfo> {
     return this.transport.request<ProjectInfo>("POST", `/v2/projects/${encodeURIComponent(id)}:update`, { body: input, options, idempotent: true });
   }
 
-  /** Deletes a project and frees its name, with the grants, keys and invitations held to it. The caller needs `grants:delete` as well, as the grants go with it. The default project, or one that still holds anything you run, storage or an address, returns 409. Deleted again, it returns its ID with state `deleted` and when, as a delete sent again does. */
+  /** Deletes a project with its grants, keys and invitations. Its name can be used again. Also requires `grants:delete`. Returns 409 for the default project, or if the project still has machines, storage or addresses. Deleting it again returns its ID with state `deleted` and the time it was deleted. */
   delete(id: string, options?: RequestOptions): Promise<ProjectInfo> {
     return this.transport.request<ProjectInfo>("DELETE", `/v2/projects/${encodeURIComponent(id)}`, { options, idempotent: true });
   }
 }
 
-/** What it says by other words for its fields. */
+/** Field names from other clouds' SDKs, as aliases. */
 export interface Project {
   readonly time: Project["createdAt"];
   readonly timestamp: Project["createdAt"];

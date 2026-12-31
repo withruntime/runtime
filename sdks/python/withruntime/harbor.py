@@ -1,13 +1,13 @@
-"""Harbor's benchmarks (Terminal-Bench, SWE-bench and every other dataset it runs) with each trial in a sandbox of its own:
+"""Runs Harbor benchmarks (Terminal-Bench, SWE-bench and its other datasets) with each trial in its own sandbox:
 
     pip install harbor withruntime
     harbor run -d terminal-bench@2.0 -a oracle --env withruntime.harbor:RuntimeEnvironment
 
-A trial's sandbox boots the task's own image with the CPUs, memory and disk the task asks for, and is deleted when the
-trial ends, or within ten minutes of the process that made it dying. A task with a Dockerfile and no published image is
-built once for every task that has the same one, its image kept a week for the runs after it. A task of several
-services (a docker-compose.yaml) runs them in its sandbox's own Docker. ``--ek create='{"cpu": "max"}'`` adds any field of
-``sandboxes.create``, and ``--ek pull_secret=NAME`` pulls each task's image, and what its Dockerfile starts from, by the registry login that secret holds.
+A trial's sandbox starts from the task's image with the CPUs, memory and disk that the task asks for. It is deleted when
+the trial ends, or within ten minutes if the process stops. A task with a Dockerfile and no published image is built once,
+shared by all tasks with the same Dockerfile, and kept for a week. A task with several services (a docker-compose.yaml)
+runs them with Docker inside the sandbox. ``--ek create='{"cpu": "max"}'`` sets any field of ``sandboxes.create``, and
+``--ek pull_secret=NAME`` pulls each task's image and its Dockerfile's base images with the registry login in that secret.
 """
 import asyncio
 import hashlib
@@ -38,7 +38,6 @@ from harbor.models.task.config import NetworkMode, NetworkPolicy
 try:
     from harbor.environments.docker import ENV_COMPOSE_NAME
 except ImportError:
-    # Before 0.22 (SkyRL's is 0.14) a service starts with what its compose file says, and each command carries the task's own.
     ENV_COMPOSE_NAME = ""
 
 try:
@@ -51,7 +50,6 @@ try:
         create: Optional[Dict[str, Any]] = Field(default=None, description='Fields of sandboxes.create to add, such as {"cpu": "max"}.')
         pull_secret: Optional[str] = Field(default=None, description="The secret that holds the registry login each image is pulled by.")
 except ImportError:
-    # A Harbor before its options takes any.
     RuntimeOptions = None
 
 from withruntime import AsyncRuntime, NetworkRules, RuntimeApiError
@@ -106,7 +104,6 @@ class _Host:
         ran = await self._sandbox.exec(
             ["bash", "-c", command], cwd=cwd, env=env or None, timeout_seconds=timeout_sec, user="root" if user is None else str(user)
         )
-        # 124 is what `timeout` says of a command it stopped.
         return ExecResult(stdout=ran.stdout, stderr=ran.stderr, return_code=124 if ran.exit_code is None else ran.exit_code)
 
     async def must(self, command: str, timeout_sec: int = COPY_SECONDS, **given: Any) -> None:
@@ -128,7 +125,6 @@ class _Host:
 
     async def download_dir(self, source_dir: str, target_dir: Union[Path, str]) -> None:
         there = f"/tmp/.down-{uuid.uuid4().hex}.tar.gz"
-        # 1 is tar's word for a file written to as it was read, a log's; an archive cut short does not unpack.
         await self.must(f"cd {shlex.quote(source_dir)} && {{ tar -czf {there} .; [ $? -le 1 ]; }}")
         await asyncio.to_thread(unpacked, await self._sandbox.files.read(there), Path(target_dir))
         await self.must(f"rm -f {there}")
@@ -161,7 +157,6 @@ class _Services(DinDComposeOps):
         files = [RESOURCES_COMPOSE_NAME, (COMPOSE_PREBUILT_PATH if self._pulls else COMPOSE_BUILD_PATH).name]
         if (env.environment_dir / COMPOSE).exists():
             files.append(f"../task/{env.environment_dir.name}/{COMPOSE}")
-        # In Harbor's own order: a later file wins.
         files += [f"extra-{n}.yaml" for n in range(len(env.extra_docker_compose_paths))] + ["mounts.json"] + [ENV_COMPOSE_NAME] * bool(ENV_COMPOSE_NAME)
         self._command = ["docker", "compose", "-p", "harbor", "--project-directory", self._context]
         for file in files:
@@ -190,7 +185,6 @@ class _Services(DinDComposeOps):
             await self._stage_env_compose_file(f"{SERVICES_AT}/compose")
         environment = self._env.environment_dir
         if _above(environment):
-            # The task's folder as Docker finds it beside Harbor, its answers and its checks empty: no agent may read them.
             await self._host.upload_dir(environment.parent, f"{SERVICES_AT}/task", bare=("solution", "tests"))
         else:
             await self._host.upload_dir(environment, self._context)
@@ -235,11 +229,11 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
 
     @classmethod
     def resource_capabilities(cls) -> EnvironmentResourceCapabilities:
-        """A task's CPUs and memory are the most its sandbox has; ``--cpus guarantee`` is refused before a trial starts."""
+        """A task's CPUs and memory are maximums. ``--cpus guarantee`` is rejected before a trial starts."""
         return EnvironmentResourceCapabilities(cpu_limit=True, memory_limit=True)
 
     def starts_with(self) -> Dict[str, str]:
-        """The variables of the task and the trial."""
+        """The environment variables of the task and the trial."""
         return self._startup_env() if hasattr(self, "_startup_env") else dict(self._persistent_env)
 
     @property
@@ -259,7 +253,6 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
     async def _image(self, force_build: bool) -> str:
         folder, pulls = self.environment_dir, self.task_env_config.docker_image
         if self._uses_compose:
-            # Its environment too: a docker-compose.yaml may give it to what it builds.
             held = hashlib.sha256(f"services {force_build} {pulls} {sorted(self.starts_with().items())}\n".encode())
             for path in self.extra_docker_compose_paths:
                 held.update(Path(path).read_bytes())
@@ -274,9 +267,7 @@ class RuntimeEnvironment(ComposeServiceOpsMixin, BaseEnvironment):
             if self._pull_secret:
                 source["pull_secret"] = self._pull_secret
         if self._uses_compose or "image" not in source:
-            # The whole task where a service is built from above its environment.
             held.update(folder_held(folder.parent if _above(folder, r"(build|context|dockerfile)\s*:") else folder))
-        # By what it holds, never by its task: the 9,644 tasks of code-contests share one environment, so one build.
         name = f"harbor-{held.hexdigest()[:32]}"
         runtime = AsyncRuntime()
         if source:

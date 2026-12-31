@@ -5,7 +5,7 @@ require_relative "runtime"
 require_relative "routes"
 
 module Withruntime
-  # Each product loads at the first use of a name of its own.
+  # Each product is loaded when it is first used.
   autoload :MachineSecret, File.expand_path("sandboxes", __dir__)
   autoload :MachineStart, File.expand_path("sandboxes", __dir__)
   autoload :Door, File.expand_path("sandboxes", __dir__)
@@ -411,8 +411,8 @@ module Withruntime
   autoload :Feedback, File.expand_path("feedback", __dir__)
   autoload :FeedbackClient, File.expand_path("feedback", __dir__)
 
-  # Runtime: every product's client over one transport. +Runtime.new+ reads
-  # RUNTIME_API_KEY; +runtime.sandboxes.create+ is a sandbox to work in.
+  # The Runtime client, with every product. +Runtime.new+ uses
+  # RUNTIME_API_KEY. To create a sandbox: +runtime.sandboxes.create+.
   class Runtime
     include Told
 
@@ -635,21 +635,21 @@ module Withruntime
       @feedback ||= FeedbackClient.new(@transport)
     end
 
-    # Calls any verb by its name, "product.verb" ("sandboxes.create"), with
-    # its arguments by name: its path's parts, its query's fields and its
-    # body's. A verb newer than this SDK is found in the API's own served
-    # description, so it is callable before the SDK is updated. Its arguments
-    # come as a hash or as keywords, by their names in the API: both
+    # Calls any API method by name, "product.method" ("sandboxes.create"), with
+    # named arguments for the path, the query and the body. Methods that are
+    # newer than this SDK work too: they are looked up in the API's OpenAPI
+    # document. Pass the arguments as a hash or as keywords, with the API's
+    # field names: both
     # call("sandboxes.create", vcpu: 2) and call("sandboxes.create", { "vcpu" => 2 }).
     def call(name, args = nil, idempotency_key: nil, **named)
       route = ROUTES[name] || (@served ||= Withruntime.routes_of(@transport.request("GET", "/v2/openapi.json", idempotent: true)))[name]
-      raise ArgumentError, "No verb #{name}: GET /v2/openapi.json names each." unless route
+      raise ArgumentError, "Unknown method #{name}. GET /v2/openapi.json lists them all." unless route
 
       all = (args || {}).merge(named).transform_keys(&:to_s)
       Withruntime.call_route(@transport, route, all, idempotency_key: idempotency_key)
     end
 
-    # Runs a command in a new sandbox and deletes the sandbox after, whether the command succeeded or not. Returns the command's result.
+    # Runs a command in a new sandbox and returns its result. The sandbox is deleted afterwards, even if the command fails.
     def run(cmd:, image: nil, vcpu: nil, memory_gb: nil, cwd: nil, env: nil, stdin: nil, stdin_text: nil, timeout_seconds: nil)
       a0 = call("sandboxes.create", { "image" => image, "vcpu" => vcpu, "memoryGB" => memory_gb })
       begin

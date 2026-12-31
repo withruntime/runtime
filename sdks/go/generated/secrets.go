@@ -10,69 +10,69 @@ import (
 	"strconv"
 )
 
-// SecretScope Which of what you run may use a secret.
+// SecretScope Which machines can use a secret.
 type SecretScope struct {
-	// Projects What runs in these projects alone, by their IDs (at most 100); with `labelsAny`, those of them that also match a set. Give this, `labelsAny` or both, or `none`. At most 100 items.
+	// Projects Only machines in these projects, by ID (at most 100). With `labelsAny`, they must also match one of its label sets. Set this, `labelsAny` or both, or `none`. At most 100 items.
 	Projects []string `json:"projects,omitzero"`
-	// LabelsAny What you run with every label of any one of these sets, in every project unless `projects` names some. Give this, `projects` or both, or `none`.
+	// LabelsAny Only machines that have all labels of at least one of these sets, in every project unless `projects` is set. Set this, `projects` or both, or `none`.
 	LabelsAny []map[string]string `json:"labelsAny,omitzero"`
-	// None `true`: none. Runtime alone uses the secret: nothing you run has it in its requests or environment. A registry login an image import pulls with (`pullSecret`) has this scope. Give this, or `projects` and `labelsAny`.
+	// None If `true`, no machine gets the secret in its requests or environment; only Runtime uses it, for example as a registry login for image imports (`pullSecret`). Can't be combined with `projects` or `labelsAny`.
 	None *bool `json:"none,omitzero"`
 }
 
-// SecretRule Which requests to a secret's hosts may carry it.
+// SecretRule Which requests to a secret's hosts can use it.
 type SecretRule struct {
-	// Methods Only these methods (`POST`); every method when omitted.
+	// Methods Allowed HTTP methods (`POST`). Defaults to all.
 	Methods []string `json:"methods,omitzero"`
-	// Paths Only these paths: exact (`/v1/chat/completions`), or a prefix ending in `/*`.
+	// Paths Allowed paths: exact (`/v1/chat/completions`), or a prefix ending in `/*`.
 	Paths []string `json:"paths"`
 }
 
-// SecretGit What a git push carrying a secret may update.
+// SecretGit What a git push with this secret can update.
 type SecretGit struct {
-	// Push The branches a push may update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` then a branch name, `*` only at the end, and `{label.<key>}` for a label of what pushes, right below a fixed first segment (`refs/heads/task/{label.task}`). A tag, a delete or any other ref is refused, and so is every API write that moves a ref. Opening or editing a pull request, reviewing it, and commenting on a pull request or an issue go under any rule that allows the path. Any other API write goes only when a rule names its exact path, with no `*`. A secret with no rules makes no API write.
+	// Push Branches a push can update: 1 to 16 patterns of 12 to 256 characters, `refs/heads/` followed by a branch name. `*` is allowed only at the end, and `{label.<key>}`, directly below a fixed first segment, is replaced by a label of the machine that pushes (`refs/heads/task/{label.task}`). Tags, deletes, other refs and API writes that move a ref are rejected. Opening, editing and reviewing pull requests, and commenting on pull requests or issues, is allowed by any rule that allows the path. Other API writes need a rule with the exact path, without `*`. A secret with no rules can't make API writes.
 	Push []string `json:"push"`
 }
 
-// SecretGraphql The GraphQL mutations a request carrying a secret may make.
+// SecretGraphql The GraphQL mutations that requests with this secret can make.
 type SecretGraphql struct {
-	// Path The GraphQL endpoint's path; `/graphql` when omitted.
+	// Path Path of the GraphQL endpoint. Defaults to `/graphql`.
 	Path *string `json:"path,omitzero"`
-	// Mutations Only these mutations, by name (at most 64); a request making any other is refused.
+	// Mutations Allowed mutations, by name (at most 64). A request with any other is rejected.
 	Mutations []string `json:"mutations"`
 }
 
-// SecretApi What API calls carrying a secret may do.
+// SecretApi What API calls with this secret can do.
 type SecretApi struct {
-	// Graphql Its GraphQL mutations.
+	// Graphql GraphQL limits.
 	Graphql *SecretGraphql `json:"graphql,omitzero"`
 }
 
-// SecretPolicies How a secret may be used, beyond its hosts: a request carries it only when every policy it holds allows it.
+// SecretPolicies Limits on how a secret can be used, in addition to its hosts. The secret is added to a request only if every policy allows it.
 type SecretPolicies struct {
-	// Rules Only requests one of these rules allows carry it; every request to its hosts when omitted. A set with its value and without rules removes them; one without its value keeps them, or narrows them to these.
+	// Rules Add the secret only to requests that match one of these rules. Defaults to every request to its hosts. Setting the secret with its value but without rules removes them; without its value, the current rules are kept or narrowed to these.
 	Rules []SecretRule `json:"rules,omitzero"`
-	// Git Its git pushes' branches. Only a set with the value changes it; one that leaves it out removes it.
+	// Git Branch limits for git pushes. Can only be changed together with the value; omitting it then removes it.
 	Git *SecretGit `json:"git,omitzero"`
-	// Api Its API calls' limits. Only a set with the value changes it; one that leaves it out removes it.
+	// Api Limits for API calls. Can only be changed together with the value; omitting it then removes it.
 	Api *SecretApi `json:"api,omitzero"`
 }
 
-// SecretSettings A secret's settings: what it keeps beside its sealed value.
+// SecretSettings A secret's settings, without its value.
 type SecretSettings struct {
-	// Visible What it reaches holds the value itself, in its environment variable from its start and in the file `/run/secrets/<envName>` (mode 0400, root's), kept current within a second of each change, delete or scope that leaves it out. For values the proxy cannot put in, such as a database password or an SSH key. Changed only by a set with the value; false when omitted.
+	// Visible Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
 	Visible *bool `json:"visible,omitzero"`
-	// Hosts The hosts its value goes to on HTTPS: a name, or `*.` and a name for every name under it; where anyone can take a name under it, as at `supabase.co`, name each host whole. Left out with a value, a stored secret keeps its own, with its header, scope and policies, and a new one named as a vendor's client reads its key (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and the like) goes to that vendor's API alone; required for any other, and refused when visible.
+	// Hosts Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
 	Hosts []string `json:"hosts,omitzero"`
-	// Header The header it is set in on every request to its hosts; when omitted, its placeholder is replaced in the credential headers (Authorization, x-api-key and the like). Hidden secrets only.
+	// Header Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
 	Header *string `json:"header,omitzero"`
-	// Format The header's value, `{value}` replaced by the secret; `{value}` when omitted. Hidden secrets only.
+	// Format Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
 	Format *string `json:"format,omitzero"`
-	// EnvName The environment variable that holds its placeholder (or, when visible, its value) in everything it reaches; its name when omitted. When two secrets that reach one thing name the same variable, it holds the one first by name.
+	// EnvName Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
 	EnvName *string `json:"envName,omitzero"`
-	// Scope What may use it. When omitted, everything the organization runs, but a sandbox, a browser, a desktop, a CI runner or a build only where its `secrets` name it (or in an organization that stored such a secret before 28 December 2026).
+	// Scope Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026).
 	Scope *SecretScope `json:"scope,omitzero"`
-	// Policies How it may be used. Hidden secrets only.
+	// Policies Limits on how it can be used. Hidden secrets only.
 	Policies *SecretPolicies `json:"policies,omitzero"`
 }
 
@@ -83,13 +83,13 @@ type SecretInfo struct {
 	Name string `json:"name"`
 	// Object Always `secret`.
 	Object string `json:"object"`
-	// State `active` while requests carry it; `deleted` once deleted: a delete's answer.
+	// State `active`, or `deleted` in the delete call's response.
 	State string `json:"state"`
-	// Placeholder What it reaches holds in the value's place; none when visible.
+	// Placeholder Placeholder that machines see instead of the value. Not set when visible.
 	Placeholder *string `json:"placeholder,omitzero"`
-	// Version Raised by each change.
+	// Version Version number, increased by each change.
 	Version int64 `json:"version"`
-	// ValueBytes Its value's length in bytes.
+	// ValueBytes Length of the value in bytes.
 	ValueBytes *int64 `json:"valueBytes,omitzero"`
 	// UpdatedAt When it was last changed.
 	UpdatedAt *string `json:"updatedAt,omitzero"`
@@ -97,20 +97,20 @@ type SecretInfo struct {
 	DeletedAt *string `json:"deletedAt,omitzero"`
 }
 
-// SecretSet A secret to store or replace, or, without its value, to change.
+// SecretSet A secret to store or replace, or, without its value, to update.
 type SecretSet struct {
 	SecretSettings
-	// Value Its value, never answered. Hidden: 1 to 8192 visible ASCII characters and spaces, one line, since it goes into an HTTP header. Visible: 1 byte to 64 KiB of UTF-8 text with no NUL, newlines included (a PEM file, an SSH key, a service account's JSON). With it, the set stores the secret whole. Without it, the set changes only the hosts, `policies.rules` and scope it names: hosts and rules only narrow, since widening needs the value, and so does a visible secret's scope; any other field is refused 400.
+	// Value The value, which is never returned. Hidden secrets: 1 to 8192 printable ASCII characters on one line, because they go into an HTTP header. Visible secrets: 1 byte to 64 KiB of UTF-8 text without NUL, newlines allowed (a PEM file, an SSH key, service account JSON). With a value, the whole secret is replaced. Without it, you can only change hosts, `policies.rules` and scope; hosts, rules and a visible secret's scope can only be narrowed, because widening them requires the value. Other fields return 400.
 	Value *string `json:"value,omitzero"`
-	// ExpectedVersion Replaced only from this version; 409 otherwise.
+	// ExpectedVersion Replace it only if this is the current version, else 409.
 	ExpectedVersion *int64 `json:"expectedVersion,omitzero"`
 }
 
 // SecretListQuery is what List takes in its query.
 type SecretListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -127,9 +127,9 @@ func (q SecretListQuery) values() url.Values {
 
 // SecretGetQuery is what Get takes in its query.
 type SecretGetQuery struct {
-	// Wait Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60.
+	// Wait Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60.
 	Wait *float64
-	// IfState The state the caller last read, which `wait` waits for it to leave.
+	// IfState The state you last read. `wait` waits until it changes.
 	IfState *string
 }
 
@@ -144,7 +144,7 @@ func (q SecretGetQuery) values() url.Values {
 	return v
 }
 
-// Secrets A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>.
+// Secrets A secret value for your machines, encrypted at rest and never returned. Hidden (default): code sees a placeholder, and the egress proxy replaces it with the value, only in HTTPS requests to the secret's hosts. Visible: machines get the value itself, in an environment variable and in /run/secrets/<envName>.
 type Secrets struct {
 	t *Transport
 }
@@ -158,7 +158,7 @@ func (c *Secrets) List(ctx context.Context, q SecretListQuery, opts *RequestOpti
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *Secrets) ListAll(ctx context.Context, q SecretListQuery, opts *RequestOptions) iter.Seq2[SecretInfo, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[SecretInfo], error) {
 		q.Cursor = cursor
@@ -175,7 +175,7 @@ func (c *Secrets) Get(ctx context.Context, name string, q SecretGetQuery, opts *
 	return newSecret(c, out), nil
 }
 
-// Set Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404).
+// Set Creates a secret, replaces its value, or changes its settings. A new value keeps the placeholder and increases the version; within a second, new requests from all its machines use it, and a visible secret's file contains it. Running processes keep their environment; new commands get the new value. Reusing a deleted secret's name, or making a visible secret hidden, creates a new secret with a new placeholder. Without a value, you can change the hosts, rules (`policies.rules`) and scope. Hosts and rules can only be narrowed this way (409 otherwise): send the value to widen them. A visible secret's scope can also only be narrowed, and its file is removed within a second from machines no longer in scope. Returns 404 without a value if the secret doesn't exist.
 func (c *Secrets) Set(ctx context.Context, name string, in SecretSet, opts *RequestOptions) (*SecretInfo, error) {
 	out := new(SecretInfo)
 	if err := c.t.Do(ctx, "PUT", "/v2/secrets/"+url.PathEscape(name), nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -184,7 +184,7 @@ func (c *Secrets) Set(ctx context.Context, name string, in SecretSet, opts *Requ
 	return out, nil
 }
 
-// Delete Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404.
+// Delete Deletes a secret and its value. It is no longer added to requests, including on open connections, and a visible secret's file is removed from all machines within a second. A retry with the same Idempotency-Key returns the same deleted secret; otherwise, deleting it again returns 404.
 func (c *Secrets) Delete(ctx context.Context, name string, opts *RequestOptions) (*SecretInfo, error) {
 	out := new(SecretInfo)
 	if err := c.t.Do(ctx, "DELETE", "/v2/secrets/"+url.PathEscape(name), nil, nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -193,10 +193,10 @@ func (c *Secrets) Delete(ctx context.Context, name string, opts *RequestOptions)
 	return out, nil
 }
 
-// Secret is one of secrets: A value anything you run uses, sealed at rest and never answered. Hidden (the default): the code in it sees a placeholder, and the egress proxy puts the value in its place, only on HTTPS to the secret's hosts. Visible: what it reaches holds the value, in its environment variable and in /run/secrets/<envName>.
+// Secret is a resource of secrets: A secret value for your machines, encrypted at rest and never returned. Hidden (default): code sees a placeholder, and the egress proxy replaces it with the value, only in HTTPS requests to the secret's hosts. Visible: machines get the value itself, in an environment variable and in /run/secrets/<envName>.
 type Secret struct {
 	c *Secrets
-	// Info is what it was when last read.
+	// Info has the resource's fields, as last read.
 	Info *SecretInfo
 }
 
@@ -221,7 +221,7 @@ func (s *Secret) Refresh(ctx context.Context, q *SecretGetQuery, opts *RequestOp
 	return nil
 }
 
-// Set Stores or replaces a secret with its value, or changes one without it. Replacing it keeps its placeholder and raises its version; within a second new requests from everything it reaches carry the new value and a visible secret's file holds it. Running processes keep the environment they started with; new commands get the new one. A deleted secret's name stored again is a new secret with a new placeholder, and so is a visible secret stored hidden. Without its value, it changes only the hosts, rules (`policies.rules`) and scope it names: hosts and rules only narrow, 409 when wider, since widening needs the value; a visible secret's scope only narrows, and its file is removed within a second from each one left out. A secret not stored yet needs its value (404).
+// Set Creates a secret, replaces its value, or changes its settings. A new value keeps the placeholder and increases the version; within a second, new requests from all its machines use it, and a visible secret's file contains it. Running processes keep their environment; new commands get the new value. Reusing a deleted secret's name, or making a visible secret hidden, creates a new secret with a new placeholder. Without a value, you can change the hosts, rules (`policies.rules`) and scope. Hosts and rules can only be narrowed this way (409 otherwise): send the value to widen them. A visible secret's scope can also only be narrowed, and its file is removed within a second from machines no longer in scope. Returns 404 without a value if the secret doesn't exist.
 func (s *Secret) Set(ctx context.Context, in *SecretSet, opts *RequestOptions) error {
 	var b SecretSet
 	if in != nil {
@@ -235,7 +235,7 @@ func (s *Secret) Set(ctx context.Context, in *SecretSet, opts *RequestOptions) e
 	return nil
 }
 
-// Delete Deletes a secret and its value: no request carries it from then on, open connections' included, and a visible secret's file is removed from everything it reached within a second. Sent again with the same Idempotency-Key, it returns the same deleted secret; any other delete of it returns 404.
+// Delete Deletes a secret and its value. It is no longer added to requests, including on open connections, and a visible secret's file is removed from all machines within a second. A retry with the same Idempotency-Key returns the same deleted secret; otherwise, deleting it again returns 404.
 func (s *Secret) Delete(ctx context.Context, opts *RequestOptions) (*SecretInfo, error) {
 	return s.c.Delete(ctx, s.Info.Name, opts)
 }

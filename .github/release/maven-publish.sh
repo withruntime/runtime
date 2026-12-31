@@ -15,5 +15,5 @@ for file in *; do sha1sum "$file" | cut -d' ' -f1 | tr -d '\n' > "$file.sha1"; d
 if [ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> /dev/null || true)" = true ]; then
   gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
 fi
-gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Java $VERSION" --notes "com.withruntime:withruntime:$VERSION, from https://withruntime.com/maven" ./*
+gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Java $VERSION" --notes "com.withruntime:withruntime:$VERSION, from https://withruntime.com/maven" ./*
 gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest

@@ -14,11 +14,11 @@ import (
 type EgressIpSettings struct {
 	// Family 4 or 6.
 	Family int64 `json:"family"`
-	// Rate Its monthly price when it was reserved, in US dollars (`"5.00"`); it does not change.
+	// Rate Its monthly price, fixed when it was reserved, in US dollars (`"5.00"`).
 	Rate string `json:"rate"`
 }
 
-// EgressIp A static egress IP, no longer offered: `GET /v2/egress-ips` always answers an empty page.
+// EgressIp A static egress IP, no longer offered: `GET /v2/egress-ips` always returns an empty page.
 type EgressIp struct {
 	EgressIpSettings
 	// ID Its ID.
@@ -27,9 +27,9 @@ type EgressIp struct {
 	Object string `json:"object"`
 	// Address The address.
 	Address string `json:"address"`
-	// State Its state: `ready` once what you run sends from it.
+	// State `ready` once your machines use it for outbound traffic.
 	State string `json:"state"`
-	// Disabled Turned off: what you run sends from the shared addresses.
+	// Disabled Whether it is disabled, so your machines use the shared addresses.
 	Disabled bool `json:"disabled"`
 	// CreatedAt When it was reserved.
 	CreatedAt string `json:"createdAt"`
@@ -37,9 +37,9 @@ type EgressIp struct {
 
 // EgressIpListQuery is what List takes in its query.
 type EgressIpListQuery struct {
-	// Cursor Where the page starts: a page's `next`.
+	// Cursor Cursor for the page: the `next` of the previous one.
 	Cursor *string
-	// Limit The most items the page holds. At least 1. At most 200. Default: 50.
+	// Limit Maximum number of items per page. At least 1. At most 200. Default: 50.
 	Limit *int64
 }
 
@@ -59,9 +59,9 @@ type EgressIps struct {
 	t *Transport
 }
 
-// List Deprecated: always answers an empty page, as static egress IPs are no longer offered.
+// List Deprecated: always returns an empty page, because static egress IPs are no longer offered.
 //
-// Deprecated: Always answers an empty page, as static egress IPs are no longer offered.
+// Deprecated: Always returns an empty page, because static egress IPs are no longer offered.
 func (c *EgressIps) List(ctx context.Context, q EgressIpListQuery, opts *RequestOptions) (*Page[EgressIp], error) {
 	out := new(Page[EgressIp])
 	if err := c.t.Do(ctx, "GET", "/v2/egress-ips", q.values(), nil, Call{Idempotent: true}, opts, out); err != nil {
@@ -70,7 +70,7 @@ func (c *EgressIps) List(ctx context.Context, q EgressIpListQuery, opts *Request
 	return out, nil
 }
 
-// ListAll is every item of every page List reads from q.Cursor (none: the first page), each page read as the last is used up.
+// ListAll iterates over all items from all pages, starting at q.Cursor (default: the first page). It loads each page as needed.
 func (c *EgressIps) ListAll(ctx context.Context, q EgressIpListQuery, opts *RequestOptions) iter.Seq2[EgressIp, error] {
 	return all(q.Cursor, func(cursor *string) (*Page[EgressIp], error) {
 		q.Cursor = cursor

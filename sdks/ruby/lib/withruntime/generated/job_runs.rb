@@ -6,23 +6,23 @@ require_relative "runtime"
 require_relative "sandboxes"
 
 module Withruntime
-  # One run of a job: a fresh copy of it made at one of its times, deleted when its command ended.
+  # One run of a job: a fresh machine, deleted when its command exits.
   # - +id+: Its ID.
   # - +object+: Always `job.run`.
   # - +job+: Its job's ID.
-  # - +state+: Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
-  # - +at+: The time it is for: its schedule's, or when it was asked for.
-  # - +attempt+: Its attempt at that time, from 1.
-  # - +index+: Which of its job's `copies` it is, from 0; none for a job of one.
-  # - +manual+: Someone asked for it (`run`), rather than its schedule.
-  # - +created_at+: When it was made.
-  # - +started_at+: When its command started, as its server said it; none until then, nor when its end was the first word of it.
-  # - +late_ms+: How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
-  # - +ended_at+: When its command ended.
-  # - +exit_code+: Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
-  # - +succeeded+: It ended with exit code 0.
-  # - +output_bytes+: How many bytes its command wrote, stdout and stderr together.
-  # - +last_lines+: The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
+  # - +state+: `starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start.
+  # - +at+: The scheduled time, or when it was started manually.
+  # - +attempt+: Attempt number for that time, starting at 1.
+  # - +index+: Index among the job's parallel `copies`, starting at 0. Not set for a job with one.
+  # - +manual+: Whether it was started manually (`run`) rather than by the schedule.
+  # - +created_at+: When it was created.
+  # - +started_at+: When its command started. Not set before that, or if only the end was reported.
+  # - +late_ms+: Start delay in milliseconds: `startedAt` minus `at`.
+  # - +ended_at+: When its command exited.
+  # - +exit_code+: Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first.
+  # - +succeeded+: Whether it exited with code 0.
+  # - +output_bytes+: Bytes written to stdout and stderr.
+  # - +last_lines+: The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory.
   JobRunInfo = Struct.new(:id, :object, :job, :state, :at, :attempt, :index, :manual, :created_at, :started_at, :late_ms, :ended_at, :exit_code, :succeeded, :output_bytes, :last_lines, keyword_init: true) do
     include Told
 
@@ -71,12 +71,12 @@ module Withruntime
     end
   end
 
-  # A run's output, stdout and stderr together in the order written, after a cursor: its last 256 KiB are kept.
-  # - +chunks+: The output, in the order it was written.
-  # - +next_cursor+: The cursor to read on from.
-  # - +truncated+: Output before what is kept was dropped, past the cursor.
-  # - +complete+: The run ended and nothing is left past the next cursor.
-  # - +run+: The run it is of, by ID: a cursor is that run's alone.
+  # A run's output after a cursor, stdout and stderr interleaved in order. The last 256 KiB are kept.
+  # - +chunks+: The output, in order.
+  # - +next_cursor+: Cursor for the next read.
+  # - +truncated+: Whether output after the cursor was dropped because only the last 256 KiB are kept.
+  # - +complete+: Whether the run has ended and there is no more output.
+  # - +run+: The run's ID. A cursor is only valid for the same run.
   JobRunOutput = Struct.new(:chunks, :next_cursor, :truncated, :complete, :run, keyword_init: true) do
     include Told
 
@@ -104,11 +104,11 @@ module Withruntime
   end
 
 
-  # One of jobRuns: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
+  # A resource of +jobRuns+: Deprecated: jobs are now cron jobs, at /v2/cron-jobs. One run of a job: booted fresh at one of its times, deleted when its command ends. Its record (exit code, times, the last 256 KiB of its output) stays readable for 7 days after.
   class JobRun
     include Told
 
-    # What it was when last read, and what is under it.
+    # The resource's fields, as last read, and its groups of methods.
     attr_reader :info
 
     def initialize(client, info)
@@ -116,7 +116,7 @@ module Withruntime
       @info = info
     end
 
-    # Its id.
+    # The resource's id.
     def id
       @info.id
     end
@@ -131,67 +131,67 @@ module Withruntime
       @info.job
     end
 
-    # Its state: `starting` and `running` while it runs, `deleted` once it ended, `error` when it failed to start.
+    # `starting` or `running` while it runs, `deleted` once it has ended, `error` if it failed to start.
     def state
       @info.state
     end
 
-    # The time it is for: its schedule's, or when it was asked for.
+    # The scheduled time, or when it was started manually.
     def at
       @info.at
     end
 
-    # Its attempt at that time, from 1.
+    # Attempt number for that time, starting at 1.
     def attempt
       @info.attempt
     end
 
-    # Which of its job's `copies` it is, from 0; none for a job of one.
+    # Index among the job's parallel `copies`, starting at 0. Not set for a job with one.
     def index
       @info.index
     end
 
-    # Someone asked for it (`run`), rather than its schedule.
+    # Whether it was started manually (`run`) rather than by the schedule.
     def manual
       @info.manual
     end
 
-    # When it was made.
+    # When it was created.
     def created_at
       @info.created_at
     end
 
-    # When its command started, as its server said it; none until then, nor when its end was the first word of it.
+    # When its command started. Not set before that, or if only the end was reported.
     def started_at
       @info.started_at
     end
 
-    # How many milliseconds after `at` its command started: `startedAt` minus `at`, its start's lateness.
+    # Start delay in milliseconds: `startedAt` minus `at`.
     def late_ms
       @info.late_ms
     end
 
-    # When its command ended.
+    # When its command exited.
     def ended_at
       @info.ended_at
     end
 
-    # Its command's exit code, once it ended; none for one a signal or its timeout ended, or one deleted before its end.
+    # Exit code, once it has exited. Not set if a signal or timeout ended it, or if it was deleted first.
     def exit_code
       @info.exit_code
     end
 
-    # It ended with exit code 0.
+    # Whether it exited with code 0.
     def succeeded
       @info.succeeded
     end
 
-    # How many bytes its command wrote, stdout and stderr together.
+    # Bytes written to stdout and stderr.
     def output_bytes
       @info.output_bytes
     end
 
-    # The last lines of its output, stdout and stderr together, at most 20, once it ended: a run its timeout or a full memory ended says so there.
+    # The last lines of output (stdout and stderr, up to 20), once it has ended. Says so if the run timed out or ran out of memory.
     def last_lines
       @info.last_lines
     end
@@ -208,7 +208,7 @@ module Withruntime
       self
     end
 
-    # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+    # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def output(cursor: nil, tail: nil, level: nil, search: nil, max_bytes: nil, **given)
@@ -243,7 +243,7 @@ module Withruntime
       JobRun.new(self, JobRunInfo.from(@transport.request("GET", "/v2/job-runs/#{Withruntime.quoted(id)}", query: Withruntime.fields({ "wait" => wait, "ifState" => if_state }, given), idempotent: true)))
     end
 
-    # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to read on from. Its last 256 KiB are kept; truncated says when the cursor fell before them.
+    # Returns a run's output after a cursor, stdout and stderr together in the order written, and the cursor to continue from. Its last 256 KiB are kept; truncated says when the cursor is older than that.
     #
     # @deprecated Jobs are now cron jobs, at /v2/cron-jobs. Use runtime.cron_jobs instead.
     def output(id, cursor: nil, tail: nil, level: nil, search: nil, max_bytes: nil, **given)

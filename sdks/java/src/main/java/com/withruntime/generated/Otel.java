@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The org's events as OpenTelemetry logs, sent to your OTLP/HTTP endpoint. */
+/** Sends the organization's events as OpenTelemetry logs to your OTLP/HTTP endpoint. */
 public final class Otel {
   final Transport t;
 
@@ -15,15 +15,15 @@ public final class Otel {
     this.t = t;
   }
 
-  /** An OpenTelemetry export to make. */
+  /** An OpenTelemetry export to create. */
   public static final class ExportCreate {
-    /** The OTLP/HTTP endpoint's base URL (https). */
+    /** Base URL of the OTLP/HTTP endpoint (https). */
     public String endpoint;
 
-    /** Headers sent with each request (an API key), at most 16. */
+    /** Headers to send with each request, such as an API key. At most 16. */
     public Map<String, String> headers;
 
-    /** The events to send it; `["*"]` (every one) when omitted. */
+    /** Events to send. Defaults to `["*"]` (all). */
     public List<String> events;
 
     public ExportCreate endpoint(String v) {
@@ -59,27 +59,27 @@ public final class Otel {
     }
   }
 
-  /** An OpenTelemetry export: the events as OTLP logs, sent by POST to `&lt;endpoint&gt;/v1/logs`. */
+  /** An OpenTelemetry export, which sends events as OTLP logs with POST requests to `&lt;endpoint&gt;/v1/logs`. */
   public static final class Export {
-    /** Its ID. */
+    /** Export ID. */
     public String id;
 
     /** Always `otel`. */
     public String object;
 
-    /** The OTLP/HTTP endpoint's base URL (https); in a list, its origin alone. */
+    /** Base URL of the OTLP/HTTP endpoint (https). Lists only show its origin. */
     public String endpoint;
 
-    /** The names of the headers sent with each request; their values are never shown. */
+    /** Names of the headers sent with each request. Their values are never returned. */
     public List<String> headerNames;
 
-    /** The events it is sent; `*` for every one. */
+    /** Events to send, or `*` for all. */
     public List<String> events;
 
-    /** `active` while it is sent to; `deleted` once deleted: a delete's answer. */
+    /** `active`, or `deleted` in the delete call's response. */
     public String state;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
     /** When it was deleted. */
@@ -153,12 +153,12 @@ public final class Otel {
     }
   }
 
-  /** What list takes in its query. */
+  /** The query parameters of list. */
   public static final class ExportListQuery {
-    /** Where the page starts: a page's `next`. */
+    /** Cursor for the page: the `next` of the previous one. */
     public String cursor;
 
-    /** The most items the page holds. At least 1. At most 200. Default: 50. */
+    /** Maximum number of items per page. At least 1. At most 200. Default: 50. */
     public Long limit;
 
     public ExportListQuery cursor(String v) {
@@ -179,42 +179,42 @@ public final class Otel {
     }
   }
 
-  /** Makes an OpenTelemetry export. */
+  /** Creates an OpenTelemetry export. */
   public Export create(ExportCreate input, Transport.RequestOptions opts) {
     return Export.of(t.request("POST", "/v2/otel", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(ExportCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(ExportCreate, Transport.RequestOptions)}, without the other options. */
   public Export create(ExportCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(ExportCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(ExportCreate, Transport.RequestOptions)}, without the other options. */
   public Export create(String endpoint) {
     return create(new ExportCreate().endpoint(endpoint), null);
   }
 
-  /** Lists the org's, oldest first. */
+  /** Lists the organization's, oldest first. */
   public Page<Export> list(ExportListQuery query, Transport.RequestOptions opts) {
     return Page.of(t.request("GET", "/v2/otel", query == null ? null : query.query(), null, new Transport.Call(true, null), opts), i -> Export.of(i));
   }
 
-  /** As {@link #list(ExportListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(ExportListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Export> list(ExportListQuery query) {
     return list(query, null);
   }
 
-  /** As {@link #list(ExportListQuery, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #list(ExportListQuery, Transport.RequestOptions)}, without the other options. */
   public Page<Export> list() {
     return list(null, null);
   }
 
-  /** Deletes it: nothing more is sent to it. */
+  /** Deletes it. No more events are sent to it. */
   public Export delete(String id, Transport.RequestOptions opts) {
     return Export.of(t.request("DELETE", "/v2/otel/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Export delete(String id) {
     return delete(id, null);
   }

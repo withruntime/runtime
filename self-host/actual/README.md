@@ -1,26 +1,26 @@
 # Self-host Actual Budget with Docker Compose
 
-Actual Budget: envelope budgeting on your own server, on every device you have. One Compose file, run as it is on a live server before it was put here: used, every
-container removed and started again, and nothing lost.
+Actual Budget: envelope budgeting on your own server, synced to every device you have. This Compose file was tested on a live server: after all containers
+were removed and recreated, no data was lost.
 
-## Online with one command
+## Deploy with one command
 
 ```bash
 npx withruntime up actual
 ```
 
-It prints an HTTPS address, with every password made for you. You need Node and a [Runtime Cloud](https://withruntime.com) account, and no
-server. [What it costs a month, the first sign-in, and what to know before an update](https://withruntime.com/deploy/actual).
+It generates the passwords and prints the HTTPS URL. You need Node.js and a [Runtime Cloud](https://withruntime.com) account.
+[Monthly cost, first sign-in and updates](https://withruntime.com/deploy/actual).
 
-One service, one folder. Actual keeps each budget as a file in `data`, and every device works on a copy of its own that it syncs.
+One service and one volume. Actual stores each budget as a file in `data`, and every device syncs its own local copy.
 
-## On a machine of your own
+## Run it on your own machine
 
 ```bash
 docker compose up -d
 ```
 
-It answers at `http://localhost:5006`. For anyone else to reach it, put a proxy with HTTPS in front.
-`x-runtime` in the file is the size of machine it was run on, which Docker skips.
+Open `http://localhost:5006`. To make it public, put an HTTPS reverse proxy in front of it.
+The `x-runtime` field sets the size of the machine on Runtime Cloud. Docker ignores it.
 
-[Every app here](../../README.md#open-source-apps)
+[All apps](../../README.md#open-source-apps)

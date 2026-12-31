@@ -12,11 +12,11 @@ import type { RunEvent } from "./sandboxes.js";
 import type { Connection } from "./postgres.js";
 
 export type { MachineGetRunQuery as WorkflowsGetRunQuery } from "./machines.js";
-/** What get takes in its query. */
+/** The query parameters of get. */
 export type WorkflowsGetQuery = {
-  /** Seconds to wait, 50 at the most, for its state to differ from `ifState`; it answers once it does, or as it is then. At least 0. At most 60. */
+  /** Seconds to wait, at most 50, for the state to change from `ifState`. Returns when it changes or when the time is up. At least 0. At most 60. */
   wait?: number;
-  /** The state the caller last read, which `wait` waits for it to leave. */
+  /** The state you last read. `wait` waits until it changes. */
   ifState?: string;
 };
 
@@ -37,7 +37,7 @@ export { MachineFiles as WorkflowsMachineFiles } from "./machines.js";
 export { MachineProcesses as WorkflowsMachineProcesses } from "./machines.js";
 export { MachineNetwork as WorkflowsMachineNetwork } from "./machines.js";
 
-/** One of workflows: A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A resource of `workflows`: A PostgreSQL 18 database (runtime/postgres) that stores durable workflows. A workflow is a plain function: the result of each step is saved in this database before the next one starts, so a run that continues after a crash or lost connection skips completed steps. The client in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python) installs the engine, a few SQL functions, when it first connects. Workers on its private networks connect by name without a password, and any worker can take over the runs of one that is gone. It doesn't pause when idle unless you set `idlePauseSeconds`. */
 export class WorkflowsMachine extends Machine {
   readonly #c: Workflows;
 
@@ -46,29 +46,29 @@ export class WorkflowsMachine extends Machine {
     this.#c = client;
   }
 
-  /** Makes one and returns it, as `new Runtime().workflows.create()` does, with a client of its own: `RUNTIME_API_KEY`, or the key `options` names. */
+  /** Creates one and returns it. Same as `new Runtime().workflows.create()`, with its own client. Uses `RUNTIME_API_KEY`, or the API key in `options`. */
   static async create(input: SandboxCreateGiven = {}, options: ClientOptions & RequestOptions = {}): Promise<WorkflowsMachine> {
     return new Workflows(new Transport(options)).create(input, options);
   }
 
-  /** Makes one, runs its steps on it and deletes it unless kept, in one call, as `new Runtime().workflows.run()` does, with a client of its own. */
+  /** Creates one, runs steps in it and deletes it (unless `keep` is set), in one call. Same as `new Runtime().workflows.run()`, with its own client. */
   static async run(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): Promise<Run> {
     return new Workflows(new Transport(options)).run(input, options);
   }
 
-  /** Runs it as run does and yields its events as they come: `machine` once it is made, each command's `stdout` and `stderr` as it prints, each `step` with that call's answer, the `error` that stopped it, then `end`. wait() returns the run as run answers it. A connection cut mid-way is sent again under the same Idempotency-Key, which follows the run and never runs it twice. As `new Runtime().workflows.runStream()` does, with a client of its own. */
+  /** Like run, but streams events: `machine` once it is created, each command's `stdout` and `stderr`, each `step` with its result, an `error` if it failed, then `end`. wait() returns the same result as run. If the connection is lost, the SDK reconnects with the same Idempotency-Key and continues with the same run. Same as `new Runtime().workflows.runStream()`, with its own client. */
   static runStream(input: RunRequestGiven, options: ClientOptions & RequestOptions = {}): EventStream<RunEvent, Run> {
     return new Workflows(new Transport(options)).runStream(input, options);
   }
 
-  /** Returns how to connect to a workflow engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a workflow engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(options?: RequestOptions): Promise<Connection> {
     return this.#c.connection(this.id, options);
   }
 }
 
 
-/** A PostgreSQL 18 database (runtime/postgres) that keeps durable workflows. A workflow is a plain function whose every step's result is kept in this database before the run goes on, so a run taken on again after a crash or a cut link skips each step kept. Its client, in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python), installs the engine, a few SQL functions, at its first connect; a worker sharing one of its private networks connects with no password, by its name, and any worker takes on the runs of one gone for good. It never pauses for being idle unless its `idlePauseSeconds` asks. */
+/** A PostgreSQL 18 database (runtime/postgres) that stores durable workflows. A workflow is a plain function: the result of each step is saved in this database before the next one starts, so a run that continues after a crash or lost connection skips completed steps. The client in the SDKs (`withruntime/workflows` in TypeScript, `withruntime.workflows` in Python) installs the engine, a few SQL functions, when it first connects. Workers on its private networks connect by name without a password, and any worker can take over the runs of one that is gone. It doesn't pause when idle unless you set `idlePauseSeconds`. */
 export class Workflows extends Machines {
   constructor(transport: Transport) {
     super(transport, "workflows");
@@ -79,9 +79,9 @@ export class Workflows extends Machines {
     return new WorkflowsMachine(this, { id } as never);
   }
 
-  /** As many alike as `count` says, made at once: every one, or none. */
+  /** Creates `count` identical resources at once: either all of them or none. */
   create(input: SandboxCreateGiven & { count: number }, options?: RequestOptions): Promise<WorkflowsMachine[]>;
-  /** Creates a workflow engine, answered `starting` the moment it is saved. Its first call (a command, a file, a connection to its port) waits until it runs, its files written and its start ready, then runs; one that fails to start answers 502 `sandbox_failed`. Asked again with the same Idempotency-Key, it returns the same one. */
+  /** Creates a workflow engine, and returns immediately in state `starting`. The first call to it (a command, a file, a connection to its port) waits until it is running, with its files written and its start command ready. If it fails to start, that call returns 502 `sandbox_failed`. A retry with the same Idempotency-Key returns the same one. */
   create(input?: SandboxCreateGiven, options?: RequestOptions): Promise<WorkflowsMachine>;
   async create(input: SandboxCreateGiven = {}, options?: RequestOptions): Promise<never> {
     if (typeof input === "string") return named(this, "create", arguments);
@@ -96,7 +96,7 @@ export class Workflows extends Machines {
     return arguments.length > 1 ? read() : new One(read, (info) => new WorkflowsMachine(this, info as never), { id: id });
   }
 
-  /** Returns how to connect to a workflow engine from the internet: its password, its address and, where its clients take one, its connection string, as its create answered them. It wakes nothing. */
+  /** Returns how to connect to a workflow engine from the internet: its password, address and, where clients use one, connection string, as in the create response. It doesn't resume a paused machine. */
   connection(id: string, options?: RequestOptions): Promise<Connection> {
     return this.transport.request<Connection>("GET", `/v2/workflows/${encodeURIComponent(id)}/connection`, { options, idempotent: true, hides: {"connectionString":true,"password":true} });
   }

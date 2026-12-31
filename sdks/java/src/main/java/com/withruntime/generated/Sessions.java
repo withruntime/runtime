@@ -6,7 +6,7 @@ package com.withruntime.generated;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** A short-lived token a frontend holds to reach one thing you run directly: it reads it, runs its commands and processes, reads and writes its files, and signs its previews' links, and does nothing else. It acts as the key that made it and ends with that key. */
+/** A short-lived token for a frontend to access one machine directly. It can read the machine, run commands and processes, read and write files and sign preview links, and nothing else. It acts as the key that created it and stops working with that key. */
 public final class Sessions {
   final Transport t;
 
@@ -14,15 +14,15 @@ public final class Sessions {
     this.t = t;
   }
 
-  /** A session to make. */
+  /** A session to create. */
   public static final class SessionCreate {
-    /** What it reaches (anything you run), by its ID. */
+    /** ID of the machine it can access. */
     public String machineId;
 
-    /** Seconds until it stops working, 60 to 86400; 3600 when omitted. Never past the key that makes it. At least 60. At most 86400. */
+    /** Lifetime in seconds, 60 to 86400 (default 3600). It never outlives the key that creates it. At least 60. At most 86400. */
     public Long expiresInSeconds;
 
-    /** Its name: your own handle for it, such as the user it is for. At least 1 character. At most 64 characters. */
+    /** Your own name for it, such as the user it is for. At least 1 character. At most 64 characters. */
     public String name;
 
     public SessionCreate machineId(String v) {
@@ -58,36 +58,36 @@ public final class Sessions {
     }
   }
 
-  /** A session: a token for one thing you run, for a frontend. */
+  /** A session: a token that gives your frontend access to one machine. */
   public static final class Session {
-    /** Its ID. */
+    /** Session ID. */
     public String id;
 
     /** Always `session`. */
     public String object;
 
-    /** What it reaches, alone. */
+    /** ID of the only machine it can access. */
     public String machineId;
 
-    /** Its name, as its maker gave it. */
+    /** Name you gave it. */
     public String name;
 
-    /** The person it acts as or for. */
+    /** The person it acts as, or on behalf of. */
     public String accountId;
 
-    /** The agent or CI pipeline it acts as. */
+    /** The ID of the agent or CI pipeline it acts as. */
     public String agentId;
 
-    /** `active` while it works; `deleted` once ended: a delete's answer. */
+    /** `active`, or `deleted` once ended (in the delete call's response). */
     public String state;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
-    /** When it stops working: its own end, or the end of the key that made it, the sooner. */
+    /** When it expires: at its own expiry or when the key that created it expires, whichever is sooner. */
     public String expiresAt;
 
-    /** When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`. */
+    /** When it was deleted, or when the key that created it was revoked. Not set for a session that expired at `expiresAt`. */
     public String deletedAt;
 
     public Session id(String v) {
@@ -172,39 +172,39 @@ public final class Sessions {
     }
   }
 
-  /** A session just made, with its token: shown this once, never again. */
+  /** A new session with its token, which is shown only once. */
   public static final class SessionCreated {
-    /** Its ID. */
+    /** Session ID. */
     public String id;
 
     /** Always `session`. */
     public String object;
 
-    /** What it reaches, alone. */
+    /** ID of the only machine it can access. */
     public String machineId;
 
-    /** Its name, as its maker gave it. */
+    /** Name you gave it. */
     public String name;
 
-    /** The person it acts as or for. */
+    /** The person it acts as, or on behalf of. */
     public String accountId;
 
-    /** The agent or CI pipeline it acts as. */
+    /** The ID of the agent or CI pipeline it acts as. */
     public String agentId;
 
-    /** `active` while it works; `deleted` once ended: a delete's answer. */
+    /** `active`, or `deleted` once ended (in the delete call's response). */
     public String state;
 
-    /** When it was made. */
+    /** When it was created. */
     public String createdAt;
 
-    /** When it stops working: its own end, or the end of the key that made it, the sooner. */
+    /** When it expires: at its own expiry or when the key that created it expires, whichever is sooner. */
     public String expiresAt;
 
-    /** When a delete ended it, or a revoke of the key that made it: a delete's answer, and a create's sent again once it ended. Omitted for one that ended at `expiresAt`. */
+    /** When it was deleted, or when the key that created it was revoked. Not set for a session that expired at `expiresAt`. */
     public String deletedAt;
 
-    /** The token, to send as `Authorization: Bearer &lt;token&gt;` from the frontend. */
+    /** The token. Send it from the frontend as `Authorization: Bearer &lt;token&gt;`. */
     public String token;
 
     public SessionCreated id(String v) {
@@ -296,27 +296,27 @@ public final class Sessions {
     }
   }
 
-  /** Makes a session for one thing the caller reaches and returns its token this once. The token reads it, runs its commands and processes, reads and writes its files and signs its previews' links, and nothing else; it acts as the caller, lives `expiresInSeconds` (an hour unless asked, a day at most), never past the caller's key, and ends when that key is revoked. The API answers CORS for its calls, so a web page can make them. Sent again with the same Idempotency-Key and body, it makes none and returns 409 `conflict` with the session it made in `details.made`, without its token; with another body, 409 `idempotency_key_reused`. */
+  /** Creates a session for one machine and returns its token once. The token can read the machine, run commands and processes, read and write files and sign preview links, and nothing else. It acts as the caller and expires after `expiresInSeconds` (default an hour, at most a day), or when the caller's key expires or is revoked. The API supports CORS for sessions, so a web page can use the token directly. A retry with the same Idempotency-Key and body returns 409 `conflict` with the existing session in `details.made`, without its token; with a different body, it returns 409 `idempotency_key_reused`. */
   public SessionCreated create(SessionCreate input, Transport.RequestOptions opts) {
     return SessionCreated.of(t.request("POST", "/v2/sessions", null, input == null ? null : input.toMap(), new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #create(SessionCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(SessionCreate, Transport.RequestOptions)}, without the other options. */
   public SessionCreated create(SessionCreate input) {
     return create(input, null);
   }
 
-  /** As {@link #create(SessionCreate, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #create(SessionCreate, Transport.RequestOptions)}, without the other options. */
   public SessionCreated create(String machineId) {
     return create(new SessionCreate().machineId(machineId), null);
   }
 
-  /** Ends a session now: its next call is refused. Its maker ends its own; an owner or an admin, any of the organization's. Ended already, it returns 404. */
+  /** Ends a session immediately. You can end your own sessions, and owners and admins any in the organization. Returns 404 if it has already ended. */
   public Session delete(String id, Transport.RequestOptions opts) {
     return Session.of(t.request("DELETE", "/v2/sessions/" + Transport.path(id), null, null, new Transport.Call(true, null), opts));
   }
 
-  /** As {@link #delete(String, Transport.RequestOptions)}, with the rest left out. */
+  /** As {@link #delete(String, Transport.RequestOptions)}, without the other options. */
   public Session delete(String id) {
     return delete(id, null);
   }
