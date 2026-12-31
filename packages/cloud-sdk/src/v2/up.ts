@@ -357,8 +357,8 @@ name = os.environ.get("ITS_NAME") or "%d-" + "0" * 32 + os.environ.get("__VITE_A
 def ask(port):
     # One that refuses the name refuses it at any path; a page its author locked to this machine refuses alone, and stays so.
     first, any_ = (refusal(port, name % port, 2, p, **{"X-Forwarded-Proto": "https"}) for p in ("/", "/no-such-page"))
-    # Asked by the name it takes it answers otherwise, be it that nothing is at its top; one that asks who calls says the same to any name.
-    if first and first == any_ and refusal(port, f"localhost:{port}", 10) != first: local.append(port)
+    # Asked by the name it takes it answers otherwise, be it that nothing is at its top; one that asks who calls says the same to any name; a 400 is no name it takes.
+    if first and first == any_ and refusal(port, f"localhost:{port}", 10) not in (first, 400): local.append(port)
     # What its link opens, by the name that link uses: a page, or the way to one.
     at = f"localhost:{port}" if port in local else name % port
     is_, kind, to = said.get((port, at, "/"), (0, "", None))
@@ -974,7 +974,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     const program = await at("compose.override.yaml"), top = its.at && `${its.at}/`, [files, reads] = its.view ?? [own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), (f: string) => read(top + f)];
     const as = again.get(its);
     if (as) its.project = as([await at("compose.yaml"), program])?.project ?? its.project;
-    else if (/^  runtime-app:$/m.test(program)) its.project = storedOf(its.project, files, reads, given, [await at("compose.yaml"), program]).stored ?? its.project;
+    else if (/^  runtime-app:$/m.test(program)) its.project = storedOf(its.project, files, reads, given, [await at("compose.yaml"), program], false, its.says).stored ?? its.project;
   }
   const orSame = by.label || originOf(join(dir, tried[0]!.at)) ? "" : ` If it is this same project, deployed from another computer or folder, say so once: npx withruntime up ${quoted(realpathSync(dir))} --name ${name} --same`;
   const known = its !== undefined || (same && is !== undefined);
@@ -1042,8 +1042,8 @@ case $s in 404) for t in ${PLACES}; do [ "$(curl -s -m 3 -o /dev/null -w '%{http
  * is this: online, and none of the project's (5 recorded projects were told as online so). */
 const SAMPLE = "Hello from a Runtime App";
 /** Says `sample` where that answers, and `local` where the program at port $0 of the machine it runs on refuses, at any path, the name a visitor asks for, and not `localhost`, the one it was written under ([`LOOK`]). */
-const STRICT = String.raw`n="${"$"}{ITS_NAME:-$0-$(printf '0%.0s' {1..32})${"$"}{__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS:-.runtimehost.com}}"; ask() { curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $1" -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$p$2"; }; p=$0
-a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && [ "$(ask "localhost:$p" /)" != "$a" ] && echo local;; esac; curl -s -m 5 --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$p/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`;
+export const STRICT = String.raw`n="${"$"}{ITS_NAME:-$0-$(printf '0%.0s' {1..32})${"$"}{__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS:-.runtimehost.com}}"; ask() { curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $1" -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$p$2"; }; p=$0
+a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && case $(ask "localhost:$p" /) in "$a"|400) ;; *) echo local;; esac;; esac; curl -s -m 5 --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$p/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`;
 const wordsOf = (chunk: string) => (!ours || chunk.startsWith(UNSET) ? chunk : chunk.split(LAST)[1] ?? "");
 /** `run`, given what the project wrote to this terminal since it began: its build's lines and its program's last. */
 async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {

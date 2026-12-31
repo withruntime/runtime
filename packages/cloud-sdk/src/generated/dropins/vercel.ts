@@ -74,8 +74,8 @@ export class Sandbox {
       ...(o.resources?.vcpus !== undefined ? { vcpu: Math.max(1, o.resources?.vcpus) } : {}),
     });
     try {
-      for (const each of ["mkdir -p /vercel/sandbox && chown runtime:runtime /vercel/sandbox"]) await k.sandboxes.exec(answer.id, {
-        cmd: each,
+      await k.sandboxes.exec(answer.id, {
+        cmd: "mkdir -p /vercel/sandbox && chown runtime:runtime /vercel/sandbox",
         user: "root",
       });
       return new Sandbox(k, answer.id);
@@ -143,10 +143,10 @@ export class Sandbox {
     return portUrl(this.#k, this.id, port);
   }
   async stop(): Promise<void> {
-    for (const each of [0]) await this.#k.sandboxes.update(this.id, {
-      deleteAfterSeconds: each,
+    await this.#k.sandboxes.update(this.id, {
+      deleteAfterSeconds: 0,
     });
-    for (const each of [0]) await this.#k.sandboxes.pause(this.id);
+    await this.#k.sandboxes.pause(this.id);
   }
   async update(o: { resources?: { vcpus?: number; [option: string]: unknown }; [option: string]: unknown }): Promise<void> {
     refuseOthers("vercel", "Sandbox.update", o, ["resources.vcpus"]);

@@ -3,7 +3,7 @@
 /* withruntime/daytona: Daytona's client on Runtime. Change the import from "@daytona/sdk" to "withruntime/daytona"; RUNTIME_API_KEY replaces DAYTONA_API_KEY, which is never read or sent. A sandbox is running when create returns; an image is a Runtime image or a public image by its reference. */
 
 import type { Runtime } from "../index.js";
-import { Process, Refused, client, refuseOthers, imageRef } from "./runtime.js";
+import { Refused, client, refuseOthers, imageRef } from "./runtime.js";
 
 export class ExecuteResponse {
   readonly exitCode: number;

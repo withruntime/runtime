@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, Transport } from "./runtime.js";
-import { told, running } from "./runtime.js";
+import { told } from "./runtime.js";
 import type { KeySpendCap } from "./me.js";
 
 /** Usage and charges of one meter this month. */

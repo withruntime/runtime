@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, ShellSessions, ShellSession, Got } from "./runtime.js";
-import { One, told, EventStream, ONE, named, running, alike, Transport } from "./runtime.js";
+import { One, told, EventStream, ONE, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
 import type { SandboxCreateGiven } from "./sandboxes.js";
 import type { SandboxInfo } from "./sandboxes.js";

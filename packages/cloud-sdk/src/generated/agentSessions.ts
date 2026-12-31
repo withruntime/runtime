@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Listed, Transport } from "./runtime.js";
-import { Paginated, told, EventStream, pictured, text, snapped } from "./runtime.js";
+import { Paginated, told, EventStream, pictured, snapped } from "./runtime.js";
 import type { SandboxInfo } from "./sandboxes.js";
 import type { Process } from "./sandboxes.js";
 import type { CodeRun } from "./sandboxes.js";

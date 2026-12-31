@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, ClientOptions, Listed, Got } from "./runtime.js";
-import { One, Paginated, told, imageOf, text, NO_UNDO, untilMade, Transport } from "./runtime.js";
+import { One, Paginated, told, imageOf, NO_UNDO, untilMade, Transport } from "./runtime.js";
 import type { SnapshotSchedule } from "./sandboxes.js";
 import type { Stored } from "./sandboxes.js";
 import type { RegistryAuth } from "./sandboxes.js";

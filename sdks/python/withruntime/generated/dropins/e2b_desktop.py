@@ -236,11 +236,10 @@ class Sandbox(_Held):
         if envs is not None:
             kw["env"] = envs
         answer = rt().desktops.create(**kw)
-        for each in ["mkdir -p /home/user && chown runtime:runtime /home/user"] or []:
-            kw: Dict[str, Any] = {}
-            kw["cmd"] = each
-            kw["user"] = "root"
-            rt().desktops.exec(answer.id, **kw)
+        kw: Dict[str, Any] = {}
+        kw["cmd"] = "mkdir -p /home/user && chown runtime:runtime /home/user"
+        kw["user"] = "root"
+        rt().desktops.exec(answer.id, **kw)
         return Sandbox(answer.id)
 
     async def _create_async(cls, template: Any = None, timeout: Any = None, metadata: Any = None, envs: Any = None, **o: Any) -> Any:
@@ -254,11 +253,10 @@ class Sandbox(_Held):
         if envs is not None:
             kw["env"] = envs
         answer = await art().desktops.create(**kw)
-        for each in ["mkdir -p /home/user && chown runtime:runtime /home/user"] or []:
-            kw: Dict[str, Any] = {}
-            kw["cmd"] = each
-            kw["user"] = "root"
-            await art().desktops.exec(answer.id, **kw)
+        kw: Dict[str, Any] = {}
+        kw["cmd"] = "mkdir -p /home/user && chown runtime:runtime /home/user"
+        kw["user"] = "root"
+        await art().desktops.exec(answer.id, **kw)
         return Sandbox(answer.id)
 
     create = aio(_create, _create_async, on_class=True)
@@ -348,23 +346,19 @@ class Sandbox(_Held):
     get_info = aio(_get_info, _get_info_async, cls=(_get_info_cls, _get_info_cls_async))
 
     def _pause(self) -> Any:
-        for each in [0] or []:
-            kw: Dict[str, Any] = {}
-            kw["delete_after_seconds"] = each
-            rt().desktops.update(self.sandbox_id, **kw)
-        for each in [0] or []:
-            kw: Dict[str, Any] = {}
-            rt().desktops.pause(self.sandbox_id, **kw)
+        kw: Dict[str, Any] = {}
+        kw["delete_after_seconds"] = 0
+        rt().desktops.update(self.sandbox_id, **kw)
+        kw: Dict[str, Any] = {}
+        rt().desktops.pause(self.sandbox_id, **kw)
         return True
 
     async def _pause_async(self) -> Any:
-        for each in [0] or []:
-            kw: Dict[str, Any] = {}
-            kw["delete_after_seconds"] = each
-            await art().desktops.update(self.sandbox_id, **kw)
-        for each in [0] or []:
-            kw: Dict[str, Any] = {}
-            await art().desktops.pause(self.sandbox_id, **kw)
+        kw: Dict[str, Any] = {}
+        kw["delete_after_seconds"] = 0
+        await art().desktops.update(self.sandbox_id, **kw)
+        kw: Dict[str, Any] = {}
+        await art().desktops.pause(self.sandbox_id, **kw)
         return True
 
     pause = aio(_pause, _pause_async)

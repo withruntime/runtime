@@ -633,8 +633,9 @@ const rankOf = (d: string) => (APART.test(d) ? 2 : FRONT.test(d) ? 0 : 1);
 /** A way a folder runs: the folder `at` in it ("" its top) as `project`, `of` the Dockerfile in a folder of it that is built from its top. `stored`:
  * the same beside the databases it needs and has no Compose file for, as one never put online runs. `above`: it is built of files over
  * that folder too, so all of the project is sent and it is built in its place. `cloud`: the file for another cloud that says it, `author`: the page on which its author does, `source`: the file for a machine that did not run, before it is run from its source. `under`: the file over it that only runs its databases; `kept`: that file's own way, for what is online so. `host`: another host's file that says how
- * its program runs ([`waysThere`]), `release` what that host runs before each release, `view` the folder as that file has it. */
-export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string; deploy?: string; under?: string; kept?: true; topped?: true; host?: string; release?: string; view?: [files: string[], read: (file: string) => string] };
+ * its program runs ([`waysThere`]), `release` what that host runs before each release, `view` the folder as that file has it, `says` the program
+ * that file says, which its `stored` form is made of, now and at every later `up`. */
+export type Way = { at: string; project: Project; of?: string; stored?: Project; above?: true; cloud?: string; author?: string; source?: string; deploy?: string; under?: string; kept?: true; topped?: true; host?: string; release?: string; view?: [files: string[], read: (file: string) => string]; says?: Project };
 
 /** Whether the code of the folder `at` of `files` names a file over it, by a path from its own place, or a package of its workspace: pages whose data is beside their folder.
  * That folder sent alone, its build finds no such file. */

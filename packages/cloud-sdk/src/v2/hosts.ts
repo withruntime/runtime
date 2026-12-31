@@ -178,7 +178,7 @@ function wayOf(said: Said, files: string[], read: Read, given: string[], first?:
     const from = clean(said.root), line = away && !python && from !== at ? lineOf(said.build)!.split(/\s*&&\s*/).filter((s) => !ROWS.test(s)).join(" && ") : undefined, every = under(from).filter((f) => !MACHINE.test(f)), of = (f: string) => read(from ? `${from}/${f}` : f);
     if (line && !HARMS.test(runsOf(line, from, files, read)) && !AFAR.test(line)) {
       const whole = { kind: "app" as const, build: line, web: lineOf(said.start)! };
-      return { at: from, project: { ...whole, build: `${managers(every, of)} && ${line}` }, ...storedOf(whole, every, of, given, undefined, false, whole), view: [every, of], ...also };
+      return { at: from, project: { ...whole, build: `${managers(every, of)} && ${line}` }, ...storedOf(whole, every, of, given, undefined, false, whole), says: whole, view: [every, of], ...also };
     }
     const list = steps.map((s) => /\s(?:-r|--requirement)[ =]?(\S+)/.exec(s)?.[1]?.replace(/^\.\//, "")).find((f) => f && f !== "requirements.txt" && own.includes(f)), more = steps.filter((s) => !INSTALLS.test(s) && !PIP.test(s) && !ROWS.test(s) && !/\bcollectstatic\b|\bpip[\d.]* install\b/.test(s) && !(rest.build ?? "").includes(s.replace(/^(pnpm|yarn|bun) (run )?/, "npm run ")));
     const lists = list && !own.some((f) => /^(requirements\.txt|uv\.lock|pyproject\.toml)$/.test(f)) ? `cp ${list} requirements.txt` : undefined;

@@ -233,11 +233,10 @@ class Sandbox(_Held):
             kw["env"] = envs
         answer = rt().sandboxes.create(**kw)
         try:
-            for each in ["mkdir -p /home/user && chown runtime:runtime /home/user"] or []:
-                kw: Dict[str, Any] = {}
-                kw["cmd"] = each
-                kw["user"] = "root"
-                rt().sandboxes.exec(answer.id, **kw)
+            kw: Dict[str, Any] = {}
+            kw["cmd"] = "mkdir -p /home/user && chown runtime:runtime /home/user"
+            kw["user"] = "root"
+            rt().sandboxes.exec(answer.id, **kw)
             return Sandbox(answer.id)
         except BaseException as e:
             try:
@@ -258,11 +257,10 @@ class Sandbox(_Held):
             kw["env"] = envs
         answer = await art().sandboxes.create(**kw)
         try:
-            for each in ["mkdir -p /home/user && chown runtime:runtime /home/user"] or []:
-                kw: Dict[str, Any] = {}
-                kw["cmd"] = each
-                kw["user"] = "root"
-                await art().sandboxes.exec(answer.id, **kw)
+            kw: Dict[str, Any] = {}
+            kw["cmd"] = "mkdir -p /home/user && chown runtime:runtime /home/user"
+            kw["user"] = "root"
+            await art().sandboxes.exec(answer.id, **kw)
             return Sandbox(answer.id)
         except BaseException as e:
             try:
@@ -358,23 +356,19 @@ class Sandbox(_Held):
     get_info = aio(_get_info, _get_info_async, cls=(_get_info_cls, _get_info_cls_async))
 
     def _pause(self) -> Any:
-        for each in [0] or []:
-            kw: Dict[str, Any] = {}
-            kw["delete_after_seconds"] = each
-            rt().sandboxes.update(self.sandbox_id, **kw)
-        for each in [0] or []:
-            kw: Dict[str, Any] = {}
-            rt().sandboxes.pause(self.sandbox_id, **kw)
+        kw: Dict[str, Any] = {}
+        kw["delete_after_seconds"] = 0
+        rt().sandboxes.update(self.sandbox_id, **kw)
+        kw: Dict[str, Any] = {}
+        rt().sandboxes.pause(self.sandbox_id, **kw)
         return True
 
     async def _pause_async(self) -> Any:
-        for each in [0] or []:
-            kw: Dict[str, Any] = {}
-            kw["delete_after_seconds"] = each
-            await art().sandboxes.update(self.sandbox_id, **kw)
-        for each in [0] or []:
-            kw: Dict[str, Any] = {}
-            await art().sandboxes.pause(self.sandbox_id, **kw)
+        kw: Dict[str, Any] = {}
+        kw["delete_after_seconds"] = 0
+        await art().sandboxes.update(self.sandbox_id, **kw)
+        kw: Dict[str, Any] = {}
+        await art().sandboxes.pause(self.sandbox_id, **kw)
         return True
 
     pause = aio(_pause, _pause_async)

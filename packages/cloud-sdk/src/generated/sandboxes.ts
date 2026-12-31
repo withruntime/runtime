@@ -2,9 +2,9 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { RequestOptions, ClientOptions, ShellSessions, ShellSession, Got } from "./runtime.js";
-import { One, told, EventStream, chunks, ONE, named, running, alike, text, Transport } from "./runtime.js";
+import { One, told, EventStream, ONE, named, alike, Transport } from "./runtime.js";
 import { Machine, Machines } from "./machines.js";
-import { type Preview, type PreviewCreate, type PreviewInfo, Previews } from "./previews.js";
+import { type Preview, type PreviewCreate, Previews } from "./previews.js";
 
 /** A secret for one machine. */
 export interface MachineSecret {

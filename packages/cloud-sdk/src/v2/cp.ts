@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, openAsBlob, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
-import { basename, dirname, join, posix, resolve } from "node:path";
+import { basename, dirname, posix, resolve } from "node:path";
 import { type Live, type Route, type Transport, callRoute, chunks, framed, ofPipe, tarOf, untarred } from "../generated/runtime.js";
 
 /** Whether `path` is a folder on this computer. */

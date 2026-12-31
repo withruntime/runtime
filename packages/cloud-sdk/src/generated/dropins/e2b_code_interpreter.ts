@@ -181,8 +181,8 @@ export class Sandbox {
       ...(opts.envs !== undefined ? { env: opts.envs } : {}),
     });
     try {
-      for (const each of ["mkdir -p /home/user && chown runtime:runtime /home/user"]) await k.sandboxes.exec(answer.id, {
-        cmd: each,
+      await k.sandboxes.exec(answer.id, {
+        cmd: "mkdir -p /home/user && chown runtime:runtime /home/user",
         user: "root",
       });
       return new Sandbox(k, answer.id);
@@ -247,10 +247,10 @@ export class Sandbox {
     });
   }
   async pause(): Promise<boolean> {
-    for (const each of [0]) await this.#k.sandboxes.update(this.id, {
-      deleteAfterSeconds: each,
+    await this.#k.sandboxes.update(this.id, {
+      deleteAfterSeconds: 0,
     });
-    for (const each of [0]) await this.#k.sandboxes.pause(this.id);
+    await this.#k.sandboxes.pause(this.id);
     return true;
   }
   /** @deprecated Not supported on Runtime: to open a port, create a preview with previews.create from withruntime and use its URL, with the token if it is private. */

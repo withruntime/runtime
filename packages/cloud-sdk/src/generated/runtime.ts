@@ -953,7 +953,7 @@ function answered<T>(it: T, by: Transport): T {
     Object.defineProperty(it, Symbol.iterator, { configurable: true, enumerable: false, value: () => lines[Symbol.iterator]() });
     return beside(it as T & object, Object.fromEntries([...TOTALS.map((name) => [name, { value: periodSpent }]), ...["items", "products", "breakdown"].map((name) => [name, { value: lines }])])) as T;
   }
-  const { items, chunks, next, latest, memoryLimitBytes, run, process } = (it ?? {}) as { items?: unknown[]; chunks?: Output["chunks"]; next?: string; latest?: { cpuPercent: number; memoryBytes: number }; memoryLimitBytes?: number; run?: unknown; process?: unknown };
+  const { items, chunks, latest, memoryLimitBytes, run, process } = (it ?? {}) as { items?: unknown[]; chunks?: Output["chunks"]; next?: string; latest?: { cpuPercent: number; memoryBytes: number }; memoryLimitBytes?: number; run?: unknown; process?: unknown };
   if (Array.isArray((it as { records?: unknown } | null)?.records)) { const all = (it as unknown as { records: unknown[] }).records; beside(it as T & object, { dnsRecords: { get: () => all }, dnsRecord: { get: () => all[0] } }); }
   ofItself(it);
   const copies = Object.keys(it ?? {}).join() === "sandboxes" ? (it as { sandboxes: unknown[] }).sandboxes : undefined;

@@ -201,8 +201,8 @@ export class Sandbox {
       ...(opts.metadata !== undefined ? { labels: opts.metadata } : {}),
       ...(opts.envs !== undefined ? { env: opts.envs } : {}),
     });
-    for (const each of ["mkdir -p /home/user && chown runtime:runtime /home/user"]) await k.desktops.exec(answer.id, {
-      cmd: each,
+    await k.desktops.exec(answer.id, {
+      cmd: "mkdir -p /home/user && chown runtime:runtime /home/user",
       user: "root",
     });
     return new Sandbox(k, answer.id);
@@ -261,10 +261,10 @@ export class Sandbox {
     });
   }
   async pause(): Promise<boolean> {
-    for (const each of [0]) await this.#k.desktops.update(this.id, {
-      deleteAfterSeconds: each,
+    await this.#k.desktops.update(this.id, {
+      deleteAfterSeconds: 0,
     });
-    for (const each of [0]) await this.#k.desktops.pause(this.id);
+    await this.#k.desktops.pause(this.id);
     return true;
   }
   /** @deprecated Not supported on Runtime: to open a port, create a preview with previews.create from withruntime and use its URL, with the token if it is private. */

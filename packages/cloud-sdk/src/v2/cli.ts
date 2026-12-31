@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, fstatSync, openAsBlob, readFileSync, statSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, locked, NO_UNDO, OWN_HOSTS, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, chunks, deployed, endEach, meaning, ofFolder, quiet, routesOf, ofPipe, tarOf, type Live, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, locked, NO_UNDO, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, chunks, deployed, endEach, meaning, ofFolder, quiet, routesOf, ofPipe, tarOf, type Live, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { cp, folder, saved } from "./cp.js";
