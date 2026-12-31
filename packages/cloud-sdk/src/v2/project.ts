@@ -658,7 +658,21 @@ function withFunctions(way: Way, files: string[], read: (file: string) => string
   return { ...way, project: { kind: "app", ...(build && { build }), web } };
 }
 /** How Cloudflare's own command line serves here: asked by a machine's visitors, telling nobody of it. */
-const WRANGLES = "export CI=1 WRANGLER_SEND_METRICS=false CLOUDFLARE_INCLUDE_PROCESS_ENV=true;", WRANGLED = "--ip 0.0.0.0 --port $PORT --show-interactive-dev-session=false";
+const SETTLED = ".cloudflare/wrangler.json";
+/** What `cf build` wrote, as the settings of `wrangler dev`: that one alone answers a stranger nothing about the Worker's data. Vite's own preview opens
+ * its database explorer to every host it serves. */
+const SETTLES = String.raw`node -e 'const f = require("fs"), R = "output/v1/workers/default/", w = JSON.parse(f.readFileSync(".cloudflare/" + R + "worker.config.json"));
+const env = Object.entries(w.env ?? {}), of = (type, its) => env.filter(([, b]) => b.type === type).map(([n, b]) => its(n, b)), one = (type) => of(type, (n) => ({ binding: n }))[0], when = (type) => (w.triggers ?? []).filter((t) => t.type === type), a = w.assets ?? {};
+f.writeFileSync("${SETTLED}", JSON.stringify({ name: w.name, compatibility_date: w.compatibilityDate, compatibility_flags: w.compatibilityFlags, exports: w.exports,
+...(w.manifest && { main: R + "bundle/" + w.manifest.mainModule, base_dir: R + "bundle", no_bundle: true, find_additional_modules: true, rules: [{ type: "ESModule", globs: ["**/*.js", "**/*.mjs"] }] }),
+...(f.existsSync(".cloudflare/" + R + "assets") && { assets: { directory: R + "assets", binding: of("assets", (n) => n)[0], html_handling: a.htmlHandling, not_found_handling: a.notFoundHandling, run_worker_first: a.runWorkerFirst } }),
+vars: Object.fromEntries([...of("text", (n, b) => [n, b.value]), ...of("json", (n, b) => [n, b.value])]), secrets: { required: of("secret", (n) => n) }, triggers: { crons: when("scheduled").map((t) => t.schedule) },
+d1_databases: of("d1", (n, b) => ({ binding: n, database_name: n, database_id: b.id ?? n, migrations_dir: "../migrations" })), kv_namespaces: of("kv", (n, b) => ({ binding: n, id: b.id ?? n })), r2_buckets: of("r2", (n, b) => ({ binding: n, bucket_name: b.name ?? n.toLowerCase() })),
+durable_objects: { bindings: of("durable-object", (n, b) => ({ name: n, class_name: b.exportName, script_name: b.worker === w.name ? undefined : b.worker })) }, workflows: of("workflow", (n, b) => ({ binding: n, name: b.name ?? n, class_name: b.exportName })),
+queues: { producers: of("queue", (n, b) => ({ binding: n, queue: b.name ?? n, delivery_delay: b.deliveryDelay })), consumers: when("queue").map((t) => ({ queue: t.name, dead_letter_queue: t.deadLetterQueue, max_batch_size: t.maxBatchSize, max_batch_timeout: t.maxBatchTimeout, max_retries: t.maxRetries, retry_delay: t.retryDelay })) },
+services: of("worker", (n, b) => ({ binding: n, service: b.worker, entrypoint: b.exportName })), hyperdrive: of("hyperdrive", (n, b) => ({ binding: n, id: b.id ?? n, localConnectionString: b.dev?.connectionString })), ratelimits: of("rate-limit", (n, b) => ({ name: n, namespace_id: b.namespace, simple: b.simple })),
+analytics_engine_datasets: of("analytics-engine-dataset", (n, b) => ({ binding: n, dataset: b.name ?? n })), send_email: of("send-email", (n) => ({ name: n })), ai: one("ai"), images: one("images"), browser: one("browser"), version_metadata: one("version-metadata") }));'`;
+const WRANGLES = "export CI=1 WRANGLER_SEND_METRICS=false CLOUDFLARE_INCLUDE_PROCESS_ENV=true;", WRANGLED = "--ip 0.0.0.0 --port $PORT --show-interactive-dev-session=false", AS_HTTPS = "--upstream-protocol https";
 /** The Compose file its author deploys the project by, a folder or two down: what runs where nothing else of it does. */
 const deepOf = (files: string[], read: (file: string) => string): string | undefined => {
   const its = files.filter((f) => /^\.?(deploy\w*|docker|infra\w*|ops|self-?host\w*)\/([\w-]+\/)?(docker-)?compose\.ya?ml$/.test(f) && !/\/(\w*dev\w*|tests?|ci|e2e|examples?|monitoring|observability|postgres|nginx|worker\w*|[\w-]*worker)\//i.test(f) && !storesOf(read(f)));
@@ -722,8 +736,10 @@ function foundOf(files: string[], read: (file: string) => string, given: string[
   return written ? [run(written)] : inside(files, read, (f) => /^(examples?|demos?|samples?|playground)\//.test(f)).slice(0, 1).map(run);
 }
 
-/** The settings a Cloudflare Worker is deployed by, at the top of its folder. */
-export const WRANGLER = /^wrangler\.(jsonc?|toml)$/;
+/** The settings a Cloudflare Worker is deployed by, at the top of its folder: its older command line's, or its newer one's. */
+export const WRANGLER = /^(wrangler\.(jsonc?|toml)|cloudflare\.config\.[cm]?[jt]s)$/;
+/** What a Worker's settings bind that runs at Cloudflare alone, each as its owner reads it. */
+export const awayOf = (files: string[], read: (file: string) => string) => files.filter((f) => WRANGLER.test(f)).flatMap((f) => [["ai", "Workers AI"], ["vectorize", "Vectorize"]].filter(([k]) => new RegExp(`(^\\s*\\[+${k}\\]|^\\s*"?${k}"?\\s*:|\\bbindings\\.${k}\\()`, "m").test(read(f))).map(([, n]) => `${f} binds ${n}, which runs only at Cloudflare: call it through Cloudflare's REST API.`));
 
 /** The start of the Cloudflare Worker that `files` deploy, as they are: in Cloudflare's own runtime, by its own command line, its D1, KV, R2, Durable Objects
  * and
@@ -733,10 +749,15 @@ function workerOf(files: string[], read: (file: string) => string, runs: string,
   const at = files.find((f) => WRANGLER.test(f)), its = at ? read(at).replace(/^\s*(\/\/|#).*$/gm, "").replace(/\s\/\/ .*$/gm, "") : "";
   const name = (k: string) => new RegExp(`(?:^|[\\s{,"])${k}"?\\s*[:=]\\s*["']([\\w./@-]+)["']`), all = (k: string) => [...new Set([...its.matchAll(new RegExp(name(k), "g"))].map(([, v]) => v!))];
   const pages = all("pages_build_output_dir")[0], dir = all("migrations_dir")[0]?.replace(/^\.\//, "") ?? "migrations", binds = /d1_databases|kv_namespaces|r2_buckets|durable_objects|queues/.test(its);
+  if (at?.startsWith("cloudflare.")) {
+    if (!/\bentrypoint\b/.test(its) || (runs && !/\b(cf|wrangler|vite|vp) (dev|preview)\b/.test(runs))) return undefined;
+    const migrates = files.some((f) => /^migrations\/.*\.sql$/.test(f)) && /\bbindings\.d1\(/.test(its) ? `for d in $(node -p 'require("./${SETTLED}").d1_databases.map((d) => d.binding).join(" ")'); do npx wrangler d1 migrations apply $d --local --persist-to .wrangler/state -c ${SETTLED}; done; ` : "";
+    return `${WRANGLES} ${migrates}exec npx wrangler dev --local -c ${SETTLED} --persist-to .wrangler/state ${AS_HTTPS} ${WRANGLED}`;
+  }
   const own = runs && !/\bwrangler (pages )?dev\b/.test(runs) && !(opennext && binds);
   if (own || !(all("main")[0] || (pages && files.some((f) => /^functions\/.*\.[jt]sx?$/.test(f))))) return undefined;
   const migrates = files.some((f) => f.startsWith(`${dir}/`) && f.endsWith(".sql")) ? all("database_name").map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
-  return `${WRANGLES} ${migrates}exec npx wrangler ${pages ? `pages dev ${pages}` : "dev --local"} ${WRANGLED}`;
+  return `${WRANGLES} ${migrates}exec npx wrangler ${pages ? `pages dev ${pages}` : `dev --local ${AS_HTTPS}`} ${WRANGLED}`;
 }
 
 /** The command that makes a project's tables ([`tablesOf`]), where what it `runs` already makes none and every address its settings read is one `up` may give. */
@@ -785,9 +806,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const types = `${client && `{ ${client} || true; } && `}${synced}`;
   if (!worker && bound && builds) {
     const dirs = [...new Set(files.filter((f) => WRANGLER.test(f)).flatMap((f) => [...read(f).matchAll(/"?database_name"?\s*[:=]\s*["']([\w-]+)["']/g)].map(([, d]) => d!)))], tables = files.some((f) => /^migrations\/.*\.sql$/.test(f)) ? dirs.map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
-    return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}${tool ? `npx -y ${builds}` : "npm run build"}`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${WRANGLED}` };
+    return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}${tool ? `npx -y ${builds}` : "npm run build"}`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${AS_HTTPS} ${WRANGLED}` };
   }
-  if (worker) return { kind: "app", build: [named, !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : builds && (tool ? `npx -y ${builds}` : "npm run build")].filter(Boolean).join(" && "), web: worker };
+  const settled = worker?.includes(SETTLED);
+  if (worker) return { kind: "app", build: [named, settled && !uses("cf") && "bun add cf@1", !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : builds && (tool ? `npx -y ${builds}` : "npm run build"), settled && !/\b(cf|vite|vp) build\b/.test(builds ?? "") && "npx cf build", settled && SETTLES].filter(Boolean).join(" && "), web: worker };
   const build = !builds ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${handler ? "bun add srvx@1 && " : ""}${install} && ${OLD} && ${swap}${elsewhere}${types}${svelte ? "GCP_BUILDPACKS=1 " : nitro ? "NITRO_PRESET=node-server " : root[0]}${tool ? `npx -y ${builds}${root[1]!.replace(" --", "")}` : `npm run ${docs ? "docs:build" : "build"}${root[1]}`}`;
   const dev = DEV.test(start ?? "") || /\b(expo|react-native) start\b/.test(runs) || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma migrate deploy|payload migrate|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));

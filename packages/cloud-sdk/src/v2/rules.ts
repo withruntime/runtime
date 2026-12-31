@@ -45,7 +45,6 @@ if v is not None:
     for r in rules(v.get("headers")):
         if host(r) is None: no(r.get("source"), "it depends on a header, a cookie or a query string")
         else: heads.append((f"{host(r)}{word(r.get('source'))}", [(h.get("key"), h.get("value")) for h in rules(r.get("headers"))]))
-    if v.get("crons"): no("crons", "create a cron job for each: npx withruntime jobs --help")
     if rules(v.get("routes")): no("routes", "write them as redirects, rewrites and headers")
 n, at = file("netlify.toml", tomllib.loads)
 if n is not None:
@@ -63,7 +62,7 @@ if n is not None:
         with open(f, "rb") as page: has = re.search(rb"<form\\b[^>]*\\s(?:data-)?netlify(?=[\\s=>])", page.read())
         if has: print(f"{os.path.relpath(f, out)} has a Netlify form, and nothing receives what it sends: send it to a function of your own.", flush=True); break
 # A redirect of Cloudflare's comes before a file of the same address, and is a 302 unless it says.
-first = not os.path.isfile("netlify.toml") and any(os.path.isfile(f"{d}/wrangler.{x}") for d in its for x in ("toml", "json", "jsonc"))
+first = not os.path.isfile("netlify.toml") and any(os.path.isfile(f"{d}/{x}") for d in its for x in ("wrangler.toml", "wrangler.json", "wrangler.jsonc", "cloudflare.config.ts", "cloudflare.config.js", "cloudflare.config.mjs"))
 def cloudflares(line):
     if not first or not line.strip() or line.lstrip().startswith("#"): return line
     m = re.fullmatch(r"\\s*(\\S+\\s+\\S+)(?:\\s+(30[12378]))?\\s*", line)
@@ -86,7 +85,7 @@ write("_headers", [x for path, its in heads for x in [path, *(f"  {k}: {' '.join
 /** The same rules told to its server before its pages are there, so none that they keep closed is open for a moment. */
 export const TOLD = `for f in _redirects _headers; do if [ -f "$d/$f" ]; then cp --remove-destination "$d/$f" "/site/$f"; else rm -f "/site/$f"; fi; done; if [ -x /usr/local/bin/runtime-site-rules ]; then sudo -n /usr/local/bin/runtime-site-rules || true; elif [ -e /site/_redirects ] || [ -e /site/_headers ]; then echo "Its redirects and headers are not applied, because this site was created before sites supported them. A new one does: npx withruntime up --name NEW-NAME"; fi`;
 
-export const BESIDES = (kinds: string[]) => kinds.map((k) => (k === "vercel" ? "api" : k.slice("netlify=".length)));
+export const BESIDES = (kinds: string[]) => kinds.filter((k) => !k.startsWith("scheduled=")).map((k) => (k === "vercel" ? "api" : k.slice("netlify=".length)));
 /** The functions of the project here (`$1`...) begun beside its pages, before anything of the new version is shown; and the pages with none of what makes them. One that
  * is its functions alone (`bare`) is not online where they do not run. */
 export const BESIDE = (at: string, kinds: string[], url: string, bare = false) => {

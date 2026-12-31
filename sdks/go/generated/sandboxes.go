@@ -90,7 +90,7 @@ type JobError struct {
 
 // Schedule When to run: repeatedly on `cron`, or once at `at`. Set one of the two.
 type Schedule struct {
-	// Cron Five-field cron expression in `timezone` (`0 * * * *` is every hour), or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`. Use numbers for weekdays and months: `1-5`, not `mon-fri`.
+	// Cron Five-field cron expression in `timezone` (`0 * * * *` is every hour), or `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly`. Weekdays and months can be numbers or names: `1-5` or `mon-fri`. Sunday is 0 or 7.
 	Cron *string `json:"cron,omitzero"`
 	// At Run once at this time instead of on a cron. A time in the past runs immediately.
 	At *string `json:"at,omitzero"`

@@ -19,8 +19,9 @@ import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { joinedOf, waysThere } from "./hosts.js";
-import { portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
+import { awayOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
+import { SCHEDULE, scheduled, schedulesOf } from "./schedules.js";
 import { commandsOf, document } from "./table.js";
 import { PAGE, PAGE_AT, toppedOf, wholeOf } from "./whole.js";
 
@@ -1378,12 +1379,13 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
   const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && ${putIn(srv, `${srv}.put`, `${srv}.sent`)} && cd ${its} && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose ${begins !== BEGINS ? `build && python3 -I ${srv}.up` : "up -d --build --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
+  const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
   const from = kind === "compose" || !project.build ? "." : kind === "site" && project.out ? project.out : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
   const wrote = kind === "site" && project.build ? `find . \\( -name node_modules -o -name '.*' ! -name . \\) -prune -o -name index.html -newer ${at}.sent -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-` : "true";
   const fresh = kind === "app" && project.build && own.some((f) => /(^|\/)package\.json$/.test(f) && /"next"\s*:/.test(read(f))) ? `python3 -I -c ${quoted(FRESH)} ${at} /app` : undefined;
   const publish = kind === "app"
     ? `${putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")}${fresh ? ` && ${fresh}` : ""}`
-    : `{ ${kind === "site" && project.bare ? `d=${project.out ?? "$(mktemp -d)"}; ` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${functions ? BESIDE(at, functions, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin), kind === "site" && project.bare) : ALONE}; ${kind === "site" && (project.build || functions || project.bare) ? `${SHOWS(keysOf.map(quoted), functions ? ["node_modules", ...BESIDES(functions)] : [], project.bare === true)}; ` : ""}${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); ${RETIRED}; }`;
+    : `{ ${kind === "site" && project.bare ? `d=${project.out ?? "$(mktemp -d)"}; ` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${begun ? BESIDE(at, begun, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin), kind === "site" && project.bare) : ALONE}; ${kind === "site" && (project.build || functions || project.bare) ? `${SHOWS(keysOf.map(quoted), functions ? ["node_modules", ...BESIDES(functions)] : [], project.bare === true)}; ` : ""}${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); ${RETIRED}; }`;
   const builds_ = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${at}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(`${at}.git`)}; } || true; ` : ""}${project.build})`;
   const stamp = `python3 -I -c ${quoted(STAMP)} ${at} ${createHash("sha256").update(String(builds_)).digest("hex")} ${Object.keys(kind === "compose" ? {} : needsOf(own, read).database).join(" ")}`;
   const build = builds_ && `{ s=$(${stamp}); if ${kept.copied ? `[ "$s" = "$(cat ${at}.built 2> /dev/null)" ]` : "false"}; then echo "The same code and settings as what it was copied of: its build is there."; else rm -f ${at}.built; ${builds_} && echo "$s" > ${at}.built; fi; }`;
@@ -1413,6 +1415,13 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const first = all.includes(".env") || aside[".env"] ? undefined : own.find((f) => exampleOf(f) === ".env");
   if (unset.length) say(`${UNSET}${unset.join(", ")}: ${first ? `cp ${first} .env and set each there` : "set each in .env"}, or run up with ${unset.map((k) => `--env ${k}=...`).join(" ")}`);
   if (unread.length) say(`The Compose file reads ${unread.join(", ")}, which is missing from your folder: ${unread.map((f) => [own.find((x) => exampleOf(x) === f), f]).map(([x, f]) => (x ? `cp ${x} ${f}` : `write ${f}`)).join(" && ")}, set your own values, and run this again`);
+  /** What its project runs by a schedule, as cron jobs beside it. */
+  const itsSchedules = async (port: number | undefined) => {
+    const has = SCHEDULE in ((made?.["labels"] as Thing | undefined) ?? {});
+    const networks = label === undefined ? undefined : async () => String(mine.find(([of]) => of === "networks")?.[1] ?? (made?.["networks"] as string[] | undefined)?.[0] ?? (made = kept.made = { ...made, networks: [((await callRoute(t, routes["networks.create"]!, { name: `${id}-${randomBytes(3).toString("hex")}`, members: [id] })) as Thing)["id"]] })["networks"]);
+    const is = await scheduled(t, routes, { id: String(id), name, host: itsHost(), port, product, files: own, read, functions: functions ?? [], labels: { [FOLDER]: folder }, networks, copy: copyOf(made?.["labels"]) !== undefined, had: has, pages: kind === "site" }, say);
+    if (is !== has) await mark(({ [SCHEDULE]: _, ...l }) => (is ? { ...l, [SCHEDULE]: "yes" } : l));
+  };
   /** Asked by its own name, never by one like it: a program that takes that name alone refuses every other, as it should. */
   const itsHost = () => (made?.["url"] ? new URL(String(made["url"])).hostname : ""), asIts = (host = "", at = "") => (host ? { env: { ITS_NAME: at + host } } : {});
   type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string; local?: number[]; works?: boolean };
@@ -1526,6 +1535,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     }
     if (!dead.length && pages.length === 1 && (await erred(pages[0]!.port, `cd ${its} && docker compose logs --no-log-prefix --tail 40 ${pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service} 2>&1`, { at: its, service: pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service, made: given ? database : "" }))) return MENDED;
     await warned();
+    if (!dead.length && !worker) await itsSchedules(pages.length === 1 ? pages[0]!.port : undefined);
     if (both && dead.length && !look.left["page"] && !look.left["front"]) return unmet() && mends() ? MENDED : (say(mendOf(project, as, label !== undefined, valued)), -1);
     if (untabled && !(UNMET in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark((l) => ({ ...l, [UNMET]: "yes" }));
     return dead.length ? failed(1) : untabled ? 0 : online();
@@ -1563,6 +1573,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     return failed(1);
   }
   await online();
+  for (const line of awayOf(own, read)) say(line);
+  await itsSchedules(8080);
   let refused: Error | undefined;
   const local = seen === "local";
   if (local) say(`${name} accepts only the name localhost:8080, so its link uses that name: it treats every visitor as local.`);

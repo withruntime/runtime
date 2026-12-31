@@ -42,11 +42,32 @@ export function renderOf(text: string): { dockerfile?: string; context?: string;
   return { ...(dockerfile && { dockerfile }), ...(context && { context }), ...(start && { start }), ...(root && root !== "." && { root }) };
 }
 
+/** The services of Railway's own settings in TypeScript, `text`, each by what it says at a key: a text, a list's as lines, "" where it says another thing there. */
+export function railwayOf(text: string): ((key: string) => string | undefined)[] {
+  const code = text.replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\/\/[^\n]*|\/\*[^]*?\*\//g, (_, s: string | undefined) => s ?? "");
+  return [...code.matchAll(/\bservice\(\s*(["'`])(.*?)\1\s*,\s*(?=\{)/g)].map((m) => {
+    const from = m.index + m[0].length;
+    let deep = 0, to = from;
+    for (const [c] of code.slice(from).matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|[^"'`]/g)) if (to += c.length, c === "{") deep++; else if (c === "}" && !--deep) break;
+    const its = code.slice(from, to), texts = (list: string) => [...list.matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)].map(([, , v]) => v!.replace(/\\(["'`$\\])/g, "$1"));
+    return (key) => {
+      if (key === "name") return m[2];
+      if (key === "image") return /\bsource:\s*image\(/.test(its) ? "" : undefined;
+      const said = new RegExp(`(?:^|[{,\\s])["']?(?:${key})["']?\\s*:\\s*(\\[[^\\]]*\\]|(["'\`])(?:\\\\.|(?!\\2)[^\\\\])*\\2)?`).exec(its);
+      return said ? texts(said[1] ?? "").join("\n") : undefined;
+    };
+  });
+}
+
 /** Each file by its host, in the order they are asked. */
 const HOSTS: [file: RegExp, said: (text: string) => Said][] = [
   [/^render\.ya?ml$/, (t) => {
     const its = serviceOf(plainly(t), (s) => /^\s*type:\s*["']?web\b/m.test(s) && !/^\s*(runtime|env):\s*["']?static\b/m.test(s)), of = (k: string) => yaml(its, k);
     return { start: of("startCommand"), build: of("buildCommand"), root: of("rootDir"), dockerfile: of("dockerfilePath"), context: of("dockerContext"), release: of("preDeployCommand"), python: /-\s*key:\s*["']?PYTHON_VERSION["']?\s*\n\s*value:\s*["']?(\d+\.\d+)/.exec(its)?.[1] };
+  }],
+  [/^\.railway\/railway\.[cm]?[jt]s$/, (t) => {
+    const its = railwayOf(t).filter((s) => !s("cronSchedule") && s("image") === undefined), one = its.find((s) => s("healthcheck(?:Path)?") || s("domains") !== undefined) ?? its[0];
+    return one ? { start: one("start(?:Command)?|command"), build: one("build(?:Command)?"), root: one("root(?:Directory)?"), dockerfile: one("dockerfilePath"), release: one("preDeploy(?:Command)?") } : {};
   }],
   [/^railway\.json$/, (t) => {
     let its: { build?: Record<string, unknown>; deploy?: Record<string, unknown> };

@@ -2250,6 +2250,7 @@ export interface RequestOptions {
 
 /** Options for a delete that doesn't keep an undo copy, so nothing is billed for one. */
 export const NO_UNDO = { undo: false } as RequestOptions;
+export const endsWith = (id: string) => ({ beside: id }) as RequestOptions;
 
 /** The body of an API error: `{"error": {code, message, requestId, hint, retryable, docUrl, param?, details?}}`. */
 export interface ErrorBody {
@@ -3184,7 +3185,7 @@ export class Transport {
       authorization: this.#apiKey ? `Bearer ${this.#apiKey}` : undefined,
       "runtime-project": this.#project || undefined,
     });
-    const headers: Record<string, string> = { ...this.#alike, ...((init.options as { undo?: boolean } | undefined)?.undo === false && { "x-runtime-undo": "none" }), accept: init.raw ? "application/octet-stream" : init.events ? "application/x-ndjson" : "application/json" };
+    const headers: Record<string, string> = { ...this.#alike, ...((init.options as { undo?: boolean } | undefined)?.undo === false && { "x-runtime-undo": "none" }), ...((init.options as { beside?: string } | undefined)?.beside && { "x-runtime-beside": (init.options as { beside: string }).beside }), accept: init.raw ? "application/octet-stream" : init.events ? "application/x-ndjson" : "application/json" };
     const { idempotencyKey: said, ...fields } = (init.body !== null && typeof init.body === "object" && !Array.isArray(init.body) ? init.body : {}) as Record<string, unknown>;
     if (said !== undefined) init = { ...init, body: fields };
     const given = init.options?.idempotencyKey ?? (said as string | undefined);

@@ -19,7 +19,7 @@ const NEON = /@neondatabase\/serverless|@prisma\/adapter-neon|drizzle-orm\/neon-
 const OVER_HTTPS = /["'\s/](@upstash\/redis|@vercel\/kv)["'\s@/]/;
 const OVER_NAME = /^(?:UPSTASH_REDIS_REST|KV_REST_API)_(?:(URL)|TOKEN)$/;
 /** What signs a session or a token, for which any random value is right: never a key that encrypts what is kept. */
-const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
+const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|CRON_SECRET|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
 /** Where a project keeps what is about it, not it. */
 export const ASIDE = /(^|\/)(tests?|e2e|__tests__|docs|examples?)\//;
 /** What a build for browsers puts before a name whose value its pages may show. */
@@ -204,7 +204,7 @@ export const withoutNotes = (file: string, read: (file: string) => string) =>
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = [], pages = false): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|astro|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => withoutNotes(f, read)).join("\n");
-  const worker = files.some((f) => /^wrangler\.(jsonc?|toml)$/.test(f));
+  const worker = files.some((f) => /^(wrangler\.(jsonc?|toml)|cloudflare\.config\.[cm]?[jt]s)$/.test(f));
   const example = new Map(pairs(files.filter((f) => !f.includes("/") && (exampleOf(f) || (worker && /^\.dev\.vars\.(example|sample)$/.test(f)))).map(read).join("\n")));
   const packages = its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml|mix\.exs)$/);
   const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !(URL_OF.test(name!) && /sqlite/i.test(after!))).map(([, name]) => name!));
