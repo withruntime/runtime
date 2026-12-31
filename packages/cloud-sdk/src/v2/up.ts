@@ -19,12 +19,13 @@ import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, shownText, st
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
-import { configOf, drawnOf, envOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
+import { configOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { waysThere } from "./hosts.js";
 import { awayOf, desktopOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
 import { SCHEDULE, scheduled, schedulesOf } from "./schedules.js";
 import { commandsOf, document } from "./table.js";
+import { type Dotenv, dotenvsOf, sourcesOf } from "./settings.js";
 import { STORE } from "./stores.js";
 import { PAGE, PAGE_AT, shownOf } from "./whole.js";
 
@@ -595,8 +596,13 @@ at, s = sys.argv[1:]
 for x in (json.load(sys.stdin).get("secrets") or {}).values():
     f = os.path.relpath(x.get("file") or at, at)
     if f != "." and not f.startswith("..") and not os.path.exists(os.path.join(s, f)): print("guards " + f)' "$d" "$s"; rm -rf "$d"`;
-/** Makes, in the folder it is run in, each file named that is not there: $1 the empty ones' count, those after them a random secret each. None over a file or a link, nor out of the folder. */
-const MADE = String.raw`n=$1 i=0; shift; umask 022; for f; do i=$((i+1)); case /$f/ in */../*) continue;; esac; [ ! -e "$f" ] && [ ! -L "$f" ] || continue; mkdir -p -- "$(dirname -- "$f")"; if [ $i -le $n ]; then : > "$f"; else head -c 24 /dev/urandom | base64 | tr -d '\n' > "$f"; fi; done`;
+/** Makes, in the folder it is run in, each file named that is not there, of a random secret. None over a file or a link, nor out of the folder. */
+const MADE = String.raw`umask 022; for f; do case /$f/ in */../*) continue;; esac; [ ! -e "$f" ] && [ ! -L "$f" ] || continue; mkdir -p -- "$(dirname -- "$f")"; head -c 24 /dev/urandom | base64 | tr -d '\n' > "$f"; done`;
+/** What is said of files that a Compose file reads and its folder lacks, each made there. */
+const created = (files: Dotenv[], guards: string[] = []) => {
+  const all = [...files.map((s) => s.file), ...guards], from = files.filter((s) => s.from), bare = files.length - from.length;
+  return `Its Compose file reads ${all.join(", ")}, not in your folder: created there, ${[from.length && `${from.length < all.length ? `${from.map((s) => s.file).join(", ")} ` : ""}from ${[...new Set(from.map((s) => s.from))].join(", ")}`, bare && "empty", guards.length && "a random secret in each of its secrets"].filter(Boolean).join(", and ")}. To use your own, write ${all.length > 1 ? "them" : "it"} here and run this again.`;
+};
 
 /** How long a stack's service has to take its first connection: a web service's own, unless it says another. One still at its
  * first start (it listens on nothing and its machine is busy: a database's migrations, as Twenty's) has as long as that
@@ -999,7 +1005,7 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     let [code, more] = [0, [] as Mend[]];
     for (;;) {
       const project = keys.reduce((p, k) => mended(p, k, its) ?? p, way.project), origin = originAt(String(kept.made?.["url"] ?? "http://localhost:8080"), project.kind === "compose" ? (project.beside?.text ?? project.text) : undefined);
-      const mends = (said: string, moved?: "any" | "only") => (more = mendsOf(project, said, { files: its, read: (f) => read(before + f), given: (k) => its_.has(k), holds: (k) => kept.inside?.includes(k) ?? false, origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim(), ...(moved && { moved }), ...(kept.changed && { changed: kept.changed }) }, its_)).length > 0;
+      const mends = (said: string, moved?: "any" | "only") => (more = mendsOf(project, said, { files: its, there: (f) => existsSync(join(dir, before, f)), read: (f) => read(before + f), given: (k) => its_.has(k), holds: (k) => kept.inside?.includes(k) ?? false, origin, draw: () => randomBytes(32).toString("hex"), day: git(dir, "log", "-1", "--format=%cs")?.trim(), ...(moved && { moved }), ...(kept.changed && { changed: kept.changed }) }, its_)).length > 0;
       code = await heard((said) => one(t, routes, from, { as: by.as(way.at), label: by.label?.(way.at), ...(way.above ? { above: way.at } : before && { over: { files: own.filter((f) => !f.startsWith(before)), read } }), fields: by.fields, answer: by.answer }, project, argv, name, { bidden: !found.length || (!!start && !!found[0]!.at), kept, its: known, same, orSame, plain, keys, lacks, mends: (last, moved) => mends(last ?? said(), moved), undo: n < tried.length - 1 }, say));
       if (code !== MENDED) break;
       for (const m of more) {
@@ -1414,8 +1420,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const newest = !kept.mark, token = (kept.mark ??= randomBytes(8).toString("hex")), up = `${at}-${token}`;
   const names_ = newest ? call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", `compgen -e; ${kind === "app" ? "[ -e /app/.runtime-up ] && " : ""}[ ! -e ${NEVER} ] || echo =never`] }) : undefined;
   names_?.catch(() => undefined);
-  /** What an `up` before this one gave the file `its` there: as it runs, else as the build that waits for its end holds it. */
-  const gave = async (its: string, from: string) => String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null || cat -- "$1" 2> /dev/null; true', its, from] }))["stdout"]);
+  /** What an `up` before this one gave the file `its` there: as it runs, else as the build that waits for its end holds it; none where it gave none. */
+  const gave = async (its: string, from: string) => /^=([^]*)$/.exec(String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'for f in "$0" "$1"; do [ -f "$f" ] || continue; printf =; exec cat -- "$f"; done', its, from] }))["stdout"]))?.[1];
   const pre = project.kind === "compose" && project.in ? `${project.in}/` : "", its = `${srv}/${pre}`.replace(/\/$/, "");
   const before = ownText && !mine.length ? String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/compose${project.kind === "compose" && project.beside ? ".override" : ""}.yaml`] }))["stdout"]) : "";
   const toldAt = /^      PORT: "(\d+)"$/m, moved = toldAt.exec(before)?.[1] === toldAt.exec(ownText ?? "")?.[1] ? /^    (?:ports: \["(\d+):\1"\]|network_mode: host # \d+)$/m.exec(before)?.[0] : undefined;
@@ -1425,12 +1431,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (project.kind !== "site" && project.django) aside[SETTINGS] = DJANGO(project.django, made["url"] ? new URL(originAt(String(made["url"]), inIts)).hostname : "localhost");
   if (project.kind === "app" && project.front) Object.assign(aside, { [PAGE_AT]: PAGE, [PAGE_AT.replace("mjs", "json")]: JSON.stringify({ ...project.front, run: project.front.run.map((r) => ({ ...r, run: r.run ?? project.web })) }) });
   for (const [example, to] of project.kind === "compose" ? [] : project.settings ?? []) if (!all.includes(to)) {
-    const was = await gave(kind === "site" ? "" : `/app/${to}`, `${at}/${to}`);
+    const was = (await gave(kind === "site" ? "" : `/app/${to}`, `${at}/${to}`)) ?? "";
     const its = new Map([...Object.entries(env ?? {}), ...pairs(was)]);
     aside[to] = read(example).replace(/\r/g, "").replace(/^(?:export[ \t]+)?([A-Z][A-Z0-9_]*)[ \t]*=.*$/gm, (line, k: string) => (its.has(k) ? `${k}=${its.get(k)}` : line));
     say(`${to} is not in your folder: created there from ${example}. To set your own, write ${to} and run this again.`);
   }
-  const seals = stack === undefined || own.includes(`${pre}.env`) ? [] : sealsOf(stack), begunWith = !seals.length || anew ? "" : await gave(`${its}/.env`, `${at}/${pre}.env`);
+  const seals = stack === undefined || own.includes(`${pre}.env`) ? [] : sealsOf(stack), begunWith = !seals.length || anew ? "" : (await gave(`${its}/.env`, `${at}/${pre}.env`)) ?? "";
   const lacked = stack === undefined ? [] : [...new Set([...insistsOf(stack), ...seals.filter((k) => anew || new RegExp(`^${k}=.`, "m").test(begunWith))])].filter((k) => !(k in ((asked["env"] as Thing | undefined) ?? {})));
   const fits = plainOf(stack ?? "", lacked, [basename(realpathSync(dir)), ...(own.includes("package.json") ? [String((JSON.parse(read("package.json")) as Thing)["name"] ?? "").replace(/^@[^/]+\//, "")] : []), ...[...(stack ?? "").matchAll(/^(?:name|\s+container_name):\s*["']?([\w.-]+)/gm)].map(([, x]) => x!)]);
   const unbuilt = stack !== undefined && all.includes(`${pre}Dockerfile`) && !own.some((f) => /compose\.override\.ya?ml$/.test(f)) ? unbuiltOf(stack) : undefined;
@@ -1453,40 +1459,35 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     return Object.fromEntries([...(unbuilt && lacked.includes(unbuilt.name) ? [[unbuilt.name, `${unbuilt.service.toLowerCase()}:here`]] : []), ...left.flatMap(([k, is]) => (is === "admin" ? [[k, "admin"]] : url ? [[k, is === "host" ? url.hostname : url.origin]] : []))]);
   };
   const madeUp = (given: string[], told: string[] | undefined, values: Record<string, string>) => [given.length && `a random value for ${given.join(", ")}`, told && told.map((k) => `${k}=${values[k]}`).join(", ")].filter(Boolean).join(", and ");
-  const hands = (file: string) => new RegExp(`^\\s*env_file:[^\\n]*(\\n\\s*-[^\\n]*)*?(?<![\\w.-])${file.slice(pre.length).replace(/[^\w/-]/g, "\\$&")}(?![\\w.-])`, "m").test(stack ?? ""), handsIt = hands(`${pre}.env`);
-  /** `text`, a file of settings its containers read, with each value made for it that no line of it names: one its program asked for, now or at an `up` before. */
-  const filled = (text: string, was: string) => `${text}${Object.entries({ ...Object.fromEntries(pairs(was)), ...lacks }).filter(([k]) => !new RegExp(`^${k}=`, "m").test(text)).map(([k, v]) => `${k}=${v}\n`).join("")}`;
-  for (const example of stack === undefined ? [] : own.filter((f) => exampleOf(f) && !all.includes(exampleOf(f)!) && ([".env", `${pre}.env`, both?.serves && `${both.front}/.env`].includes(exampleOf(f)!) || (project.kind === "compose" && project.beside && !project.stores && asksOf(read(f), stack)) || stack.replace(/\$\{\w+:?-([^{}]*)\}/g, "$1").includes(exampleOf(f)!)))) {
-    const [to, top] = [exampleOf(example)!, exampleOf(example) === `${pre}.env`];
-    const was = untouched ? "" : await gave(`${srv}/${to}`, `${at}/${to}`) + (hands(to) ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : "");
-    const values = top ? { ...foldersOf(read(example), stack ?? ""), ...(await plain(was)) } : {}, { text, given, told } = envOf(read(example), top ? lacked : [], was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), stack, values), up = madeUp(given, told, values);
-    aside[to] = hands(to) ? filled(text, was) : text;
-    say(`${to} is not in your folder: created there from ${example}${up && `, with ${up}`}. To set your own, write ${to} and run this again.`);
+  const readable = readOf(dir, sent), itsSettings = (named?: string[]) => dotenvsOf({
+    all: sent, own: readable, read, stack: stack ?? "", pre, insists: lacked, lacks, online: !unmet(), draw: () => randomBytes(32).toString("hex"),
+    more: [...(both?.serves ? [`${both.front}/.env`] : []), ...own.filter((f) => { const to = exampleOf(f); return to && ((project.kind === "compose" && project.beside && !project.stores && asksOf(read(f), stack!)) || stack!.replace(/\$\{\w+:?-([^{}]*)\}/g, "$1").includes(to)); }).map((f) => exampleOf(f)!)],
+    held: async (f) => (untouched ? undefined : gave(`${srv}/${f}`, `${at}/${f}`)),
+    plain: async (example, was) => ({ ...foldersOf(example, stack ?? ""), ...(await plain(was)) }),
+  }, named);
+  const made_ = stack === undefined ? [] : await itsSettings();
+  for (const { file, text, from, given, told, values } of made_) {
+    const up = madeUp(given, told, values), names = [...given, ...(told ?? [])];
+    aside[file] = text;
+    if (from) say(`${file} is not in your folder: created there from ${from}${up && `, with ${up}`}. To set your own, write ${file} and run this again.`);
+    else if (names.length) say(`The Compose file requires ${names.join(", ")}: set to ${told ? up : "a random value each"}, stored in ${srv}/${file} there. To set your own values, create ${file} and run this again.`);
   }
+  const bare = made_.filter((s) => !s.from && !s.text);
+  if (bare.length && unmet()) say(created(bare));
   if (kind === "compose" && /dockerfile_inline/.test(project.text ?? project.beside?.text ?? "") && all.includes(".dockerignore")) aside[".dockerignore"] = `${read(".dockerignore").split("\n").filter((l) => /^\s*[^!#\s]*\.env\b/.test(l)).map((l) => `${l.trim()}\n`).join("")}**/node_modules\n${asksGo ? "" : "**/.git\n"}**/.venv\n**/__pycache__\n`;
   for (const example of stack === undefined ? [] : own.filter((f) => { const to = configOf(f); return to && !all.includes(to) && !own.some((o) => o < f && configOf(o) === to) && new RegExp(`(^|[\\s"':/-])${to.slice(to.startsWith(pre) ? pre.length : 0).replace(/[^\w/]/g, "\\$&")}(?=[\\s"':}]|$)`, "m").test(stack); })) {
     const to = configOf(example)!, was = untouched ? "" : await gave(`${srv}/${to}`, `${at}/${to}`);
     aside[to] = was || read(example);
     say(`${to} is not in your folder: created there from ${example}. To set your own, write ${to} and run this again.`);
   }
-  if (stack !== undefined && !all.includes(`${pre}.env`) && !aside[`${pre}.env`] && lacked.length) {
-    const was = untouched ? "" : await gave(`${its}/.env`, `${at}/${pre}.env`);
-    const values = await plain(was), { text, given, told } = envOf("", lacked, was, (k) => drawnOf(stack ?? "", k, randomBytes(32).toString("hex")), "", values), names = lacked.filter((k) => given.includes(k) || told?.includes(k));
-    if (text.trim()) aside[`${pre}.env`] = `${text.trim()}\n`;
-    if (names.length) say(`The Compose file requires ${names.join(", ")}: set to ${told ? madeUp(given, told, values) : "a random value each"}, stored in ${its}/.env there. To set your own values, create ${pre}.env and run this again.`);
-  }
   if (stack !== undefined && own.includes(`${pre}.env`) && !untouched) {
     const wrote = read(`${pre}.env`), left = lacked.filter((k) => !ownOf(wrote).includes(k));
-    const was = !left.length ? "" : await gave(`${its}/.env`, `${at}/${pre}.env`);
+    const was = !left.length ? "" : (await gave(`${its}/.env`, `${at}/${pre}.env`)) ?? "";
     const kept = was.split("\n").filter((l) => left.some((k) => l.startsWith(`${k}=`)));
     if (kept.length) {
       aside[`${pre}.env`] = `${wrote.trimEnd()}\n${kept.join("\n")}\n`;
       say(`${pre}.env has no value for ${kept.map((l) => l.split("=")[0]).join(", ")}: keeping the values generated there before.`);
     }
-  }
-  if (handsIt && !all.includes(`${pre}.env`)) {
-    const file = `${pre}.env`, text = filled(aside[file] ?? "", untouched ? "" : await gave(`${srv}/${file}`, `${at}/${file}`));
-    if (text) aside[file] = text;
   }
   if (project.kind === "compose" && project.beside && !project.stores) say("Its Compose file runs only what its program needs: the program runs with them, on the same machine's network.");
   const beside = { Procfile: kind === "app" && project.front ? `web: node ${PAGE_AT}\n` : kind === "app" && project.web ? `${worker ? "worker" : "web"}: ${project.django ? project.web.replace("; ", given ? "; python manage.py migrate --noinput && " : own.some((f) => f.endsWith(".py") && /sqlite/i.test(read(f))) ? "; python -m runtime_settings; " : "; ") : project.web}\n` : own.includes("Procfile") ? read("Procfile") : "\n" };
@@ -1624,15 +1625,16 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !ownOf(aside[`${pre}.env`] ?? (own.includes(`${pre}.env`) ? read(`${pre}.env`) : "")).includes(k));
   const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", UNREAD, "up", ...insists] }))["stdout"]);
   const [unset, unread, guards] = [/^unset (.+)$/gm, /^lacks (.+)$/gm, /^guards (.+)$/gm].map((r) => [...told.matchAll(r)].map(([, x]) => x!).sort()) as [string[], string[], string[]];
-  const bare = unread.filter((f) => !own.some((x) => exampleOf(x) === f));
-  if (unmet() && !unset.length && bare.length === unread.length && bare.length + guards.length) {
-    await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", MADE, "up", String(bare.length), ...bare, ...guards] });
-    say(`Its Compose file reads ${[...bare, ...guards].join(", ")}, not in your folder: created there, ${[bare.length && "empty", guards.length && "a random secret in each of its secrets"].filter(Boolean).join(", and ")}. To use your own, write ${bare.length + guards.length > 1 ? "them" : "it"} here and run this again.`);
+  const late = stack !== undefined && code !== 0 && unmet() && !unset.length ? await itsSettings(unread.filter((f) => !f.split("/").includes("..")).map((f) => pre + f)) : [];
+  if (late.length + (unmet() && !unset.length && late.length === unread.length ? guards.length : 0)) {
+    for (const { file, text } of late) await call("write", { id: name, path: `${srv}/${file}`, data: Buffer.from(text) });
+    if (guards.length) await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", MADE, "up", ...guards] });
+    say(created(late, guards));
     return MENDED;
   }
   const first = all.includes(".env") || aside[".env"] ? undefined : own.find((f) => exampleOf(f) === ".env");
   if (unset.length) say(`${UNSET}${unset.join(", ")}: ${first ? `cp ${first} .env and set each there` : "set each in .env"}, or run up with ${unset.map((k) => `--env ${k}=...`).join(" ")}`);
-  if (unread.length) say(`The Compose file reads ${unread.join(", ")}, which is missing from your folder: ${unread.map((f) => [own.find((x) => exampleOf(x) === f), f]).map(([x, f]) => (x ? `cp ${x} ${f}` : `write ${f}`)).join(" && ")}, set your own values, and run this again`);
+  if (unread.length) say(`The Compose file reads ${unread.join(", ")}, which is missing from your folder: ${unread.map((f) => [sourcesOf(sent, readable, read)(pre + f), pre + f]).map(([x, f]) => (x ? `cp ${x} ${f}` : `write ${f}`)).join(" && ")}, set your own values, and run this again`);
   /** What its project runs by a schedule, as cron jobs beside it. */
   const itsSchedules = async (port: number | undefined) => {
     const has = SCHEDULE in ((made?.["labels"] as Thing | undefined) ?? {});

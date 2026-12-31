@@ -83,35 +83,60 @@ export function doesOf(run: string, at: string, files: string[], read: Read): St
   return undefined;
 }
 
-/** The commands of a page, each in the folder it is run in, in its order. */
-export function stepsOf(page: string, files: string[], read: Read): Step[] {
+/** The folder `path` leads to from `at`, both as `files` have them; undefined where it leads to none of theirs. */
+const pathFrom = (at: string, path: string) => path.replace(/^["']|["']$/g, "").replace(/\/$/, "").split("/").reduce<string[] | undefined>((p, d) => (!p || (d === ".." && !p.length) ? undefined : d === ".." ? p.slice(0, -1) : d === "." || !d ? p : [...p, d]), at ? at.split("/") : [])?.join("/");
+
+/** Each command a page says to run here, with the folder it is run in, in its order; `docker`: those of its parts on Docker too. */
+function linesOf(page: string, files: string[], docker = false): { at: string; run: string }[] {
   const folders = new Set(files.flatMap((f) => f.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"))));
-  const to = (at: string, path: string): string | undefined => {
-    const its = path.replace(/^["']|["']$/g, "").replace(/\/$/, ""), up = its.split("/").reduce<string[]>((p, d) => (d === ".." ? p.slice(0, -1) : d === "." || !d ? p : [...p, d]), at ? at.split("/") : []).join("/");
-    return up === "" || folders.has(up) ? up : folders.has(its) ? its : undefined;
-  };
-  const steps: Step[] = [], text = page.replace(/\r/g, "");
+  const to = (at: string, path: string): string | undefined => [pathFrom(at, path) ?? "", pathFrom("", path) ?? ""].find((d, i) => (d === "" && !i) || folders.has(d));
+  const lines: { at: string; run: string }[] = [], text = page.replace(/\r/g, "");
   let at = "", apart = 0;
   for (const m of text.matchAll(/^(#{1,6})\s+(.*)$|^([ \t]*)(`{3,}|~{3,})[ \t]*([\w-]*)[^\n]*\n([^]*?)^[ \t]*\4[ \t]*$/gm)) {
     if (m[1]) {
       if (apart && m[1].length > apart) continue;
-      apart = APART.test(m[2]!) && !/\b(run|start|install|setup|quick|develop|local)/i.test(m[2]!) ? m[1].length : 0;
+      const title = docker ? m[2]!.replace(/\bdocker([ -]compose)?\b/gi, "") : m[2]!;
+      apart = APART.test(title) && !/\b(run|start|install|setup|quick|develop|local)/i.test(title) ? m[1].length : 0;
       if (m[1].length <= 2) at = "";
       continue;
     }
     if (apart || !/^(sh|bash|shell|zsh|console|shell-session|shellscript|terminal|text|)$/i.test(m[5]!)) continue;
-    const lines = m[6]!.replace(/\\\n\s*/g, " ").split("\n").map((l) => l.trim().replace(/^(\$|%|>|❯|➜)\s+/, "").replace(/\s+#\s.*$|\s{2,}#.*$/, "")).filter((l) => l && !l.startsWith("#"));
-    for (const line of lines) for (const part of line.split(/\s*(?:&&|;)\s*/)) {
+    const said = m[6]!.replace(/\\\n\s*/g, " ").split("\n").map((l) => l.trim().replace(/^(\$|%|>|❯|➜)\s+/, "").replace(/\s+#\s.*$|\s{2,}#.*$/, "")).filter((l) => l && !l.startsWith("#"));
+    for (const line of said) for (const part of line.split(/\s*(?:&&|;)\s*/)) {
       const run = plain(part.trim()), cd = /^(?:cd|pushd)\s+(\S+)$/.exec(run)?.[1];
       if (/^git clone\b/.test(run)) at = "";
       else if (cd) at = to(at, cd) ?? at;
-      else if (run && !VENV.test(run)) {
-        const place = [at, ""].find((d) => doesOf(run, d, files, read)), does = place === undefined ? undefined : doesOf(run, place, files, read);
-        if (does && !steps.some((s) => s.at === place && s.run === run)) steps.push({ at: place!, run, does });
-      }
+      else if (run) lines.push({ at, run });
     }
   }
+  return lines;
+}
+
+/** The commands of a page that this can follow, each in the folder it is run in, in its order. */
+export function stepsOf(page: string, files: string[], read: Read): Step[] {
+  const steps: Step[] = [];
+  for (const { at, run } of linesOf(page, files)) if (!VENV.test(run)) {
+    const place = [at, ""].find((d) => doesOf(run, d, files, read)), does = place === undefined ? undefined : doesOf(run, place, files, read);
+    if (does && !steps.some((s) => s.at === place && s.run === run)) steps.push({ at: place!, run, does });
+  }
   return steps;
+}
+
+/** Each file of settings that a page of the project has made by copying another of its files (`cp .env.example api/.env`), with that other: nothing is run, and neither is outside its folder. */
+export function copiesOf(files: string[], read: Read): Map<string, string> {
+  const copies = new Map<string, string>(), is = (f: string | undefined): f is string => f !== undefined && (files.includes(f) || copies.has(f) || /(^|\/)\.env$/.test(f));
+  for (const page of PAGES.flatMap((like) => files.filter((f) => like.test(f)))) for (const { at, run } of linesOf(read(page), files, true)) {
+    const [, a, b] = /^cp\s+(?:-\w+\s+)*([\w./@-]+)\s+([\w./@-]+)$/.exec(run) ?? [];
+    for (const d of a && b && !/^\//.test(a) && !/^\//.test(b) ? new Set([at, ""]) : []) {
+      const from = pathFrom(d, a!), into = pathFrom(d, b!), to = into !== undefined && /(^|\/)\.{0,2}$/.test(b!) ? [into, a!.replace(/.*\//, "")].filter(Boolean).join("/") : into;
+      if (!is(from) || !to || !/(^|\/|\.)env(\.[\w-]+)*$/.test(to)) continue;
+      let first: string | undefined = from;
+      while (first && first !== to) first = copies.get(first);
+      if (!first && !copies.has(to)) copies.set(to, from);
+      break;
+    }
+  }
+  return copies;
 }
 
 /** A page's address its author opens, whose port says which of two programs is the page. */

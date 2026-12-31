@@ -1,5 +1,6 @@
 import type { Project } from "./project.js";
-import { decoupledOf, exampleOf } from "./needs.js";
+import { decoupledOf } from "./needs.js";
+import { handedOf } from "./settings.js";
 import { NAMED, KNOWN } from "./project.js";
 import { NEEDS_CARD } from "./torch.js";
 
@@ -8,7 +9,7 @@ export const UNSET = "The Compose file needs a value for ";
 /** One mend: what is changed of how it runs, by its `key`, or the settings made up for it, and what its owner is told. */
 export type Mend = { key?: string; env?: Record<string, string>; said: string };
 /** What is known of the project: its files' text, the settings it was given, its address, a new random value, and the day of its last commit. */
-export type Knows = { files: string[]; read: (file: string) => string; given: (name: string) => boolean; holds?: (name: string) => boolean; origin: string; draw: () => string; day?: string; moved?: "any" | "only"; changed?: string[] };
+export type Knows = { files: string[]; there?: (file: string) => boolean; read: (file: string) => string; given: (name: string) => boolean; holds?: (name: string) => boolean; origin: string; draw: () => string; day?: string; moved?: "any" | "only"; changed?: string[] };
 
 const NAME = "[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+";
 const LACKS = [
@@ -235,9 +236,9 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
   const as: Mend[] = knows.moved && changed("mirrors") ? [{ key: "mirrors", said: "Its build failed with packages from their original sources: rebuilding with the mirrors its files specify." }] : [];
   if (knows.moved === "only" || (as.length && UNFETCHED.test(plain))) return as;
   const own = project.kind === "compose" && textOf(project) === undefined, { files } = knows;
-  const stack = own ? files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)).map(knows.read).join("\n") : "",
-    handed = [...stack.matchAll(/^\s*env_file:([^\n]*(?:\n\s*-[^\n]*)*)/gm)].flatMap(([, its]) => its!.match(/(?<![\w.\/-])[\w.\/-]*\.env[\w.-]*/g) ?? []).map((f) => f.replace(/^\.\//, "")),
-    takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack) || /^\s*env_file:[^\n]*(\n\s*-[^\n]*)*?\.env\b(?!\.)/m.test(stack) || handed.some((f) => !files.includes(f) && files.some((e) => exampleOf(e) === f));
+  const stacks = files.filter((f) => /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$/.test(f)), stack = own ? stacks.map(knows.read).join("\n") : "",
+    handed = own ? stacks.flatMap((c) => handedOf(knows.read(c)).map((f) => c.replace(/[^/]*$/, "") + f)) : [],
+    takes = (k: string) => new RegExp(`\\$\\{?${k}(?!\\w)`).test(stack) || handed.some((f) => !(knows.there?.(f) ?? files.includes(f)));
   const from = (k: string) => { const all = [...stack.matchAll(new RegExp(`^\\s*(?:-\\s*)?["']?${k}["']?\\s*[:=]\\s*["']?\\$\\{(\\w+)(?::?-)?\\}["']?\\s*$`, "gm"))].map(([, name]) => name!); return all.length ? [...new Set(all)].filter((n) => !knows.given(n)) : [k]; };
   const unset = own ? (new RegExp(`^${UNSET}([\\w, ]+):`, "m").exec(plain)?.[1]?.split(", ") ?? []).filter((k) => !knows.given(k) && !NOT_MADE.test(k)) : [];
   const lacks = [...new Set([...unset, ...lacksOf(plain, knows).filter((k) => !own || takes(k) || !from(k).includes(k))])];

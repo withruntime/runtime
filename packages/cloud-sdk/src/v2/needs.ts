@@ -100,6 +100,9 @@ const BLANK = /^$|change|your|replace|example|secret|password|xxx|todo|<.*>|\*\*
  * Never another server's password, nor half of a pair of keys: a random one in place of none hides that it was never set. */
 const SEALS = /^(?!.*(MAIL|SMTP|LDAP|KEYCHAIN|PROXY|PEM$|PUBLIC_KEY|PRIVATE_KEY|_PATH$|_FILE$|_URL$|EXPIR|_TTL|ALGORITHM|ISSUER|AUDIENCE|_NAME$)).*(PASSWORD|PASSWD|_KEK|SALT|ENCRYPTION_KEY|JWT|SESSION|COOKIE)/;
 
+/** Whether a name's value guards something, or seals what is kept: never given another once a program has used it. */
+export const GUARDS = (name: string) => SIGNS.test(name) || SEALS.test(name) || /(KEY|SECRET|TOKEN)$/.test(name);
+
 /** What an example's own words say of the names under them that whoever runs it draws: never of a key another company gives, whose page they name. */
 const DRAWN = /\bgenerates? (this|these|them|with|using|via|a (random|strong|secure|long))\b|\brandom (string|value|key|secret|token|hex|bytes)|openssl rand|token_(hex|urlsafe)/i;
 
