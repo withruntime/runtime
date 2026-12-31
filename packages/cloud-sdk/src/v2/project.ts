@@ -1,7 +1,7 @@
 import { authorsOf } from "./authors.js";
 import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
-import { HTTPS } from "./images.js";
+import { BELIEVES, HTTPS } from "./images.js";
 import { languageOf, writtenOf } from "./languages.js";
 import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, redisOf, runsOf, URL_OF } from "./needs.js";
 import { storesFor } from "./stores.js";
@@ -95,7 +95,6 @@ export function answers(code: string): boolean {
 export const SETTINGS_FILES = `[${DOTENVS.map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
 /** The Compose text `text` with only those of its files of settings that hold one: Compose refuses the whole project over one with a line that is none. */
 const settled = (text: string, files: string[], read: (file: string) => string) => DOTENVS.filter((f) => files.includes(f) && !/^\s*(export\s+)?[\w.-]+\s*=/m.test(read(f))).reduce((t, f) => t.replace(`{path: ${f}, required: false}, `, ""), text);
-const BELIEVES = { ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true", SERVER_FORWARD_HEADERS_STRATEGY: "native", QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING: "true", FORWARDED_ALLOW_IPS: "127.0.0.1,100.96.1.1" };
 export const TOLD = Object.entries(BELIEVES).map(([k, v]) => `      ${k}: "\${${k}:-${v}}"\n`).join("");
 const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n${TOLD}      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
 
@@ -107,10 +106,11 @@ export const portedAt = (project: Project, port: number): Project => {
   return { ...project, ...(project.text && { text: told(project.text) }), ...(project.beside && { beside: { text: told(project.beside.text), port } }) };
 };
 
-/** The same, beside the databases its folder's own Compose file runs, told at `port` on the network its author's `localhost` is. */
+/** The same, beside the databases its folder's own Compose file runs, told at `port` on the network its author's `localhost` is. There `HOSTNAME`, the address
+ * Next.js's own server listens at, would be its machine's name, which no door leads to. */
 const besides = (text: string): Project => {
   const port = /^      PORT: "(\d+)"$/m.exec(text)![1]!;
-  return { kind: "compose", beside: { text: text.replace(/^  app:$/m, "  runtime-app:").replace(/^    ports: .*$/m, "    network_mode: host"), port: Number(port) } };
+  return { kind: "compose", beside: { text: text.replace(/^  app:$/m, "  runtime-app:").replace(/^(      PORT: .*)$/m, `$1\n      HOSTNAME: "0.0.0.0"`).replace(/^    ports: .*$/m, "    network_mode: host"), port: Number(port) } };
 };
 
 /** What a program is not: the databases, queues and mail catchers a Compose file runs for one. */
@@ -586,7 +586,7 @@ export function storedOf(project: Project, files: string[], read: (file: string)
   const its = needs || there || works ? programOf(files, read, behind, as) : undefined;
   if (its?.kind !== "compose" || !its.beside || (its.django && !needs && !there)) return {};
   const was = Object.fromEntries([...(there?.[0] ?? "").matchAll(/^  (\w+):\n((?:    .*\n)+)/gm)].filter(([, name]) => name !== "page" && name !== "front").map(([, name, text]) => [name!, text!]));
-  const services = { ...needs?.services, ...was }, held = new Map([...Object.entries(needs?.env ?? {}).map(([k, v]) => [k, JSON.stringify(`\${${k}:-${v}}`)] as const), ...[...(there?.[1] ?? "").matchAll(/^      (\w+): ("\$\{\1:-.*\}")$/gm)].map(([, k, v]) => [k!, v!] as const)]);
+  const services = { ...needs?.services, ...was }, held = new Map([...Object.entries(needs?.env ?? {}).map(([k, v]) => [k, JSON.stringify(`\${${k}:-${v}}`)] as const), ...[...(there?.[1] ?? "").matchAll(/^      (\w+): ("\$\{\1:-.*\}")$/gm)].filter(([, k]) => !its.beside!.text.includes(`      ${k}: `)).map(([, k, v]) => [k!, v!] as const)]);
   const after = Object.keys(services), kept = Object.values(services).flatMap((text) => [...text.matchAll(/"([\w-]+):\/[^"]*"/g)].map(([both, name]) => ({ both, name: name! }))), sockets = kept.filter(({ name }) => name.endsWith("-socket")).map(({ both }) => both);
   const lines = [`${after.length ? `    depends_on: {${after.map((s) => `${s}: {condition: service_healthy}`).join(", ")}}\n` : ""}${sockets.length ? `    volumes: [${sockets.join(", ")}]\n` : ""}    environment:\n`, ...[...held].map(([k, v]) => `      ${k}: ${v}\n`)].join("");
   return { stored: { kind: "compose", ...(its.worker && { worker: true as const }), ...(its.works && { works: true as const }), ...(its.django && { django: its.django }), beside: { text: settled(its.beside.text, files, read).replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs?.names ?? {},
@@ -691,7 +691,10 @@ function likeliestOf(files: string[], read: (file: string) => string, given: str
   const bench = files.filter((f) => /^(docker-)?compose\.ya?ml$/.test(f)).filter((f) => { const text = read(f).replace(/^\s*#.*$/gm, ""); return [...text.matchAll(/^[ \t]+(?:image|build):/gm)].length === 1 && /^[ \t]+command:[ \t]*[["']*(?:(?:\/usr)?\/bin\/)?(?:(?:ba|z)?sh|sleep["', ]+infinity|tail["', ]+-f["', ]+\/dev\/null)["'\] \t]*$/m.test(text); });
   if (bench.length) return likeliestOf(files.filter((f) => !bench.includes(f)), read, given, kept);
   const its = files.filter((f) => /^((docker-)?compose(\.override)?\.ya?ml|Dockerfile)$/.test(f));
-  if (its.length && !its.some((f) => f.includes("override"))) return [...toldOf(files, read, given, kept), ...toldOf(files.filter((f) => !its.includes(f)), read, given, kept).filter((w) => !w.at && !w.of && !w.cloud && runsAlone(w.project)).slice(0, 2).map((w) => ({ ...w, source: its[0]!, view: [files.filter((f) => !its.includes(f)), read] as Way["view"] }))];
+  if (its.length && !its.some((f) => f.includes("override"))) {
+    const first = toldOf(files, read, given, kept), had = new Set(first.filter((w) => !w.at && !w.of).map((w) => JSON.stringify(w.project)));
+    return [...first, ...toldOf(files.filter((f) => !its.includes(f)), read, given, kept).filter((w) => !w.at && !w.of && !w.cloud && runsAlone(w.project) && !had.has(JSON.stringify(w.project))).slice(0, 2).map((w) => ({ ...w, source: its[0]!, view: [files.filter((f) => !its.includes(f)), read] as Way["view"] }))];
+  }
   return toldOf(files, read, given, kept);
 }
 /** A program or pages that a project's own source makes, with no file made for a machine. */
@@ -717,7 +720,7 @@ function foundOf(files: string[], read: (file: string) => string, given: string[
   const top = projectOf(files, read);
   if (top) {
     const own = files.filter((f) => STACKS.test(f)), below = top.kind === "compose" && !top.text && !top.beside && storesOf(own.map(read).join("\n")) ? foundOf(files.filter((f) => !own.includes(f)), read, given) : [];
-    if (below.every((w) => w.project.kind === "site" && !w.project.members)) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
+    if (below.every((w) => w.project.kind === "site" && !w.project.members && !w.project.build)) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
     const ways = below.flatMap((w): Way[] => { const its = w.at && !w.above ? programOf(files.filter((f) => f.startsWith(`${w.at}/`)).map((f) => f.slice(w.at.length + 1)), (f) => read(`${w.at}/${f}`)) : undefined; return its?.kind === "compose" && its.beside && !its.worker ? [{ at: "", of: w.at, project: { ...its, beside: { ...its.beside, text: movedTo(its.beside.text, w.at) } } }, w] : [w]; });
     return [...ways.map((w) => ({ ...w, under: own[0]!, ...(!w.at && !w.of && { view: [files.filter((f) => !own.includes(f)), read] as Way["view"] }) })), { at: "", project: top, kept: true }];
   }
@@ -827,6 +830,10 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const written = ["preinstall", "install", "postinstall", "prepare", "prebuild", "build"].map((k) => runsOf(p.scripts?.[k] ?? "", p.scripts ?? {}, [], read)).join("\n");
   const client = uses("prisma") && !/\bprisma generate\b/.test(written) && files.some((f) => /\.prisma$/.test(f) && !ASIDE.test(f) && /^\s*generator\s+\w+\s*\{/m.test(read(f))) ? 'DATABASE_URL="${DATABASE_URL:-postgresql://localhost/none}" npx prisma generate' : "";
   const types = `${client && `{ ${client} || true; } && `}${synced}`;
+  if (!worker && builds && uses("@cloudflare/vite-plugin") && !files.some((f) => WRANGLER.test(f))) {
+    const from = ["migrations", "drizzle"].find((d) => files.some((f) => f.startsWith(`${d}/`) && /^[^/]+\.sql$/.test(f.slice(d.length + 1))));
+    return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}${tool ? `npx -y ${builds}` : "npm run build"}`].filter(Boolean).join(" && "), web: `${WRANGLES} c=$(ls dist/server/wrangler.json dist/*/wrangler.json 2> /dev/null | head -1); ${from ? `for d in $(node -e 'const f = require("fs"), c = process.argv[1], j = JSON.parse(f.readFileSync(c)), its = j.d1_databases ?? []; if (its.length === 1) { its[0].migrations_dir = process.cwd() + "/${from}"; f.writeFileSync(c, JSON.stringify(j)); console.log(its[0].binding); }' $c); do npx wrangler d1 migrations apply $d --local --persist-to .wrangler/state -c $c; done; ` : ""}exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${AS_HTTPS} ${WRANGLED}` };
+  }
   if (!worker && bound && builds) {
     const dirs = [...new Set(files.filter((f) => WRANGLER.test(f)).flatMap((f) => [...read(f).matchAll(/"?database_name"?\s*[:=]\s*["']([\w-]+)["']/g)].map(([, d]) => d!)))], tables = files.some((f) => /^migrations\/.*\.sql$/.test(f)) ? dirs.map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
     return { kind: "app", build: [!uses("wrangler") && "bun add wrangler@4", install, OLD, `${types}${tool ? `npx -y ${builds}` : "npm run build"}`].filter(Boolean).join(" && "), web: `${WRANGLES} ${tables}for c in dist/server/wrangler.json .svelte-kit/cloudflare/wrangler.json wrangler.jsonc wrangler.json wrangler.toml; do [ ! -f $c ] || break; done; exec npx wrangler dev --local -c $c --persist-to .wrangler/state ${AS_HTTPS} ${WRANGLED}` };
@@ -900,8 +907,8 @@ function listOf(files: string[], read: (file: string) => string): string | undef
   return named ? `echo '-r ${named}' > requirements.txt` : imports.length ? `printf '%s\\n' ${imports.join(" ")} > requirements.txt` : undefined;
 }
 /** The packages a pyproject.toml names, written as `requirements.txt`: with the smallest of its optional groups that holds one its code imports and
- * the first list leaves out (`app = ["streamlit"]`, its page's own), and itself where it is compiled, which no import finds uncompiled. */
-const listed = (imports: string[]) => `python3 -c 'import re, sys, tomllib; its = tomllib.load(open("pyproject.toml", "rb")); p = its["project"]; of = lambda d: re.split(r"[^A-Za-z0-9._-]", d)[0].lower().replace("_", "-"); have = set(map(of, p["dependencies"])); more = [min(g, key=len) for m in sys.argv[1:] if m not in have for g in [[g for g in p.get("optional-dependencies", {}).values() if m in map(of, g)]] if g]; print(*dict.fromkeys(p["dependencies"] + sum(more, [])), *(["."] if re.match("scikit_build_core|maturin|mesonpy", its.get("build-system", {}).get("build-backend", "")) else []), sep="\\n")'${imports.map((m) => ` ${m}`).join("")} > requirements.txt`;
+ * the first list leaves out (`app = ["streamlit"]`, its page's own), and itself where it is compiled, or a folder of it has another name than its package: no import finds either as it lies there. */
+const listed = (imports: string[]) => `python3 -c 'import re, sys, tomllib; its = tomllib.load(open("pyproject.toml", "rb")); p = its["project"]; of = lambda d: re.split(r"[^A-Za-z0-9._-]", d)[0].lower().replace("_", "-"); have = set(map(of, p["dependencies"])); more = [min(g, key=len) for m in sys.argv[1:] if m not in have for g in [[g for g in p.get("optional-dependencies", {}).values() if m in map(of, g)]] if g]; print(*dict.fromkeys(p["dependencies"] + sum(more, [])), *(["."] if re.match("scikit_build_core|maturin|mesonpy", its.get("build-system", {}).get("build-backend", "")) or any(its.get("tool", {}).get("setuptools", {}).get("package-dir", {})) else []), sep="\\n")'${imports.map((m) => ` ${m}`).join("")} > requirements.txt`;
 
 /** What answers visitors, among Python's packages. */
 const SERVERS = new Set([...FRONTS.split("|"), "fastapi", "flask", "django", "dash", "uvicorn", "gunicorn", "aiohttp", "sanic", "starlette", "panel", "bokeh", "bottle"]);

@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 type Read = (file: string) => string;
 /** `env` (`NAME=value`), for each image that a step `where` holds for is run in; `key`: what the project is told it by. */
 export type Setting = { key: string; env: string; where: (line: string) => boolean };
@@ -46,14 +48,85 @@ if (/\/server\/entry\.mjs$/.test(process.argv[1]) || require("fs").existsSync("d
       return text && text.includes(TOLD) ? { ...file, source: text.replace(TOLD, '"allowedDomains":[{"protocol":"https"}]') } : file;
     },
   });`.split("\n"), "HTTPS", 'ENV NODE_OPTIONS="${NODE_OPTIONS:-} --require /https.cjs"'];
-/** `text`, the Dockerfile `file`, with [`HTTPS`] at the end of each stage that a Node program starts in; undefined where it has none, or names a syntax older than files in it. */
+/** What tells a framework to take its visitor's scheme and address of the headers Runtime sends, which no visitor can write: each its own setting, at which an
+ * author's own value stays. From whom is not named: a container is asked by its network's own address or by its caller's. */
+export const BELIEVES = { ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true", SERVER_FORWARD_HEADERS_STRATEGY: "native", QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING: "true", FORWARDED_ALLOW_IPS: "*" };
+export const BELIEVED = `ENV ${Object.entries(BELIEVES).map(([k, v]) => `${k}="\${${k}:-${v}}"`).join(" ")}`;
+/** `text`, the Dockerfile `file`, with [`HTTPS`] at the end of each stage that a Node program starts in, unless it names a syntax older than files in it, and
+ * [`BELIEVED`] at the end of each that one of Python, Java or .NET does; undefined where it has none. */
 export function withHttps(file: string, text: string): string | undefined {
-  if (!OURS.test(file) || /^#\s*syntax\s*=\s*\S*:(1\.[0-3](?!\d)|experimental)/im.test(text)) return undefined;
+  if (!OURS.test(file)) return undefined;
+  const old = /^#\s*syntax\s*=\s*\S*:(1\.[0-3](?!\d)|experimental)/im.test(text), HAS = [[/\b(node|nodejs|npm|npx|pnpm|yarn)\b/i, old ? [] : HTTPS], [/\b(python3?|pip3?|uv|poetry|uvicorn|gunicorn|dotnet|aspnet|java|jre|jdk|openjdk\d*|\w*temurin|maven|gradle)\b/i, [BELIEVED]]] as const;
   const lines = text.split("\n"), stages = stagesOf(lines);
-  const its = stages.filter((s, n) => (n === stages.length - 1 || s.steps.some((l) => /^\s*(CMD|ENTRYPOINT)\b/i.test(l))) && s.made.some((m) => [stages[m]!.from, ...stages[m]!.steps].some((l) => /\b(node|nodejs|npm|npx|pnpm|yarn)\b/i.test(l.replace(/--from=\S+|node_modules/g, "")))));
+  const its = stages.filter((s, n) => n === stages.length - 1 || s.steps.some((l) => /^\s*(CMD|ENTRYPOINT)\b/i.test(l))).map((s) => {
+    const how = s.made.flatMap((m) => [stages[m]!.from, ...stages[m]!.steps]).map((l) => l.replace(/--from=\S+|node_modules/g, ""));
+    return { end: s.end, more: HAS.flatMap(([is, put]) => (how.some((l) => is.test(l)) ? put : [])) };
+  }).filter((s) => s.more.length);
   if (!its.length) return undefined;
-  for (const { end } of its.reverse()) lines.splice(end, 0, ...(end === lines.length && lines.at(-1) === "" ? (lines.pop(), [...HTTPS, ""]) : HTTPS));
+  for (const { end, more } of its.reverse()) lines.splice(end, 0, ...(end === lines.length && lines.at(-1) === "" ? (lines.pop(), [...more, ""]) : more));
   return lines.join("\n");
+}
+
+/** What keeps each empty `public` of a Next.js app that its Dockerfile copies: git keeps no empty folder, so the author's image builds only on the author's computer. */
+export function emptied(files: string[], read: Read): string[] {
+  return [...new Set(files.filter((f) => OURS.test(f)).flatMap((f) => {
+    const text = read(f).replace(/\\\r?\n/g, " "), homes = [...text.matchAll(/^\s*WORKDIR\s+(\/\S*)/gim)].map(([, h]) => `${h!.replace(/\/$/, "")}/`).sort((a, b) => b.length - a.length);
+    return [...text.matchAll(/^\s*COPY\s+(?=[^\n]*--from=)(?:--\S+\s+)*(\/\S*\/public)\/?\s/gim)].flatMap(([, path]) => {
+      const its = path!.slice(homes.find((h) => path!.startsWith(h))?.length ?? path!.length), app = its.replace(/public$/, "");
+      const above = f.split("/").slice(0, -1).map((_, n, all) => `${all.slice(0, all.length - n).join("/")}/`).concat(""), base = its && above.find((a) => files.includes(`${a}${app}package.json`));
+      return typeof base !== "string" || !its || !/"next"\s*:/.test(read(`${base}${app}package.json`)) || files.some((x) => x.startsWith(`${base}${its}/`)) ? [] : [`${base}${its}/.gitkeep`];
+    });
+  }))];
+}
+
+const COPIES = /^\s*(?:COPY|ADD)\s+((?:--\S+\s+)*)(.+)$/i, STARTS = /^\s*(?:CMD|ENTRYPOINT)\s+(.+)$/i, ON_PATH = ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"];
+const wordsOf = (text: string) => text.split(/[\s"'`,;&|()[\]]+/).filter(Boolean);
+
+/** The scripts of a folder that its Dockerfiles or its Compose `stacks` start by their own path: Docker on Windows sends every file as one that may be, so an author there never
+ * learns that git says this one may not, and here it could only end in "Permission denied". No other script is named: Postgres and MySQL read one put where they set up, and run it instead if it may be. */
+export function startedBy(files: string[], stacks: string[], read: Read): string[] {
+  const images = files.filter((f) => OURS.test(f)), named = new Set([...images, ...stacks].flatMap((f) => wordsOf(read(f)).map((w) => posix.basename(w)))), scripts = files.filter((f) => named.has(posix.basename(f)) && !images.includes(f)), out = new Set<string>();
+  const told: string[] = [], held = new Map<string, string>();
+  for (const stack of stacks) {
+    let deep = -1;
+    for (const line of read(stack).split(/\r?\n/)) {
+      const [, pad, key, rest] = /^(\s*)(?:- )?(?:(command|entrypoint):)?(.*)$/.exec(line)!, at = pad!.length;
+      if (key) deep = at, told.push(...wordsOf(rest!));
+      else if (deep >= 0 && line.trim() && (at > deep || (at === deep && /^\s*- /.test(line)))) told.push(...wordsOf(rest!));
+      else if (line.trim()) deep = -1;
+      const mount = /^\s*- ["']?(\.{1,2}\/[^:\s]+):(\/[^:"'\s]+)/.exec(line);
+      if (mount) held.set(mount[2]!, posix.join(posix.dirname(stack), mount[1]!));
+    }
+  }
+  for (const word of told) if (held.has(word)) out.add(held.get(word)!);
+  for (const f of images) for (const base of f.split("/").slice(0, -1).map((_, n, all) => `${all.slice(0, all.length - n).join("/")}/`).concat("")) {
+    const its = new Map<string, string>(), homes: string[] = [], started = (words: string[], home: string) => {
+      for (const w of words) for (const at of w.includes("/") ? [posix.resolve(home, w)] : ON_PATH.map((p) => `${p}/${w}`)) if (its.has(at)) out.add(its.get(at)!);
+    };
+    const stages = stagesOf(read(f).replace(/\\\r?\n/g, " ").split(/\r?\n/));
+    for (const [n, { steps, made }] of stages.entries()) {
+      let home = homes[made[1] ?? -1] ?? "/";
+      for (const step of steps) {
+        const [, flags, what] = COPIES.exec(step) ?? [], starts = STARTS.exec(step)?.[1], runs = /^\s*RUN\s+(?:--\S+\s+)*(.+)$/i.exec(step)?.[1];
+        home = posix.resolve(home, /^\s*WORKDIR\s+["']?([^\s"']+)/i.exec(step)?.[1] ?? ".");
+        if (starts) started(wordsOf(starts), home);
+        if (runs) started(runs.split(/&&|\|\|?|;/).flatMap((c) => wordsOf(c).find((w) => !/^\w+=/.test(w)) ?? []), home);
+        const paths = what && !what.startsWith("<<") ? wordsOf(what) : [], to = paths.pop();
+        if (!to || /--chmod=/.test(flags!)) continue;
+        const there = posix.resolve(home, to), from = /--from=/.test(flags!), known: [string, string][] = from ? [...its] : scripts.filter((s) => s.startsWith(base)).map((s) => [`/${s.slice(base.length)}`, s]);
+        for (const path of paths) {
+          const src = posix.resolve("/", path), like = /[*?]/.test(src) ? new RegExp(`^${src.replace(/[.+^${}()|\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]")}$`) : undefined;
+          for (const [at, s] of known) {
+            if (at === src || like?.test(at)) its.set(posix.join(there, posix.basename(at)), s), its.set(there, s);
+            else if (at.startsWith(src === "/" ? src : `${src}/`)) its.set(posix.join(there, at.slice(src.length)), s);
+          }
+        }
+      }
+      homes[n] = home;
+      if (n === stages.length - 1) started(told, home);
+    }
+  }
+  return [...out].filter((f) => files.includes(f) && /^#!/.test(read(f)));
 }
 
 /** `text`, the Dockerfile `file`, with those of `settings` that it has a step for, and their keys; undefined where it has none. */

@@ -19,11 +19,11 @@ const NEON = /@neondatabase\/serverless|@prisma\/adapter-neon|drizzle-orm\/neon-
 const OVER_HTTPS = /["'\s/](@upstash\/redis|@vercel\/kv)["'\s@/]/;
 const OVER_NAME = /^(?:UPSTASH_REDIS_REST|KV_REST_API)_(?:(URL)|TOKEN)$/;
 /** What signs a session or a token, for which any random value is right: never a key that encrypts what is kept. */
-const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|CRON_SECRET|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_(ACCESS_|REFRESH_)?SECRET(_KEY)?|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
+const SIGNS = /^((NEXT|BETTER_)?AUTH_SECRET|(DJANGO_|FLASK_)?SECRET_KEY|SECRET_KEY_BASE|CRON_SECRET|(ADMIN_)?(SESSION|COOKIE|TOKEN|PAYLOAD)_SECRET|JWT_((ACCESS_|REFRESH_)?SECRET(_KEY)?|SIGNING_KEY)|(ACCESS|REFRESH)_TOKEN_SECRET)$/;
 /** A name in the list of settings that a program checks its whole environment by (`z.object({ DATABASE_URL: z.string() }).parse(process.env)`). */
 const CHECKED = /^[ \t]+["']?([A-Z][A-Z0-9_]*)["']?:\s*(?:z|v|t|[Jj]oi|yup|Type|str|num|url|envalid)\s*[.(]/gm;
 /** Where a project keeps what is about it, not it. */
-export const ASIDE = /(^|\/)(tests?|e2e|__tests__|docs|examples?)\//;
+export const ASIDE = /(^|\/)(tests?|e2e|__tests__|testdata|docs|examples?)\/|_test\.(go|py|rb|exs)$|(^|\/)spec\/.*\.rb$|_spec\.rb$|(^|\/)(test_[^/]*|conftest)\.py$/;
 /** What a build for browsers puts before a name whose value its pages may show. */
 export const SHOWN = /^(NEXT_PUBLIC|NUXT_PUBLIC|EXPO_PUBLIC|PUBLIC|VITE|REACT_APP|VUE_APP|GATSBY)_/;
 /** After a name that has nothing in its place where none is given: no other value, and no question whether there is one. */

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
+import { resolve4 } from "node:dns/promises";
 import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:path";
@@ -13,7 +14,8 @@ import { BARE, FROM_SQL, MAKE_TABLES, TABLELESS, asSql, tablesOf, whereIn } from
 import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
-import { AUDIT, PNPM, saysAudit, type Setting, withHttps, withSettings } from "./images.js";
+import { plainCaddy } from "./caddy.js";
+import { AUDIT, emptied, PNPM, saysAudit, type Setting, startedBy, withHttps, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
@@ -345,7 +347,7 @@ def answer(port, host, wait, path="/", **more):
     try:
         c.request("GET", path, headers={"Host": host, "Accept": "text/html,*/*", "X-Forwarded-For": "192.0.2.1", **more})
         r = c.getresponse()
-        said[port, host, path] = r.status, r.getheader("content-type") or ""
+        said[port, host, path] = r.status, r.getheader("content-type") or "", None if r.getheader("set-cookie") else r.getheader("location")
         return r.status
     except TimeoutError: return 0
     except (OSError, http.client.HTTPException): return None
@@ -358,8 +360,11 @@ def ask(port):
     # Asked by the name it takes it answers otherwise, be it that nothing is at its top; one that asks who calls says the same to any name.
     if first and first == any_ and refusal(port, f"localhost:{port}", 10) != first: local.append(port)
     # What its link opens, by the name that link uses: a page, or the way to one.
-    is_, kind = said.get((port, f"localhost:{port}" if port in local else name % port, "/"), (0, ""))
-    if is_ < 300 and "html" in kind or 300 <= is_ < 400 or is_ == 401 and "json" not in kind: pages.append(port)
+    at = f"localhost:{port}" if port in local else name % port
+    is_, kind, to = said.get((port, at, "/"), (0, "", None))
+    # Asked over HTTPS, it sends its visitor to that same address, and does so again there.
+    if 300 <= is_ < 400 and to in ("/", f"https://{at}", f"https://{at}/"): rounds.append(port)
+    elif is_ < 300 and "html" in kind or 300 <= is_ < 400 or is_ == 401 and "json" not in kind: pages.append(port)
 def held(s):
     its = run("docker", "compose", "ps", "-aq", s).split()
     return json.loads(run("docker", "inspect", *its)) if its else []
@@ -417,38 +422,47 @@ if used() - cpu <= 1:
     left = {s: cs for s, cs in left.items() if len(quiet[s]) == len(want[s])}
 # Behind a proxy with nothing there, what ended says why.
 if fronts or not want: left = {**{s: cs for s in services() if any(map(bad, cs := held(s)))}, **left}
-local, pages, asks = [], [], [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
+local, pages, rounds, turned, asks = [], [], [], {}, [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
 for t in asks: t.start()
 for t in asks: t.join()
-print(json.dumps({"local": sorted(local), "pages": sorted(pages), "left": {s: why(s, cs) for s, cs in left.items()}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else "", "works": used() - cpu > 1 or bool(fronts) and starting()}))`;
+for s, ps in want.items():
+    if s not in left and (its := [str(p) for p in ps if p in rounds]): turned[s] = ["turns", f"port {', '.join(its)} redirects every visitor to the address they asked for, over and over. Runtime serves HTTPS itself and passes plain HTTP on: turn off this service's own redirect to HTTPS, or have it read X-Forwarded-Proto", run("docker", "compose", "logs", "--no-log-prefix", "--tail", "20", s, err=subprocess.STDOUT)]
+print(json.dumps({"local": sorted(local), "pages": sorted(pages), "left": {**{s: why(s, cs) for s, cs in left.items()}, **turned}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else "", "works": used() - cpu > 1 or bool(fronts) and starting()}))`;
 
 /** The ports that a stack's services on its machine's own network (`network_mode: host`) listen at, which its Compose file has no place to
- * say: each that answers a request, else each there is, once two looks agree. Those on 127.0.0.1 are its machine's alone. */
-const HOSTED = String.raw`import http.client, json, re, subprocess, time
+ * say: each that answers a request, else each there is, once two looks agree. Those on 127.0.0.1 are its machine's alone, but for the page of a
+ * service built here where no other of them has one: its author's own nginx, outside the file, leads to it. */
+export const HOSTED = String.raw`import http.client, json, re, subprocess, time
 def run(*c): return subprocess.run(c, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace").stdout
 def talks(port):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try: return c.request("GET", "/") or bool(c.getresponse())
     except (OSError, http.client.HTTPException): return False
     finally: c.close()
-found, end = None, time.monotonic() + 60
-while time.monotonic() < end:
+its = json.loads(run("docker", "compose", "config", "--format", "json") or "{}").get("services", {})
+built = {s for s, x in its.items() if x.get("build") and x.get("network_mode") == "host"}
+found, begun = None, time.monotonic()
+while time.monotonic() < begun + 60:
     ids = run("docker", "compose", "ps", "-q").split()
     on = {c["Id"]: c["Config"]["Labels"]["com.docker.compose.service"] for c in (json.loads(run("docker", "inspect", *ids)) if ids else []) if c["HostConfig"]["NetworkMode"] == "host"}
     if not on: break
     now = set()
     for l in run("ss", "-Hltnp").splitlines():
         at, port = l.split()[3].rsplit(":", 1)
-        if at.startswith("127.") or at == "[::1]": continue
+        inner = at.startswith("127.") or at == "[::1]"
         for pid in re.findall(r"pid=(\d+)", l):
             try: of = open(f"/proc/{pid}/cgroup").read()
             except OSError: continue
-            now |= {(s, int(port)) for i, s in on.items() if i in of}
-    if now and now == found: break
+            now |= {(s, int(port), inner) for i, s in on.items() if i in of}
+    if now and now == found and (not built or built & {s for s, *_ in now} or time.monotonic() > begun + 20): break
     found = now
     time.sleep(2)
-found = sorted(found or [])
-print(json.dumps({"ports": [{"service": s, "port": p} for s, p in [x for x in found if talks(x[1])] or found], "logs": "" if found else run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") + run("docker", "compose", "logs", "--tail", "20")}))`;
+found = found or set()
+inner = {(s, p) for s, p, i in found if i and s in built and talks(p)}
+found = sorted({(s, p) for s, p, i in found if not i})
+met = [x for x in found if talks(x[1])]
+if inner and not built & {s for s, _ in met}: found = met = sorted(inner)
+print(json.dumps({"ports": [{"service": s, "port": p} for s, p in met or found], "logs": "" if found else run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") + run("docker", "compose", "logs", "--tail", "20")}))`;
 
 /** The ports a stack's services answer a request at though its Compose file publishes none (its author puts a proxy of their own before it): of those their
  * images and its `expose` name, those of the images built here before any other's. Looked for as long as a page takes to come, and not at all where
@@ -511,14 +525,15 @@ const PACKED = /^\s*(platforms|cache_to|provenance|sbom|attest|outputs?)\s*:/m;
  * MinIO's community fork, of the same commands, folder and health checks. Only where the registry says there is none (Quay's word for a repository taken
  * away is that one may not see it): one still to be had is used itself.
  */
-export const GONE = String.raw`for i in $(grep -rhoE --include='*ockerfile*' --include='*compose*.y*ml' "(^FROM .*|image: *[\"']?)(openjdk:[0-9]|((docker|quay)\.io/)?minio/(minio|mc)\b)[A-Za-z0-9._:-]*" . 2> /dev/null | sed -E "s/^FROM +(--[^ ]+ +)*//; s/.*image: *[\"']?//" | sort -u); do
+export const GONE = String.raw`for i in $(grep -rhoE --include='*ockerfile*' --include='*compose*.y*ml' "(^FROM .*|image: *[\"']?)(openjdk:[0-9]|((docker|quay)\.io/)?minio/(minio|mc)\b|(docker\.io/)?bitnami/[a-z0-9-]+)[A-Za-z0-9._:-]*" . 2> /dev/null | sed -E "s/^FROM +(--[^ ]+ +)*//; s/.*image: *[\"']?//" | sort -u); do
   case $i in
     openjdk:*) t=$(cut -d: -f2 <<< "$i"); k=jdk; case $t in *jre*) k=jre;; esac; case $t in *alpine*) k=$k-alpine;; esac; of=eclipse-temurin:$(grep -oE '^[0-9]+' <<< "$t")-$k; is="the same Java";;
-    *minio/minio*) of=pgsty/minio; is="MinIO's community fork";;
+    *minio/minio*) of=pgsty/silo; is="MinIO's community fork";;
+    *bitnami/*) of=bitnamilegacy/$(sed 's/.*bitnami.//' <<< "$i"); is="the same image, which gets no more updates";;
     *) of=pgsty/mc; is="MinIO's community fork";;
   esac
   docker image inspect "$i" > /dev/null 2>&1 && continue
-  said=$(docker pull -q "$i" 2>&1) || { grep -qiE 'not found|does not exist|manifest unknown|unauthorized' <<< "$said" && docker pull -q $of > /dev/null && docker tag $of "$i" && echo "$i is gone from its registry: $of, $is, stands in for it."; }
+  said=$(docker pull -q "$i" 2>&1) || { grep -qiE 'not found|does not exist|manifest unknown|unauthorized' <<< "$said" && docker pull -q $of > /dev/null && case $of in */silo) printf 'FROM %s\nRUN ln -s silo /usr/bin/minio\n' $of | docker build -q -t "$i" - > /dev/null;; *) docker tag $of "$i";; esac && echo "$i is gone from its registry: $of, $is, stands in for it."; }
 done; true`;
 
 /** A container Docker waits up to a minute to begin again, though what it lacked is there now: stopped, so this start is its first (its volumes stay). */
@@ -1169,6 +1184,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     await callRoute(t, routes[`${was}.delete`]!, { id: old }, NO_UNDO);
     made = undefined;
   }
+  if (own.includes(".openai/hosting.json") && own.some((f) => /\.[jt]sx?$/.test(f) && sent.includes(f) && read(f).includes("oai-authenticated-user"))) say("This project came from ChatGPT Sites. If it knows its users by Sign in with ChatGPT, give it a login of its own before you share the link: outside ChatGPT, any visitor can send those headers.");
+  const direct = [...own.filter((f) => sent.includes(f) && holdsSettings(f)).flatMap((f) => read(f).split("\n")), ...Object.entries((asked["env"] as Thing | undefined) ?? {}).map(([k, v]) => `${k}=${v}`)].flatMap((l) => { const m = /^\s*(?:export\s+)?(\w+)\s*=.*@(db\.[a-z0-9]+\.supabase\.co)\b/.exec(l); return m ? [[m[1]!, m[2]!] as const] : []; });
+  const six = (await Promise.all(direct.map(async ([k, host]) => ((await resolve4(host).catch(() => [])).length ? [] : [k])))).flat();
+  if (six.length) say(`${[...new Set(six)].join(", ")} ${new Set(six).size > 1 ? "use" : "uses"} Supabase's direct address, which has only IPv6, and Runtime connects over IPv4. Use the Session pooler string instead: in Supabase, under Connect.`);
   const keyed = kind === "app" || (kind === "site" && (project.build !== undefined || project.functions !== undefined));
   const choice = made ? choiceOf(marks[KEYS]) : choiceOf("hidden"), holds = ((made?.["secrets"] as unknown[] | undefined) ?? []).map(String);
   const turns = made !== undefined && !choice.hides && bared.includes("none");
@@ -1244,17 +1263,21 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (to !== is) sentAs.set(f, Buffer.from(to, "latin1"));
   }
   const inImages: Setting[] = kind !== "compose" || keys.includes("source") ? [] : [...(keys.includes("pnpm") ? [PNPM] : []), ...(keys.includes("torch") || !leavesOpen(own, read) ? [] : [FOR_CPUS]), ...(saysAudit(own, read) ? [] : [AUDIT])];
+  const caddies = plainCaddy(own, (f) => readFileSync(join(dir, f)).toString("latin1"), own.filter((f) => COMPOSE.test(kind === "compose" && project.in && f.startsWith(`${project.in}/`) ? f.slice(project.in.length + 1) : f)), ((made["doors"] as { port: number }[] | undefined) ?? []).map((d) => d.port));
   const mirrored = new Set<string>(), put_ = new Set<string>(), near = (f: string, text: string) => {
+    if (caddies[f]) return caddies[f];
     const its = keys.includes("mirrors") ? undefined : nearer(f, text, (x) => sent.includes(x)); for (const m of its?.mirrors ?? []) mirrored.add(m);
     const set = withSettings(f, its?.text ?? text, inImages);
     for (const k of set?.keys ?? []) put_.add(k);
     const is = set?.text ?? its?.text ?? text;
     return (kind === "compose" && withHttps(f, is)) || is;
   };
-  for (const f of sent) if (holdsSources(f) && lstatSync(join(dir, f)).isFile()) {
+  for (const f of sent) if ((holdsSources(f) || caddies[f]) && lstatSync(join(dir, f)).isFile()) {
     const is = (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"), to = near(f, is);
     if (to !== is) sentAs.set(f, Buffer.from(to, "latin1"));
   }
+  const starts = new Set(startedBy(own.filter((f) => sent.includes(f)), own.filter((f) => COMPOSE.test(posix.basename(f)) && sent.includes(f)), read).filter((f) => lstatSync(join(dir, f)).isFile() && !(statSync(join(dir, f)).mode & 0o111)));
+  for (const f of starts) sentAs.set(f, sentAs.get(f) ?? readFileSync(join(dir, f)));
   /** Each hidden key with its placeholder, read of the machine's own environment, which holds a change within 5 seconds. */
   async function placeholders(): Promise<{ name: string; value: string; placeholder: string }[]> {
     const its_ = [...hidden, ...stays.map((k) => ({ name: k, value: "" }))], names = [...its_.map((h) => h.name), ...back];
@@ -1416,6 +1439,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     aside[`${pre}compose.override.yaml`] = `services:\n${[...new Set([...(built ? [built] : []), ...asking])].map((s) => `  ${s}:\n${s === built ? "    build: .\n" : ""}${gpus[s] ?? ""}`).join("")}`;
     say(`${asking.join(", ")} ask${asking.length > 1 ? "" : "s"} for an NVIDIA GPU, which its machine does not have: started without one, on its CPUs.`);
   }
+  for (const f of emptied(own, read)) aside[f] = "";
   if (both?.page) aside["compose.override.yaml"] = `${aside["compose.override.yaml"] ?? "services:\n"}${both.page.text}`;
   /** The plain values of those that `was`, the settings made before, does not hold. */
   const plain = async (was: string): Promise<Record<string, string>> => {
@@ -1467,10 +1491,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const put = async (its: string[]) => {
     const whole = its.filter((f) => !sentAs.has(f));
     if (whole.length || !its.length) await call("uploadFolder", { id: name, path: up, ...user, data: tarOf(dir, whole) });
-    for (const f of its) if (sentAs.has(f)) await call("write", { id: name, path: `${up}/${f}`, mode: (statSync(join(dir, f)).mode & 0o777).toString(8), data: sentAs.get(f)! });
+    for (const f of its) if (sentAs.has(f)) await call("write", { id: name, path: `${up}/${f}`, mode: ((statSync(join(dir, f)).mode | (starts.has(f) ? 0o111 : 0)) & 0o777).toString(8), data: sentAs.get(f)! });
   };
   const ours = ["compose.yaml", "compose.override.yaml"].filter((f) => f in aside && !all.includes(f));
   if (ours.length) aside[".dockerignore"] = `${aside[".dockerignore"] ?? (all.includes(".dockerignore") ? read(".dockerignore") : "")}\n${ours.join("\n")}\n`;
+  if (Object.keys(caddies).length) say(`Runtime serves HTTPS for this project's Caddy, so it is sent set to plain HTTP: ${Object.keys(caddies).sort().join(", ")}. Your folder is unchanged.`);
   if (mirrored.size) say(`Its files fetch packages from ${[...mirrored].sort().join(", ")}, mirrors far from here: downloading them from their original sources instead. Your folder is unchanged.`);
   if (put_.has("torch")) say("Installing PyTorch's CPU build: the default one adds 5 GB for a GPU, which this machine does not have. Your folder is unchanged.");
   if (put_.has("audit")) say("Skipping npm's audit in its image's build, which can wait up to a minute for it: run npm audit to see it.");
@@ -1716,7 +1741,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const done = Object.entries(look.left).filter(([, [state, why]]) => state === "ended" && /exited with code 0$/.test(why)).filter(() => pages.some((p) => !look.left[p.service]));
     for (const [service, [, , logs]] of done) say(`${service} finished without an error (code 0), so it has no URL.${logs.trim() ? ` ${LAST}${logs}` : ""}`);
     const dead = Object.entries(look.left).filter(([service, [state]]) => state !== "off" && !done.some(([s]) => s === service));
-    for (const [service, [, why, logs]] of dead) say(`${service} isn't responding${slow[service] ? ` after ${waited} s` : ""}: ${why}.${slow[service] ? ` If it's just slow to start, it will appear at${slow[service]}.` : ""} ${LAST}${logs}`);
+    for (const [service, [, why, logs]] of dead) say(`${service} isn't responding${slow[service] ? ` after ${waited} s` : ""}: ${why}.${slow[service] ? ` If it's just slow to start, this link opens it once it responds:${slow[service]}\n` : " "}${LAST}${logs}`);
     if (dead.length) say(`${look.ps}Fix it and run this again. Its full logs: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${its} logs`);
     if (untold && !dead.length) say(UNTOLD(name));
     for (const port of dead.length ? [] : closed) {

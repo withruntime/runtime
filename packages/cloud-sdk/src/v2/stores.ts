@@ -307,7 +307,7 @@ export function connectionsOf(files: string[], read: Read, given: string[] = [])
     }
   const mode = laravel && files.includes("artisan") ? calledIn(laravelOf(files, read)) : undefined, sets = new Map<Kind, [string, Word][]>();
   for (const k of laravel ? [...(mode === "mysql" ? ["DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"] : []), ...(redisOf(files, read) ? ["REDIS_HOST", "REDIS_PORT", ...(/^(null)?$/.test(own.get("REDIS_PASSWORD") ?? "") ? [] : ["REDIS_PASSWORD"])] : [])] : names) {
-    const said = calledIn(k.replaceAll("_", " ")), kind = (said === "none" ? undefined : said) ?? (/^(CELERY_)?(BROKER_URL|RESULT_BACKEND)$/.test(k) ? "redis" : /^(DB|DATABASE|SQLALCHEMY_DATABASE)_/.test(k) ? (laravel ? "mysql" : main) : undefined);
+    const said = calledIn(k.replaceAll("_", " ")), kind = (said === "none" ? undefined : said) ?? (/^(CELERY_)?(BROKER_URL|RESULT_BACKEND)$|^CHANNEL_LAYERS?_URL$/.test(k) ? "redis" : /^(DB|DATABASE|SQLALCHEMY_DATABASE)_/.test(k) ? (laravel ? "mysql" : main) : undefined);
     if (!kind || kind === "postgres" || /_REST_/.test(k) || !(laravel || drivers.includes(kind))) continue;
     const w = setting(k, laravel && k === "REDIS_HOST" ? { v: "127.0.0.1", names: [] } : undefined);
     if (isLink(k)) keep({ ...(addressOf(w) ?? { link: w, form: "url", host: { ...w, ...(w.v && { away: true as const }) } }), kind }, 3);

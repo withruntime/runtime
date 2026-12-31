@@ -111,7 +111,7 @@ module Withruntime
       @transport = transport
     end
 
-    # Opens a public TCP port that forwards raw TCP to a port of one of your machines. The public port is assigned from a pool of 10,000; returns 409 if all are in use. At most 1,000 per organization. Calling it again for the same machine and port returns the same public port.
+    # Opens a public TCP port that forwards raw TCP to a port of one of your machines. Your program sees each client's own IPv4 address. The public port is assigned from a pool of 10,000; returns 409 if all are in use. At most 1,000 per organization. Calling it again for the same machine and port returns the same public port.
     def create(sandbox_id: nil, port: nil, protocol: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, sandbox_id: sandbox_id, port: port)
       Port.from(@transport.request("POST", "/v2/ports", body: Withruntime.fields({ "sandboxId" => sandbox_id, "port" => port, "protocol" => protocol }, given), idempotency_key: idempotency_key, idempotent: true))

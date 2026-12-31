@@ -62,7 +62,7 @@ export class Ports {
     this.transport = transport;
   }
 
-  /** Opens a public TCP port that forwards raw TCP to a port of one of your machines. The public port is assigned from a pool of 10,000; returns 409 if all are in use. At most 1,000 per organization. Calling it again for the same machine and port returns the same public port. */
+  /** Opens a public TCP port that forwards raw TCP to a port of one of your machines. Your program sees each client's own IPv4 address. The public port is assigned from a pool of 10,000; returns 409 if all are in use. At most 1,000 per organization. Calling it again for the same machine and port returns the same public port. */
   create(input: PortCreate, options?: RequestOptions): Promise<Port> {
     return this.transport.request<Port>("POST", `/v2/ports`, { body: input, options, idempotent: true });
   }
