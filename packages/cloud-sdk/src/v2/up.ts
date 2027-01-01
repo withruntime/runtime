@@ -321,10 +321,10 @@ export function portsOf(said: string): Record<"shared" | "kept", Shared[]> {
 /** Whether a stack's services answer, looked at for up to 5 s: each `service:port` given ([`portsOf`]) is connected to on
  * this machine, where Docker takes a connection only to what listens (its `userland-proxy` is off here: a default one takes
  * any). A service is up at the first of its ports that takes one; one of another state says why, in Docker's and Linux's
- * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more) or `starts`; `works`, its CPUs were busy for over 1 s of the look. Given none, as where Docker's
+ * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more), `starts` or `within` (it runs on the network of another, whose port is silent); `works`, its CPUs were busy for over 1 s of the look. Given none, as where Docker's
  * start failed: each service that ended with a failure or is unhealthy. Each port that answers is asked its page as a preview's
  * visitor asks it; `local`, those that refuse that name at any path and not `localhost`, the one they were written under. */
-const LOOK = String.raw`import http.client, json, os, re, socket, ssl, subprocess, sys, threading, time
+export const LOOK = String.raw`import http.client, json, os, re, socket, ssl, subprocess, sys, threading, time
 def used(): return sum(int(x) for i, x in enumerate(open("/proc/stat").readline().split()) if i in (1, 2, 3, 6, 7)) / os.sysconf("SC_CLK_TCK")
 want, end, cpu = {}, time.monotonic() + 5, used()
 for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
@@ -395,6 +395,8 @@ def sick(c):
 # Docker itself ends this state: once a check's tries are used up it says unhealthy.
 starting = lambda: any(c["State"].get("Health", {}).get("Status") == "starting" for c in sum(map(held, services()), []))
 runs = lambda c: c["State"]["Status"] not in ("exited", "dead")
+# A service on another's network (network_mode: service:x) answers at the ports that the other publishes: where one of them is silent, it is the one to look at.
+within = {s: x["network_mode"][8:] for s, x in (json.loads(run("docker", "compose", "config", "--format", "json") or "{}").get("services") or {}).items() if str(x.get("network_mode")).startswith("service:")} if want else {}
 bad = lambda c: c["State"].get("Health", {}).get("Status") == "unhealthy" or c["RestartCount"] or not runs(c) and c["State"]["ExitCode"]
 def why(s, cs):
     if not cs: return ["off", "", ""]
@@ -405,6 +407,7 @@ def why(s, cs):
     code = f"code {is_['ExitCode']}{', out of memory' if is_['OOMKilled'] else ''}"
     if not any(map(runs, cs)): return ["ended", f"its container exited with {code}", logs]
     if c["RestartCount"] > (2 if s in want else 0): return ["loops", f"its container has restarted {c['RestartCount']} times ({code})", logs]
+    if s in within and not any(map(bad, cs)): return ["within", f"nothing listens on port {', '.join(map(str, quiet.get(within[s], [])))}, which {within[s]} publishes", logs]
     if s not in want: return ["starts", "its container is unhealthy", logs]
     behind = [fronts[p] for p in want[s] if p in fronts]
     if behind and (early.intersection(want[s]) or starting()): return ["starts", f"it returns {behind[0]} and its health check reports that it is still starting", logs]
@@ -423,13 +426,14 @@ def why(s, cs):
 while True:
     quiet = {s: [p for p in ps if not takes(p)] for s, ps in want.items()}
     left = {s: held(s) for s, q in quiet.items() if len(q) == len(want[s])}
+    left.update({s: held(s) for s, at in within.items() if s not in want and quiet.get(at) and at not in left})
     if not any(runs(c) for cs in left.values() for c in cs) or time.monotonic() > end: break
     time.sleep(0.2)
 # One that does no work is not starting: its check is wrong, and that is its page.
 if used() - cpu <= 1:
     for p in early: fronts.pop(p); served.add(p)
     quiet = {s: [p for p in q if p not in early] for s, q in quiet.items()}
-    left = {s: cs for s, cs in left.items() if len(quiet[s]) == len(want[s])}
+    left = {s: cs for s, cs in left.items() if s in within or len(quiet[s]) == len(want[s])}
 # Behind a proxy with nothing there, what ended says why.
 if fronts or not want: left = {**{s: cs for s in services() if any(map(bad, cs := held(s)))}, **left}
 local, pages, rounds, away, turned, instead, asks = [], [], [], [], {}, {}, [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
@@ -551,6 +555,12 @@ done; true`;
 
 /** A container Docker waits up to a minute to begin again, though what it lacked is there now: stopped, so this start is its first (its volumes stay). */
 export const RESTED = "docker compose ps -q --status restarting 2> /dev/null | xargs -r docker stop > /dev/null 2>&1; true";
+
+/** The images that earlier builds of a stack left without a name, taken away before the next: each held its layers for ever, until the disk was full.
+ * Only what a build made and no registry knows (a container someone committed may hold their data), and Docker keeps one that a container still has. */
+export const UNNAMED = String.raw`docker image ls -q --no-trunc --filter dangling=true 2> /dev/null | xargs -r docker image inspect 2> /dev/null | python3 -I -c 'import json, sys
+for i in json.loads(sys.stdin.read() or "[]"):
+    if i.get("Comment") == "buildkit.dockerfile.v0" and not i.get("RepoTags") and not i.get("RepoDigests"): print(i["Id"])' | xargs -r docker image rm > /dev/null 2>&1; true`;
 
 /** A stack's start at each boot of its machine, which begins at once when it is first given: that one begin, in the boot whose
  * stack `up` just began, is its mark's (/run is empty after a boot), or a service that runs to its end (a seed) ran twice. */
@@ -1356,7 +1366,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     const there = kind === "compose" && keys.includes("archive") ? withArchive(f, set?.text ?? its?.text ?? text) : undefined;
     if (there) archived.add(f);
     const is = there ?? set?.text ?? its?.text ?? text;
-    return (kind === "compose" && withHttps(f, is)) || is;
+    return (kind === "compose" && withHttps(f, is, own, read)) || is;
   };
   for (const f of sent) if ((holdsSources(f) || caddies[f]) && lstatSync(join(dir, f)).isFile()) {
     const is = (sentAs.get(f) ?? readFileSync(join(dir, f))).toString("latin1"), to = near(f, is);
@@ -1646,7 +1656,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const owned = `{ [ -e ${srv} ] || install -d ${mine.length ? "-o 1000 -g 1000 " : ""}${srv}; } && chown -hR "$(stat -c %u:%g ${srv})" ${at} && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'`;
   const madeHere = keys.flatMap((k) => { const name = /^image:(\S+)$/.exec(k)?.[1], its = name && imageMadeBy(name, own, read); return its ? [`docker build -t ${quoted(name)} -f ${quoted(`${srv}/${its.file}`)} ${quoted(`${srv}/${its.at}`)} && `] : []; }).join("");
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
-  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ docker compose pull --quiet --ignore-buildable --policy missing || true; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build`;
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ docker compose pull --quiet --ignore-buildable --policy missing || true; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build`;
   const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
@@ -1789,7 +1799,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       pages = pages.map((p) => ({ ...p, port: look.instead?.[p.port] ?? p.port })).filter((p, i, all) => all.findIndex((x) => x.port === p.port) === i);
       pages = pages.filter((p) => !look.secure?.includes(p.port) || !pages.some((o) => o.service === p.service && !look.secure!.includes(o.port) && look.pages?.includes(o.port)));
       await share(pages.filter((p) => !look.left[p.service] && look.pages?.includes(p.port)));
-      const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops").map(([service]) => service);
+      const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops" || (state === "within" && look.works)).map(([service]) => service);
       if (!waits.length) break;
       left -= 5;
       if (unmet() && Object.values(look.left).some(([state, , logs]) => /^(loops|ended)$/.test(state) && mends(logs))) break;
@@ -1833,6 +1843,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       if (!starting) say(`${name}: still in its first start, with its CPU busy; waiting until that is done`);
       starting = true;
     }
+    for (const [s, [state]] of Object.entries(look.left)) if (state === "within") delete look.left[s];
     await share(pages.filter((p) => !look.left[p.service]));
     await share(pages.filter((p) => look.left[p.service]?.[0] === "starts"), false);
     if (!ports.length) await call("exec", { id, cwd: "/", cmd: ["sleep", RUNS_FOR_S] }), (look = await looked());

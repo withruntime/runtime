@@ -64,26 +64,31 @@ jobs:
       - name: Publish
         if: steps.decide.outputs.do == 'publish'
         working-directory: packages/cloud-sdk
+        # Listed first, as `next`, and `latest` by the step below. Where npm lets this job move no tag (the package's own setting; `before` is asked,
+        # for a tag that is right already is not written), it is `latest` at once.
         run: |
-          version=$(node -p 'require("./package.json").version') was=$(npm view withruntime dist-tags.latest)
-          # npx reads which version is `latest` anew and looks for it in the list it kept for 5 minutes: a version listed as it becomes `latest`
-          # ends every npx of whoever ran one just before (ETARGET, 28 Dec: 45 releases in a day). So it is listed first and is `latest` once every
-          # kept list holds it. Where npm lets this job move no tag (the package's own setting; `before` is asked, for a tag that is
-          # right already is not written), it is published at once.
-          if npm dist-tag add "withruntime@$was" before --loglevel verbose; then
-            npm publish --tag next --provenance --access public --ignore-scripts
-            sleep "${LISTED_S:-330}"
-            for try in 1 2 3 4 5; do npm dist-tag add "withruntime@$version" latest && exit 0; sleep $((try * ${RETRY_S:-10})); done
-            echo "withruntime@$version is listed, and is not latest: npm moved no tag in five tries." >&2; exit 1
-          fi
-          npm publish --provenance --access public --ignore-scripts
-      # A run cut between the two: its version is listed already, so nothing above ran.
+          was=$(npm view withruntime dist-tags.latest) tag=
+          ! npm dist-tag add "withruntime@$was" before --loglevel verbose || tag="--tag next"
+          npm publish $tag --provenance --access public --ignore-scripts
+      # npx reads which version is `latest` anew and looks for it in the list it kept for 5 minutes: a version listed as it becomes `latest` ends
+      # every npx of whoever ran one just before (ETARGET, 28 Dec: 45 releases in a day). So it is `latest` once every kept list holds it, counted from when
+      # npm says it was listed: that is 2 to 6 minutes after npm took it (1 Jan: eight of eight releases). A run cut before this is ended here by the next.
       - name: Latest
-        if: steps.decide.outputs.do == 'skip' && steps.decide.outputs.version != ''
+        if: steps.decide.outputs.version != ''
         env:
           VERSION: ${{ steps.decide.outputs.version }}
         run: |
-          [ "$(npm view withruntime dist-tags.next)" != "$VERSION" ] || [ "$(npm view withruntime dist-tags.latest)" = "$VERSION" ] || npm dist-tag add "withruntime@$VERSION" latest
+          for try in $(seq "${ASKS:-180}"); do
+            listed=$(npm view withruntime time --json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8"))[process.env.VERSION] ?? ""') && [ -n "$listed" ] && break
+            sleep 10
+          done
+          [ -n "$listed" ] || { echo "npm took withruntime@$VERSION and lists it nowhere." >&2; exit 1; }
+          left=$(($(date -d "$listed" +%s) + ${LISTED_S:-330} - $(date +%s)))
+          [ "$left" -le 0 ] || sleep "$left"
+          tags=$(npm dist-tag ls withruntime)
+          if grep -qx "latest: $VERSION" <<< "$tags" || ! grep -qx "next: $VERSION" <<< "$tags"; then exit 0; fi
+          for try in 1 2 3 4 5; do npm dist-tag add "withruntime@$VERSION" latest && exit 0; sleep $((try * ${RETRY_S:-10})); done
+          echo "withruntime@$VERSION is listed, and is not latest: npm moved no tag in five tries." >&2; exit 1
 
   mcp:
     name: MCP registry com.withruntime/runtime

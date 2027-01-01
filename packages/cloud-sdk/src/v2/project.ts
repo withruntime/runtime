@@ -1,7 +1,7 @@
 import { authorsOf } from "./authors.js";
 import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
-import { BELIEVES, HTTPS, kept } from "./images.js";
+import { BELIEVES, HTTPS, kept, springs } from "./images.js";
 import { languageOf, writtenOf } from "./languages.js";
 import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, ownOf, redisOf, runsOf, URL_OF } from "./needs.js";
 import { storesFor } from "./stores.js";
@@ -453,7 +453,7 @@ export function imageOf(dockerfile: string, context: string, read: (file: string
  * the container of its own that a Node project runs in already ([`sharesOf`]). */
 export function projectOf(files: string[], read: (file: string) => string, shares?: string, visited = false): Project | undefined {
   const its = itsProjectOf(files, read, shares, visited);
-  return its?.kind === "compose" && its.text ? { ...its, text: sealed(settled(its.text, files, read), files, read) } : its;
+  return its?.kind === "compose" && its.text ? { ...its, text: sealed(springs(settled(its.text, files, read), files, read), files, read) } : its;
 }
 function itsProjectOf(files: string[], read: (file: string) => string, shares: string | undefined, visited: boolean): Project | undefined {
   const has = (f: string) => files.includes(f);
@@ -603,7 +603,7 @@ export function storedOf(project: Project, files: string[], read: (file: string)
   const services = { ...needs?.services, ...was }, held = new Map([...Object.entries(needs?.env ?? {}).map(([k, v]) => [k, JSON.stringify(`\${${k}:-${v}}`)] as const), ...[...(there?.[1] ?? "").matchAll(/^      (\w+): ("\$\{\1:-.*\}")$/gm)].filter(([, k]) => !its.beside!.text.includes(`      ${k}: `)).map(([, k, v]) => [k!, v!] as const)]);
   const after = Object.keys(services), kept = Object.values(services).flatMap((text) => [...text.matchAll(/"([\w-]+):\/[^"]*"/g)].map(([both, name]) => ({ both, name: name! }))), sockets = kept.filter(({ name }) => name.endsWith("-socket")).map(({ both }) => both);
   const lines = [`${after.length ? `    depends_on: {${after.map((s) => `${s}: {condition: service_healthy}`).join(", ")}}\n` : ""}${sockets.length ? `    volumes: [${sockets.join(", ")}]\n` : ""}    environment:\n`, ...[...held].map(([k, v]) => `      ${k}: ${v}\n`)].join("");
-  return { stored: { kind: "compose", ...(its.worker && { worker: true as const }), ...(its.works && { works: true as const }), ...(its.django && { django: its.django }), beside: { text: settled(its.beside.text, files, read).replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs?.names ?? {},
+  return { stored: { kind: "compose", ...(its.worker && { worker: true as const }), ...(its.works && { works: true as const }), ...(its.django && { django: its.django }), beside: { text: springs(settled(its.beside.text, files, read), files, read).replace(/^    environment:\n/m, () => lines), port: its.beside.port }, needs: there ? {} : needs?.names ?? {},
     stores: `services:${after.length ? "" : " {}"}\n${after.map((s) => `  ${s}:\n${services[s]}`).join("")}${after.length ? `volumes: {${kept.map(({ name }) => `${name}: {}`).join(", ")}}\n` : ""}` } };
 }
 

@@ -57,11 +57,13 @@ export const REFETCHES = "find . -name node_modules -prune -o -type d -path '*/.
 const NEXT_CACHE = String.raw`#!/bin/sh
 set -- "$1" "/kept/$({ pwd; grep -m1 '"name"' package.json; } 2> /dev/null | md5sum | cut -c1-32)"
 if [ "$1" = restore ]; then
+  git init -q /app 2> /dev/null
   [ ! -s "$2" ] || tar xf "$2" 2> /dev/null
   ${REFETCHES}
 else
   find . -name node_modules -prune -o -type d -path '*/.next/cache' -prune -print > /tmp/next-cache
   [ ! -s /tmp/next-cache ] || { rm -f "$2".*; set -- "$2" "$(mktemp "$2.XXXXXX")" && tar cf "$2" -T /tmp/next-cache && mv "$2" "$1"; }
+  rm -rf /app/.git
 fi
 exit 0`.split("\n");
 /** `lines` of an image that `up` writes, each step after the project's files are in it with what its tools keep ([`KEPT`], [`NEXT_CACHE`]). */
@@ -72,7 +74,8 @@ export function kept(lines: string[]): string[] {
     if (!does) return [line];
     const its = KEPT.filter(([of]) => of.test(does)), pages = /\b(npm|npx|pnpm|bunx?|yarn)\b/.test(does) && /\bbuild\b/.test(does), set = its.flatMap(([, , s]) => s ?? []);
     const at = [...its.flatMap(([, folders]) => folders), ...(pages ? ["/kept"] : [])].map((f) => `--mount=type=cache,target=${f} `).join(""), first = `RUN ${at}${mounts}${set.length ? `export ${set.join(" ")}; ` : ""}`;
-    return pages ? ["COPY --chmod=755 <<'KEPT' /bin/next-cache", ...NEXT_CACHE, "KEPT", `${first}next-cache restore; ( ${does} ) && next-cache save`] : [`${first}${does}`];
+    const git = /\b(npm|npx|pnpm|bunx?|yarn)\b/.test(does) ? ["git init -q /app 2> /dev/null; ", " && rm -rf /app/.git"] : undefined;
+    return pages ? ["COPY --chmod=755 <<'KEPT' /bin/next-cache", ...NEXT_CACHE, "KEPT", `${first}next-cache restore; ( ${does} ) && next-cache save`] : [`${first}${git ? `${git[0]}( ${does} )${git[1]}` : does}`];
   });
 }
 
@@ -81,7 +84,7 @@ export const unkept = (text: string): string =>
   text
     .replace(/^ +COPY --chmod=755 <<'KEPT' [^]*?\n +KEPT\n/gm, "")
     .replace(/^( +RUN )(?:--mount=type=cache,target=(?!\/app\/)\S+ )+(?:export (?:(?:UV_LINK_MODE|p?npm_config_enable_global_virtual_store)=\w+ ?)+; )?/gm, "$1")
-    .replace(/next-cache restore; \( (.*) \) && next-cache save$/gm, "$1");
+    .replace(/(?:next-cache restore; )?(?:git init -q \/app 2> \/dev\/null; )?\( (.*) \)(?: && next-cache save)?(?: && rm -rf \/app\/\.git)?$/gm, (all, does: string) => (/^(next-cache|git init)/.test(all) ? does : all));
 
 /** `text` as its owner is shown it: what builds and starts the project, and no code of `up`'s own. */
 export const shownText = (text: string): string =>
@@ -119,17 +122,23 @@ if (/\/server\/entry\.mjs$/.test(process.argv[1]) || require("fs").existsSync("d
  * author's own value stays. From whom is not named: a container is asked by its network's own address or by its caller's. */
 export const BELIEVES = { ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true", SERVER_FORWARD_HEADERS_STRATEGY: "native", QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING: "true", FORWARDED_ALLOW_IPS: "*" };
 export const BELIEVED = `ENV ${Object.entries(BELIEVES).map(([k, v]) => `${k}="\${${k}:-${v}}"`).join(" ")}`;
+/** `text`, Compose's or a Dockerfile's, with Spring Boot's setting of [`BELIEVES`] left out where the project of `files` names its own by either name: it ends at once with both. */
+export const springs = (text: string, files: string[], read: Read): string =>
+  text.includes("SERVER_FORWARD_HEADERS_STRATEGY") && files.some((f) => /\.(java|kt|groovy|properties|ya?ml)$|(^|\/)(\.env|[\w.-]*Dockerfile)[\w.-]*$/.test(f) && !/(^|\/)(test|node_modules|target|build)\//.test(f) && /forward(ed|[-_]?headers)["']?\s*[._:-]\s*["']?strategy/i.test(read(f)))
+    ? text.replace(/^ +SERVER_FORWARD_HEADERS_STRATEGY: .*\n/gm, "").replace(/ SERVER_FORWARD_HEADERS_STRATEGY="[^"]*"/g, "")
+    : text;
 /** `text`, the Dockerfile `file`, with [`HTTPS`] at the end of each stage that a Node program starts in, unless it names a syntax older than files in it, and
  * [`BELIEVED`] at the end of each that one of Python, Java or .NET does; undefined where it has none. */
-export function withHttps(file: string, text: string): string | undefined {
+export function withHttps(file: string, text: string, files: string[] = [], read: Read = () => ""): string | undefined {
   if (!OURS.test(file)) return undefined;
-  const old = /^#\s*syntax\s*=\s*\S*:(1\.[0-3](?!\d)|experimental)/im.test(text), HAS = [[/\b(node|nodejs|npm|npx|pnpm|yarn)\b/i, old ? [] : HTTPS], [/\b(python3?|pip3?|uv|poetry|uvicorn|gunicorn|dotnet|aspnet|java|jre|jdk|openjdk\d*|\w*temurin|maven|gradle)\b/i, [BELIEVED]]] as const;
-  const lines = text.split("\n"), stages = stagesOf(lines);
+  const lines = text.split("\n"), stages = stagesOf(lines), believed = springs(BELIEVED, files, read);
+  const old = /^#\s*syntax\s*=\s*\S*:(1\.[0-3](?!\d)|experimental)/im.test(text), HAS = [[/\b(node|nodejs|npm|npx|pnpm|yarn)\b/i, old ? [] : HTTPS], [/\b(python3?|pip3?|uv|poetry|uvicorn|gunicorn|dotnet|aspnet|java|jre|jdk|openjdk\d*|\w*temurin|maven|gradle)\b/i, [believed]]] as const;
   const its = stages.filter((s, n) => n === stages.length - 1 || s.steps.some((l) => /^\s*(CMD|ENTRYPOINT)\b/i.test(l))).map((s) => {
     const how = s.made.flatMap((m) => [stages[m]!.from, ...stages[m]!.steps]).map((l) => l.replace(/--from=\S+|node_modules/g, ""));
     return { end: s.end, more: HAS.flatMap(([is, put]) => (how.some((l) => is.test(l)) ? put : [])) };
   }).filter((s) => s.more.length);
   if (!its.length) return undefined;
+  for (let n = 0; /^\s*(#|$)/.test(lines[n] ?? "x"); n++) lines[n] = lines[n]!.replace(/^(#\s*check\s*=.*\berror\s*=\s*)true\b/i, "$1false");
   for (const { end, more } of its.reverse()) lines.splice(end, 0, ...(end === lines.length && lines.at(-1) === "" ? (lines.pop(), [...more, ""]) : more));
   return lines.join("\n");
 }
