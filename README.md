@@ -147,6 +147,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Docmost](self-host/docmost) | a team wiki like Notion or Confluence | `npx withruntime up docmost` |
 | [Documenso](self-host/documenso) | send and sign documents from your own server, in place of DocuSign, with a signing certificate generated on the first start | `npx withruntime up documenso` |
 | [DocuSeal](self-host/docuseal) | document signing in place of DocuSign | `npx withruntime up docuseal` |
+| [Dograh, the open-source alternative to Vapi and Retell AI,](self-host/dograh) | build voice agents in a visual editor and connect a phone number | `npx withruntime up dograh` |
 | [draw.io](self-host/drawio) | the full diagram editor at your own URL | `npx withruntime up drawio` |
 | [Drupal](self-host/drupal) | Drupal 11 with Composer and its own database | `npx withruntime up drupal` |
 | [ERPNext](self-host/erpnext) | accounting, stock, sales, purchasing and HR with no per-user pricing | `npx withruntime up erpnext` |

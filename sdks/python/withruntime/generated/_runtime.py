@@ -3194,7 +3194,7 @@ def _known(self: Any, name: str, said: str) -> Any:
         def upload(*args: Any, **given: Any) -> Any:
             if len(args) == 2 and hasattr(type(self), "stat") and isinstance(args[1], str) and isinstance(args[0], (str, os.PathLike)) and os.path.exists(args[0]):
                 return _upload(self, args[0], args[1], **given)
-            if len(args) == 2 and hasattr(type(self), "stat") and isinstance(args[0], str) and isinstance(args[1], str) and re.match(r"\.{0,2}/|~", args[0]):
+            if len(args) == 2 and hasattr(type(self), "stat") and isinstance(args[0], (str, os.PathLike)) and isinstance(args[1], str):
                 raise TypeError(f"no file or folder is at {args[0]} on this computer. Nothing was sent; did you mean write: data takes the file's bytes, or the file opened with open(path, \"rb\")")
             if isinstance(given.get("data", args[-1] if args else ""), str):
                 raise TypeError(f"{said}; did you mean write: data takes the file's bytes, or the file opened with open(path, \"rb\")")

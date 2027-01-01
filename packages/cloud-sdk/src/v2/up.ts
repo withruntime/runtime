@@ -774,6 +774,49 @@ subprocess.run(["bash", "-o", "pipefail", "-c", 'tar --format=posix -cf - . | ta
 keep(new.items())
 if os.path.exists(sent): os.remove(sent)`;
 
+/** A stack's start, in its folder beside its home `srv`, where `up` has replaced its files: a service begun with others is stopped first, so that `start` begins it with these. A container's
+ * mount of one file is that file as it was at its start, a program read its code once, and Compose asks neither of a mounted file nor of a config written in its file. Stopped, never
+ * made again: a container keeps what it wrote outside a volume. A look that fails holds up no start. `SRV.ran`, what each began with, is replaced once they run, so one cut anywhere is stopped once more. */
+export const STARTS = (srv: string, start: string): string => `python3 -I -c ${quoted(RAN)} ${srv}; ${start} && { [ ! -e ${srv}.ran.new ] || mv -f ${srv}.ran.new ${srv}.ran; }`;
+const RAN = String.raw`import hashlib, io, json, os, subprocess, sys, tarfile
+srv, new = sys.argv[1], sys.argv[1] + ".ran.new"
+if os.path.exists(new): os.remove(new)
+said = subprocess.run(["docker", "compose", "config", "--format", "json"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+if said.returncode or not said.stdout or not os.path.exists(srv + ".put"): sys.exit()
+whole = json.loads(said.stdout)
+put = [l.split(" ", 2)[2] for l in open(srv + ".put", errors="surrogateescape").read().split("\n") if l and l[0] != "~"]
+put = sorted(p for p in put if ".git" not in p.split("/"))
+def sum_(p): return os.readlink(p) if os.path.islink(p) else hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else ""
+def began(s):
+    """What service s begins with: each file sent that it mounts, and each config written in the Compose file, by its place."""
+    given = [(x, (whole.get(k) or {}).get(x["source"]) or {}) for k in ("configs", "secrets") for x in s.get(k) or []]
+    of = [v["source"] for v in s.get("volumes") or [] if v.get("type") == "bind"] + [d["file"] for _, d in given if d.get("file")]
+    files = {p: sum_(at) for p in put for at in [os.path.join(srv, p)] if any((at + "/").startswith(o.rstrip("/") + "/") for o in of)}
+    return {"files": files, "written": {x.get("target") or "/" + x["source"]: [d["content"], str(x.get("mode", "0444"))] for x, d in given if d.get("content") is not None}}
+now = {name: began(s) for name, s in whole["services"].items()}
+try: was = json.load(open(srv + ".ran"))
+except (OSError, ValueError): was = {}
+ids = subprocess.run(["docker", "compose", "ps", "-aq"], stdout=subprocess.PIPE, text=True).stdout.split()
+here = json.loads(subprocess.run(["docker", "inspect", *ids], stdout=subprocess.PIPE).stdout or "[]") if ids else []
+moved = [(c, s) for c in here for s in [c["Config"]["Labels"]["com.docker.compose.service"]] if any((now.get(s) or {}).values()) and now[s] != was.get(s)]
+if on := [(c["Id"], s) for c, s in moved if c["State"]["Running"]]:
+    print(f"Starting again, with the files you sent: {', '.join(sorted({s for _, s in on}))}.", flush=True)
+    # What visitors reach goes last: it answers them while those behind it end, which takes a program deaf to its signal Docker's whole 10 s.
+    fronts = {c["Id"] for c, _ in moved if c["HostConfig"].get("PortBindings") or c["HostConfig"]["NetworkMode"] == "host"}
+    for wave in ([i for i, _ in on if i not in fronts], [i for i, _ in on if i in fronts]):
+        if wave: subprocess.run(["docker", "stop", *wave], check=True, stdout=subprocess.DEVNULL)
+for c, s in moved:
+    written = [(at, x) for at, x in now[s]["written"].items() if x != ((was.get(s) or {}).get("written") or {}).get(at)]
+    if not written: continue
+    tar = io.BytesIO()
+    with tarfile.open(fileobj=tar, mode="w") as out:
+        for at, (text, mode) in written:
+            body, e = text.replace("$$", "$").encode(), tarfile.TarInfo(at.lstrip("/"))
+            e.size, e.mode, e.mtime = len(body), int(mode, 8), os.stat(srv + ".put").st_mtime
+            out.addfile(e, io.BytesIO(body))
+    subprocess.run(["docker", "cp", "-", c["Id"] + ":/"], input=tar.getvalue(), check=True, stdout=subprocess.DEVNULL)
+with open(new, "w") as f: json.dump(now, f)`;
+
 /** Moves one `up`'s own upload, $2, into the folder it builds in, $1, whose earlier builds stay: each file whole or not at all, and one no longer sent, or a
  * lockfile named after them that an earlier build wrote, taken out. The list names what either held until it is done, so one that was stopped leaves nothing; what an `up` before this one left beside it goes. */
 const TAKE = String.raw`import glob, os, shutil, sys
@@ -1754,7 +1797,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const keeps_ = keepsPhp(ourText);
   const hides = kind === "compose" && !project.text && !project.beside && own.some((f) => /(^|\/)(package\.json|composer\.json|uv\.lock|poetry\.lock)$/.test(f));
   const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${madeFirst}${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${stood === undefined ? "" : `{ docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(VENDORED)} ${srv}.put ${srv} ${quoted(stood)}; } && `}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1" ${pre.replace(/[^/]+/g, "..") || "."}; } && { ${RESTED}; } && ${madeHere}{ ${PULLS(madeNames)}; } && ${keeps_}BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build${keeps_ && " $php"}${hides ? ` && { docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(PACKAGES)} ${srv}.put ${srv} || true; }` : ""}`;
-  const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}${hides ? ` && { ${UNUSED(srv)}; }` : ""}`;
+  const composed = `${STARTS(srv, begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans")}${began === begins ? "" : " && touch /run/up"}${hides ? ` && { ${UNUSED(srv)}; }` : ""}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
   const from = kind === "compose" || !project.build ? "." : kind === "site" && project.out ? project.out : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");
