@@ -86,34 +86,48 @@ const saysOf = (files: string[], read: Read, composes: string[]) => (name: strin
 
 /** The files of a project's own Caddy that `up` sends otherwise than they are, with their text: every site plain HTTP, as Runtime
  * has answered its visitors' HTTPS already, its first site at any address, and the visitor's own scheme and address believed.
- * `doors`: the machine's public TCP ports. A Caddy whose own HTTPS is open at one is left as it is. */
+ * `doors`: the machine's public TCP ports. A Caddy whose own HTTPS is open at one is left as it is,
+ * and so is one that asks its visitors for a certificate, which plain HTTP has none of, or that reads a file not seen here, which may. */
 export function plainCaddy(files: string[], read: Read, composes: string[], doors: number[] = []): Record<string, string> {
   const at = placed(files, read, composes), mains = [...at].filter(([to]) => /\/Caddyfile$/.test(to)), says = composes.map(read).join("\n");
   if (!mains.length || /\bcaddy:v?(1|2\.[0-5])\b/.test([says, ...files.filter((f) => /dockerfile/i.test(f)).map(read)].join("\n"))) return {};
   if (doors.some((d) => d === 443 || new RegExp(`\\b${d}:443\\b`).test(says))) return {};
+  const texts = [...new Set(at.values())].map((f) => read(f).replace(/^\s*#.*$/gm, ""));
+  if (texts.some((t) => /client_auth|tls[._]client/.test(t))) return {};
+  const snippets = new Set(texts.flatMap((t) => [...t.matchAll(/^\s*&?\(([^\s()]+)\)/gm)].map(([, name]) => name!)));
   const said = saysOf(files, read, composes), changed: Record<string, string> = {};
-  for (const [to, main] of mains) if (!(main in changed)) Object.assign(changed, sentBy(to, main, at, read, said));
+  for (const [to, main] of mains) if (!(main in changed)) {
+    const its = sentBy(to, main, at, read, said, snippets);
+    if (!its) return {};
+    Object.assign(changed, its);
+  }
   return changed;
 }
 
-function sentBy(to: string, main: string, at: Map<string, string>, read: Read, said: (name: string) => string | undefined): Record<string, string> {
+function sentBy(to: string, main: string, at: Map<string, string>, read: Read, said: (name: string) => string | undefined, snippets: Set<string>): Record<string, string> | undefined {
   const whole = new Map<string, Block[]>(), parts = new Map<string, "site" | "options">(), cuts: { file: string; at: number; end: number; put: string }[] = [];
   const cut = (file: string, from: { at: number; end: number }, put = "") => cuts.push({ file, at: from.at, end: from.end, put });
   const span = (s: Token[]) => ({ at: s[0]!.at, end: s.at(-1)!.end });
+  let unseen = false;
   const imports = (lines: Token[][], from: string): [string, string][] => lines.flatMap((s) => {
     const deeper = inside(s)?.lines ?? [];
     if (s[0]!.t !== "import" || !s[1]) return imports(deeper, from);
     const path = posix.resolve(posix.dirname(from), s[1].t.replace(/["`]/g, "")), is = new RegExp(`^${path.replace(/\{\$?[^}]*\}|\*/g, "\0").replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\0/g, "[^/]*")}$`);
-    return [...at].filter(([p]) => is.test(p));
+    const its = [...at].filter(([p]) => is.test(p));
+    unseen ||= !its.length && !snippets.has(s[1].t);
+    return its;
   });
   const sites = (file: string, path: string): Block[] => {
     if (whole.has(file)) return [];
     const its = blocksOf(file, read(file)), tops = statementsOf(tokensOf(read(file))).filter((s) => !inside(s));
     whole.set(file, its);
-    for (const b of its) for (const [, f] of imports(b.lines, path)) if (!whole.has(f)) parts.set(f, b.keys.length ? "site" : "options");
+    const part = (lines: Token[][], path: string, kind: "site" | "options") => { for (const [p, f] of imports(lines, path)) if (!whole.has(f) && !parts.has(f)) parts.set(f, kind), part(statementsOf(tokensOf(read(f))), p, kind); };
+    for (const b of its) part(b.lines, path, b.keys.length ? "site" : "options");
     return [...its, ...imports(tops, path).flatMap(([p, f]) => sites(f, p))];
   };
-  const all = sites(main, to), isSite = (b: Block) => b.keys.length > 0 && !/^&?\(/.test(b.keys[0]!.t);
+  const all = sites(main, to);
+  if (unseen) return undefined;
+  const isSite = (b: Block) => b.keys.length > 0 && !/^&?\(/.test(b.keys[0]!.t);
   const plain = (lines: Token[][], file: string, options: boolean, sure = true) => {
     for (const s of lines) if (options ? CERTS.test(s[0]!.t) : s[0]!.t === "tls" && (sure || s.length > 1)) cut(file, span(s));
   };

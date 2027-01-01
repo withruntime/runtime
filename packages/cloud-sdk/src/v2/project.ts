@@ -36,8 +36,7 @@ const DEV = /^(npx |bunx )?(vite(?! preview)|(react-scripts|craco|react-app-rewi
 /** The tool of such a start whose own `build` is what a service begins from. */
 const BUILDS = /^(?:npx |bunx )?(vite|react-scripts|craco|react-app-rewired|vue-cli-service|ng|astro|next|nuxt|nuxi|gatsby|docusaurus|remix|react-router)\b/;
 
-/** Webpack 4 and older hash by an OpenSSL call that Node has refused since 17, unless told: asked of the one installed, for this build alone. */
-export const OLD = `{ [ "$(node -p 'parseInt(require("webpack/package.json").version)' 2>/dev/null || echo 5)" -ge 5 ] || export NODE_OPTIONS=--openssl-legacy-provider; }`;
+export const OLD = `{ [ "$(node -p 'const at = (its) => { try { const [a, b] = require(its + "/package.json").version.split("."); return a * 1e3 + +b; } catch { return 1e9; } }; at("webpack") < 5061 || at("next") < 12e3' 2>/dev/null)" != true ] || export NODE_OPTIONS="$NODE_OPTIONS --openssl-legacy-provider"; }`;
 
 /** The packages for this machine that npm's `lock`, written on its author's computer, names and does not hold: npm leaves out those of any other
  * system (its issue 4828), and a build then ends at "Cannot find native binding" (rolldown's, of a lock made on a Mac). */

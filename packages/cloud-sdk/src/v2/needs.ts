@@ -97,8 +97,12 @@ export const ownOf = (text: string) => pairs(text).filter(([, v]) => v && !LOCAL
 /** A value its author left for whoever runs it to fill: none, or a word that says so. */
 const BLANK = /^$|change|your|replace|example|secret|password|xxx|todo|<.*>|\*\*\*/i;
 /** A name whose value only has to be the same wherever the project reads it: a password between its own services, a key it seals with.
- * Never another server's password, nor half of a pair of keys: a random one in place of none hides that it was never set. */
-const SEALS = /^(?!.*(MAIL|SMTP|LDAP|KEYCHAIN|PROXY|PEM$|PUBLIC_KEY|PRIVATE_KEY|_PATH$|_FILE$|_URL$|EXPIR|_TTL|ALGORITHM|ISSUER|AUDIENCE|_NAME$)).*(PASSWORD|PASSWD|_KEK|SALT|ENCRYPTION_KEY|JWT|SESSION|COOKIE)/;
+ * Its end says so: what a cookie is for, how long it lasts and how often a salt is used are none. Never another server's password, nor half of a pair of
+ * keys: a random one in place of none hides that it was never set. */
+const SEALS = /^(?!.*(MAIL|SMTP|LDAP|KEYCHAIN|PROXY|GOOGLE|AWS|AZURE|SENDGRID|TWILIO|PUBLIC_KEY|PRIVATE_KEY)).*(PASSWORD|PASSWD|_KEK|SALT(_KEY)?|ENCRYPTION_KEY|(JWT|SESSION|COOKIE)\w*(SECREC?T|KEY|PASS|TOKEN|SEED|PEPPER)|RELEASE_COOKIE)S?(_(HEX|BASE64|B64|PREVIOUS|CURRENT|V?\d+))?$/;
+
+/** The domain a cookie is kept for: none is the address the visitor is at, and a browser takes no cookie for another's (`localhost`). */
+const KEPT_FOR = /(COOKIE|SESSION)S?_DOMAIN$/;
 
 /** Whether a name's value guards something, or seals what is kept: never given another once a program has used it. */
 export const GUARDS = (name: string) => SIGNS.test(name) || SEALS.test(name) || /(KEY|SECRET|TOKEN)$/.test(name);
@@ -153,6 +157,7 @@ export function envOf(example: string, insists: string[], held: string, random: 
     seen.add(k);
     if (/^#/.test(v)) line = `${k}=`;
     const value = v.replace(/(^|\s+)#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
+    if (KEPT_FOR.test(k) && !fits(k) && (was.has(k) ? /^[0-9a-f]{64}$/.test(was.get(k)!) : BLANK.test(value) || /^\.?localhost$/.test(value))) return `${k}=`;
     return was.has(k) ? `${k}=${was.get(k)}` : fits(k) && (BLANK.test(value) || /^[A-Za-z]:[\\/]/.test(value)) ? put(k) : (SIGNS.test(k) || SEALS.test(k) || must.has(k) || (/(KEY|SECRET|TOKEN)$/.test(k) && DRAWN.test(above) && !/https?:/.test(above))) && BLANK.test(value) && !(value && new RegExp(`[:=-]\\s*["']?${value.replace(/[^\w]/g, "\\$&")}["'}]*\\s*$`, "m").test(stack)) ? `${k}=${make(k, value)}` : line;
   }).map((line) => [...same].reduce((l, [old, its]) => l.replace(`:${old}@`, `:${its}@`).replace(new RegExp(`(?<==)${old.length < 16 ? "(?!)" : old.replace(/[^\w]/g, "\\$&")}$`), its), line));
   const more = insists.filter((k) => !seen.has(k) && (was.has(k) || must.has(k) || fits(k))).map((k) => (!was.has(k) && fits(k) ? put(k) : `${k}=${was.get(k) ?? make(k)}`));

@@ -199,6 +199,11 @@ export function imageMadeBy(name: string, files: string[], read: (file: string) 
 /** The image that Docker, by what it `said`, found neither on its machine nor in a registry. */
 const unfoundOf = (said: string) => /(?:pull access denied for|No such image:|manifest for) ([\w./:-]+?)(?:,| not found|:?\s*$)/m.exec(said)?.[1];
 
+/** Finds what an import of a program's own files names as its bundler does and Node.js does not: with no ending, as a folder, or from the top of its files by \`@/\`. */
+const FINDS = `import{registerHooks as h}from"node:module";h({resolve(s,c,n){try{return n(s,c)}catch(e){const r=/^\\.{1,2}(\\/|$)/.test(s),p=c.parentURL;if(p&&!p.includes("/node_modules/")&&(r||/^[@~]\\//.test(s)))for(let i=0,b="./";i<(r?1:8);b=i++?"../"+b:"../")for(const t of["",".js","/index.js",".mjs",".cjs"])try{return n((r?s:b+s.slice(2)).replace(/\\/$/,"")+t,c)}catch{}throw e}}})`;
+const FINDING = `export NODE_OPTIONS="$NODE_OPTIONS --import=data:text/javascript,${encodeURIComponent(FINDS)}"; `;
+const UNFOUND = /Cannot find (?:module|package) '(?:\/app\/(?!node_modules\/)[^']*(?<!\.[cm]?js)' imported from|[@~]\/[^']*')|Directory import '\/app\/(?!node_modules\/)[^']*' is not supported/;
+
 /** `project` changed as `key` says, a mend it was given now or at an `up` before; undefined where it is not a project that takes it (its owner has said since how it runs). */
 export function mended(project: Project, key: string, files: string[]): Project | undefined {
   const [rule, of = ""] = key.split(":"), text = textOf(project), build = project.kind === "compose" ? undefined : project.build;
@@ -215,6 +220,7 @@ export function mended(project: Project, key: string, files: string[]): Project 
   if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
   if (project.kind !== "app") return undefined;
   if (rule === "port") return /^\d{2,5}$/.test(of) ? { ...project, web: `python3 .runtime-relay.py ${of} & ${project.web ?? (files.includes("package.json") ? "npm start" : "python3 app.py")}` } : undefined;
+  if (rule === "finds") return files.includes("package.json") ? { ...project, web: `${FINDING}${project.web ?? "npm start"}` } : undefined;
   if (rule === "runs") return /^3\.(8|9|1[0-4])$/.test(of) ? ({ ...project, build: [build, `echo ${of} > .python-version`, `{ [ "$(cat /app/.python-version 2> /dev/null)" = ${of} ] || rm -rf /app/.venv; }`].filter(Boolean).join(" && ") }) : undefined;
   if (rule === "tool") return project.web && new RegExp(`^(${TOOLS}) `).exec(project.web)?.[1] === of ? { ...project, web: `uv run --no-project --python python3 --with ${of} ${project.web}` } : undefined;
   if (!files.includes("requirements.txt") && !/> requirements\.txt/.test(build ?? "")) return undefined;
@@ -258,6 +264,7 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
     /\berror TS\d+/.test(plain) && { key: "types", said: "Its type check fails, which its pages do not need: building anyway." },
     /libGL\.so|libgthread|libglib-2/.test(plain) && /\bcv2\b/.test(plain) && { key: "cv2", said: "Its OpenCV build needs a display, which a server does not have: using the headless build instead." },
     knows.day && MOVED_ON.test(plain) && { key: `asof:${knows.day}`, said: `A package it does not pin has changed since it was written: installing its packages as of ${knows.day}, the day of its last commit.` },
+    UNFOUND.test(plain) && { key: "finds", said: "Its compiled files import each other without the .js that Node.js asks for: started so that Node.js finds them." },
     python && { key: `runs:${python}`, said: `Its packages do not support the default Python: using Python ${python}, which they do.` },
     tool && { key: `tool:${tool}`, said: `It starts with ${tool}, which is missing from its dependencies: installing it.` },
     listed && { key: `listed:${listed}`, said: `It imports ${module}, which it lists only as a development dependency: installing ${listed} here too.` },

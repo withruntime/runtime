@@ -89,8 +89,10 @@ const pathFrom = (at: string, path: string) => path.replace(/^["']|["']$/g, "").
 /** Each command a page says to run here, with the folder it is run in, in its order; `docker`: those of its parts on Docker too. */
 function linesOf(page: string, files: string[], docker = false): { at: string; run: string }[] {
   const folders = new Set(files.flatMap((f) => f.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"))));
-  const to = (at: string, path: string): string | undefined => [pathFrom(at, path) ?? "", pathFrom("", path) ?? ""].find((d, i) => (d === "" && !i) || folders.has(d));
   const lines: { at: string; run: string }[] = [], text = page.replace(/\r/g, "");
+  const cloned = new Set([...text.matchAll(/\bgit clone (?:\S+ +)*?\S*[/:]([\w.-]+?)(?:\.git)?\/?(?: +([\w][\w.-]*))?(?= *(?:$|&&|;|#))/gm)].map(([, name, into]) => into ?? name!));
+  const inside = (path: string) => { const [, top, rest] = /^(?:\.\/)?([^/]+)\/(.+)$/.exec(path) ?? []; return top && cloned.has(top) ? rest! : path; };
+  const to = (at: string, path: string): string | undefined => [pathFrom(at, path) ?? "", pathFrom("", path) ?? "", pathFrom("", inside(path)) ?? ""].find((d, i) => (d === "" && !i) || folders.has(d));
   let at = "", apart = 0;
   for (const m of text.matchAll(/^(#{1,6})\s+(.*)$|^([ \t]*)(`{3,}|~{3,})[ \t]*([\w-]*)[^\n]*\n([^]*?)^[ \t]*\4[ \t]*$/gm)) {
     if (m[1]) {
