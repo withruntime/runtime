@@ -64,7 +64,8 @@ case $f in
 */${file}) cd "$(dirname "$f")${"/..".repeat(file.split("/").length - 1)}" && run ${run};;
 esac; exit 3`;
 
-/** Run on the stack's machine, in its folder, with the page's service and the name of the database `up` made it, if one: prints made, left or none; then the command, and what it said. */
+/** Run on the stack's machine, in its folder, with the page's service and the name of the database `up` made it, if one: prints made, left or none; then the command, and what it said. Where the page's
+ * service lacks the command, as a web server before the program does, each other service is asked in turn, and the one that had it is named after the first word. */
 export const TABLES = String.raw`import json, os, re, socket, subprocess, sys, threading, time
 service, makes, made = sys.argv[1:4]
 def docker(*args, most=60):
@@ -83,15 +84,18 @@ while True:
     app = next((c for c in its if named(c) == service), None)
     if not any(making(c) and c is not app for c in its) or time.time() > until: break
     time.sleep(1)
-if not app or app["HostConfig"]["NetworkMode"] == "host": print("none"); sys.exit()
-for m in app["Mounts"]:
-    try: found = subprocess.run(["find", "-L", m["Source"], "-type", "s", "-print", "-quit"], capture_output=True, text=True, timeout=20).stdout
-    except (subprocess.TimeoutExpired, KeyError): found = "unread"
-    if found: print("none"); sys.exit()
+def barred(c):
+    if c["HostConfig"]["NetworkMode"] == "host": return True
+    for m in c["Mounts"]:
+        try: found = subprocess.run(["find", "-L", m["Source"], "-type", "s", "-print", "-quit"], capture_output=True, text=True, timeout=20).stdout
+        except (subprocess.TimeoutExpired, KeyError): found = "unread"
+        if found: return True
 STORES = r"(^|/)(postgres(ql)?|postgis|pgvector|timescaledb(-ha)?|mysql(-server)?|mariadb|percona(-server)?|redis|valkey|memcached)(:[^/]*)?(@.*)?$"
 # One of its author's own, built from such an image (Postgres with an extension), is known by the program it runs.
 RUNS = {"postgres", "mysqld", "mariadbd", "redis-server", "valkey-server", "memcached"}
 stores = [c for c in its if c is not app and (re.search(STORES, c["Config"]["Image"]) or RUNS & {os.path.basename(w) for w in [*(c["Config"]["Entrypoint"] or []), *(c["Config"]["Cmd"] or [])]})]
+asked = [c for c in [app, *[c for c in its if c is not app and c not in stores and not making(c)]] if c and not barred(c)]
+if not app or app not in asked: print("none"); sys.exit()
 net = "runtime-tables-%d" % os.getpid()
 try:
     # Nor is the machine itself there, unless it passes on what is said to the database made for this stack.
@@ -118,10 +122,15 @@ try:
     for c in stores:
         names = {named(c), c["Name"].strip("/")} | {a for n in c["NetworkSettings"]["Networks"].values() for a in n.get("Aliases") or []}
         docker("network", "connect", *[w for a in sorted(names) if a for w in ("--alias", a)], net, c["Id"])
-    of = app["Config"]
-    code, said = docker("run", "--rm", "--name", net, "--network", net, "--volumes-from", app["Id"], *(["--add-host", "%s:%s" % (made, here)] if made else []), "--workdir", of.get("WorkingDir") or "/", *(["--user", of["User"]] if of.get("User") else []),
-        *[w for e in of.get("Env") or [] for w in ("--env", e)], "--entrypoint", "/bin/sh", app["Image"], "-c", makes, most=300)
-    print("none" if code == 3 or not said else "made" if code == 0 else "left")
+    first = None
+    for c in asked:
+        of = c["Config"]
+        code, said = docker("run", "--rm", "--name", net, "--network", net, "--volumes-from", c["Id"], *(["--add-host", "%s:%s" % (made, here)] if made else []), "--workdir", of.get("WorkingDir") or "/", *(["--user", of["User"]] if of.get("User") else []),
+            *[w for e in of.get("Env") or [] for w in ("--env", e)], "--entrypoint", "/bin/sh", c["Image"], "-c", makes, most=300)
+        if code not in (3, 126, 127) and said: break
+        first = first or (code, said)
+    else: (code, said), c = first, app
+    print("none" if code == 3 or not said else ("made" if code == 0 else "left") + ("" if c is app else " " + named(c)))
     print(said)
 finally:
     docker("rm", "-f", net)

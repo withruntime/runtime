@@ -10,13 +10,15 @@ export function handedOf(text: string): string[] {
     .filter((f) => /^[\w.@-][\w./@-]*$/.test(f) && !f.split("/").includes("..")))];
 }
 
-export type Dotenv = { file: string; text: string; from?: string; given: string[]; told?: string[]; values: Record<string, string> };
+export type Dotenv = { file: string; text: string; from?: string; given: string[]; told?: string[]; values: Record<string, string>; of?: string };
 /** A Compose project whose files of settings are made: `all` that is in its folder and `own`, those of them that are read here (no link that leads out of it); `pre` the path of its Compose file's folder; `more`,
  * files its program reads beside those; `insists`, the names its Compose file will not start without; `lacks`, values made for what a program said it lacks; `online`, whether it ever
- * answered; `held`, a file as an `up` before left it there; `plain`, the values that are not random of `pre`'s .env. */
+ * answered; `held`, a file as an `up` before left it there; `plain`, the values that are not random of `pre`'s .env; `serves`, what its example says of its services
+ * as its Compose file runs them ([`servedBy`]). */
 export type Asks = {
   all: string[]; own: string[]; read: (file: string) => string; stack: string; pre: string; more: string[]; insists: string[]; lacks: Record<string, string>; online: boolean;
   held: (file: string) => Promise<string | undefined>; plain: (example: string, was: string) => Promise<Record<string, string>>; draw: () => string;
+  serves?: (example: string, was: string) => Promise<{ text: string; held: string; of?: string }>;
 };
 
 /** What each file of settings is made of, as its project's own page says (`cp .env.example api/.env`), else the example of its name. */
@@ -31,7 +33,7 @@ export function sourcesOf(all: string[], own: string[], read: (file: string) => 
 /** The one maker of the files of settings a Compose project reads and its folder lacks: `named`, else each that its containers are handed, its Compose file's own .env and `more`.
  * One made of .env, or of what .env is made of, is .env again; in any other a line its author filled stays as it is, and a value to be drawn is the one .env has for that name, else
  * one draw for all. Laravel's own key, which its example leaves empty and its first page is an error without, is drawn in its own shape. What stands on the machine stays: every value of a file made before, and in a copy of .env what guards a program that has been online, where the two were not the same. */
-export async function dotenvsOf({ all, own, read, stack, pre, more, insists, lacks, online, held, plain, draw }: Asks, named?: string[]): Promise<Dotenv[]> {
+export async function dotenvsOf({ all, own, read, stack, pre, more, insists, lacks, online, held, plain, draw, serves }: Asks, named?: string[]): Promise<Dotenv[]> {
   const main = `${pre}.env`, tops = [...new Set([main, ".env"])], from = sourcesOf(all, own, read), handed = named ?? handedOf(stack).map((f) => pre + f);
   const laravel = own.some((f) => /(^|\/)artisan$/.test(f));
   const drawn = new Map<string, string>(), made = new Map<string, Promise<Dotenv | undefined>>(), was = new Map<string, Promise<string | undefined>>();
@@ -54,9 +56,9 @@ export async function dotenvsOf({ all, own, read, stack, pre, more, insists, lac
       return { file, from: its, text: filled([text.replace(/\n$/, ""), await more_(its_.filter((k) => !new RegExp(`^(?:export\\s+)?${k}[ \\t]*=`, "m").test(text)))].filter(Boolean).map((part) => `${part}\n`).join("")), given: [], values: {} };
     }
     if (!its && !its_.length) return { file, text: there && !there.endsWith("\n") ? filled(`${there}\n`) : filled(there ?? ""), given: [], values: {} };
-    const example = its ? read(its) : "", values = file === main ? await plain(example, there ?? "") : {};
-    const { text, given, told } = envOf(example, its_, `${there ?? ""}${hands ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : ""}`, random, its ? stack : "", values);
-    return { file, ...(its && { from: its }), text: filled(its ? text : text.trim() && `${text.trim()}\n`), given: given.filter((k) => !taken.has(k)), ...(told && { told }), values };
+    const { text: example, held: stands, of } = its && serves && file === main ? await serves(read(its), there ?? "") : { text: its ? read(its) : "", held: there ?? "", of: undefined }, values = file === main ? await plain(example, there ?? "") : {};
+    const { text, given, told } = envOf(example, its_, `${stands}${hands ? Object.entries(lacks).map(([k, v]) => `\n${k}=${v}`).join("") : ""}`, random, its ? stack : "", values);
+    return { file, ...(its && { from: its }), text: filled(its ? text : text.trim() && `${text.trim()}\n`), given: given.filter((k) => !taken.has(k)), ...(told && { told }), values, ...(of && { of }) };
   };
   const all_ = [];
   for (const file of new Set(named ?? [...tops, ...more, ...handed])) if (!all.includes(file)) all_.push(await make(file));

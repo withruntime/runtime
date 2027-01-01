@@ -386,9 +386,9 @@ export function storesFor(files: string[], read: Read, given: string[] = []): { 
 }
 
 /** A database or a mail catcher that a project's own Compose file runs: how a program on its machine reaches it, each word as that file has it, none where it says none. `tag`: its
- * image's version. `open`: that file gives its port to the machine. */
-type Own = { service: string; kind: Kind | "mail"; tag: string; port: string; open: boolean; user?: string; password?: string; db?: string };
-const OWN: [Own["kind"], RegExp, string][] = [["postgres", /(^|\/)(postgres|postgis|pgvector|timescaledb(-ha)?)$/, "5432"], ["mariadb", /(^|\/)mariadb$/, "3306"], ["mysql", /(^|\/)mysql(-server)?$/, "3306"], ["mongo", /(^|\/)mongo$/, "27017"], ["redis", /(^|\/)(redis|valkey|redis-stack(-server)?)$/, "6379"], ["mail", /(^|\/)(mailpit|mailhog|maildev)$/, "1025"]];
+ * image's version. `open`: that file gives its port to the machine, `port`; `inside` is the one it has for its neighbours. `from`: the setting a word is taken from, if it is one. */
+export type Own = { service: string; kind: Kind | "mail" | "memcached"; tag: string; port: string; inside: string; open: boolean; user?: string | undefined; password?: string | undefined; db?: string | undefined; from: Partial<Record<"user" | "password" | "db", string>> };
+const OWN: [Own["kind"], RegExp, string][] = [["postgres", /(^|\/)(postgres|postgis|pgvector|timescaledb(-ha)?)$/, "5432"], ["mariadb", /(^|\/)mariadb$/, "3306"], ["mysql", /(^|\/)mysql(-server)?$/, "3306"], ["mongo", /(^|\/)mongo$/, "27017"], ["redis", /(^|\/)(redis|valkey|redis-stack(-server)?)$/, "6379"], ["mail", /(^|\/)(mailpit|mailhog|maildev)$/, "1025"], ["memcached", /(^|\/)memcached$/, "11211"]];
 /** Each service of the Compose file `text`, as it stands there. */
 function servicesOf(text: string): Map<string, string> {
   const lines = text.replace(/\r/g, "").replace(/^[ \t]*#.*$/gm, "").split("\n").filter((l) => l.trim()), from = lines.findIndex((l) => /^services:\s*$/.test(l)), rest = lines.slice(from + 1), end = rest.findIndex((l) => /^\S/.test(l)), deep = /^ */.exec(rest[0] ?? "")![0];
@@ -396,7 +396,7 @@ function servicesOf(text: string): Map<string, string> {
   return new Map((end < 0 ? rest : rest.slice(0, end)).join("\n").split(new RegExp(`^${deep}(?=[^\\s-])`, "m")).flatMap((its) => { const name = /^["']?([\w.-]+)["']?:/.exec(its)?.[1]; return name ? [[name, `${its}\n`] as const] : []; }));
 }
 /** What the Compose files `texts`, a later one over an earlier one, run of those, `${NAME:-else}` said as Docker says it with the settings `env`; none that waits for a profile. */
-function ownOf_(texts: string[], env: Map<string, string>): Own[] {
+export function ownOf_(texts: string[], env: Map<string, string>): Own[] {
   const all = new Map<string, string>();
   for (const text of texts) for (const [name, its] of servicesOf(text)) all.set(name, `${all.get(name) ?? ""}${its}`);
   const plain = (v: string): string | undefined => {
@@ -409,15 +409,16 @@ function ownOf_(texts: string[], env: Map<string, string>): Own[] {
     if (!is || /^\s+(profiles|extends):|^\s+<<:|^\s+environment:[ \t]*\*/m.test(its)) return [];
     const says = new Map([...its.matchAll(/^\s+(?:-\s*["']?([A-Z][A-Z0-9_]*)=(.*?)["']?|["']?([A-Z][A-Z0-9_]*)["']?:[ \t]+(.*))$/gm)].map(([, a, x, b, y]) => [(a ?? b)!, plain((x ?? y)!)] as const)), at = is[2];
     const ports = [...[...its.matchAll(/^\s+ports:\s*(\[.*\]|(?:\n\s*(?:-|target|published|protocol|host_ip|mode|name).*)+)/gm)].map(([, said]) => said).join("\n").matchAll(/(?:^|[\s\[,-])["']?((?:[\d.]+:)?(?:\d+|\$\{[^}]*\})):(\d+)(?:\/tcp)?["']?(?=\s|,|\]|$)/g)].map(([, from, to]) => [plain(from!)?.replace(/^.*:/, ""), to]), long = new RegExp(`target:\\s*["']?${at}\\b[^-]*?published:\\s*["']?(\\d+)`).exec(its)?.[1];
-    const from = long ?? ports.find(([, to]) => to === at)?.[0], host = /^\s+network_mode:\s*["']?host/m.test(its), open = from !== undefined || host, here = { service, kind: is[0], tag: /\d+(?:\.\d+)*/.exec(tag)?.[0] ?? "", port: from ?? at, open };
-    const held = (...ks: string[]) => ks.find((k) => says.has(k)), get = (k: string | undefined) => (k === undefined ? undefined : says.get(k));
-    if (is[0] === "mail") return [here];
+    const from = long ?? ports.find(([, to]) => to === at)?.[0], host = /^\s+network_mode:\s*["']?host/m.test(its), open = from !== undefined || host, here = { service, kind: is[0], tag: /\d+(?:\.\d+)*/.exec(tag)?.[0] ?? "", port: from ?? at, inside: at, open, from: {} };
+    const names = new Map([...its.matchAll(/^\s+(?:-\s*["']?)?["']?([A-Z][A-Z0-9_]*)["']?(?:=|:[ \t]+)["']?\$(?:(\w+)|\{(\w+)(?::?-[^{}]*)?\})["']?[ \t]*$/gm)].map(([, k, a, b]) => [k!, (a ?? b)!] as const));
+    const held = (...ks: string[]) => ks.find((k) => says.has(k)), word = (k: string | undefined, or: string | undefined) => (k && names.has(k) && says.get(k) === undefined ? undefined : says.get(k!) || or), named = (words: Record<"user" | "password" | "db", string | undefined>) => Object.fromEntries(Object.entries(words).flatMap(([f, k]) => (k && names.has(k) ? [[f, names.get(k)!]] : [])));
+    if (is[0] === "mail" || is[0] === "memcached") return [here];
     if (is[0] === "redis") { const password = /requirepass["',\s]+([^\s"',\]]+)/.exec(its)?.[1]; return [{ ...here, user: "", password: password === undefined ? "" : plain(password) } as Own]; }
-    if ([...says].some(([k, v]) => /_FILE$/.test(k) || (v === undefined && /_(USER(NAME)?|PASSWORD|DB|DATABASE)$/.test(k))) || /^\s+(env_file|secrets):/m.test(its)) return [];
-    if (is[0] === "postgres") { const user = get("POSTGRES_USER") || "postgres"; return [{ ...here, user, password: get("POSTGRES_PASSWORD") ?? "", db: get("POSTGRES_DB") || user }]; }
-    if (is[0] === "mongo") return [{ ...here, user: get("MONGO_INITDB_ROOT_USERNAME") ?? "", password: get("MONGO_INITDB_ROOT_PASSWORD") ?? "", db: get("MONGO_INITDB_DATABASE") || "app" }];
-    const user = get(held("MYSQL_USER", "MARIADB_USER")) || "root", db = get(held("MYSQL_DATABASE", "MARIADB_DATABASE"));
-    return db ? [{ ...here, user, password: get(user === "root" ? held("MYSQL_ROOT_PASSWORD", "MARIADB_ROOT_PASSWORD") : held("MYSQL_PASSWORD", "MARIADB_PASSWORD")) ?? "", db }] : [];
+    if ([...says].some(([k, v]) => /_FILE$/.test(k) || (v === undefined && !names.has(k) && /_(USER(NAME)?|PASSWORD|DB|DATABASE)$/.test(k))) || /^\s+(env_file|secrets):/m.test(its)) return [];
+    const of = { postgres: ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"], mongo: ["MONGO_INITDB_ROOT_USERNAME", "MONGO_INITDB_ROOT_PASSWORD", "MONGO_INITDB_DATABASE"] }[is[0] as string] ?? [held("MYSQL_USER", "MARIADB_USER"), undefined, held("MYSQL_DATABASE", "MARIADB_DATABASE")];
+    const [who, , base] = of, user = word(who, is[0] === "postgres" ? "postgres" : is[0] === "mongo" ? "" : "root"), key = of[1] ?? (user === "root" && !(who && names.has(who)) ? held("MYSQL_ROOT_PASSWORD", "MARIADB_ROOT_PASSWORD") : held("MYSQL_PASSWORD", "MARIADB_PASSWORD"));
+    const db = word(base, is[0] === "postgres" ? user : is[0] === "mongo" ? "app" : undefined);
+    return base || !/^(mysql|mariadb)$/.test(is[0]) ? [{ ...here, user, password: word(key, ""), db, from: named({ user: who, password: key, db: base }) }] : [];
   });
 }
 /** What code says after a setting's name where it goes on without it: a default, or a choice by whether it is there. */
@@ -441,7 +442,7 @@ export const runsTables = (stack: string) => /^\s+image:\s*["']?[^\s#]*(postgres
  * nothing for and has in no file, as `${NAME:-address}`, which a setting given at the command still goes before. A database no port of the machine leads to gets one there. */
 export function toldOwn(text: string, stacks: string[], files: string[], read: Read, dotenv = ""): string {
   if (files.includes("artisan")) return text;
-  const own = ownOf_(stacks, new Map(pairs(dotenv))), sql = own.filter((o) => /^(postgres|mysql|mariadb)$/.test(o.kind)), symfony = configuredOf(files, read), packages = files.filter((f) => /^([\w-]+\/)?(requirements[\w./-]*\.txt|pyproject\.toml|Gemfile)$/.test(f)).map(read).join("\n");
+  const own = ownOf_(stacks, new Map(pairs(dotenv))).filter((o) => (["user", "password", "db"] as const).every((f) => !o.from[f] || o[f] !== undefined)), sql = own.filter((o) => /^(postgres|mysql|mariadb)$/.test(o.kind)), symfony = configuredOf(files, read), packages = files.filter((f) => /^([\w-]+\/)?(requirements[\w./-]*\.txt|pyproject\.toml|Gemfile)$/.test(f)).map(read).join("\n");
   if (!own.length) return text;
   const said = new Set(files.filter((f) => /(^|\/)\.env(\.[\w.-]+)?$/.test(f) && !/\.test(\.local)?$/.test(f) && !(symfony && /\.dev(\.local)?$/.test(f))).flatMap((f) => pairs(read(f)).filter(([, v]) => v).map(([k]) => k)));
   for (const f of files) for (const [, k] of [/(?:^|\/)config\/secrets\/prod\/prod\.([A-Z][A-Z0-9_]*)\.\w+\.php$/.exec(f) ?? []]) if (k) said.add(k);

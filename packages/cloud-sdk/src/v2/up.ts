@@ -12,7 +12,7 @@ import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
 import { PACKAGES, UNUSED } from "./packages.js";
 import { keepsPhp, lockOf } from "./php.js";
-import { servedBy, standsIn, VENDORED } from "./vendored.js";
+import { nowhere, servedBy, standsIn, VENDORED } from "./vendored.js";
 import { BARE, FROM_SQL, MAKE_TABLES, TABLELESS, asSql, tablesOf, whereIn } from "./tables.js";
 import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
@@ -296,7 +296,8 @@ const PAGELESS = (port: number) => PAGELESS_.includes(port);
 /** Whether a program's own example of its settings, `text`, asks for what the Compose file `stack` publishes, by an address of its author's computer. */
 const asksOf = (text: string, stack: string) => [...text.matchAll(/(?:localhost|127\.0\.0\.1):(\d+)/g)].some(([, port]) => STORE(Number(port)) && new RegExp(`\\b${port}:\\d+\\b`).test(stack));
 /** The port a Compose file, `text`, publishes its pages at, as it is written: the lowest that is no database's; none where it names none. */
-const pageOf = (text: string) => [...text.replace(/^\s*#.*$/gm, "").replace(/\$\{\w+:?-([^}]*)\}/g, "$1").matchAll(/(?:^\s*-\s*|[[,]\s*)["']?(?:0\.0\.0\.0:)?(\d+):(\d+)(?:\/tcp)?["']?\s*(?=$|#|,|\])/gm)].filter(([, , to]) => !STORE(Number(to))).map(([, at]) => Number(at)).sort((a, b) => a - b)[0];
+const pagesOf = (text: string) => [...text.replace(/^\s*#.*$/gm, "").replace(/\$\{\w+:?-([^}]*)\}/g, "$1").matchAll(/(?:^\s*-\s*|[[,]\s*)["']?(?:0\.0\.0\.0:)?(\d+):(\d+)(?:\/tcp)?["']?\s*(?=$|#|,|\])/gm)].filter(([, , to]) => !STORE(Number(to))).map(([, at]) => Number(at)).sort((a, b) => a - b);
+const pageOf = (text: string) => pagesOf(text)[0];
 
 /** The ports a stack shares: each its files publish (`docker compose config`, on one line), and each Docker chose for one
  * they leave open (`docker compose ps`), on every address; those on this one alone only where it has no
@@ -1178,7 +1179,9 @@ const DOWN = String.raw`ECONNREFUSED|[Cc]onnection refused|[Cc]onnect call faile
 export const ERRED = String.raw`u=/; j=$(mktemp); trap 'rm -f $j' EXIT; for i in {1..30}; do p=$(curl -sk -m 20 -b $j -c $j -w '\n%{http_code} %{redirect_url}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$u") || { [ $? = 7 ] && [ $i -lt 10 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}
 case $s in 3??\ http*://127.0.0.1[:/]*) l=${"$"}{s#*://}; l=/${"$"}{l#*/}; [ "$l" != "$u" ] || exit 0; u=$l; continue;; esac; s=${"$"}{s%% *}; case $s in 503) [ $i -lt 10 ] || break;; 5??) { bash -c "$1" | tail -c 3000; printf %s "$p"; } | grep -qE '${DOWN}' || break;; *) break;; esac; sleep 1; done
 case $s in 404) [ $u = / ] || exit 0; for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; [ -n "$t" ] || case $(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' "$2://127.0.0.1:$0/mcp") in 40[056]) t=/mcp;; esac; echo "404 $t";;
-5??) echo "$s ${"$"}{u%%\?*}"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$|"(GET|HEAD) [^"]* HTTP/[0-9.]+"? [0-9]{3}|\[(warn|notice)\] [0-9]+#' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[ >]|<!--/\n&/g;s/<\/(style|script)>|-->/&\n/g' | grep -vE '^<(style|script|!--)' | tr '\n' ' ' | sed -E 's/<[a-zA-Z\/!][^>"]*("[^"]*"[^>"]*)*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
+5??) echo "$s ${"$"}{u%%\?*}"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$|"(GET|HEAD) [^"]* HTTP/[0-9.]+"? [0-9]{3}|\[(warn|notice)\] [0-9]+#' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[ >]|<!--/\n&/g;s/<\/(style|script)>|-->/&\n/g' | grep -vE '^<(style|script|!--)' | tr '\n' ' ' | sed -E 's/<[a-zA-Z\/!][^>"]*("[^"]*"[^>"]*)*>/ /g;s/&(#0?39|apos);/\x27/g;s/&quot;/"/g;s/&lt;/</g;s/&gt;/>/g;s/&amp;/\&/g;s/ +/ /g' | head -c 4000;; esac`;
+/** Says `lost` where a page of a Laravel app, at one of the ports $1, is an error now as its database is nowhere; its folder is $0. */
+export const UNHELD = String.raw`f=$(mktemp); trap 'rm -f $f' EXIT; for p in $1; do case $(curl -sL -m 10 -o $f -w '%{http_code}' -H 'Accept: text/html,*/*' "http://127.0.0.1:$p/") in 5??) { cat $f; grep -a '\.ERROR: ' "$0/storage/logs/laravel.log" 2> /dev/null | tail -1; } | grep -aqE 'Database file at path .* does not exist|\[2002\] Connection refused|\[08006\]' && echo lost;; esac; done; true`;
 const CLIENT = (name: string, at: URL) => `To add it to Claude Code: claude mcp add --transport http ${name} '${at}'`;
 /** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
  * is this: online, and none of the project's (5 recorded projects were told as online so). */
@@ -1283,11 +1286,13 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const online = async () => { const does = ends(true); if ([UNSERVED, UNMET].some((k) => k in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark(({ [UNSERVED]: _, [UNMET]: __, ...l }) => l); return await does, 0; };
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
   const bareStill = (stack: { at: string; service: string; ends?: true }, by: string, told: string) => `Its database has no tables, and ${by} created none in this stack's database:\n${errorOf(told)}\nIf its database is elsewhere, up changes nothing in it. To create them: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${stack.at} ${stack.ends ? "run --rm" : "exec"} ${stack.service} ${by}`;
+  /** Its settings led to no database before, and lead to the one of its Compose file now. */
+  let rehoused = false;
   /** What came of its database's tables, where a program of a stack said, in `words`, that there are none: made by the project's own command, once, before it was ever online. */
   const tabled = async (words: string, stack?: { at: string; service: string; made: string }) => {
-    const [, how, by = "", told = ""] = (stack && unmet() && TABLELESS.test(words) && /^(made|left)\n(.*)\n?([^]*)$/.exec(String((await call("exec", { id: made!["id"], user: "root", cwd: "/", cmd: MAKE_TABLES(stack.at, stack.service, stack.made, tablesOf(own, read)) }).catch(() => ({} as Thing)))["stdout"] ?? ""))) || [];
+    const [, how, other, by = "", told = ""] = (stack && (unmet() || rehoused) && TABLELESS.test(words) && /^(made|left)(?: (\S+))?\n(.*)\n?([^]*)$/.exec(String((await call("exec", { id: made!["id"], user: "root", cwd: "/", cmd: MAKE_TABLES(stack.at, stack.service, stack.made, tablesOf(own, read)) }).catch(() => ({} as Thing)))["stdout"] ?? ""))) || [];
     if (how === "made") say(`Its database had no tables yet: created once, with its own ${by}`);
-    return { how, by, told };
+    return { how, by, told, other };
   };
   /** What the project says where its own page at `port` of its machine is an error of its server (`logs` prints its program's last lines), told to its owner. */
   let untabled = false;
@@ -1298,10 +1303,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (!status) return false;
     if (/does not export a fetch\(\) function/.test(words)) return say("It has no page: this Worker runs only by its schedule."), false;
     if (unmet() && mends(words)) return true;
-    const { how, by, told } = await tabled(words, stack);
+    const { how, by, told, other } = await tabled(words, stack);
     if (how === "made") return erred(port, logs, undefined, speaks, service);
     say(`${service ? `${service}: its` : "Its"} page${at ? ` /${at}` : ""} returns ${status}, an error from the app itself. What it says:\n${words.trim().split("\n").slice(-12).map((l) => (l.length > 800 ? `${l.slice(0, 800)}…` : l)).join("\n")}`);
-    if (how) (untabled = true), say(bareStill(stack!, by, told));
+    if (how) (untabled = true), say(bareStill({ ...stack!, ...(other && { service: other }) }, by, told));
     return false;
   };
   /** Whether the database `up` made has no table yet, as it says itself. */
@@ -1629,17 +1634,20 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   const madeUp = (given: string[], told: string[] | undefined, values: Record<string, string>) => [given.length && `a random value for ${given.join(", ")}`, told && told.map((k) => `${k}=${values[k]}`).join(", ")].filter(Boolean).join(", and ");
   const stood = kind === "compose" && !project.text && !project.beside && !pre ? standsIn(stack, own, read, () => projectOf(own.filter((f) => !/^(docker-)?compose[\w.-]*\.ya?ml$/.test(f)), read)) : undefined;
+  /** Whether its page is an error now because its settings lead to no database: the file there is none of, or a server on the container itself. */
+  const unheld = async () => rehoused = /^lost$/m.test(String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", UNHELD, its, pagesOf(stack!).join(" ")] }).catch(() => ({}) as Thing))["stdout"]));
   const readable = readOf(dir, sent), itsSettings = (named?: string[]) => dotenvsOf({
-    all: sent, own: readable, read: stood === undefined ? read : (f) => (exampleOf(f) === `${pre}.env` ? servedBy(read(f), stack!) : read(f)), stack: stack ?? "", pre, insists: lacked, lacks, online: !unmet(), draw: () => randomBytes(32).toString("hex"),
+    all: sent, own: readable, read, stack: stack ?? "", pre, insists: lacked, lacks, online: !unmet(), draw: () => randomBytes(32).toString("hex"),
     more: [...(both?.serves ? [`${both.front}/.env`] : []), ...own.filter((f) => { const to = exampleOf(f); return to && ((project.kind === "compose" && project.beside && !project.stores && asksOf(read(f), stack!)) || stack!.replace(/\$\{\w+:?-([^{}]*)\}/g, "$1").includes(to)); }).map((f) => exampleOf(f)!)],
     held: async (f) => (untouched ? undefined : gave(`${srv}/${f}`, `${at}/${f}`)),
+    ...(kind === "compose" && !project.text && !project.beside && !pre && own.includes("artisan") && { serves: async (example: string, was: string) => servedBy(example, stack!, was, !unmet() && !(nowhere(was) && (await unheld()))) }),
     plain: async (example, was) => ({ ...foldersOf(example, stack ?? ""), ...(await plain(was)) }),
   }, named);
   const made_ = stack === undefined ? [] : await itsSettings();
-  for (const { file, text, from, given, told, values } of made_) {
+  for (const { file, text, from, given, told, values, of } of made_) {
     const up = madeUp(given, told, values), names = [...given, ...(told ?? [])];
     aside[file] = text;
-    if (from) say(`${file} is not in your folder: created there from ${from}${up && `, with ${up}`}. To set your own, write ${file} and run this again.`);
+    if (from) say(`${file} is not in your folder: created there from ${from}${up && `, with ${up}`}${of ? `${up ? " and" : ", with"} the address of ${of}, the database its Compose file runs` : ""}. To set your own, write ${file} and run this again.`);
     else if (names.length) say(`The Compose file requires ${names.join(", ")}: set to ${told ? up : "a random value each"}, stored in ${srv}/${file} there. To set your own values, create ${file} and run this again.`);
   }
   const bare = made_.filter((s) => !s.from && !s.text);
