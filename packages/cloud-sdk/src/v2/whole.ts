@@ -2,6 +2,7 @@ import { kept } from "./images.js";
 import { ASIDE, FALLS, exampleOf, needsOf, DOTENVS } from "./needs.js";
 import { storesFor } from "./stores.js";
 import { APART, BACK, BUILT, FRONT, beginsOf, heldOf, movedTo, nodeImage, programOf, projectOf, readsAbove, storedOf, type Project, type Way } from "./project.js";
+import { KEPT } from "./rules.js";
 import { STORE } from "./stores.js";
 
 /** What serves the parts of a project at one address, each path by the part it is of: pages' files, and the programs behind them ([`Front`]). Beside it stand
@@ -27,18 +28,19 @@ async function planned([told, port, ...rest]) {
   const sh = (c) => execSync(c, { shell: "/bin/bash", encoding: "utf8" }).trim(), [back, at = back] = told.split(":"), behind = { to: Number(at), home: true };
   const names = (where) => Boolean(sh("grep -rlE '(localhost|127\\.0\\.0\\.1):" + back + "' " + where + " --include='*.js' --include='*.mjs' --include='*.html' --include='*.json' 2> /dev/null | head -1 || true")) && Number(back);
   let dev = 3000, parts;
+  sh("rm -rf '" + out + "' && mkdir -p '" + out + "'");
   if (/^\d+$/.test(rest[0])) {
     // Its own: its routes, what it sends on, its public files and the calls of its own router. Any other call is the back end's, as that one's own address was.
     const read = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {}), r = read(".next/routes-manifest.json"), its = [...(r.staticRoutes ?? []), ...(r.dynamicRoutes ?? [])], plain = (s) => s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
     const handlers = [...Object.entries(read(".next/app-path-routes-manifest.json")).filter(([k]) => k.endsWith("/route")).map(([, to]) => to), ...Object.keys(read(".next/server/pages-manifest.json")).filter((k) => /^\/api(\/|$)/.test(k))];
     const own = [...handlers.map((p) => its.find((x) => x.page === p)?.regex ?? "^" + p.split("/").map((s) => (/^\[\[?\.\.\./.test(s) ? ".*" : s.startsWith("[") ? "[^/]+" : plain(s))).join("/") + "/?$"), ...(Array.isArray(r.rewrites) ? r.rewrites : Object.values(r.rewrites ?? {}).flat()).map((x) => x.regex).filter(Boolean)];
     const front = { to: Number(rest[0]), swap: names(".next/static .next/server") };
-    sh("mkdir -p '" + out + "' && if [ -d public ]; then cp -a public/. '" + out + "/'; fi");
-    parts = [{ on: ["/_next/", ...new Set(own)], ...front }, { on: ["/"], dir: basename(out), exact: true, visit: front, pages: (r.staticRoutes ?? []).filter((x) => !handlers.includes(x.page)).map((x) => x.regex), other: behind }];
+    sh("if [ -d public ]; then cp -a public/. '" + out + "/'; fi; if [ -d .next/static ]; then mkdir -p '" + out + "/_next' && cp -a .next/static '" + out + "/_next/'; fi");
+    parts = [{ on: ["/_next/static/"], dir: basename(out) + "/_next/static", exact: true, bare: true, swap: front.swap, forever: true, other: front }, { on: ["/_next/", ...new Set(own)], ...front }, { on: ["/"], dir: basename(out), exact: true, visit: front, pages: (r.staticRoutes ?? []).filter((x) => !handlers.includes(x.page)).map((x) => x.regex), other: behind }];
   } else {
     const top = here === "/" ? "/app" : here, at = sh("for d in " + rest.join(" ") + "; do [ ! -f $d/index.html ] || { echo $d; exit; }; done; find " + top + " -name node_modules -prune -o -name index.html -newer '" + out + ".began' -printf '%d %h\\n' | sort -n | head -1 | cut -d' ' -f2-");
     if (!at) { console.error("The build wrote no index.html (looked in " + rest.join(" ") + ")."); process.exit(1); }
-    sh("rm -rf '" + out + "' && mkdir -p '" + out + "' && cp -a '" + at + "'/. '" + out + "/'");
+    sh("cp -a '" + at + "'/. '" + out + "/'");
     // One built for a folder of its program's address asks its files there: they are there too.
     const base = /(?:src|href)=["']?(\/[^"'<> ?#]+)\/[^/"'<> ?#]+\.(?:m?js|css)\b/.exec(readFileSync(out + "/index.html", "utf8"))?.[1]?.split("/").slice(1) ?? [];
     for (let n = 1; n <= base.length && !existsSync(out + "/" + base.join("/")); n++) if (existsSync(out + "/" + base.slice(n).join("/"))) { const to = out + "/" + base.slice(0, n).join("/"); sh("mkdir -p '" + to + "' && cp -a '" + at + "'/. '" + to + "/'"); break; }
@@ -83,6 +85,9 @@ function partOf(path) {
   return long > 1 ? best : plan.parts.find((p) => p.on.some((on) => on[0] === "^" && new RegExp(on).test(path))) ?? best;
 }
 
+/** Where the files of pages open before the last deploy are, for those of the folder dir. */
+const oldOf = (dir) => join(out + "-old", dir);
+
 /** Who answers: a program, to, or a file. A visit is a page's: any other call that is no file of it goes behind. */
 function answerOf(req, path, upgrade) {
   const part = partOf(path);
@@ -91,10 +96,10 @@ function answerOf(req, path, upgrade) {
   const get = /^(GET|HEAD)$/.test(req.method) && !upgrade, { "sec-fetch-mode": mode, accept = "" } = req.headers;
   let its;
   try { its = posix.normalize("/" + decodeURIComponent(path).slice(part.off)); } catch { return { status: 400 }; }
-  const dir = resolve(here, part.dir), is = (f) => { try { const s = statSync(join(dir, f), { throwIfNoEntry: false }); return s?.isFile() && { file: join(dir, f), stat: s, swap: part.swap }; } catch { return undefined; } };
+  const is = (f, dir = resolve(here, part.dir)) => { try { const s = statSync(join(dir, f), { throwIfNoEntry: false }); return s?.isFile() && { file: join(dir, f), stat: s, swap: part.swap, forever: part.forever }; } catch { return undefined; } };
   // What a build left there for its author alone.
   if (/\/\.(?!well-known(\/|$))|\0/.test(its)) return { status: 404 };
-  const file = get && (part.exact ? is(its) : is(its) || is(its + ".html") || is(its + "/index.html"));
+  const file = get && (part.exact ? is(its) : is(its) || is(its + ".html") || is(its + "/index.html")) || (get && is(its, oldOf(part.dir)));
   if (file) return file;
   const visit = part.visit ? mode === "navigate" || ["rsc", "next-action", "next-router-prefetch", "next-router-state-tree"].some((h) => req.headers[h]) || /[?&]_rsc=/.test(req.url) || (get && !mode && (/text\/html/.test(accept) || part.pages?.some((r) => new RegExp(r).test(path)))) : get && (!mode || mode === "navigate") && /text\/html/.test(accept);
   if (visit && part.visit) return part.visit;
@@ -131,10 +136,10 @@ function send(req, res, status, head, body, swap) {
   pipeline(body, ...through, res, () => {});
 }
 
-function hand(req, res, { file, stat, swap: its }) {
+function hand(req, res, { file, stat, swap: its, forever }) {
   const type = TYPES[/\.(\w+)$/.exec(file)?.[1].toLowerCase()] ?? "application/octet-stream", swap = TEXT.test(type) && its;
   const tag = '"' + Math.floor(stat.mtimeMs / 1000).toString(16) + "-" + stat.size.toString(16) + '"', since = Date.parse(req.headers["if-modified-since"] ?? ""), same = req.headers["if-none-match"];
-  const head = { "content-type": type, etag: tag, "last-modified": stat.mtime.toUTCString(), "accept-ranges": "bytes" };
+  const head = { "content-type": type, etag: tag, "last-modified": stat.mtime.toUTCString(), "accept-ranges": "bytes", ...(forever && { "cache-control": "public, max-age=31536000, immutable" }) };
   if ((same ? same.split(",").some((t) => t.trim().replace(/^W\//, "") === tag || t.trim() === "*") : !swap && since >= Math.floor(stat.mtimeMs / 1000) * 1000)) return send(req, res, 304, { etag: tag, "last-modified": head["last-modified"] });
   const [, a, b] = (!swap && (!req.headers["if-range"] || req.headers["if-range"] === tag || req.headers["if-range"] === head["last-modified"]) && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "")) || [];
   let [from, to] = [0, stat.size - 1], status = 200;
@@ -217,6 +222,10 @@ async function begun() {
 }
 
 if (process.argv[2]) await planned(process.argv.slice(2)), process.exit(0);
+const dirs = plan.parts.flatMap((p) => p.dir ?? []);
+for (const dir of dirs) if (!dirs.some((d) => dir.startsWith(d + "/")) && existsSync(resolve(here, dir))) try {
+  execSync(${JSON.stringify(KEPT)}, { shell: "/bin/bash", env: { ...process.env, d: resolve(here, dir), to: oldOf(dir) }, stdio: "inherit" });
+} catch (e) { console.error("Files of the version before are not kept: " + e.message); }
 if (plan.run) await begun();
 serve();`;
 
@@ -322,7 +331,7 @@ export function shownOf(all: Way[], files: string[], read: (file: string) => str
   const lines = [...nodeImage([...(alone ? [`WORKDIR /app/${front.at}`, "COPY . ."] : ["WORKDIR /app", "COPY . .", ...(root ? [] : [`WORKDIR /app/${front.at}`])]), ...args.flatMap((k) => [`ARG ${k}`, `ENV ${k}=$${k}`]), ...says.map(([k, v]) => `ENV ${k}=${v}`), `RUN touch /page.began && ${building}`, ...(members ? [`WORKDIR /app/${front.at}`] : [])], server ? begins : undefined, " AS build"),
     ...(server ? ["FROM build AS said"] : []),
     "COPY <<'PAGE' /page.mjs", ...PAGE.split("\n"), "PAGE", `RUN node /page.mjs ${asks} ${page} ${looks}`,
-    "FROM node:22", `COPY --from=${server ? "said" : "build"} /page.mjs /page.json /`, `COPY --from=${server ? "said" : "build"} /page /page`, "CMD [\"node\", \"/page.mjs\"]"];
+    "FROM node:22", `COPY --from=${server ? "said" : "build"} /page.mjs /page.json /`, `COPY --from=${server ? "said" : "build"} /page /page`, "VOLUME /page-old", "CMD [\"node\", \"/page.mjs\"]"];
   const service = (name: string, of: string, more: string) => `  ${name}:\n    build:\n      context: ${alone ? `./${front.at}` : "."}\n${of}${args.length ? `      args: [${args.join(", ")}]\n` : ""}      dockerfile_inline: |\n${kept(lines).map((l) => `        ${l.replaceAll("$", "$$$$")}`.trimEnd()).join("\n")}\n    restart: unless-stopped\n    network_mode: host\n${more}`;
   const shows = `${server ? service("front", "      target: build\n", `    environment:\n      PORT: "${serves}"\n      HOSTNAME: "0.0.0.0"\n`) : ""}${service("page", "", "")}`, whole = { front: front.at, back: at, port: Number(answers), ...(server && { serves: Number(serves) }) };
   if (own) return { ...way, project: { ...(project as Extract<Project, { kind: "compose" }>), whole: { ...whole, page: { text: shows, port: Number(page) } } } };
