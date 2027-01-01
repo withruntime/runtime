@@ -22,7 +22,7 @@ record, srv, OPEN = sys.argv[1], sys.argv[2], "\n---\n# Put here by up: the pack
 KINDS = {"node_modules": ("package.json", ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb")), "vendor": ("composer.json", ("composer.lock",)), ".venv": ("pyproject.toml", ("uv.lock", "poetry.lock"))}
 BUILT, SHARED = (".next", ".output", ".nuxt", ".svelte-kit", "public/build"), ("dist", "build")
 INSTALLS = {"node_modules": "if [ -f pnpm-lock.yaml ]; then command -v npx > /dev/null || exit 97; export CI=1; if command -v pnpm > /dev/null; then pnpm install; else npx -y pnpm@10 install; fi; elif [ -f bun.lock ] || [ -f bun.lockb ]; then if command -v bun > /dev/null; then bun install; else command -v npx > /dev/null || exit 97; npx -y bun install; fi; elif [ -f yarn.lock ]; then command -v npx > /dev/null || exit 97; if grep -qE '\"packageManager\": *\"yarn@[2-9]' package.json; then npx -y corepack yarn install; elif command -v yarn > /dev/null; then yarn install; else npx -y yarn@1 install; fi; else command -v npm > /dev/null || exit 97; npm install --no-audit --no-fund --no-package-lock; fi",
-    "vendor": "command -v composer > /dev/null || exit 97; composer install --no-interaction --no-progress || composer install --no-interaction --no-progress --no-scripts"}
+    "vendor": "command -v composer > /dev/null || exit 97; i() { composer install --no-interaction --no-progress $@; }; j() { i --ignore-platform-req=ext-* --ignore-platform-req=php+ $@; }; i || i --no-scripts || j || j --no-scripts"}
 def docker(*a, **k): return subprocess.run(["docker", *a], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", **k)
 def asked(*a):
     its = docker("inspect", *a)
