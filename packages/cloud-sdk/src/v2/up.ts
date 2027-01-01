@@ -22,7 +22,7 @@ import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf,
 import { configOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { waysThere } from "./hosts.js";
 import { awayOf, desktopOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
-import { ALONE, BESIDE, BESIDES, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
+import { ALONE, BESIDE, BESIDES, LEFT, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
 import { SCHEDULE, scheduled, schedulesOf } from "./schedules.js";
 import { commandsOf, document } from "./table.js";
 import { type Dotenv, dotenvsOf, sourcesOf } from "./settings.js";
@@ -324,12 +324,12 @@ export function portsOf(said: string): Record<"shared" | "kept", Shared[]> {
  * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more) or `starts`; `works`, its CPUs were busy for over 1 s of the look. Given none, as where Docker's
  * start failed: each service that ended with a failure or is unhealthy. Each port that answers is asked its page as a preview's
  * visitor asks it; `local`, those that refuse that name at any path and not `localhost`, the one they were written under. */
-const LOOK = String.raw`import http.client, json, os, re, socket, subprocess, sys, threading, time
+const LOOK = String.raw`import http.client, json, os, re, socket, ssl, subprocess, sys, threading, time
 def used(): return sum(int(x) for i, x in enumerate(open("/proc/stat").readline().split()) if i in (1, 2, 3, 6, 7)) / os.sysconf("SC_CLK_TCK")
 want, end, cpu = {}, time.monotonic() + 5, used()
 for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
 def run(*c, err=subprocess.DEVNULL): return subprocess.run(c, stdout=subprocess.PIPE, stderr=err, text=True, errors="replace").stdout
-served, fronts, early, asked, said = set(), {}, set(), {}, {}
+served, fronts, early, asked, said, secure, tls = set(), {}, set(), {}, {}, set(), ssl._create_unverified_context()
 def takes(port):
     if port in served: return True
     try: socket.create_connection(("127.0.0.1", port), 2).close()
@@ -337,15 +337,23 @@ def takes(port):
     # A proxy that stands before a program answers for it until it is there, and for ever where it never is.
     fronts.pop(port, None); early.discard(port)
     is_ = answer(port, f"localhost:{port}", 2)
+    # One that speaks HTTPS of its own tells plain HTTP so, hangs up on it, or waits.
+    if is_ in (None, 0, 400) and port not in secure and speaks(port): secure.add(port); is_ = answer(port, f"localhost:{port}", 2)
     # Or it hangs, for longer than any look: nobody is at the address of a container that ended.
     if is_ in (502, 504) or is_ == 0 and any(map(bad, sum(map(held, services()), []))): fronts[port] = is_ or "nothing"
     # So does a first page that is an error, while the program's own check of its health says it is not there.
     elif is_ and (is_ == 404 or is_ >= 500) and begins(port): fronts[port] = is_; early.add(port)
     else: served.add(port)
     return port in served
+def over(port, host, wait): return tls.wrap_socket(socket.create_connection(("127.0.0.1", port), wait), server_hostname=host.rsplit(":", 1)[0])
+def speaks(port):
+    try: over(port, "localhost", 2).close()
+    except OSError: return False
+    return True
 def answer(port, host, wait, path="/", **more):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=wait)
     try:
+        if port in secure: c.sock = over(port, host, wait)
         c.request("GET", path, headers={"Host": host, "Accept": "text/html,*/*", "X-Forwarded-For": "192.0.2.1", **more})
         r = c.getresponse()
         said[port, host, path] = r.status, r.getheader("content-type") or "", None if r.getheader("set-cookie") else r.getheader("location")
@@ -365,7 +373,8 @@ def ask(port):
     is_, kind, to = said.get((port, at, "/"), (0, "", None))
     # Asked over HTTPS, it sends its visitor to that same address, and does so again there.
     if 300 <= is_ < 400 and to in ("/", f"https://{at}", f"https://{at}/"): rounds.append(port)
-    elif is_ < 300 and "html" in kind or 300 <= is_ < 400 or is_ == 401 and "json" not in kind: pages.append(port)
+    elif 300 <= is_ < 400 and str(to).startswith("https://") and port not in secure: away.append(port)
+    if port not in rounds and (is_ < 300 and "html" in kind or 300 <= is_ < 400 or is_ == 401 and "json" not in kind): pages.append(port)
 def held(s):
     its = run("docker", "compose", "ps", "-aq", s).split()
     return json.loads(run("docker", "inspect", *its)) if its else []
@@ -423,12 +432,15 @@ if used() - cpu <= 1:
     left = {s: cs for s, cs in left.items() if len(quiet[s]) == len(want[s])}
 # Behind a proxy with nothing there, what ended says why.
 if fronts or not want: left = {**{s: cs for s in services() if any(map(bad, cs := held(s)))}, **left}
-local, pages, rounds, turned, asks = [], [], [], {}, [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
+local, pages, rounds, away, turned, instead, asks = [], [], [], [], {}, {}, [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
 for t in asks: t.start()
 for t in asks: t.join()
 for s, ps in want.items():
-    if s not in left and (its := [str(p) for p in ps if p in rounds]): turned[s] = ["turns", f"port {', '.join(its)} redirects every visitor to the address they asked for, over and over. Runtime serves HTTPS itself and passes plain HTTP on: turn off this service's own redirect to HTTPS, or have it read X-Forwarded-Proto", run("docker", "compose", "logs", "--no-log-prefix", "--tail", "20", s, err=subprocess.STDOUT)]
-print(json.dumps({"local": sorted(local), "pages": sorted(pages), "left": {**{s: why(s, cs) for s, cs in left.items()}, **turned}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else "", "works": used() - cpu > 1 or bool(fronts) and starting()}))`;
+    # One that only sends its visitor on to HTTPS has its page at the port that speaks it.
+    to = next((p for p in ps if p in secure and p in served and p not in rounds), None)
+    if to: instead.update({p: to for p in ps if p not in secure and p in rounds + away + quiet[s]})
+    if s not in left and (its := [str(p) for p in ps if p in rounds and p not in instead]): turned[s] = ["turns", f"port {', '.join(its)} redirects every visitor to the address they asked for, over and over. Runtime serves HTTPS itself and passes plain HTTP on: turn off this service's own redirect to HTTPS, or have it read X-Forwarded-Proto", run("docker", "compose", "logs", "--no-log-prefix", "--tail", "20", s, err=subprocess.STDOUT)]
+print(json.dumps({"local": sorted(local), "pages": sorted(pages), "secure": sorted(secure), "instead": instead, "left": {**{s: why(s, cs) for s, cs in left.items()}, **turned}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else "", "works": used() - cpu > 1 or bool(fronts) and starting()}))`;
 
 /** The ports that a stack's services on its machine's own network (`network_mode: host`) listen at, which its Compose file has no place to
  * say: each that answers a request, else each there is, once two looks agree. Those on 127.0.0.1 are its machine's alone, but for the page of a
@@ -546,6 +558,62 @@ const BEGINS = "rm /run/up 2> /dev/null || exec docker compose up -d";
 /** The same of a service `up` writes, in the folder `srv`: begun by what keeps its app's own files ({@link KEPT}). */
 const KEEPS = (srv: string) => `rm /run/up 2> /dev/null || exec python3 -I ${srv}.up`;
 
+/** The certificate that a stack's own HTTPS server (its nginx, Apache or HAProxy) is told to read, where one of its service's mounts has none at that place: its author's came of
+ * Let's Encrypt on a server of theirs, or of mkcert on their computer, and the server ends without one. One self-signed pair, made once on this machine, stands in: a
+ * visitor is given Runtime's own. A list of whose certificates a visitor may show is never made: it says who may come in. */
+const CERTS = String.raw`def keys():
+    own, never, texts = {}, set(), []
+    for d, ds, fs in os.walk("."):
+        ds[:] = [x for x in ds if x not in ("node_modules", ".git", "vendor", "target")]
+        for f in fs:
+            if not re.search(r"nginx|apache|httpd|haproxy|\.(conf|cfg|template|inc)$|^default$", os.path.join(d, f)) or os.path.islink(os.path.join(d, f)) or os.path.getsize(os.path.join(d, f)) > 1 << 18: continue
+            texts.append(re.sub(r"^\s*#.*$", "", open(os.path.join(d, f), errors="replace").read(), flags=re.M))
+    # Where a visitor is asked for a certificate, whose is taken is its owner's to say.
+    asks = re.search(r"\b(ssl_verify_client|SSLVerifyClient|verify\s+(required|optional))\b", "\n".join(texts))
+    for what, at in re.findall(r"\b(ssl_certificate_key|ssl_certificate|ssl_trusted_certificate|ssl_client_certificate|ssl_dhparam|SSLCertificateKeyFile|SSLCertificateFile|SSLCertificateChainFile|SSLCACertificateFile|ca-file|crt|include)\s+[\"']?(/[^\s;\"']+)", "\n".join(texts)):
+        if what in ("ssl_client_certificate", "SSLCACertificateFile", "ca-file") or what == "ssl_trusted_certificate" and asks: never.add(at)
+        elif what == "include":
+            if re.fullmatch(r"/etc/letsencrypt/[^*]+\.conf", at): own[at] = "conf"
+        elif what == "crt": own[at if re.search(r"\.\w+$", at) else at.rstrip("/") + "/site.pem"] = "both"
+        else: own[at] = "key" if what.lower().endswith(("key", "keyfile")) else "dh" if what == "ssl_dhparam" else "cert"
+    lacks, theirs = [], set()
+    for s in its:
+        for path, kind in own.items():
+            env = s.get("environment") or {}
+            at = re.sub(r"\$\{?(\w+)\}?", lambda m: str(env.get(m[1]) or "$"), path)
+            if "$" in at or "/../" in at or path in never or at in never: continue
+            v = max((v for v in s.get("volumes") or [] if v.get("type") in ("bind", "volume") and v.get("source") and (at + "/").startswith(v["target"].rstrip("/") + "/")), key=lambda v: len(v["target"]), default=None)
+            if not v: continue
+            root = v["source"]
+            if v["type"] == "volume":
+                name = ((whole.get("volumes") or {}).get(root) or {}).get("name") or root
+                look = lambda: subprocess.run(["docker", "volume", "inspect", "-f", "{{.Mountpoint}}", name], capture_output=True, text=True).stdout.strip()
+                if not look(): subprocess.run(["docker", "volume", "create", "--label", f"com.docker.compose.project={whole.get('name')}", "--label", f"com.docker.compose.volume={root}", name], stdout=subprocess.DEVNULL)
+                root = look()
+                if not root: continue
+            to = root + at[len(v["target"].rstrip("/")):]
+            # A folder of certificates that holds one already is its owner's.
+            if kind == "both" and to.endswith("/site.pem") and os.path.isdir(os.path.dirname(to)) and os.listdir(os.path.dirname(to)): continue
+            if os.path.lexists(to):
+                if kind in ("cert", "key") and (not os.path.isfile(to) or open(to, errors="replace").read() != pem(kind)): theirs.add(os.path.dirname(to))
+                continue
+            if os.path.realpath(os.path.dirname(to)) != os.path.dirname(to): continue
+            lacks.append((at, to, kind))
+    # A certificate without its key, or a key without its certificate, is its owner's to complete: one made here would not fit it.
+    lacks = [x for x in lacks if x[2] not in ("cert", "key") or os.path.dirname(x[1]) not in theirs]
+    for at, to, kind in lacks:
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        with open(to, "w") as f: f.write(pem(kind))
+    if lacks: print(f"Its own HTTPS server is told to read {', '.join(sorted({x[0] for x in lacks}))}, not in your folder: a self-signed certificate made on this machine stands in. Visitors see Runtime's certificate, which every browser trusts.")
+def pem(kind, at="/var/lib/runtime-tls"):
+    if kind == "conf": return ""
+    os.makedirs(at, mode=0o700, exist_ok=True)
+    run = lambda *c: subprocess.run(["openssl", *c], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if kind == "dh" and not os.path.exists(f"{at}/dh"): run("genpkey", "-genparam", "-algorithm", "DH", "-pkeyopt", "group:ffdhe2048", "-out", f"{at}/dh")
+    if not os.path.exists(f"{at}/cert"): run("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "3650", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-keyout", f"{at}/key", "-out", f"{at}/cert")
+    return "".join(open(f"{at}/{f}").read() for f in (("cert", "key") if kind == "both" else (kind,)))
+keys()`;
+
 /** Before a stack's first start: each folder of its own that its services mount and it does not have, made one that any user of
  * theirs writes in. Docker would make it root's alone, and a service that runs as another could not write (a SQLite
  * database then answers 500 on every page). A file it lacks is named and nothing starts: Docker would put an
@@ -561,6 +629,7 @@ try:
     named = whole["services"]
 except (ValueError, KeyError): sys.exit()
 its = named.values()
+${CERTS}
 lacks, writes = 0, {v["source"] for s in its for v in s.get("volumes") or [] if v.get("type") == "bind" and not v.get("read_only")}
 for at in sorted({v["source"] for s in its for v in s.get("volumes") or [] if v.get("type") == "bind"}):
     if not at.startswith(os.getcwd() + "/") or os.path.realpath(at) != at: continue
@@ -1043,8 +1112,8 @@ const LAST = "Its last lines:\n";
 /** Where a program that has no page at its top is most often read: its pages first, then what an interface says of itself. */
 const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-docs /scalar/v1 /redoc /admin/login/ /admin /login /dashboard /ui /app /api /api/health /health /healthz /v1/models /openapi.json";
 /** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; once something takes the call and it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
-const ERRED = String.raw`for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -s -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0/") || { [ $? = 7 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}; [ "$s" = 503 ] || break; sleep 1; done
-case $s in 404) for t in ${PLACES}; do [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
+const ERRED = String.raw`for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -sk -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0/") || { [ $? = 7 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}; [ "$s" = 503 ] || break; sleep 1; done
+case $s in 404) for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
 5??) echo "$s"; bash -c "$1" | grep -vE '^#[0-9]+ |^\[stacktrace\]|^"\} *$|:[0-9]+ (Accepted|Closing)$' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
 /** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
  * is this: online, and none of the project's (5 recorded projects were told as online so). */
@@ -1085,7 +1154,7 @@ function unsaid(text: string, held: (readonly [name: string, value: string])[]):
  * most of the time, has the whole project to read, and no rule here does: with this it writes that file, and runs `up` again. */
 export function mendOf(project: Project, as: string, fetched: boolean, held: (readonly [name: string, value: string])[] = []): string {
   const worker = project.kind !== "site" && project.worker;
-  const text = project.kind !== "compose" ? undefined : project.stores ? `${project.stores.replace(/^volumes:.*\n/m, "")}${project.beside!.text.replace(/^services:\n/, "")}` : project.beside?.text ?? project.text;
+  const text = project.kind !== "compose" ? undefined : project.stores ? `${/^secrets:\n(?: .*\n)+/.exec(project.beside!.text)?.[0] ?? ""}${project.stores.replace(/^volumes:.*\n/m, "")}${project.beside!.text.replace(/^(?:secrets:\n(?: .*\n)+)?services:\n/, "")}` : project.beside?.text ?? project.text;
   const ran = text ? `this Compose file, generated from your files:\n${unsaid(shownText(text), held).trimEnd().replace(/^/gm, "  ")}`
     : project.kind === "compose" ? "its own Compose file, unchanged"
     : [["build", project.build], ["start", project.kind === "app" ? project.web ?? "what its Procfile, package.json or app.py says" : undefined]].filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join("\n  ").replace(/^/, "\n  ") || "the pages it holds";
@@ -1138,15 +1207,15 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   /** What the project says where its own page at `port` of its machine is an error of its server (`logs` prints its program's last lines), told to its owner. */
   let untabled = false;
-  const erred = async (port: number, logs: string, stack?: { at: string; service: string; made: string }): Promise<boolean> => {
-    const said = String((await call("exec", { id: made!["id"], ...(kind === "compose" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", ERRED, String(port), logs] }).catch(() => ({} as Thing)))["stdout"] ?? "");
+  const erred = async (port: number, logs: string, stack?: { at: string; service: string; made: string }, speaks = "http"): Promise<boolean> => {
+    const said = String((await call("exec", { id: made!["id"], ...(kind === "compose" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", ERRED, String(port), logs, speaks] }).catch(() => ({} as Thing)))["stdout"] ?? "");
     place = /^404 (.*)$/m.exec(said)?.[1];
     const [, status, words = ""] = /^(5\d\d)\n([^]*)$/.exec(said) ?? [];
     if (!status) return false;
     if (/does not export a fetch\(\) function/.test(words)) return say("It has no page: this Worker runs only by its schedule."), false;
     if (unmet() && mends(words)) return true;
     const { how, by, told } = await tabled(words, stack);
-    if (how === "made") return erred(port, logs);
+    if (how === "made") return erred(port, logs, undefined, speaks);
     say(`Its page returns ${status}, an error from the app itself. What it says:\n${words.trim().split("\n").slice(-12).join("\n")}`);
     if (how) (untabled = true), say(bareStill(stack!, by, told));
     return false;
@@ -1583,7 +1652,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const fresh = kind === "app" && project.build && own.some((f) => /(^|\/)package\.json$/.test(f) && /"next"\s*:/.test(read(f))) ? `python3 -I -c ${quoted(FRESH)} ${at} /app` : undefined;
   const publish = kind === "app"
     ? `${putIn("/app", "/app/.runtime-up", "", ".runtime-up", "Procfile", "node_modules", ".next", ".output", "dist", "build", ".svelte-kit", ".venv")}${fresh ? ` && ${fresh}` : ""}`
-    : `{ ${kind === "site" && project.bare ? `d=${project.out ?? "$(mktemp -d)"}; ` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${begun ? BESIDE(at, begun, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin), kind === "site" && project.bare) : ALONE}; ${kind === "site" && (project.build || functions || project.bare) ? `${SHOWS(keysOf.map(quoted), functions ? ["node_modules", ...BESIDES(functions)] : [], project.bare === true)}; ` : ""}${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (cd "$d" && while IFS= read -r -d '' f; do [ -e "$f" ] || rm -f "/site/$f"; done); ${RETIRED}; }`;
+    : `{ ${kind === "site" && project.bare ? `d=${project.out ?? "$(mktemp -d)"}; ` : `for d in ${from}; do [ ! -f "$d/index.html" ] || break; done; [ -f "$d/index.html" ] || d=$(${wrote}); [ -f "$d/index.html" ] || { echo "The build wrote no index.html (looked in ${from})."; exit 1; }; `}${begun ? BESIDE(at, begun, quoted(new URL(String(made!["url"] ?? "https://localhost")).origin), kind === "site" && project.bare) : ALONE}; ${kind === "site" && (project.build || functions || project.bare) ? `${SHOWS(keysOf.map(quoted), functions ? ["node_modules", ...BESIDES(functions)] : [], project.bare === true)}; ` : ""}${kind === "site" && project.bare ? "" : `${ELSEWHERE}; `}python3 -I -c ${quoted(RULES)} "$d" ${quoted(of)} ${(functions ?? []).map(quoted).join(" ")}; ${TOLD}; cp -a --remove-destination "$d/." /site/ && (cd /site && find . -type f -print0) | (${LEFT}); ${RETIRED}; }`;
   const builds_ = kind !== "compose" && project.build && `(${room}trap 'rm -rf .git ${up}.git' EXIT; git init -q; ${commit ? `{ ${commit.said(commit.from)}; } || true; ` : ""}${fresh ? `${REFETCHES}; ` : ""}${project.build})`;
   const build = builds_ && `{ [ ! -e ${at}.cut ] || find . \\( -name node_modules -o -name .venv \\) -prune -exec rm -rf {} +; touch ${at}.cut; ${builds_}; c=$?; [ $c -gt 128 ] || rm -f ${at}.cut; (exit $c); }`;
   const first_ = kind === "compose" ? compose : build;
@@ -1654,7 +1723,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   /** Asked by its own name, never by one like it: a program that takes that name alone refuses every other, as it should. */
   const itsHost = () => (made?.["url"] ? new URL(String(made["url"])).hostname : ""), asIts = (host = "", at = "") => (host ? { env: { ITS_NAME: at + host } } : {});
-  type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string; local?: number[]; pages?: number[]; works?: boolean };
+  type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string; local?: number[]; pages?: number[]; secure?: number[]; instead?: Record<string, number>; works?: boolean };
   const looked = async (...of: string[]) => JSON.parse(String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...of], ...asIts(/^\d+-([0-9a-f]{32}\..+)$/.exec(itsHost())?.[1], "%d-") }))["stdout"])) as Look;
   if (code !== 0) {
     if (kind === "compose") for (const [service, [, why, logs]] of Object.entries((await looked().catch(() => undefined))?.left ?? {})) say(`${service}: ${why}. ${LAST}${logs}`);
@@ -1685,7 +1754,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
         }
       }
     }
-    const twice = (p: Shared) => (p.to ?? p.port) === 443 && published.shared.some((o) => o !== p && o.service === p.service);
+    const twice = (p: Shared) => (p.to ?? p.port) === 443 && published.shared.some((o) => o !== p && o.service === p.service), secured = published.shared.filter(twice);
     published.shared = published.shared.filter((p) => !twice(p));
     let { shared: ports, kept } = worker ? { shared: [], kept: [] } : both ? { shared: [{ service: "page", port: (both.page ?? project.beside!).port }, ...(both.page ? published.shared : [{ service: "runtime-app", port: both.port }]), ...(both.serves ? [{ service: "front", port: both.serves }] : [])], kept: both.page ? published.kept : [] } : project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
     let pages = both && !both.page ? ports.slice(0, 1) : [PAGELESS, STORE].map((not) => ports.filter((p) => !not(p.to ?? p.port))).find((its) => its.length) ?? [];
@@ -1697,8 +1766,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       for (const { service, port } of its.filter((p) => !linked.has(p.port))) {
         linked.add(port);
         const local = look.local?.includes(port), link = async (more: Thing) => (await callRoute(t, routes["previews.create"]!, { id, port, ...more }).catch((e: unknown) => { if (!(untold = /previews:create/.test(String(e)))) throw e; })) as Thing | undefined;
-        let p = await link({ ...(local && { host: "localhost" }), ...(own_ && { visibility: "private" }) });
-        if (p?.["host"] === "localhost" && !local) p = await link({ host: "public" });
+        let p = await link({ protocol: look.secure?.includes(port) ? "https" : "http", ...(local && { host: "localhost" }), ...(own_ && { visibility: "private" }) });
+        if (p?.["host"] === "localhost" && !local) p = await link({ protocol: look.secure?.includes(port) ? "https" : "http", host: "public" });
         if (!p) continue;
         if (p["token"]) closed.push(port);
         if (local) say(`${service} accepts only the name localhost:${port}, so its link uses that name: it treats every visitor as local.`);
@@ -1712,7 +1781,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     /** Whether the one service answers a page or data at `port` of its own network's own address. */
     const pageAt = async (port: string) => ((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", `p=$(docker inspect -f '{{.State.Pid}}' $(docker compose ps -q ${ports[0]!.service} | head -1)) && nsenter -t $p -n curl -s -m 5 -o /dev/null -w '%{http_code} %{content_type}' http://127.0.0.1:${port}/ | grep -qE '^(3|(2..|401|403|404) .*(text/|json))'`] })) as Thing)["exitCode"] === 0;
     for (let left = ANSWERS_WITHIN_S; ports.length && left > 0 && waited < STARTS_WITHIN_S; waited += 5) {
-      look = await looked(...ports.map((p) => `${p.service}:${p.port}`));
+      look = await looked(...[...ports, ...secured.filter((s) => ports.some((p) => p.service === s.service))].map((p) => `${p.service}:${p.port}`));
+      look.quiet = look.quiet.filter((port) => !secured.some((s) => s.port === port));
+      pages = pages.map((p) => ({ ...p, port: look.instead?.[p.port] ?? p.port })).filter((p, i, all) => all.findIndex((x) => x.port === p.port) === i);
+      pages = pages.filter((p) => !look.secure?.includes(p.port) || !pages.some((o) => o.service === p.service && !look.secure!.includes(o.port) && look.pages?.includes(o.port)));
       await share(pages.filter((p) => !look.left[p.service] && look.pages?.includes(p.port)));
       const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops").map(([service]) => service);
       if (!waits.length) break;
@@ -1776,7 +1848,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       const share = `npx withruntime previews create ${String(id)} --port ${port}`;
       say(`${closed.length > 1 ? `Port ${port}: the` : "The"} link is private and works for a day. For a new link: ${share}. To make it public: ${share} --visibility public`);
     }
-    if (!dead.length && pages.length === 1 && (await erred(pages[0]!.port, `cd ${its} && docker compose logs --no-log-prefix --tail 400 ${pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service} 2>&1`, { at: its, service: pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service, made: given ? database : "" }))) return MENDED;
+    if (!dead.length && pages.length === 1 && (await erred(pages[0]!.port, `cd ${its} && docker compose logs --no-log-prefix --tail 400 ${pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service} 2>&1`, { at: its, service: pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service, made: given ? database : "" }, look.secure?.includes(pages[0]!.port) ? "https" : "http"))) return MENDED;
     await warned();
     if (!dead.length && !worker) await itsSchedules(pages.length === 1 ? pages[0]!.port : undefined);
     if (both && dead.length && !look.left["page"] && !look.left["front"]) return unmet() && mends() ? MENDED : (say(mendOf(project, as, label !== undefined, valued)), -1);

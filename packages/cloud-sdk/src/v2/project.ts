@@ -3,7 +3,7 @@ import { cloudOf, functionsOf } from "./clouds.js";
 import { renderOf } from "./hosts.js";
 import { BELIEVES, HTTPS, kept } from "./images.js";
 import { languageOf, writtenOf } from "./languages.js";
-import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, redisOf, runsOf, URL_OF } from "./needs.js";
+import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, ownOf, redisOf, runsOf, URL_OF } from "./needs.js";
 import { storesFor } from "./stores.js";
 import { type Tables, tablesOf } from "./tables.js";
 import type { Front } from "./whole.js";
@@ -94,6 +94,14 @@ export function answers(code: string): boolean {
 export const SETTINGS_FILES = `[${DOTENVS.map((f) => `{path: ${f}, required: false}`).join(", ")}]`;
 /** The Compose text `text` with only those of its files of settings that hold one: Compose refuses the whole project over one with a line that is none. */
 const settled = (text: string, files: string[], read: (file: string) => string) => DOTENVS.filter((f) => files.includes(f) && !/^\s*(export\s+)?[\w.-]+\s*=/m.test(read(f))).reduce((t, f) => t.replace(`{path: ${f}, required: false}, `, ""), text);
+/** The Compose text `text` whose own Dockerfile gets each build secret that it mounts by a name the project's `.env` holds. */
+function sealed(text: string, files: string[], read: (file: string) => string): string {
+  const [, context, named] = /^ {4}build:(?: \.|\n {6}context: (\S+)\n {6}dockerfile: (\S+))$/m.exec(text) ?? [, "", ""], at = [context === "." ? "" : context, named ?? "Dockerfile"].filter(Boolean).join("/");
+  const held = files.includes(at) && files.includes(".env") ? ownOf(read(".env")) : [], its = held.length ? [...new Set([...read(at).matchAll(/--mount=type=secret,(?:\S*,)?id=([A-Za-z_]\w*)/g)].map(([, k]) => k!))].filter((k) => held.includes(k)) : [];
+  if (!its.length) return text;
+  const line = `      secrets: [${its.join(", ")}]\n`;
+  return `secrets:\n${its.map((k) => `  ${k}: {environment: ${k}}\n`).join("")}${text.replace(/^ {4}build: \.\n/m, `    build:\n      context: .\n${line}`).replace(/^ {6}dockerfile: \S+\n/m, (l) => l + line)}`;
+}
 export const TOLD = Object.entries(BELIEVES).map(([k, v]) => `      ${k}: "\${${k}:-${v}}"\n`).join("");
 const service = (build: string, port: string): Project => ({ kind: "compose", text: `services:\n  app:\n    ${build}\n    restart: unless-stopped\n    env_file: ${SETTINGS_FILES}\n    environment:\n${TOLD}      PORT: "${port}"\n    ports: ["${port}:${port}"]\n` });
 
@@ -445,7 +453,7 @@ export function imageOf(dockerfile: string, context: string, read: (file: string
  * the container of its own that a Node project runs in already ([`sharesOf`]). */
 export function projectOf(files: string[], read: (file: string) => string, shares?: string, visited = false): Project | undefined {
   const its = itsProjectOf(files, read, shares, visited);
-  return its?.kind === "compose" && its.text ? { ...its, text: settled(its.text, files, read) } : its;
+  return its?.kind === "compose" && its.text ? { ...its, text: sealed(settled(its.text, files, read), files, read) } : its;
 }
 function itsProjectOf(files: string[], read: (file: string) => string, shares: string | undefined, visited: boolean): Project | undefined {
   const has = (f: string) => files.includes(f);
@@ -601,7 +609,7 @@ export function storedOf(project: Project, files: string[], read: (file: string)
 
 const STACKS = /^(docker-)?compose(\.override)?\.ya?ml$/;
 /** What runs the program of a folder, `text`, as it does from the top of the project that folder is `at` in. */
-export const movedTo = (text: string, at: string) => text.replace("      context: .\n", `      context: ./${at}\n`).replace("    build: .\n", `    build: ./${at}\n`).replaceAll(/\{path: \.env(?=[.,])/g, `{path: ${at}/.env`);
+export const movedTo = (text: string, at: string) => text.replace(/^secrets:\n(?: {2}\w+: .*\n)+/, "").replace(/^ {6}secrets: \[.*\]\n/m, "").replace("      context: .\n", `      context: ./${at}\n`).replace("    build: .\n", `    build: ./${at}\n`).replaceAll(/\{path: \.env(?=[.,])/g, `{path: ${at}/.env`);
 
 /** The image of `dockerfile`, built from the top of its folder. */
 const rootedService = (dockerfile: string, read: (file: string) => string) => service(`build:\n      context: .\n      dockerfile: ${dockerfile}`, portOf(read(dockerfile)));
