@@ -46,6 +46,7 @@ Every guide has been tested on the live cloud:
 | --- | --- |
 | [Deploy an AdonisJS app, with SQLite or Postgres](https://withruntime.com/how-to/deploy-adonisjs) | — |
 | [Deploy an Agno agent with AgentOS and Postgres](https://withruntime.com/how-to/deploy-agno-agent) | — |
+| [Deploy an AI SDK chat app without Vercel](https://withruntime.com/how-to/deploy-ai-sdk-chat-app) | — |
 | [Deploy an Angular app, with or without SSR](https://withruntime.com/how-to/deploy-angular) | — |
 | [Move an Anything (Create.xyz) app before the shutdown on 4 January 2027](https://withruntime.com/how-to/deploy-anything-app) | — |
 | [Deploy an ASP.NET Core app with Postgres](https://withruntime.com/how-to/deploy-aspnet-core) | — |
@@ -82,6 +83,7 @@ Every guide has been tested on the live cloud:
 | [Deploy a marimo notebook as an app](https://withruntime.com/how-to/deploy-marimo-notebook) | — |
 | [Deploy a Mastra agent on your own server](https://withruntime.com/how-to/deploy-mastra-agent) | — |
 | [Host an MCP server](https://withruntime.com/how-to/deploy-mcp-server) | [examples/mcp-server](examples/mcp-server) |
+| [Deploy Medusa with Postgres](https://withruntime.com/how-to/deploy-medusa) | — |
 | [Deploy a Microsoft Agent Framework agent without Azure](https://withruntime.com/how-to/deploy-microsoft-agent-framework) | — |
 | [Deploy a NestJS app with Postgres](https://withruntime.com/how-to/deploy-nestjs) | — |
 | [Deploy a Next.js app without a Dockerfile](https://withruntime.com/how-to/deploy-nextjs) | — |

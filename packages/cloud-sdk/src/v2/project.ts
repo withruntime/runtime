@@ -993,7 +993,8 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const swap = bound ? "" : kit
     ? `bun add -d @sveltejs/adapter-node@${{ 1: "1", 2: "5" }[major("@sveltejs/kit")] ?? "latest"} && sed -i -E 's#@sveltejs/adapter-(vercel|netlify|cloudflare(-workers)?)#@sveltejs/adapter-node#' $(ls svelte.config.* vite.config.* 2> /dev/null) && `
     : astro ? `bun add @astrojs/node@${{ 3: "6", 4: "8", 5: "9" }[major("astro")] ?? "latest"} && echo 'import node from "@astrojs/node"; export default () => node({ mode: "standalone" });' > runtime-adapter.mjs && sed -i -E 's#@astrojs/${astro}(/[a-z]+)?(["'"'"'])#./runtime-adapter.mjs\\2#' $(ls astro.config.*) && ` : "";
-  const typed = uses("tsx") && /^((?:\w+=\S+ )*)node ((?:--\S+ )*[\w./-]+\.[cm]?ts(?:\s.*)?)$/.exec(p.scripts?.["start"] ?? ""), begins = typed ? `${typed[1]}node_modules/.bin/tsx ${typed[2]}` : adonisOf(files) && /\bnode ace build\b/.test(builds ?? "") && /^node /.test(p.scripts?.["start"] ?? "") ? `${ADONIS}${uses("@adonisjs/lucid") && files.some((f) => /^database\/migrations\/.*\.[jt]s$/.test(f)) ? "node ace migration:run --force; " : ""}exec ${p.scripts!["start"]}` : undefined;
+  const shop = uses("@medusajs/medusa") && /\bmedusa build\b/.test(builds ?? "") && /^medusa start$/.test(p.scripts?.["start"] ?? "");
+  const typed = uses("tsx") && /^((?:\w+=\S+ )*)node ((?:--\S+ )*[\w./-]+\.[cm]?ts(?:\s.*)?)$/.exec(p.scripts?.["start"] ?? ""), begins = typed ? `${typed[1]}node_modules/.bin/tsx ${typed[2]}` : adonisOf(files) && /\bnode ace build\b/.test(builds ?? "") && /^node /.test(p.scripts?.["start"] ?? "") ? `${ADONIS}${uses("@adonisjs/lucid") && files.some((f) => /^database\/migrations\/.*\.[jt]s$/.test(f)) ? "node ace migration:run --force; " : ""}exec ${p.scripts!["start"]}` : shop ? MEDUSA : undefined;
   const start = begins ?? p.scripts?.["start"], runs = start ? runsOf(start, p.scripts!, files, read) : "", opennext = uses("@opennextjs/cloudflare");
   const worker = web === undefined ? workerOf(files, read, runs, opennext) : undefined;
   const lent = Object.keys(p.devDependencies ?? {}).filter((d) => /^(@[\w.-]+\/)?[\w.-]+$/.test(d) && !(d in (p.dependencies ?? {})) && (worker || (!builds && LIBRARY.test(runs)) || new RegExp(`(^|[\\s/;&|(])${(({ "@nestjs/cli": "nest", "npm-run-all": "(npm-run-all|run-[sp])", "dotenv-cli": "dotenv", "env-cmd": "env-cmd" }) as Record<string, string>)[d] ?? d.replace(/[^\w/@-]/g, "\\$&")}(?=$|[\\s/;&|)])`).test(runs)));
@@ -1020,14 +1021,14 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   }
   const dev = DEV.test(start ?? "") || /\b(expo|react-native) start\b/.test(runs) || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma7? migrate deploy|prisma db migrate|payload migrate|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
-  const migrate = { ...(applies && { migrate: `npm run ${applies[0]}` }), ...(!applies && tabledOf(files, read, `${written}\n${runs}`)), ...filedOf(files, read, `${written}\n${runs}`) };
+  const migrate = { ...(shop ? { migrate: "npx medusa db:migrate --execute-safe-links" } : applies && { migrate: `npm run ${applies[0]}` }), ...(!shop && !applies && tabledOf(files, read, `${written}\n${runs}`)), ...filedOf(files, read, `${written}\n${runs}`) };
   const main = first(p.main ?? "", "server.js", "index.js", "app.js", "src/index.js", "src/server.js", "server.ts", "index.ts", "app.ts", "src/index.ts", "src/server.ts");
   const made = runsOf(builds ?? "", p.scripts ?? {}, [], read), modules = LIBRARY.test(made) && !SITES.some(uses) && !/\b(vite|webpack|parcel|rsbuild|farm|eleventy|hugo)\b(?! build --(mode|config) \S*lib)/.test(made) && !files.some((f) => /(^|\/)index\.html?$/.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|examples?|playground|docs?|website)\//.test(f));
   const opens = main && !uses("vscode-languageserver") && (/(^|\/)server\.[cm]?[jt]s$/.test(main) || (!modules && Object.keys(p.dependencies ?? {}).some((d) => /^(express|fastify|koa|hono|polka|restify|elysia|@hapi\/hapi)$/.test(d))) || begunBy(main, files, read).some((f) => OPENS.test(read(f))));
   const run = opens && `${/\.tsx?$/.test(main) ? "bun" : "node"} ${main}`;
   if (shares && (web || (start ? !dev : run))) return image(nodeImage(["WORKDIR /app", "COPY . .", `RUN ${builds ? build : install}`], web ?? begins ?? (start ? "npm start" : run || "")), shares);
   const itself = SITES.some(uses) || files.includes("index.html") || /^(NODE_ENV=\w+ )?(node|bun|tsx|ts-node) [\w./-]+\.[cm]?[jt]s\b/.test(runs);
-  const member = web === undefined && !itself && (!start || dev || files.includes("pnpm-workspace.yaml")) ? memberOf(files, read, p, install) : undefined;
+  const member = web === undefined && !itself && (!start || dev || files.includes("pnpm-workspace.yaml") || (/^turbo (run )?start$/.test(start) && files.some((f) => /^[\w-]+\/[\w-]+\/package\.json$/.test(f) && /"@medusajs\/medusa"/.test(read(f))))) ? memberOf(files, read, p, install) : undefined;
   if (member) return member;
   const reads = works && !SITES.some(uses) && !uses("next") && !uses("nuxt") ? files.filter((f) => /^([\w-]+\/){0,3}[\w.-]+\.[cm]?[jt]s$/.test(f) && !ASIDE.test(f) && !/\.d\.ts$|(^|\/)(dist|build|node_modules)\//.test(f)).sort((a, b) => Number(b === main) - Number(a === main) || a.split("/").length - b.split("/").length)
     .find((f) => READS_JS.some(([name, starts]) => new RegExp(`["'](${name})["']`).test(read(f)) && starts.test(read(f))) || timerIn(f, read)) : undefined;
@@ -1106,6 +1107,7 @@ export function importsOf(files: string[], read: (file: string) => string): stri
 
 /** AdonisJS runs from the folder it builds anew each time: its settings and the files it writes, its SQLite database among them, stay outside it. */
 const ADONIS = "mkdir -p tmp; [ -e build/tmp ] || ln -s ../tmp build/tmp; for f in .env .env.example; do [ ! -f $f ] || [ -e build/.env ] || ln -s ../$f build/.env; done; export NODE_ENV=production HOST=0.0.0.0; cd build; ";
+const MEDUSA = 'mkdir -p static; [ -e .medusa/server/static ] || ln -s ../../static .medusa/server/static; for f in $([ -f .env ] || [ -f .env.production ] || echo .env.template) .env .env.production; do [ ! -f $f ] || { cat $f; echo; }; done > .medusa/server/.env.production; export NODE_ENV=production PATH="$PWD/node_modules/.bin:$PWD/../../node_modules/.bin:$PATH"; cd .medusa/server; exec medusa start';
 /** A package whose build writes pages, beside those of its own that serve. */
 const PAGES = ["astro", "react-scripts", "gatsby", "@docusaurus/core", "vitepress", "vuepress", "@angular/core", "@11ty/eleventy", "@vue/cli-service"];
 /** One whose folder is a site or a web program by itself. */

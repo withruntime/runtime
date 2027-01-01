@@ -14,7 +14,7 @@ const ITS_URL = /^(?!(?:\w*_)?(?:TEST|SHADOW|REPLICA|READ|READONLY|READER|OLD|LE
 const KIND_OF = /^(?:DB|DATABASE)_(?:CLIENT|CONNECTION|DIALECT|DRIVER|TYPE|PROVIDER)$/;
 const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
-export const CLIENT = /["'\s/](pg|postgres|db-postgres|db-vercel-postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b|import\s*\{[^}]*\b(sql|SQL)\b[^}]*\}\s*from\s*["']bun["']|\bBun\.(sql|SQL)\b/;
+export const CLIENT = /["'\s/](pg|postgres|db-postgres|db-vercel-postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres|medusa)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b|import\s*\{[^}]*\b(sql|SQL)\b[^}]*\}\s*from\s*["']bun["']|\bBun\.(sql|SQL)\b/;
 /** Bun's own client, which reads `DATABASE_URL` by itself, in no line of the project's. */
 const OF_BUN = /import\s*\{[^}]*\bsql\b[^}]*\}\s*from\s*["']bun["']|\bBun\.sql\b|\bnew (?:Bun\.)?SQL\(\s*\)/;
 /** Neon's driver, which speaks to a database's address on the internet alone: over a WebSocket, or HTTP. */
@@ -274,11 +274,11 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   for (const k of insisted) reads.add(k);
   const makes = [...its(/^render\.yaml$/).matchAll(/-\s*key:\s*["']?(\w+)["']?\s*\n\s*generateValue:\s*true/g)].map(([, k]) => k!);
   for (const k of makes) reads.add(k);
-  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, adonis = adonisOf(files), symfony = files.includes("bin/console") && files.includes("composer.json"), postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
+  const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, adonis = adonisOf(files), medusa = /"@medusajs\/medusa"/.test(packages), symfony = files.includes("bin/console") && files.includes("composer.json"), postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
   for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel || adonis], ["APP_URL", adonis], ["APP_SECRET", symfony], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)], ["DATABASE_URL", OF_BUN.test(code) && ![...reads].some((k) => URL_OF.test(k)) && !/\b(mysql|mariadb|sqlite):\/\//.test(code)]] as const) if (is) reads.add(name);
   const configured = new Set(configuredOf(files, read)?.names);
   for (const k of configured) reads.add(k);
-  const held = new Set([...set, ...ownOf(files.filter((f) => DOTENVS.includes(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
+  const held = new Set([...set, ...ownOf(files.filter((f) => DOTENVS.includes(f) || (worker && f === ".dev.vars")).map(read).join("\n").replace(medusa ? /^(JWT|COOKIE)_SECRET=supersecret$/gm : /(?!)/, ""))]);
   const [, address, secret, trusts] = SIGN_IN.find(([its]) => its.test(packages)) ?? [];
   if (secret && ![...reads, ...held].some((k) => /(^|[^O])AUTH_SECRET$/.test(k))) reads.add(secret);
   const decoupled = decoupledOf(files, read, (k) => held.has(k));
@@ -299,7 +299,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   if ([...reads].some((k) => isUrl(k) && held.has(k) && !set.includes(`=${k}`))) needs.theirs = true;
   else if (postgres || (!lite && (neon || CLIENT.test(named)))) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
-    const its = (path: string) => (host: string, open?: string) => (open ? openAt(open, host, path) : `postgresql://postgres@${host}:5432/${path}`);
+    const its = (path: string) => (host: string, open?: string) => (open ? openAt(open, host, path) : `postgresql://postgres@${host}:5432/${path}${medusa ? "?sslmode=disable" : ""}`);
     for (const k of wants) {
       const part = PART_OF.exec(k), beside = besides.find((d) => k === `${d.toUpperCase()}_DATABASE_URL`);
       if (isUrl(k) && [...reads, ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])].some(isUrl)) needs.database[k] = its("postgres");
@@ -322,7 +322,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   }
   for (const k of wants) {
     const local = LOCAL.exec(example.get(k) ?? "");
-    if (k === "PHX_HOST" || (adonis && k === "APP_URL") || (k === "DEFAULT_URI" && configured.has(k))) needs.addresses[k] = "";
+    if (k === "PHX_HOST" || (adonis && k === "APP_URL") || (medusa && k === "MEDUSA_BACKEND_URL") || (k === "DEFAULT_URI" && configured.has(k))) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && insisted.has(k) && !example.get(k)) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
   }
