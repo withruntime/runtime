@@ -5,7 +5,7 @@ import { BELIEVES, HTTPS, kept, soft, springs } from "./images.js";
 import { languageOf, writtenOf } from "./languages.js";
 import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, ownOf, redisOf, runsOf, URL_OF, withoutNotes, exampleOf, pairs } from "./needs.js";
 import { COMPOSER, halfVendored, LOCKS, PHP_NOW, phpImage, phpVersionOf } from "./php.js";
-import { storesFor } from "./stores.js";
+import { storesFor, toldOwn } from "./stores.js";
 import { type Tables, tablesOf } from "./tables.js";
 import type { Front } from "./whole.js";
 
@@ -598,7 +598,9 @@ function itsProjectOf(files: string[], read: (file: string) => string, shares: s
   if (stacks.length) {
     const program = own.length === 1 && (!over || over === "compose.override.yaml") && storesOf(stacks.map(read).join("\n")) ? programOf(files.filter((f) => !stacks.includes(f)), read) : undefined;
     const more = over && read(over).replace(/\r/g, "").replace(/^(\s+-\s*)["']?(\d+)["']?[ \t]*$/gm, '$1"$2:$2"');
-    return program?.kind === "compose" && program.beside && more ? { ...program, beside: { ...program.beside, text: more.replace(/^services:[ \t]*\n/m, () => program.beside!.text) } } : program || { kind: "compose" };
+    if (program?.kind !== "compose" || !program.beside) return program || { kind: "compose" };
+    const text = more ? more.replace(/^services:[ \t]*\n/m, () => program.beside!.text) : program.beside.text;
+    return { ...program, beside: { ...program.beside, text: toldOwn(text, [read(own[0]!), ...(more ? [more] : [])], files.filter((f) => !stacks.includes(f)), read, has(".env") ? read(".env") : "") } };
   }
   const code = files.filter((f) => !ASIDE.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f) && /\.([cm]?[jt]s|py)$/.test(f));
   const reader = /^worker:\s*(\S.*)$/m.exec(has("Procfile") ? read("Procfile") : "")?.[1], site = !reader && files.some((f) => /^([\w-]+\/)?manage\.py$/.test(f) && !ASIDE.test(f) && /DJANGO_SETTINGS_MODULE/.test(read(f)));
@@ -882,7 +884,8 @@ function foundOf(files: string[], read: (file: string) => string, given: string[
   if (top) {
     const own = files.filter((f) => STACKS.test(f)), below = top.kind === "compose" && !top.text && !top.beside && storesOf(own.map(read).join("\n")) ? foundOf(files.filter((f) => !own.includes(f)), read, given) : [];
     if (below.every((w) => w.project.kind === "site" && !w.project.members && !w.project.build)) return [{ at: "", project: top, ...storedOf(top, files, read, given) }];
-    const ways = below.flatMap((w): Way[] => { const its = w.at && !w.above ? programOf(files.filter((f) => f.startsWith(`${w.at}/`)).map((f) => f.slice(w.at.length + 1)), (f) => read(`${w.at}/${f}`)) : undefined; return its?.kind === "compose" && its.beside && !its.worker ? [{ at: "", of: w.at, project: { ...its, beside: { ...its.beside, text: movedTo(its.beside.text, w.at) } } }, w] : [w]; });
+    const told = (text: string, at: string) => toldOwn(text, own.filter((f) => !f.includes("override")).map(read), files.filter((f) => f.startsWith(`${at}/`)).map((f) => f.slice(at.length + 1)), (f) => read(`${at}/${f}`), files.includes(".env") ? read(".env") : "");
+    const ways = below.flatMap((w): Way[] => { const its = w.at && !w.above ? programOf(files.filter((f) => f.startsWith(`${w.at}/`)).map((f) => f.slice(w.at.length + 1)), (f) => read(`${w.at}/${f}`)) : undefined; return its?.kind === "compose" && its.beside && !its.worker ? [{ at: "", of: w.at, project: { ...its, beside: { ...its.beside, text: told(movedTo(its.beside.text, w.at), w.at) } } }, w] : [w]; });
     return [...ways.map((w) => ({ ...w, under: own[0]!, ...(!w.at && !w.of && { view: [files.filter((f) => !own.includes(f)), read] as Way["view"] }) })), { at: "", project: top, kept: true }];
   }
   const rooted = rootedOf(files, read), images = rooted.map((f): Way => ({ at: "", project: rootedService(f, read), of: f }));

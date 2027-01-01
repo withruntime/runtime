@@ -29,7 +29,7 @@ import { ALONE, BESIDE, BESIDES, LEFT, RETIRED, RULES, SHOWN as SHOWS, TOLD } fr
 import { SCHEDULE, scheduled, schedulesOf } from "./schedules.js";
 import { commandsOf, document } from "./table.js";
 import { type Dotenv, dotenvsOf, sourcesOf } from "./settings.js";
-import { STORE } from "./stores.js";
+import { OWN_LINK, runsTables, STORE } from "./stores.js";
 import { PAGE, PAGE_AT, shownOf } from "./whole.js";
 
 type Thing = Record<string, unknown>;
@@ -662,26 +662,32 @@ keys()`;
  * theirs writes in. Docker would make it root's alone, and a service that runs as another could not write (a SQLite
  * database then answers 500 on every page). A file it lacks is named and nothing starts: Docker would put an
  * empty folder there, which a container keeps for good once the file is sent. A folder that is there and is mounted to be written in, and that anyone may
- * read, any of them writes in too, as on its author's Mac (13 of 1286 strangers' projects run a service as a user of its own over such a one). No
- * private one, no file, and nothing past a link is touched.
+ * read, any of them writes in too, as on its author's Mac, and in what another makes there later (a log that root began): of 27 strangers' Laravel projects that mount
+ * the project itself, 20 serve it as a user that is not root, and 3 say that it may write. No private one, no file, nothing past a link, and none that holds the
+ * Compose file, which root starts from, is touched.
  * A network or a volume its file takes from outside it, which the machine cannot hold yet, is made (a proxy's network).
  * Then an image that several services build under one name is built by the first alone, once: built by all at once, each but one ends at
  * "already exists". So is one that a service builds and another only names, which is asked of a registry that has none. */
-const MOUNTS = String.raw`import json, os, re, subprocess, sys
+const MOUNTS = String.raw`import json, os, re, struct, subprocess, sys
 try:
     whole = json.load(sys.stdin)
     named = whole["services"]
 except (ValueError, KeyError): sys.exit()
 its = named.values()
 ${CERTS}
+top, ANYONE = os.path.normpath(os.path.join(os.getcwd(), sys.argv[1])), struct.pack("<I" + "HHI" * 3, 2, *(x for tag in (1, 4, 32) for x in (tag, 7, 0xffffffff)))
 lacks, writes = 0, {v["source"] for s in its for v in s.get("volumes") or [] if v.get("type") == "bind" and not v.get("read_only")}
 for at in sorted({v["source"] for s in its for v in s.get("volumes") or [] if v.get("type") == "bind"}):
-    if not at.startswith(os.getcwd() + "/") or os.path.realpath(at) != at: continue
+    if at != top and not at.startswith(top + "/") or os.path.realpath(at) != at: continue
     if os.path.lexists(at):
-        if os.path.isdir(at) and at in writes and "/." not in at[len(os.getcwd()):]:
+        if os.path.isdir(at) and at in writes and "/." not in at[len(top):]:
+            if os.path.isfile(f"{at}/bin/console") and os.path.isfile(f"{at}/composer.json") and not os.path.lexists(f"{at}/var"): os.mkdir(f"{at}/var"); os.chmod(f"{at}/var", 0o755)
             for d, ds, _ in os.walk(at):
                 ds[:] = [x for x in ds if not x.startswith(".") and x != "node_modules"]
-                if os.stat(d).st_mode & 0o005 == 0o005: os.chmod(d, os.stat(d).st_mode | 0o022)
+                if (os.getcwd() + "/").startswith(d + "/") or os.stat(d).st_mode & 0o005 != 0o005: continue
+                os.chmod(d, os.stat(d).st_mode | 0o022)
+                try: os.setxattr(d, "system.posix_acl_default", ANYONE)
+                except OSError: pass
         continue
     if re.search(r"(\.(json|ya?ml|toml|conf|cfg|ini|xml|txt|pem|key|crt|sh|sql|js|py|db|sqlite3?)|/\.env[\w.]*)$", at): lacks = print(f"Its Compose file mounts the file {os.path.relpath(at)}, which is not in your folder: create it, then run this again.") or 1
     else: os.makedirs(at); os.chmod(at, 0o777)
@@ -1166,9 +1172,11 @@ let ours = false;
 const LAST = "Its last lines:\n";
 /** Where a program that has no page at its top is most often read: its pages first, then what an interface says of itself. */
 const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-docs /scalar/v1 /redoc /admin/login/ /admin /login /dashboard /ui /app /api /api/health /health /healthz /v1/models /openapi.json";
-/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks, which goes on where that page sends it on this same address, with its cookies; once something takes the call and it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
-export const ERRED = String.raw`u=/; j=$(mktemp); trap 'rm -f $j' EXIT; for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -sk -m 20 -b $j -c $j -w '\n%{http_code} %{redirect_url}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$u") || { [ $? = 7 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}
-case $s in 3??\ http*://127.0.0.1[:/]*) l=${"$"}{s#*://}; l=/${"$"}{l#*/}; [ "$l" != "$u" ] || exit 0; u=$l; continue;; esac; s=${"$"}{s%% *}; [ "$s" = 503 ] || break; sleep 1; done
+/** What a program says whose database does not listen yet: its stack began them together, and MySQL's first start takes 10 s and more. */
+const DOWN = String.raw`ECONNREFUSED|[Cc]onnection refused|[Cc]onnect call failed|database system is (starting up|not yet accepting)|Can.t connect to (local |MySQL |MariaDB )|Lost connection to (MySQL|MariaDB) server|EAI_AGAIN|ENOTFOUND|Temporary failure in name resolution|getaddrinfo(:| for)`;
+/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks, which goes on where that page sends it on this same address, with its cookies; once something takes the call and it is no 503, which is a page that asks to be asked again, or 10 s went by (30 for one whose database still starts); where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
+export const ERRED = String.raw`u=/; j=$(mktemp); trap 'rm -f $j' EXIT; for i in {1..30}; do p=$(curl -sk -m 20 -b $j -c $j -w '\n%{http_code} %{redirect_url}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$u") || { [ $? = 7 ] && [ $i -lt 10 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}
+case $s in 3??\ http*://127.0.0.1[:/]*) l=${"$"}{s#*://}; l=/${"$"}{l#*/}; [ "$l" != "$u" ] || exit 0; u=$l; continue;; esac; s=${"$"}{s%% *}; case $s in 503) [ $i -lt 10 ] || break;; 5??) { bash -c "$1" | tail -c 3000; printf %s "$p"; } | grep -qE '${DOWN}' || break;; *) break;; esac; sleep 1; done
 case $s in 404) [ $u = / ] || exit 0; for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; [ -n "$t" ] || case $(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' "$2://127.0.0.1:$0/mcp") in 40[056]) t=/mcp;; esac; echo "404 $t";;
 5??) echo "$s ${"$"}{u%%\?*}"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
 const CLIENT = (name: string, at: URL) => `To add it to Claude Code: claude mcp add --transport http ${name} '${at}'`;
@@ -1512,7 +1520,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (project.kind === "compose" && project.beside && !project.stores) {
       const made = new Set(under.includes(".env") ? [] : under.filter((f) => exampleOf(f) === ".env").flatMap((f) => [...readIts(f).matchAll(/^(\w+)=/gm)].map(([, k]) => k!)));
       delete needs.store;
-      [needs.database, needs.secrets] = [{}, needs.secrets.filter((k) => !made.has(k) && (mine.length || /^(APP_KEY|APP_SECRET|SECRET_KEY_BASE)$/.test(k)))];
+      [needs.database, needs.secrets] = [mine.length && stack !== undefined && !runsTables(stack) ? needs.database : {}, needs.secrets.filter((k) => !made.has(k) && (mine.length || /^(APP_KEY|APP_SECRET|SECRET_KEY_BASE)$/.test(k)))];
     }
     const copy = copyOf(made?.["labels"]);
     /** The product `its` of this folder's, made for `names` unless an `up` before made it, and the address it opens to the internet, asked where `open`. */
@@ -1553,6 +1561,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     else if (port) for (const [k, path] of Object.entries(needs.addresses)) env[k] = heldAt(k, `http://localhost:${port}`, path);
     if (Object.keys(env).length) say(`${name}: set ${Object.keys(env).join(", ")}, which the project needs and doesn't set.${needs.secrets.length ? ` To read one: npx withruntime ${product} exec ${name} -- printenv ${needs.secrets[0]}` : ""}`);
     needs.others = needs.others.filter((k) => !ownText?.includes(`      ${k}: `));
+    const links = mine.length ? [...(ownText ?? "").matchAll(OWN_LINK)].map(([, k]) => k!) : [], caught = links.includes("MAILER_DSN");
+    if (links.length) say(`${name}: ${links.join(", ")} ${links.length > 1 ? "say" : "says"} where its own Compose file's services are, as no file of the project does.${caught ? " Its mail is caught there and not delivered: set MAILER_DSN with --env to send it." : ""}`);
     const asks = needs.others.length ? `It also reads settings that nothing sets: ${needs.others.join(", ")}. To set one: npx withruntime up ${as} --name ${name} --env ${needs.others[0]}=...` : undefined;
     const its = new Set([...said.filter((l) => l.startsWith("-")).map((l) => l.slice(1)), ...(under.includes(".env") ? ownOf(readIts(".env")) : [])]);
     const inside = [...new Set([...said.filter((k) => /^[A-Za-z_]\w*$/.test(k) && !MACHINES.test(k) && !its.has(k)), ...Object.keys(asked["env"] ?? {}), ...Object.keys(env)])].sort();
@@ -1585,7 +1595,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const before = ownText && !mine.length ? String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${srv}/compose${project.kind === "compose" && project.beside ? ".override" : ""}.yaml`] }))["stdout"]) : "";
   const toldAt = /^      PORT: "(\d+)"$/m, moved = toldAt.exec(before)?.[1] === toldAt.exec(ownText ?? "")?.[1] ? /^    (?:ports: \["(\d+):\1"\]|network_mode: host # \d+)$/m.exec(before)?.[0] : undefined;
   const asBefore = before.includes("    env_file: [{path: .env, required: false}]\n") ? ownText?.replace(SETTINGS_FILES, "[{path: .env, required: false}]") : ownText;
-  const withHeld = (moved ? asBefore?.replace(/^    ports: .*$/m, moved) : asBefore)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`), inIts = withHeld && builtWith(withHeld, held);
+  const withHeld = (moved ? asBefore?.replace(/^    ports: .*$/m, moved) : asBefore)?.replace(/^    environment:\n/m, `$&${held.filter((k) => !ownText!.includes(`      ${k}: `)).map((k) => `      ${k}:\n`).join("")}`), links = [...(ownText ?? "").matchAll(OWN_LINK)].map(([, k]) => k!), inIts = withHeld && builtWith(builtWith(withHeld, held), links, true);
   const aside: Record<string, string> = kind === "compose" && project.stores ? { "compose.yaml": project.stores, "compose.override.yaml": inIts! } : kind === "compose" && project.beside ? { "compose.override.yaml": inIts! } : inIts !== undefined ? { "compose.yaml": inIts } : kind === "app" && RELAYED.test(project.web ?? "") ? { ".runtime-relay.py": RELAY } : {};
   if (project.kind !== "site" && project.django) aside[SETTINGS] = DJANGO(project.django, made["url"] ? new URL(originAt(String(made["url"]), inIts)).hostname : "localhost");
   if (project.kind === "app" && project.front) Object.assign(aside, { [PAGE_AT]: PAGE, [PAGE_AT.replace("mjs", "json")]: JSON.stringify({ ...project.front, run: project.front.run.map((r) => ({ ...r, run: r.run ?? project.web })) }) });
@@ -1733,7 +1743,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
   const keeps_ = keepsPhp(ourText);
   const hides = kind === "compose" && !project.text && !project.beside && own.some((f) => /(^|\/)(package\.json|composer\.json|uv\.lock|poetry\.lock)$/.test(f));
-  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${madeFirst}${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${stood === undefined ? "" : `{ docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(VENDORED)} ${srv}.put ${srv} ${quoted(stood)}; } && `}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ ${PULLS(madeNames)}; } && ${keeps_}BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build${keeps_ && " $php"}${hides ? ` && { docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(PACKAGES)} ${srv}.put ${srv} || true; }` : ""}`;
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${madeFirst}${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${stood === undefined ? "" : `{ docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(VENDORED)} ${srv}.put ${srv} ${quoted(stood)}; } && `}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1" ${pre.replace(/[^/]+/g, "..") || "."}; } && { ${RESTED}; } && ${madeHere}{ ${PULLS(madeNames)}; } && ${keeps_}BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build${keeps_ && " $php"}${hides ? ` && { docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(PACKAGES)} ${srv}.put ${srv} || true; }` : ""}`;
   const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}${hides ? ` && { ${UNUSED(srv)}; }` : ""}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];

@@ -1,4 +1,4 @@
-import { ASIDE, CLIENT, decoupledOf, DOTENVS, exampleOf, laravelOf, needsOf, pairs, READ, redisOf, schemaOf, withoutNotes } from "./needs.js";
+import { ASIDE, CLIENT, configuredOf, decoupledOf, DOTENVS, exampleOf, laravelOf, needsOf, pairs, READ, redisOf, schemaOf, URL_OF, withoutNotes } from "./needs.js";
 
 type Read = (file: string) => string;
 type Kind = "mongo" | "redis" | "mysql" | "mariadb" | "postgres" | "sqlserver";
@@ -383,4 +383,91 @@ export function storesFor(files: string[], read: Read, given: string[] = []): { 
     Object.assign(out.env, env), (out.names[label] = Object.keys(env));
   }
   return Object.keys(out.services).length ? out : undefined;
+}
+
+/** A database or a mail catcher that a project's own Compose file runs: how a program on its machine reaches it, each word as that file has it, none where it says none. `tag`: its
+ * image's version. `open`: that file gives its port to the machine. */
+type Own = { service: string; kind: Kind | "mail"; tag: string; port: string; open: boolean; user?: string; password?: string; db?: string };
+const OWN: [Own["kind"], RegExp, string][] = [["postgres", /(^|\/)(postgres|postgis|pgvector|timescaledb(-ha)?)$/, "5432"], ["mariadb", /(^|\/)mariadb$/, "3306"], ["mysql", /(^|\/)mysql(-server)?$/, "3306"], ["mongo", /(^|\/)mongo$/, "27017"], ["redis", /(^|\/)(redis|valkey|redis-stack(-server)?)$/, "6379"], ["mail", /(^|\/)(mailpit|mailhog|maildev)$/, "1025"]];
+/** Each service of the Compose file `text`, as it stands there. */
+function servicesOf(text: string): Map<string, string> {
+  const lines = text.replace(/\r/g, "").replace(/^[ \t]*#.*$/gm, "").split("\n").filter((l) => l.trim()), from = lines.findIndex((l) => /^services:\s*$/.test(l)), rest = lines.slice(from + 1), end = rest.findIndex((l) => /^\S/.test(l)), deep = /^ */.exec(rest[0] ?? "")![0];
+  if (from < 0 || !deep) return new Map();
+  return new Map((end < 0 ? rest : rest.slice(0, end)).join("\n").split(new RegExp(`^${deep}(?=[^\\s-])`, "m")).flatMap((its) => { const name = /^["']?([\w.-]+)["']?:/.exec(its)?.[1]; return name ? [[name, `${its}\n`] as const] : []; }));
+}
+/** What the Compose files `texts`, a later one over an earlier one, run of those, `${NAME:-else}` said as Docker says it with the settings `env`; none that waits for a profile. */
+function ownOf_(texts: string[], env: Map<string, string>): Own[] {
+  const all = new Map<string, string>();
+  for (const text of texts) for (const [name, its] of servicesOf(text)) all.set(name, `${all.get(name) ?? ""}${its}`);
+  const plain = (v: string): string | undefined => {
+    const out = v.trim().replace(/^(["'])(.*)\1(?:\s+#.*)?$/, "$2").replace(/\$\$|\$\{(\w+)(?:(:?[-?])([^{}]*))?\}|\$(\w+)/g, (all, k: string | undefined, how: string | undefined, other: string | undefined, bare: string | undefined) => (all === "$$" ? "$" : env.get((k ?? bare)!) || (how?.includes("-") ? other! : "\n")));
+    return out.includes("\n") ? undefined : out;
+  };
+  return [...all].flatMap(([service, its]): Own[] => {
+    const [, name = "", tag = ""] = /^([^@]*?)(?::([^:/@]*))?(?:@.*)?$/.exec(plain(/^\s+image:\s*(.+)$/m.exec(its)?.[1] ?? "") ?? "") ?? [], is = OWN.find(([, r]) => r.test(name));
+    if (!is || /^\s+(profiles|extends):/m.test(its)) return [];
+    const says = new Map([...its.matchAll(/^\s+(?:-\s*["']?([A-Z][A-Z0-9_]*)=(.*?)["']?|["']?([A-Z][A-Z0-9_]*)["']?:[ \t]+(.*))$/gm)].map(([, a, x, b, y]) => [(a ?? b)!, plain((x ?? y)!)] as const)), at = is[2];
+    const ports = [...[...its.matchAll(/^\s+ports:\s*(\[.*\]|(?:\n\s*(?:-|target|published|protocol|host_ip|mode|name).*)+)/gm)].map(([, said]) => said).join("\n").matchAll(/(?:^|[\s\[,-])["']?((?:[\d.]+:)?(?:\d+|\$\{[^}]*\})):(\d+)(?:\/tcp)?["']?(?=\s|,|\]|$)/g)].map(([, from, to]) => [plain(from!)?.replace(/^.*:/, ""), to]), long = new RegExp(`target:\\s*["']?${at}\\b[^-]*?published:\\s*["']?(\\d+)`).exec(its)?.[1];
+    const from = long ?? ports.find(([, to]) => to === at)?.[0], host = /^\s+network_mode:\s*["']?host/m.test(its), open = from !== undefined || host, here = { service, kind: is[0], tag: /\d+(?:\.\d+)*/.exec(tag)?.[0] ?? "", port: from ?? at, open };
+    const held = (...ks: string[]) => ks.find((k) => says.has(k)), get = (k: string | undefined) => (k === undefined ? undefined : says.get(k));
+    if (is[0] === "mail") return [here];
+    if (is[0] === "redis") { const password = /requirepass["',\s]+([^\s"',\]]+)/.exec(its)?.[1]; return [{ ...here, user: "", password: password === undefined ? "" : plain(password) } as Own]; }
+    if ([...says].some(([k, v]) => /_FILE$/.test(k) || (v === undefined && /_(USER(NAME)?|PASSWORD|DB|DATABASE)$/.test(k))) || /^\s+(env_file|secrets):/m.test(its)) return [];
+    if (is[0] === "postgres") { const user = get("POSTGRES_USER") || "postgres"; return [{ ...here, user, password: get("POSTGRES_PASSWORD") ?? "", db: get("POSTGRES_DB") || user }]; }
+    if (is[0] === "mongo") return [{ ...here, user: get("MONGO_INITDB_ROOT_USERNAME") ?? "", password: get("MONGO_INITDB_ROOT_PASSWORD") ?? "", db: get("MONGO_INITDB_DATABASE") || "app" }];
+    const user = get(held("MYSQL_USER", "MARIADB_USER")) || "root", db = get(held("MYSQL_DATABASE", "MARIADB_DATABASE"));
+    return db ? [{ ...here, user, password: get(user === "root" ? held("MYSQL_ROOT_PASSWORD", "MARIADB_ROOT_PASSWORD") : held("MYSQL_PASSWORD", "MARIADB_PASSWORD")) ?? "", db }] : [];
+  });
+}
+/** What code says after a setting's name where it goes on without it: a default, or a choice by whether it is there. */
+const ELSE = /^(?:["'`]\s*,\s*[^)\s]|["'`]\s*\)\s*(?:\{|do\b)|["'`]?[ \t]*[)\]]*(?:[ \t]+as[ \t]+string)?[ \t]*\)?(?:\s*(?:\|\||\?(?!\.)|&&|[!=]==?)|[ \t]*(?:or|if)\b))/;
+/** The settings `code` reads and ends without: each that it nowhere gives a default, and never asks whether it is there but to end. */
+function insistedIn(code: string): string[] {
+  const reads = new Set<string>(), falls = new Set<string>();
+  for (const m of code.matchAll(READ)) {
+    const [k, before] = [m[1]!, code.slice(Math.max(0, m.index - 80), m.index)], held = /(?:^|[\s,;])(\w+)\s*(?::[^=\n;]+)?=\s*(?:os\.)?$/.exec(before)?.[1];
+    reads.add(k);
+    if (/(?:!|\bnot\s)\s*(?:os\.)?$/.test(before)) continue;
+    if (ELSE.test(m[2]!) || /\b(?:if|when|unless)\s*\(?\s*(?:os\.)?$/.test(before) || (held && new RegExp(`\\b(?:if|elif|when)\\s*\\(?\\s*${held}\\b(?!\\s+is\\s+None|\\s*===?\\s*(?:undefined|null))|\\b${held}\\s*(?:\\|\\||&&|\\?(?![.:]))|\\b${held}\\s+or\\b`).test(code))) falls.add(k);
+  }
+  return [...reads].filter((k) => !falls.has(k));
+}
+/** The link of a store on the program's own machine, as [`toldOwn`] writes it. */
+export const OWN_LINK = /^ {6}(\w+): "\$\{\1:-\w+(?:\+\w+)?:\/\/[^"]*127\.0\.0\.1:\d+[^"]*\}"$/gm;
+/** Whether the Compose text `stack` runs a database of tables. */
+export const runsTables = (stack: string) => /^\s+image:\s*["']?[^\s#]*(postgres|postgis|pgvector|timescale|mysql|mariadb|percona|mssql|cockroach)/im.test(stack);
+/** The text of a program beside the databases of its folder's own Compose files, `stacks`, told where each is: every setting that the program of `files` reads, falls back to
+ * nothing for and has in no file, as `${NAME:-address}`, which a setting given at the command still goes before. A database no port of the machine leads to gets one there. */
+export function toldOwn(text: string, stacks: string[], files: string[], read: Read, dotenv = ""): string {
+  if (files.includes("artisan")) return text;
+  const own = ownOf_(stacks, new Map(pairs(dotenv))), sql = own.filter((o) => /^(postgres|mysql|mariadb)$/.test(o.kind)), symfony = configuredOf(files, read), packages = files.filter((f) => /^([\w-]+\/)?(requirements[\w./-]*\.txt|pyproject\.toml|Gemfile)$/.test(f)).map(read).join("\n");
+  if (!own.length) return text;
+  const said = new Set(files.filter((f) => /(^|\/)\.env(\.[\w.-]+)?$/.test(f) && !/\.test(\.local)?$/.test(f) && !(symfony && /\.dev(\.local)?$/.test(f))).flatMap((f) => pairs(read(f)).filter(([, v]) => v).map(([k]) => k)));
+  for (const f of files) for (const [, k] of [/(?:^|\/)config\/secrets\/prod\/prod\.([A-Z][A-Z0-9_]*)\.\w+\.php$/.exec(f) ?? []]) if (k) said.add(k);
+  const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|py|rb|go|rs|prisma|exs?|[cf]s|java|kt|dart|cr|clj|scala)$/.test(f)).map((f) => withoutNotes(f, read)).join("\n"), insisted = new Set(insistedIn(code)), known = [...code.matchAll(READ)].map(([, k]) => k!);
+  const reads = new Set([...insisted, ...(symfony?.names ?? []), ...Object.keys(needsOf(files, read).database).filter((k) => insisted.has(k) || !known.includes(k)), ...decoupledOf(files, read, () => false).insists]);
+  const told: [string, string][] = [], opens = new Set<Own>(), lite = /sqlite/i.test(code);
+  for (const k of reads) {
+    if (said.has(k) || /(^|_)(TEST|SHADOW|REPLICA|READ|READONLY|READER|OLD|LEGACY|SOURCE|TARGET|REMOTE|EXTERNAL)_/.test(k) || new RegExp(`^ {6}${k}: `, "m").test(text)) continue;
+    const link = isLink(k) || URL_OF.test(k), part = link ? undefined : fieldOf(k), called = calledIn(k.replaceAll("_", " ").replace(/^PG(?=[A-Z])/, "pg ")), any = link ? URL_OF.test(k) || /(^|_)(DB|DATABASE)_/.test(k) : /^(db|database|sql)$/.test(part?.of ?? "");
+    const fits = k === "MAILER_DSN" ? own.filter((o) => o.kind === "mail") : called === "mysql" ? own.filter((o) => /^(mysql|mariadb)$/.test(o.kind)) : called ? own.filter((o) => o.kind === called) : !any ? [] : sql.length ? sql : own.filter((o) => o.kind === "mongo"), its = fits[0];
+    if (fits.length !== 1 || !its || (!link && !part) || (lite && sql.includes(its))) continue;
+    const at = { host: "127.0.0.1", port: its.port, user: its.user, password: its.password, db: its.db };
+    const url = () => {
+      const q = encodeURIComponent, who = its.user || its.password ? `${q(its.user ?? "")}${its.password ? `:${q(its.password)}` : ""}@` : "", to = `${who}127.0.0.1:${its.port}`;
+      if (its.kind === "mail") return `smtp://${to}`;
+      if (its.kind === "redis") return `redis://${to}`;
+      if (its.kind === "mongo") return `mongodb://${to}/${its.db}${its.user ? "?authSource=admin" : ""}`;
+      const scheme = its.kind === "postgres" ? "postgresql" : /^\s*gem ["']mysql2/m.test(packages) ? "mysql2" : /sqlalchemy/i.test(packages) && /pymysql|aiomysql|asyncmy/i.test(packages) ? `mysql+${/pymysql|aiomysql|asyncmy/i.exec(packages)![0].toLowerCase()}` : "mysql", [major = "", minor = "0", patch = "0"] = its.tag.split(".");
+      const version = its.kind === "postgres" ? its.tag || "17" : its.kind === "mysql" ? `${major || "8"}.${minor}.${patch}` : `${major || "11"}.${minor}.${patch}-MariaDB`;
+      return `${scheme}://${to}/${q(its.db ?? "")}${symfony ? `?serverVersion=${version}&charset=${its.kind === "postgres" ? "utf8" : "utf8mb4"}` : ""}`;
+    };
+    if (link && its.password === undefined && its.kind !== "mail") continue;
+    const value = link ? url() : at[part!.field];
+    if (value === undefined || value === "" || /["\\\n{}]/.test(value)) continue;
+    told.push([k, symfony?.resolved.has(k) ? value.replaceAll("%", "%%") : value]), opens.add(its);
+  }
+  const lines = told.map(([k, v]) => `      ${k}: "\${${k}:-${v.replaceAll("$", "$$$$")}}"\n`).join("");
+  const shut = [...opens].filter((o) => !o.open).map((o) => [o.service, `    ports: ["127.0.0.1:${o.port}:${o.port}"]\n`] as const);
+  return shut.reduce((t, [name, line]) => (new RegExp(`^  ${name}:[ \\t]*$`, "m").test(t) ? t.replace(new RegExp(`^  ${name}:[ \\t]*\\n`, "m"), (l) => l + line) : `${t}  ${name}:\n${line}`), text.replace(/^    environment:\n/m, (l) => l + lines));
 }

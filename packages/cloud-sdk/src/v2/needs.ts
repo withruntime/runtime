@@ -242,6 +242,16 @@ export const adonisOf = (files: string[]) => files.includes("adonisrc.ts") || fi
 export const withoutNotes = (file: string, read: (file: string) => string) =>
   /\.(py|rb|exs?|cr|[Rr]|properties|ya?ml|example)$/.test(file) ? read(file).replace(/^[ \t]*#.*$/gm, "") : read(file).replace(/^[ \t]*\/\*[^]*?\*\//gm, "").replace(/^[ \t]*\/\/.*$/gm, "");
 
+/** The settings a Symfony project's own configuration asks for as it runs for its visitors, and so without which it ends: `%env(NAME)%`, but none it has a default for. `resolved`:
+ * those in which it reads a `%` as its own mark. */
+export function configuredOf(files: string[], read: (file: string) => string): { names: string[]; resolved: Set<string> } | undefined {
+  if (!files.includes("bin/console") || !files.includes("composer.json")) return undefined;
+  const text = files.filter((f) => /^config\/.*\.(ya?ml|php|xml)$/.test(f) && !/^config\/(?:.*\/)?(dev|test|secrets)\//.test(f)).map((f) => withoutNotes(f, read).replace(/^["']?when@(?:dev|test)["']?:[^]*?(?=^\S|(?![^]))/gm, "")).join("\n");
+  const uses = [...text.matchAll(/%env\(((?:[\w.-]+:)*)([A-Z][A-Z0-9_]*)\)%|\benv\(\s*["']([A-Z][A-Z0-9_]*)["']\s*\)((?:->\w+\([^)]*\))*)/g)].map(([, how, a, b, then]) => [(a ?? b)!, `${how ?? ""}${then ?? ""}`] as const), held = new Set([...text.matchAll(/\benv\(([A-Z][A-Z0-9_]*)\)["']?\s*(?::|=>|,|")/g)].map(([, k]) => k!));
+  const names = [...new Set(uses.map(([k]) => k))].filter((k) => !held.has(k) && !uses.some(([o, how]) => o === k && /\bdefault\b/.test(how)));
+  return { names, resolved: new Set(names.filter((k) => uses.every(([o, how]) => o !== k || /\bresolve\b/.test(how)))) };
+}
+
 export function needsOf(files: string[], read: (file: string) => string, set: string[] = [], pages = false): Needs {
   const its = (r: RegExp) => files.filter((f) => r.test(f)).map(read).join("\n");
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(test|spec))\.([cm]?[jt]sx?|astro|py|rb|go|rs|prisma|exs?|[cf]s|swift|dart|cr|hs|clj|scala|[Rr])$/.test(f)).map((f) => withoutNotes(f, read)).join("\n");
@@ -266,6 +276,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   for (const k of makes) reads.add(k);
   const go = /^\s*(require\s+)?go\.laravel\.com\s/m.test(its(/^go\.mod$/)), laravel = files.includes("artisan") || go, adonis = adonisOf(files), symfony = files.includes("bin/console") && files.includes("composer.json"), postgres = laravelOf(files, read) === "pgsql", rails = /^\s*gem ["']rails["']/m.test(packages);
   for (const [name, is] of [["SECRET_KEY_BASE", rails], ["APP_KEY", laravel || adonis], ["APP_URL", adonis], ["APP_SECRET", symfony], [/env\(\s*['"]DATABASE_URL/.test(its(/^config\/database\.php$/)) ? "DATABASE_URL" : "DB_URL", postgres], ["DATABASE_URL", go && /go\.laravel\.com\/db\/postgres/.test(code)], ["DATABASE_URL", rails && /DATABASE_URL|postgresql/.test(its(/^config\/database\.yml$/))], ["DATABASE_URL", /dj_database_url\.config\((?![^)]*default)/.test(code)], ["DATABASE_URL", OF_BUN.test(code) && ![...reads].some((k) => URL_OF.test(k)) && !/\b(mysql|mariadb|sqlite):\/\//.test(code)]] as const) if (is) reads.add(name);
+  const configured = new Set(configuredOf(files, read)?.names);
+  for (const k of configured) reads.add(k);
   const held = new Set([...set, ...ownOf(files.filter((f) => DOTENVS.includes(f) || (worker && f === ".dev.vars")).map(read).join("\n"))]);
   const [, address, secret, trusts] = SIGN_IN.find(([its]) => its.test(packages)) ?? [];
   if (secret && ![...reads, ...held].some((k) => /(^|[^O])AUTH_SECRET$/.test(k))) reads.add(secret);
@@ -274,7 +286,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   for (const k of decoupled.insists) insisted.add(k);
   const besides = reads.has("DATABASE_URL") && rails && (!held.has("DATABASE_URL") || set.includes("=DATABASE_URL")) ? railsOf(its(/^config\/database\.yml$/)) : [];
   const wants = [...new Set([...reads, ...besides.map((d) => `${d.toUpperCase()}_DATABASE_URL`), ...example.keys()])].filter((k) => !held.has(k));
-  const readme = its(/^readme(\.\w+)?$/i), bare = new Set([...code.matchAll(BARELY)].map(([, k]) => k!).filter((k) => SHOWN.test(k) && !/VERCEL/.test(k))), asked = (k: string) => reads.has(k) && (example.has(k) || insisted.has(k) || bare.has(k) || (k.includes("_") && new RegExp(`(?<!\\w)${k}(?!\\w)`).test(readme))) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k);
+  const readme = its(/^readme(\.\w+)?$/i), bare = new Set([...code.matchAll(BARELY)].map(([, k]) => k!).filter((k) => SHOWN.test(k) && !/VERCEL/.test(k))), asked = (k: string) => reads.has(k) && (example.has(k) || insisted.has(k) || configured.has(k) || bare.has(k) || (k.includes("_") && new RegExp(`(?<!\\w)${k}(?!\\w)`).test(readme))) && !/^(NODE_ENV|PORT|HOST|CI|DEBUG)$/.test(k);
   if (pages) return { database: {}, secrets: [], addresses: {}, others: wants.filter(asked) };
   const needs: Needs = { database: {}, secrets: wants.filter((k) => SIGNS.test(k) || makes.includes(k) || (insisted.has(k) && /SECRET(_KEY)?$/.test(k)) || ((laravel || adonis) && k === "APP_KEY") || (symfony && k === "APP_SECRET")), addresses: {}, others: [] };
   const used = (k: string) => reads.has(k) || /\.py$|\.rb$/m.test(files.join("\n"));
@@ -310,7 +322,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   }
   for (const k of wants) {
     const local = LOCAL.exec(example.get(k) ?? "");
-    if (k === "PHX_HOST" || (adonis && k === "APP_URL")) needs.addresses[k] = "";
+    if (k === "PHX_HOST" || (adonis && k === "APP_URL") || (k === "DEFAULT_URI" && configured.has(k))) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && insisted.has(k) && !example.get(k)) needs.addresses[k] = "";
     else if (ADDRESS.test(k) && local) needs.addresses[k] = (local[1] ?? "").replace(/\/$/, "");
   }
