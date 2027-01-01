@@ -1463,6 +1463,7 @@ function worded(commands: Command[], argv: string[]): string[] {
   if (product === "previews" && /^(ls|list|create)$/.test(verb)) return verb === "create" ? [first, verb, ...ported(rest)] : ofOne("previews", rest);
   if (product === "events" && second.startsWith("--") && second !== "--help") return ofOne("events", argv.slice(1));
   if (!product) return argv;
+  if (product === "secrets" && /^(add|put|store|save|new|edit|change|write)$/.test(verb)) return [first, "set", ...rest];
   const ours = Object.hasOwn(PLAIN, verb) ? PLAIN[verb]! : undefined, has = (v: string) => commands.some((x) => !x.shortcut && x.product === product && x.verb === v);
   if (ours && !has(verb) && has(ours)) return [first, ours, ...rest];
   if (/^(stats|metrics)$/.test(verb) && rest.includes("--no-stream")) return worded(commands, argv.filter((a) => a !== "--no-stream"));
