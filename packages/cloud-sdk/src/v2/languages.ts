@@ -125,16 +125,30 @@ function haskellOf(files: string[], read: Read): Built | undefined {
   return { lines: ["FROM haskell:9.8", "RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev zlib1g-dev libsqlite3-dev", "WORKDIR /app", "COPY . .", `RUN mkdir -p /out && ${stack ? "stack install --local-bin-path /out" : "cabal update && cabal install exe:all --installdir=/out --install-method=copy --overwrite-policy=always"}`], start: "exec \"$(find /out -type f -executable | head -1)\"" };
 }
 
-/** R: a Shiny app or a Plumber API, its packages those its code loads, each as its distribution's own build. */
+/** The R packages a project's own code loads, in each way people write it, and those it takes from GitHub: [name, archive]. */
+function rPackages(code: string, lock: string): { named: string[]; hub: [name: string, archive: string][] } {
+  const names = (list: string) => list.split(",").flatMap((a) => /^\s*["']?([A-Za-z][\w.]*)["']?\s*$/.exec(a)?.[1] ?? []);
+  const lists = [...code.matchAll(/\bp_load\(([^()]*)\)/g), ...(/\bcharacter\.only\s*=\s*T/.test(code) ? code.matchAll(/\w*(?:pack|pkg|lib)\w*\s*(?:<-|=)\s*c\(([^()]*)\)/gi) : [])];
+  const named = [...code.matchAll(/\b(?:library|require|requireNamespace)\(\s*["']?([A-Za-z][\w.]*)["']?/g), ...code.matchAll(/\b([A-Za-z][\w.]*):::?[A-Za-z_.]/g)].map(([, p]) => p!);
+  const locked = Object.values((JSON.parse(lock || "{}") as { Packages?: Record<string, Record<string, string>> }).Packages ?? {}).filter((p) => p["Source"] === "GitHub" && p["RemoteUsername"] && p["RemoteRepo"]);
+  const said = [...code.matchAll(/\b(?:install_github|p_load_gh)\(\s*["']([\w.-]+)\/([\w.-]+)["']/g)].map(([, who, name]): [string, string] => [name!, `${who}/${name}/archive/HEAD`]);
+  return { named: [...named, ...lists.flatMap(([, list]) => names(list!))], hub: [...new Map([...said, ...locked.map((p): [string, string] => [p["Package"]!, `${p["RemoteUsername"]}/${p["RemoteRepo"]}/archive/${p["RemoteSha"] ?? "HEAD"}`])])] };
+}
+
+/** R: a Shiny app, a document that Shiny serves (R Markdown or Quarto) or a Plumber API, its packages those its code loads, each as its distribution's own build. */
 function rOf(files: string[], read: Read): Built | undefined {
   const at = ["app.R", "server.R", "inst/app/app.R", "app/app.R", "shiny/app.R", "plumber.R", "api/plumber.R"].find((f) => files.includes(f)) ?? files.find((f) => /^inst\/([\w-]+\/){1,2}app\.R$/.test(f) && !BESIDE(f));
+  const head = (f: string) => /^---\r?\n[\s\S]*?^---/m.exec(read(f))?.[0] ?? "", served = (f: string) => /\.Rmd$/i.test(f) ? /^runtime:\s*["']?shiny/m.test(head(f)) || /^server:\s*["']?shiny/m.test(head(f)) : /^server:\s*(["']?shiny|\n?\s+type:\s*["']?shiny)/m.test(head(f)) && /^```\{r\b/m.test(read(f));
+  const page = at ? undefined : [...files].sort((a, b) => Number(/^index\./i.test(b)) - Number(/^index\./i.test(a))).find((f) => /^[^/]+\.(Rmd|qmd)$/i.test(f) && served(f)), quarto = /\.qmd$/i.test(page ?? ""), main = at ?? page;
   const own = files.includes("DESCRIPTION") && /^Package:/m.test(read("DESCRIPTION"));
-  if (!at) return undefined;
-  const code = files.filter((f) => /\.[Rr]$/.test(f) && !BESIDE(f)).map(read).join("\n").replace(/^\s*#.*$/gm, ""), base = /^(base|stats|utils|graphics|grDevices|datasets|methods|tools|parallel|grid|splines|stats4|tcltk|compiler)$/;
-  const packages = [...new Set([at.includes("plumber") ? "plumber" : "shiny", ...[...code.matchAll(/\b(?:library|require|requireNamespace)\(\s*["']?([A-Za-z][\w.]*)["']?/g), ...code.matchAll(/\b([A-Za-z][\w.]*):::?[A-Za-z_.]/g)].map(([, p]) => p!)])].filter((p) => !base.test(p) && !(own && new RegExp(`^Package:\\s*${p.replaceAll(".", "\\.")}\\s*$`, "m").test(read("DESCRIPTION"))));
-  const folder = at.includes("/") ? at.replace(/\/[^/]*$/, "") : ".";
-  return { lines: ["FROM rocker/r2u:24.04", "WORKDIR /app", `RUN Rscript -e 'install.packages(c(${packages.map((p) => `"${p}"`).join(", ")}))'`, "COPY . .", ...(own ? [`RUN Rscript -e 'install.packages("remotes"); remotes::install_local(".", upgrade = "never")'`] : [])],
-    start: at.includes("plumber") ? `exec Rscript -e 'plumber::pr_run(plumber::pr("${at}"), host = "0.0.0.0", port = as.integer(Sys.getenv("PORT")))'` : `exec Rscript -e 'shiny::runApp("${folder}", host = "0.0.0.0", port = as.integer(Sys.getenv("PORT")), launch.browser = FALSE)'` };
+  if (!main) return undefined;
+  const code = [...files.filter((f) => /\.[Rr]$/.test(f) && !BESIDE(f)), ...(page ? [page] : [])].map(read).join("\n").replace(/^\s*#.*$/gm, ""), base = /^(base|stats|utils|graphics|grDevices|datasets|methods|tools|parallel|grid|splines|stats4|tcltk|compiler)$/;
+  const { named, hub } = rPackages(code, files.includes("renv.lock") ? read("renv.lock") : "");
+  const packages = [...new Set([main.includes("plumber") ? "plumber" : "shiny", ...(page ? ["rmarkdown", "knitr"] : []), ...(hub.length ? ["remotes"] : []), ...named])].filter((p) => !base.test(p) && !hub.some(([name]) => name === p) && !(own && new RegExp(`^Package:\\s*${p.replaceAll(".", "\\.")}\\s*$`, "m").test(read("DESCRIPTION"))));
+  const folder = main.includes("/") ? main.replace(/\/[^/]*$/, "") : ".", list = (of: string[]) => of.map((p) => `"${p}"`).join(", "), where = `host = "0.0.0.0", port = as.integer(Sys.getenv("PORT"))`;
+  const tool = quarto ? ["COPY --from=ghcr.io/quarto-dev/quarto:latest /opt/quarto /opt/quarto"] : page ? ["RUN apt-get update && apt-get install -y --no-install-recommends pandoc"] : [];
+  const start = main.includes("plumber") ? `exec Rscript -e 'plumber::pr_run(plumber::pr("${main}"), ${where})'` : quarto ? `exec /opt/quarto/bin/quarto serve "${main}" --host 0.0.0.0 --port $PORT` : page ? `exec Rscript -e 'rmarkdown::run("${main}", shiny_args = list(${where}, launch.browser = FALSE))'` : `exec Rscript -e 'shiny::runApp("${folder}", ${where}, launch.browser = FALSE)'`;
+  return { lines: ["FROM rocker/r2u:24.04", ...tool, "WORKDIR /app", `RUN Rscript -e 'install.packages(c(${list(packages)}))'`, ...(hub.length ? [`RUN Rscript -e 'for (u in c(${list(hub.map(([, u]) => u))})) remotes::install_url(paste0("https://github.com/", u, ".tar.gz"), upgrade = "never")'`] : []), "COPY . .", ...(own ? [`RUN Rscript -e 'install.packages("remotes"); remotes::install_local(".", upgrade = "never")'`] : [])], start };
 }
 
 function crystalOf(files: string[], read: Read): Built | undefined {
@@ -156,7 +170,7 @@ const gleamOf = (files: string[], read: Read): Built | undefined => (/^\s*(mist|
 /** The files that name them, at a folder's top, each with how its folder is built. */
 const LANGUAGES: [names: RegExp, of: (files: string[], read: Read) => Built | undefined][] = [
   [/^([^/]+\.(slnx?|[cfv][sb]proj)|global\.json|Directory\.Build\.props)$/, dotnetOf], [/^mix\.exs$/, elixirOf], [/^build\.sbt$/, scalaOf], [/^(project\.clj|deps\.edn)$/, clojureOf], [/^Package\.swift$/, swiftOf], [/^pubspec\.yaml$/, dartOf],
-  [/^(deno\.jsonc?|(src\/|server\/)?(main|server|mod|index|app)\.[jt]sx?)$/, denoOf], [/^(stack\.yaml|cabal\.project|package\.yaml|[^/]+\.cabal)$/, haskellOf], [/^(app|server|plumber)\.R$|^DESCRIPTION$/, rOf], [/^shard\.yml$/, crystalOf], [/^build\.zig$/, zigOf], [/^gleam\.toml$/, gleamOf],
+  [/^(deno\.jsonc?|(src\/|server\/)?(main|server|mod|index|app)\.[jt]sx?)$/, denoOf], [/^(stack\.yaml|cabal\.project|package\.yaml|[^/]+\.cabal)$/, haskellOf], [/^(app|server|plumber)\.R$|^DESCRIPTION$|^[^/]+\.([Rr]md|qmd)$/, rOf], [/^shard\.yml$/, crystalOf], [/^build\.zig$/, zigOf], [/^gleam\.toml$/, gleamOf],
 ];
 
 /** How the folder of `files` runs in the first of them it is written in, or in none. */

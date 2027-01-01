@@ -559,6 +559,12 @@ done; true`;
 /** A container Docker waits up to a minute to begin again, though what it lacked is there now: stopped, so this start is its first (its volumes stay). */
 export const RESTED = "docker compose ps -q --status restarting 2> /dev/null | xargs -r docker stop > /dev/null 2>&1; true";
 
+/** The lines of a command's output that say why it failed: from its first error on, without the stack frames after it, which some print last (Laravel); else its last. */
+const errorOf = (told: string): string => {
+  const lines = told.trim().split("\n").filter((l) => l.trim() && !/^\s*(#?\d+[\s▕|]|➜|\+\d+ vendor frames|at .*:\d+\)?$)|^\s+[\w\\]+(::|->)\w+\(/.test(l)), at = lines.findIndex((l) => /\b(SQLSTATE|FATAL|ERROR|[A-Za-z]*(Exception|Error))\b/.test(l));
+  return (at < 0 ? lines.slice(-6) : lines.slice(at, at + 6)).join("\n");
+};
+
 /** What a stack runs and does not build, pulled before its build. One that a service builds and another only names (a web service and its workers) is asked of
  * no registry: Compose asks for an untagged one though it is here, is refused, and then stops each other pull too. With none to pull one that is built is named, which is skipped: no name is every one. `made`: images built here by hand. */
 export const PULLS = (made: string[] = []): string => `docker compose pull --quiet --ignore-buildable --policy missing $(docker compose config --format json 2> /dev/null | python3 -I -c ${quoted(`import json, sys; its = json.load(sys.stdin)["services"]; here = {s.get("image") for s in its.values() if s.get("build")} | set(sys.argv[1:]); print(*([n for n, s in its.items() if s.get("image") and not s.get("build") and s["image"] not in here] or [n for n, s in its.items() if s.get("build")][:1]))`)}${made.map((m) => ` ${quoted(m)}`).join("")}) || true`;
@@ -1215,7 +1221,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** It answers: what said it never had goes. */
   const online = async () => { const does = ends(true); if ([UNSERVED, UNMET].some((k) => k in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark(({ [UNSERVED]: _, [UNMET]: __, ...l }) => l); return await does, 0; };
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
-  const bareStill = (stack: { at: string; service: string; ends?: true }, by: string, told: string) => `Its database has no tables, and ${by} created none in this stack's database:\n${told.trim().split("\n").slice(-6).join("\n")}\nIf its database is elsewhere, up changes nothing in it. To create them: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${stack.at} ${stack.ends ? "run --rm" : "exec"} ${stack.service} ${by}`;
+  const bareStill = (stack: { at: string; service: string; ends?: true }, by: string, told: string) => `Its database has no tables, and ${by} created none in this stack's database:\n${errorOf(told)}\nIf its database is elsewhere, up changes nothing in it. To create them: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${stack.at} ${stack.ends ? "run --rm" : "exec"} ${stack.service} ${by}`;
   /** What came of its database's tables, where a program of a stack said, in `words`, that there are none: made by the project's own command, once, before it was ever online. */
   const tabled = async (words: string, stack?: { at: string; service: string; made: string }) => {
     const [, how, by = "", told = ""] = (stack && unmet() && TABLELESS.test(words) && /^(made|left)\n(.*)\n?([^]*)$/.exec(String((await call("exec", { id: made!["id"], user: "root", cwd: "/", cmd: MAKE_TABLES(stack.at, stack.service, stack.made, tablesOf(own, read)) }).catch(() => ({} as Thing)))["stdout"] ?? ""))) || [];

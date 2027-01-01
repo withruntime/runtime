@@ -89,7 +89,9 @@ for m in app["Mounts"]:
     except (subprocess.TimeoutExpired, KeyError): found = "unread"
     if found: print("none"); sys.exit()
 STORES = r"(^|/)(postgres(ql)?|postgis|pgvector|timescaledb(-ha)?|mysql(-server)?|mariadb|percona(-server)?|redis|valkey|memcached)(:[^/]*)?(@.*)?$"
-stores = [c for c in its if re.search(STORES, c["Config"]["Image"]) and c is not app]
+# One of its author's own, built from such an image (Postgres with an extension), is known by the program it runs.
+RUNS = {"postgres", "mysqld", "mariadbd", "redis-server", "valkey-server", "memcached"}
+stores = [c for c in its if c is not app and (re.search(STORES, c["Config"]["Image"]) or RUNS & {os.path.basename(w) for w in [*(c["Config"]["Entrypoint"] or []), *(c["Config"]["Cmd"] or [])]})]
 net = "runtime-tables-%d" % os.getpid()
 try:
     # Nor is the machine itself there, unless it passes on what is said to the database made for this stack.

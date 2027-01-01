@@ -1043,7 +1043,7 @@ const STARTED: [is: RegExp, web: (file: string) => string][] = [
   [/^\s*(import|from) streamlit\b/m, (f) => `streamlit run ${f} --server.port $PORT --server.address 0.0.0.0 --server.headless true`],
   [/^\s*(import|from) gradio\b/m, (f) => `GRADIO_SERVER_NAME=0.0.0.0 GRADIO_SERVER_PORT=$PORT python ${f}`],
   [/^\s*(import|from) chainlit\b/m, (f) => `chainlit run ${f} --host 0.0.0.0 --port $PORT --headless`],
-  [/\bmarimo\.App\(/, (f) => `marimo run ${f} --host 0.0.0.0 --port $PORT --headless --no-token`],
+  [/\bmarimo\.App\(/, (f) => `marimo run ${f} --host 0.0.0.0 --port $PORT --headless --no-token --allow-origins "*"`],
   [/^\s*from shiny\b(?![\s\S]*\brun_app\()/m, (f) => `shiny run ${f} --host 0.0.0.0 --port $PORT`],
   [/^\s*(import|from) solara\b/m, (f) => `solara run ${f} --host 0.0.0.0 --port $PORT --production --no-open`],
   [/^\s*(import|from) taipy\b/m, (f) => `python ${f} -H 0.0.0.0 -P $PORT`],
@@ -1056,6 +1056,7 @@ const GRAPHS = "--host 0.0.0.0 --port $PORT --no-browser --no-reload";
 /** An app that a file makes and starts no server for, by the server its framework names. */
 const APPS: [server: string, made: RegExp][] = [
   ["uvicorn", /^(\w+)(?:\s*:\s*\w+)?\s*=\s*(?:\w+\.)*(?:Litestar|asgi\.App)\(/m],
+  ["uvicorn", /^(\w+)(?:\s*:\s*\w+)?\s*=\s*get_fast_api_app\(/m],
   ["uvicorn", /^\s*from blacksheep\b[\s\S]*?^(\w+)\s*=\s*Application\(/m],
   ["gunicorn", /^(\w+)\s*=\s*(?:falcon\.App|(?:bottle\.)?Bottle)\(/m],
   ["gunicorn", /^\s*import mesop as (\w+)/m],
@@ -1071,19 +1072,22 @@ function pythonOf(files: string[], read: (file: string) => string, asksUv: boole
   const byName = [...files].sort((a, b) => depth(a) - depth(b) || rank(a) - rank(b));
   if (files.includes("rxconfig.py")) return { kind: "app", web: "reflex run --env prod --single-port --backend-host 0.0.0.0 --backend-port $PORT --frontend-port $PORT" };
   const wsgi = files.includes("manage.py") && byName.find((f) => f.endsWith("/wsgi.py"));
-  if (wsgi) return lent("gunicorn", `gunicorn ${wsgi.replace(/\.py$/, "").replaceAll("/", ".")} --bind 0.0.0.0:$PORT`);
+  if (wsgi) return lent("gunicorn", `gunicorn ${wsgi.replace(/\.py$/, "").replaceAll("/", ".")} --bind 0.0.0.0:$PORT --threads 8`);
   for (const f of byName) {
     const code = read(f);
     const at = `${f.replace(/\.py$/, "").replaceAll("/", ".")}:`;
     const made = /^(\w+)(?:\s*:\s*\w+)?\s*=\s*(?:\w+\.)?(FastAPI|Starlette|Flask|Quart)\(/m.exec(code);
     const itself = /^(?:\w+\.)?run\(/m.test(code) || (/serve_forever\(/.test(code) && !code.includes("__main__"));
-    const by = (server: string, its: string) => lent(server, server === "gunicorn" ? `gunicorn ${its} --bind 0.0.0.0:$PORT` : `uvicorn ${its} --host 0.0.0.0 --port $PORT`);
+    const by = (server: string, its: string) => lent(server, server === "gunicorn" ? `gunicorn ${its} --bind 0.0.0.0:$PORT --threads 8` : `uvicorn ${its} --host 0.0.0.0 --port $PORT`);
     /** Flask passes over its own `app.run()` where its command has begun it: a file that calls it as it is read blocks no server. */
     const flask = (its: string) => { const of = by("gunicorn", its); return itself && of.kind === "app" ? { ...of, web: `FLASK_RUN_FROM_CLI=true ${of.web}` } : of; };
     if (made) return made[2] === "Flask" ? flask(`${at}${made[1]}`) : by("uvicorn", `${at}${made[1]}`);
     const from = [...code.matchAll(/^(\w+)(?:\s*:\s*\w+)?\s*=\s*([a-z_]\w*)\(/gm)].find(([, , f]) => new RegExp(`^def ${f}\\b`, "m").test(code))?.[1], kind = from && /\b(FastAPI|Starlette|Flask|Quart)\(/.exec(code)?.[1];
     if (kind) return kind === "Flask" ? flask(`${at}${from}`) : by("uvicorn", `${at}${from}`);
     if (/^def create_app\(\s*\)/m.test(code) && /Flask\(/.test(code)) return flask(`"${at}create_app()"`);
+    const dash = itself ? undefined : /^(\w+)(?:\s*:\s*[\w.]+)?\s*=\s*(?:dash\.)?Dash\(/m.exec(code)?.[1], its = dash && new RegExp(`^(\\w+)\\s*=\\s*${dash}\\.server\\b`, "m").exec(code)?.[1];
+    if (its) return by("gunicorn", `${at}${its}`);
+    if (dash) { const of = by("gunicorn", "runtime_dash:server"); return of.kind === "app" ? { ...of, web: `printf 'from ${at.slice(0, -1)} import ${dash}\\nserver = ${dash}.server\\n' > runtime_dash.py && ${of.web}` } : of; }
     const front = STARTED.find(([is]) => is.test(code))?.[1](f);
     if (front) return { kind: "app", web: front };
     if (itself) continue;
@@ -1091,6 +1095,8 @@ function pythonOf(files: string[], read: (file: string) => string, asksUv: boole
     if (sanic) return { kind: "app", web: `sanic ${at}${sanic} --host 0.0.0.0 --port $PORT` };
     for (const [server, is] of APPS) { const its = is.exec(code)?.[1]; if (its) return by(server, `${at}${its}`); }
   }
+  const agent = byName.find((f) => /(^|\/)(agent|__init__)\.py$/.test(f) && /^root_agent\s*(?::[^=\n]+)?=/m.test(read(f)) && /\bgoogle\.adk\b/.test(read(f)));
+  if (agent) return { kind: "app", web: `adk web --host 0.0.0.0 --port $PORT ${agent.split("/").slice(0, -2).join("/") || "."}` };
   const starts = byName.filter((f) => depth(f) === 1 && !/^(setup|conftest|test_.*|.*_test)\.py$/.test(f) && answers(read(f)) && /\.run\(|run_app\(|serve_forever\(|(run|start)_webhook\(|\.listen\(|\bserve\(/.test(read(f)));
   const main = byName.find((f) => depth(f) === 1 && rank(f) < order.length) ?? (starts.length === 1 ? starts[0] : undefined);
   return main && !drawn(files, read) ? { kind: "app", web: main === "app.py" ? undefined : `python ${main}` } : undefined;
