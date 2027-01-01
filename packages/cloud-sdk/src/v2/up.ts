@@ -1129,6 +1129,13 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   /** It answers: what said it never had goes. */
   const online = async () => { const does = ends(true); if ([UNSERVED, UNMET].some((k) => k in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark(({ [UNSERVED]: _, [UNMET]: __, ...l }) => l); return await does, 0; };
   /** A way that did not answer ends with `code`, what was made for it deleted where another way is tried next. */
+  const bareStill = (stack: { at: string; service: string; ends?: true }, by: string, told: string) => `Its database has no tables, and ${by} created none in this stack's database:\n${told.trim().split("\n").slice(-6).join("\n")}\nIf its database is elsewhere, up changes nothing in it. To create them: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${stack.at} ${stack.ends ? "run --rm" : "exec"} ${stack.service} ${by}`;
+  /** What came of its database's tables, where a program of a stack said, in `words`, that there are none: made by the project's own command, once, before it was ever online. */
+  const tabled = async (words: string, stack?: { at: string; service: string; made: string }) => {
+    const [, how, by = "", told = ""] = (stack && unmet() && TABLELESS.test(words) && /^(made|left)\n(.*)\n?([^]*)$/.exec(String((await call("exec", { id: made!["id"], user: "root", cwd: "/", cmd: MAKE_TABLES(stack.at, stack.service, stack.made, tablesOf(own, read)) }).catch(() => ({} as Thing)))["stdout"] ?? ""))) || [];
+    if (how === "made") say(`Its database had no tables yet: created once, with its own ${by}`);
+    return { how, by, told };
+  };
   /** What the project says where its own page at `port` of its machine is an error of its server (`logs` prints its program's last lines), told to its owner. */
   let untabled = false;
   const erred = async (port: number, logs: string, stack?: { at: string; service: string; made: string }): Promise<boolean> => {
@@ -1138,10 +1145,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (!status) return false;
     if (/does not export a fetch\(\) function/.test(words)) return say("It has no page: this Worker runs only by its schedule."), false;
     if (unmet() && mends(words)) return true;
-    const [, how, by, told = ""] = (stack && unmet() && TABLELESS.test(words) && /^(made|left)\n(.*)\n?([^]*)$/.exec(String((await call("exec", { id: made!["id"], user: "root", cwd: "/", cmd: MAKE_TABLES(stack.at, stack.service, stack.made, tablesOf(own, read)) }).catch(() => ({} as Thing)))["stdout"] ?? ""))) || [];
-    if (how === "made") return say(`Its database had no tables yet: created once, with its own ${by}`), erred(port, logs);
+    const { how, by, told } = await tabled(words, stack);
+    if (how === "made") return erred(port, logs);
     say(`Its page returns ${status}, an error from the app itself. What it says:\n${words.trim().split("\n").slice(-12).join("\n")}`);
-    if (how) (untabled = true), say(`Its database has no tables, and ${by} created none in this stack's database:\n${told.trim().split("\n").slice(-6).join("\n")}\nIf its database is elsewhere, up changes nothing in it. To create them: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${stack!.at} exec ${stack!.service} ${by}`);
+    if (how) (untabled = true), say(bareStill(stack!, by, told));
     return false;
   };
   /** Whether the database `up` made has no table yet, as it says itself. */
@@ -1697,7 +1704,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
         else slow[service] = `${slow[service] ?? ""} ${url}`;
       }
     };
-    let [waited, starting, heard] = [0, false, undefined as string | undefined];
+    let [waited, starting, tried, heard] = [0, false, false, undefined as string | undefined];
     const words: Record<string, string> = {};
     /** Whether the one service answers a page or data at `port` of its own network's own address. */
     const pageAt = async (port: string) => ((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", `p=$(docker inspect -f '{{.State.Pid}}' $(docker compose ps -q ${ports[0]!.service} | head -1)) && nsenter -t $p -n curl -s -m 5 -o /dev/null -w '%{http_code} %{content_type}' http://127.0.0.1:${port}/ | grep -qE '^(3|(2..|401|403|404) .*(text/|json))'`] })) as Thing)["exitCode"] === 0;
@@ -1708,6 +1715,16 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       if (!waits.length) break;
       left -= 5;
       if (unmet() && Object.values(look.left).some(([state, , logs]) => /^(loops|ended)$/.test(state) && mends(logs))) break;
+      const bare = tried ? undefined : Object.entries(look.left).find(([, [state, , logs]]) => /^(loops|ended)$/.test(state) && TABLELESS.test(logs));
+      if (bare && unmet()) {
+        tried = true;
+        const of = { at: its, service: bare[0], made: given ? database : "" }, { how, by, told } = await tabled(bare[1][2], of);
+        if (how === "left") say(bareStill({ ...of, ends: true }, by, told));
+        if (how === "made" && ((await call("exec", { id, ...user, cwd: its, cmd: ["docker", "compose", "restart", ...new Set([bare[0], ...waits])] })) as Thing)["exitCode"] === 0) {
+          left = ANSWERS_WITHIN_S;
+          continue;
+        }
+      }
       const over = waits.map((s) => { const [state, why, logs] = look.left[s]!, was = words[s]; words[s] = logs; return state === "loops" && endsForGood(Number(/restarted (\d+) times/.exec(why)?.[1]), was, logs); });
       if (unmet() && over.every(Boolean)) break;
       const on = (project.text || (project.beside && !both)) && Object.values(look.left).length === 1 ? /listens on (.*), not on/.exec(Object.values(look.left)[0]![1])?.[1] ?? "" : "";
