@@ -4,6 +4,7 @@ import { renderOf } from "./hosts.js";
 import { BELIEVES, HTTPS, kept, springs } from "./images.js";
 import { languageOf, writtenOf } from "./languages.js";
 import { adonisOf, ASIDE, configOf, needsOf, DOTENVS, ownOf, redisOf, runsOf, URL_OF } from "./needs.js";
+import { COMPOSER, halfVendored, LOCKS, PHP_NOW, phpImage, phpVersionOf } from "./php.js";
 import { storesFor } from "./stores.js";
 import { type Tables, tablesOf } from "./tables.js";
 import type { Front } from "./whole.js";
@@ -18,7 +19,7 @@ import type { Front } from "./whole.js";
  * kept running by runtime-app, `web` its start where it names none, `django` its settings' module, `migrate` its own script that brings its database up to date, `tables` what does where none does ([`tablesOf`]), in no database but one `up` made it. A `bare` site is its functions, with the pages of `out` where it has any.
  * `left`: the other programs of its workspace, which do not run with it. `front`: its several programs and pages at one address ([`PAGE`]). `members`: its
  * workspace's one folder of pages and its one program, each built from the workspace's top ([`shownOf`]). */
-export type Project = { left?: string[]; members?: { pages: Way; program: Way } } & ({ kind: "compose"; django?: string; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number; /** What serves the pages beside its author's own Compose file. */ page?: { text: string; port: number } }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; /** The packages a server in one file with no list of them asks, and what runs it once they are installed. */ adds?: { names: string[]; web: string }; django?: string; migrate?: string; tables?: Tables; filed?: Tables; front?: Front; worker?: true; once?: string; settings?: [example: string, to: string][] });
+export type Project = { left?: string[]; members?: { pages: Way; program: Way } } & ({ kind: "compose"; django?: string; text?: string; in?: string; beside?: { text: string; port: number }; stores?: string; needs?: Record<string, string[]>; whole?: { front: string; back: string; port: number; serves?: number; /** What serves the pages beside its author's own Compose file. */ page?: { text: string; port: number } }; worker?: true; works?: true } | { kind: "site"; build?: string; from?: string; out?: string; functions?: string[]; bare?: true; once?: string; settings?: [example: string, to: string][] } | { kind: "app"; build?: string; web?: string; /** The packages a server in one file with no list of them asks, and what runs it once they are installed. */ adds?: { names: string[]; web: string }; django?: string; migrate?: string; tables?: Tables; filed?: Tables; front?: Front; worker?: true; /** An MCP server over its own input and output, served at `/mcp` ([`BRIDGED`]). */ spoken?: true; once?: string; settings?: [example: string, to: string][] });
 
 /** A site in `$d` whose page asks its own files under a folder it does not have (built for GitHub Pages', at `/its-name/`) put at that folder
  * too, its front sending there: its own router knows no other address. The first script or style of its own that the page names decides.
@@ -250,7 +251,7 @@ const WEB_CRATE = /^(axum|actix-web|rocket|warp|hyper|poem|salvo|tide|tiny_http|
 /** What a PHP project installs (with its author's own tools only where it does not load without them, as where its settings name one), and what its pages are built with where it builds any. */
 /** A Laravel or Symfony program's mode: its visitors', whatever the `.env` of its author's computer says. Laravel's error page shows a stranger
  * its settings and queries, and Symfony's asks for packages that are its author's alone. A mode of another name (`staging`) is its own. */
-const ONLINE = '[ ! -f artisan ] || export LOG_CHANNEL="${LOG_CHANNEL:-stderr}"; case "${APP_ENV:-$(sed -n "s/^APP_ENV=//p" .env 2> /dev/null | tail -1)}" in ""|local|dev*|test*) if [ -f artisan ]; then export APP_ENV=production APP_DEBUG=false; elif [ -f bin/console ]; then export APP_ENV=prod APP_DEBUG=0; fi;; esac; ';
+const ONLINE = '[ ! -f artisan ] || export LOG_CHANNEL="${LOG_CHANNEL:-stderr}"; case "${APP_ENV:-$(sed -n "s/^APP_ENV=//p" .env 2> /dev/null | tail -1)}" in ""|local|dev*|test*) if [ -f artisan ]; then export APP_ENV=production APP_DEBUG=false; elif [ -f bin/console ]; then export APP_ENV=prod APP_DEBUG=0; fi;; esac; [ ! -f bin/cake ] || export DEBUG="${DEBUG:-false}"; ';
 /** The same mode for every command run beside it (`bin/console`), which a build without dev packages needs: Symfony reads this file last. */
 const MODE = 'if [ -f bin/console ] && [ -n "$APP_ENV" ]; then printf "\\nAPP_ENV=%s\\nAPP_DEBUG=%s\\n" "$APP_ENV" "${APP_DEBUG:-0}" >> .env.local; fi; ';
 /** Symfony's tables, made once its database answers. */
@@ -275,7 +276,7 @@ const BUILTIN = new Set("assert async_hooks buffer child_process cluster console
 export function gradleOf(files: string[], read: (file: string) => string): string | undefined {
   const every = files.filter((f) => /(^|\/)build\.gradle(\.kts)?$/.test(f)), its = [...every.filter((f) => !ASIDE.test(f)), ...every.filter((f) => /^(examples?|samples?)\//.test(f))].map((f) => [f.replace(/\/?build\.gradle(\.kts)?$/, ""), read(f)] as const);
   if (its.some(([, text]) => /org\.springframework\.boot|io\.quarkus|io\.micronaut\.application/.test(text) && !/apply\s+false/.test(text))) return undefined;
-  const ones = its.filter(([, text]) => /^\s*(application|id\s*\(?["']application["']\)?|id\s*\(?["']io\.ktor\.plugin["']\)?.*|alias\(libs\.plugins\.ktor\).*|apply plugin:\s*["']application["'])\s*$/m.test(text) && /mainClass/.test(text));
+  const ones = its.filter(([, text]) => /(?:^|[{;])[ \t]*(application|id\s*\(?["']application["']\)?|id\s*\(?["']io\.ktor\.plugin["']\)?.*|alias\(libs\.plugins\.ktor\).*|apply plugin:\s*["']application["'])[ \t]*(?:$|[;}])/m.test(text) && /mainClass/.test(text));
   return (ones.find(([d]) => BACK.test(d)) ?? ones[0])?.[0];
 }
 
@@ -291,7 +292,7 @@ const OTHERS: [string, string[], string | undefined, string][] = [
   ["go.mod", ["FROM golang:1-alpine", "WORKDIR /app", "COPY . .", `RUN ` + "[ -d vendor ] || export GOFLAGS=-mod=mod; go list -f '{{if eq .Name \"main\"}}{{.Dir}}{{end}}' ./... | head -1 > /tmp/main; if [ ! -s /tmp/main ]; then echo 'This Go module has no package main: it is a library, with nothing to run.' >&2; exit 1; fi; go build -o /bin/app \"$(cat /tmp/main)\""], undefined, GO],
   ["Cargo.toml", ["FROM rust:1", "WORKDIR /app", "COPY . .", "CARGO"], undefined, "/bin/app"],
   ["Gemfile", ["FROM ruby:RUBY", "ENV RACK_ENV=production RAILS_ENV=production RAILS_SERVE_STATIC_FILES=1 BINDING=0.0.0.0", "WORKDIR /app", "COPY . .", "RUN bundle install && if [ -f bin/rails ]; then SECRET_KEY_BASE=1 ruby bin/rails assets:precompile > /tmp/said 2>&1 || { cat /tmp/said; grep -q 'Unrecognized command' /tmp/said; }; fi"], "if [ -f bin/rails ] && { [ -n \"$DATABASE_URL\" ] || grep -qsE '^ *adapter: *(sqlite3|mysql2|trilogy)' config/database.yml; }; then ruby bin/rails db:prepare || exit 1; fi; ", "if [ -f config.ru ]; then bundle exec rackup -o 0.0.0.0 -p $PORT; else bundle exec ruby app.rb -o 0.0.0.0 -p $PORT; fi"],
-  ["composer.json", ["FROM composer:2", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install --no-audit || true")}`, "COPY . .", `RUN ${ONLINE}${MODE}${FOLDERS}{ ${PHP} || ${PHP.replace(" --no-dev", "")}; } && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install --no-audit && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; ${FOLDERS}[ -e public/storage ] || php artisan storage:link; php artisan migrate --force; fi; ${TABLES}${PHP_SERVES}`],
+  ["composer.json", ["PHP", "PHP_EXTENSIONS", "WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${LOCKS}${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP("npm install --no-audit || true")}`, "COPY . .", `RUN HALF${ONLINE}${MODE}${FOLDERS}[ ! -f /tmp/its.lock ] || cp /tmp/its.lock composer.lock; { ${PHP} || ${PHP.replace(" --no-dev", "")}; } && if [ -f importmap.php ]; then php bin/console asset-map:compile; fi`, `RUN ${PAGES_OF_PHP("npm install --no-audit && npm run build")}`, HIDDEN], undefined, `${ONLINE}if [ -f artisan ]; then touch database/database.sqlite; ${FOLDERS}[ -e public/storage ] || php artisan storage:link; php artisan migrate --force; fi; ${TABLES}${PHP_SERVES}`],
   ["pom.xml", ["FROM maven:3-eclipse-temurin-JDK", "WORKDIR /app", "COPY . .", `RUN ` + "mvn -q -DskipTests -Dmaven.test.skip=true package && cp \"$(find . -path '*/target/*.[jw]ar' ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA],
   ...["build.gradle", "build.gradle.kts"].map((f): [string, string[], undefined, string] => [f, ["FROM gradle:jdkJDK", "WORKDIR /app", "COPY . .", `RUN ` + "if [ -f gradlew ]; then sh gradlew assemble; else gradle assemble; fi && cp \"$(find . -path '*/build/libs/*.[jw]ar' ! -name '*-plain.[jw]ar' ! -name '*-sources.jar' -printf '%s %p\\n' | sort -rn | head -1 | cut -d' ' -f2-)\" /app.jar"], undefined, JAVA]),
 ];
@@ -364,18 +365,27 @@ export function firstOf(files: string[], read: (file: string) => string): { at: 
   return [...steps].map(([at, run]) => ({ at: at.replace(/\/$/, ""), run }));
 }
 
+/** What a PHP framework opens by its settings alone: the driver of its database, and what its own package asks for where no lock says so. */
+const FRAMED: [is: RegExp, extensions: string[]][] = [
+  [/^codeigniter4\/(framework|codeigniter4)$/, ["intl", "mysqli"]],
+  [/^(cakephp\/cakephp|yiisoft\/yii2)$/, ["intl", "pdo_mysql"]],
+  [/^craftcms\/cms$/, ["bcmath", "gd", "intl", "pdo_mysql", "pdo_pgsql", "zip"]],
+];
+
 /** What PHP is built with beside its own: the databases its code opens, Laravel's and Doctrine's both, and each extension it or a package of it names. */
 export function phpOf(files: string[], read: (file: string) => string): string[] {
   type Package = { require?: Record<string, string>; packages?: Package[] };
   const said = (f: string): Package => { try { return files.includes(f) ? JSON.parse(read(f)) as Package : {}; } catch { return {}; } };
   const asks = [said("composer.json"), ...(said("composer.lock").packages ?? [])].flatMap((p) => Object.keys(p.require ?? {}));
   const code = files.filter((f) => f.endsWith(".php") && !ASIDE.test(f)).map(read).join("\n"), both = files.includes("artisan") || asks.some((k) => /^doctrine\/(dbal|orm|doctrine-bundle)$/.test(k));
-  const named = asks.flatMap((k) => /^ext-(amqp|apcu|bcmath|calendar|exif|gd|gettext|gmp|igbinary|imagick|imap|intl|ldap|memcached|mongodb|mysqli|pcntl|pdo_mysql|pdo_pgsql|pgsql|redis|soap|sockets|xsl|zip)$/i.exec(k)?.[1]?.toLowerCase() ?? []);
-  return [...new Set([...(both || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(both || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_(real_)?connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...(/\bimagecreate\w*\s*\(/.test(code) ? ["gd"] : []), ...(redisOf(files, read) === "phpredis" ? ["redis"] : []), ...(/\bnew \\?ZipArchive\b/.test(code) ? ["zip"] : []), ...(/\bnew \\?(NumberFormatter|IntlDateFormatter|Collator)\b/.test(code) ? ["intl"] : []), ...(/\bbc(add|sub|mul|div|mod|pow|comp)\s*\(/.test(code) ? ["bcmath"] : []), ...named])].sort();
+  const framed = asks.flatMap((k) => FRAMED.find(([is]) => is.test(k))?.[1] ?? []);
+  const named = asks.flatMap((k) => /^ext-(amqp|apcu|bcmath|bz2|calendar|exif|gd|gettext|gmp|igbinary|imagick|imap|intl|ldap|memcached|mongodb|mysqli|pcntl|pdo_mysql|pdo_pgsql|pgsql|redis|soap|sockets|xsl|zip)$/i.exec(k)?.[1]?.toLowerCase() ?? []);
+  return [...new Set([...(both || /mysql:(host|unix_socket)/.test(code) ? ["pdo_mysql"] : []), ...(both || /pgsql:host/.test(code) ? ["pdo_pgsql"] : []), ...(/\bmysqli(_(real_)?connect)?\s*\(/.test(code) ? ["mysqli"] : []), ...(/\bpg_connect\s*\(/.test(code) ? ["pgsql"] : []), ...(/\bimagecreate\w*\s*\(/.test(code) ? ["gd"] : []), ...(redisOf(files, read) === "phpredis" ? ["redis"] : []), ...(/\bnew \\?ZipArchive\b/.test(code) ? ["zip"] : []), ...(/\bnew \\?(NumberFormatter|IntlDateFormatter|Collator)\b/.test(code) ? ["intl"] : []), ...(/\bbc(add|sub|mul|div|mod|pow|comp)\s*\(/.test(code) ? ["bcmath"] : []), ...framed, ...named])].sort();
 }
 
 const extensionsOf = (files: string[], read: (file: string) => string): string[] => {
   const its = phpOf(files, read);
+  if (phpVersionOf(files, read) === "8.6") its.push("mbstring");
   return its.length ? ["ADD --chmod=755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/", `RUN install-php-extensions ${its.join(" ")}`] : [];
 };
 
@@ -470,7 +480,8 @@ export function imageOf(dockerfile: string, context: string, read: (file: string
 /** The project in a folder of `files`, each read by `read`; undefined when nothing here says how it runs. `shares`: the port of
  * the container of its own that a Node project runs in already ([`sharesOf`]). */
 export function projectOf(files: string[], read: (file: string) => string, shares?: string, visited = false): Project | undefined {
-  const its = itsProjectOf(files, read, shares, visited);
+  const its = itsProjectOf(files, read, shares, visited), installs = its?.kind === "app" || (its?.kind === "site" && its.build) ? installsOf(files, read) : undefined;
+  if (its && its.kind !== "compose" && installs) return { ...its, build: [installs, its.build].filter(Boolean).join(" && ") };
   return its?.kind === "compose" && its.text ? { ...its, text: sealed(springs(settled(its.text, files, read), files, read), files, read) } : its;
 }
 function itsProjectOf(files: string[], read: (file: string) => string, shares: string | undefined, visited: boolean): Project | undefined {
@@ -487,7 +498,7 @@ function itsProjectOf(files: string[], read: (file: string) => string, shares: s
   const apart = files.filter((f) => /\/(requirements\.txt|pyproject\.toml)$/.test(f)).map((f) => f.replace(/[^/]*$/, ""));
   const python = files.filter((f) => /^([\w-]+\/){0,2}[\w-]+\.py$/.test(f) && !ASIDE.test(f) && !apart.some((d) => f.startsWith(d)));
   const deploy = deployOf(files, read);
-  if (has("Dockerfile")) {
+  if (has("Dockerfile") && (/^\s*EXPOSE\b/im.test(read("Dockerfile")) || !(has("package.json") ? speaks(ownCode(files, /(?<!\.d)\.[cm]?[jt]s$/).map(read).join("\n")) : spokenOf(files, read)))) {
     const last = read("Dockerfile").replace(/^\s*#.*$/gm, "").split(/^\s*FROM\s/im).at(-1)!;
     if (deploy && !/^\s*CMD\b/im.test(last) && /^\s*ENTRYPOINT\s*\[\s*"[^",]+"\s*\]/im.test(last)) return { kind: "compose", in: deploy };
     const its = service("build: .", portOf(read("Dockerfile")));
@@ -510,7 +521,7 @@ function itsProjectOf(files: string[], read: (file: string) => string, shares: s
     const module = /^build\.gradle/.test(other[0]) ? gradleOf(files, read) : undefined;
     const held = /^(go\.mod|Cargo\.toml)$/.test(other[0]) ? heldOf(files, read) : undefined, install = held && (files.includes(`${held}/pnpm-lock.yaml`) ? "pnpm install" : files.includes(`${held}/yarn.lock`) ? "npx -y yarn@1 install" : "bun install");
     const main = other[0] === "go.mod" ? goMainOf(files, read) : undefined, tomcat = /^(pom\.xml|build\.gradle)/.test(other[0]) ? tomcatOf(files, read) : undefined, needs = other[0] === "Cargo.toml" ? cratesNeed(files, read) : /^ {4}ruby-vips /m.test(has("Gemfile.lock") ? read("Gemfile.lock") : "") ? ["libvips"] : [];
-    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run ${intoOf(held, files, read)} && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP_EXTENSIONS" ? extensionsOf(files, read) : l === "CARGO" ? [CARGO(crateOf(files, read))] : /^FROM (rust|ruby):/.test(l) && needs.length ? [l, `RUN apt-get update && apt-get install -y --no-install-recommends ${needs.join(" ")}`] : l === "FROM golang:1-alpine" && asksItsBuild(files, read) ? [l, "RUN apk add --no-cache git && git config --system --add safe.directory '*'"] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read)).replace("./... | head -1 > /tmp/main", main ? `./${main} > /tmp/main` : "$&")).flatMap((l) => (/^FROM ruby:2\.[67]\b/.test(l) && !files.includes("Gemfile.lock") ? [l, GEMS] : [l])), ...(tomcat ? TOMCAT(tomcat) : []), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : tomcat ? TOMCAT_STARTS : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && !main && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
+    const its = image([...(held ? ["FROM node:22 AS pages", "RUN npm i -g bun pnpm@10", "WORKDIR /app", "COPY ./ ./", `RUN cd ${held} && ${install} && npm run ${intoOf(held, files, read)} && rm -rf node_modules`] : []), ...(module === undefined ? other[1] : other[1].map((l) => (l.startsWith("RUN ") ? `RUN if [ -f gradlew ]; then sh gradlew ${module && `:${module.replaceAll("/", ":")}`}:installDist; else gradle ${module && `:${module.replaceAll("/", ":")}`}:installDist; fi && cp -r "$(find ${module || "."}/build/install -mindepth 1 -maxdepth 1 -type d | head -1)" /program` : l))).flatMap((l) => (l === "PHP" ? [...phpImage(phpVersionOf(files, read)), ...COMPOSER] : l === "PHP_EXTENSIONS" ? extensionsOf(files, read) : l === "CARGO" ? [CARGO(crateOf(files, read))] : /^FROM (rust|ruby):/.test(l) && needs.length ? [l, `RUN apt-get update && apt-get install -y --no-install-recommends ${needs.join(" ")}`] : l === "FROM golang:1-alpine" && asksItsBuild(files, read) ? [l, "RUN apk add --no-cache git && git config --system --add safe.directory '*'"] : l === "COPY . ." ? [held ? "COPY --from=pages /app/ ./" : l, ...examples.map((f) => `RUN cp '${f}' '${configOf(f)}'`), ...assets] : [l])).map((l) => l.replace("RUN HALF", halfVendored(files, read) ? "RUN rm -rf vendor; " : "RUN ").replace("RUBY", rubyOf(files, read)).replace("JDK", jdkOf(files, read)).replace("./... | head -1 > /tmp/main", main ? `./${main} > /tmp/main` : "$&")).flatMap((l) => (/^FROM ruby:2\.[67]\b/.test(l) && !files.includes("Gemfile.lock") ? [l, GEMS] : [l])), ...(tomcat ? TOMCAT(tomcat) : []), `CMD ${other[2] ?? ""}${web && other[2] ? web : other[0] === "go.mod" && /^\s*(require\s+)?go\.laravel\.com\s/m.test(read("go.mod")) ? LARAVEL : tomcat ? TOMCAT_STARTS : module === undefined ? `${other[3]}${/^(go\.mod|Cargo\.toml)$/.test(other[0]) && !main && servesBy(files, read) ? " serve" : ""}` : `exec "$(find /program/bin -type f ! -name '*.bat' | head -1)"`}`]);
     return has("bin/console") && its.kind === "compose" ? { ...its, text: its.text!.replace(/^    env_file: .*\n/m, "") } : its;
   }
   const built = has("package.json") && ((JSON.parse(read("package.json")) as { scripts?: Record<string, string> }).scripts ?? {})["start"] ? undefined : languageOf(files, read);
@@ -524,25 +535,27 @@ function itsProjectOf(files: string[], read: (file: string) => string, shares: s
     const made = !node || (node.kind === "site" && !node.build) ? writtenOf(files, read) : undefined;
     return made ? { kind: "site", ...made } : node;
   }
-  const list = listOf(files, read), asksUv = files.some((f) => /^(pyproject|uv)\.toml$/.test(f) && /^\s*required-version\s*=/m.test(read(f)));
+  const space = spaceOf(files, read), old = !has("uv.lock") && python.some((f) => MCP_1.test(read(f))) ? `{ [ ! -f requirements.txt ] || printf '\\nmcp<2\\n' >> requirements.txt; }` : undefined, list = [web ? undefined : listOf(files, read), old].filter(Boolean).join(" && ") || undefined, asksUv = files.some((f) => /^(pyproject|uv)\.toml$/.test(f) && /^\s*required-version\s*=/m.test(read(f)));
+  const spoken = web === undefined && !graphs ? spokenOf(files, read) : undefined;
+  if (spoken) return BRIDGED(spoken, list);
   const reads = works && web === undefined && !graphs ? reader ?? readerOf(python, read) : undefined;
   if (reads) return { kind: "app", worker: true, web: reads, ...(list && { build: list }) };
   const downs = files.filter((f) => /^[\w-]+\/manage\.py$/.test(f) && !ASIDE.test(f) && !apart.some((d) => f.startsWith(d)));
   const under = !web && !has("manage.py") && downs.length === 1 && files.some((f) => /^(requirements([-_.]\w+)?\.txt|requirements\/\w+\.txt|uv\.lock|Pipfile\.lock|pyproject\.toml)$/.test(f)) && !files.some((f) => /^[^/]+\/package\.json$/.test(f)) ? downs[0]!.slice(0, -"manage.py".length) : "";
   const served: Project | undefined = graphs ? { kind: "app", web: `${filed}uv run --no-project${asksUv ? " --no-config" : ""} --python python3 --with 'langgraph-cli[inmem]' langgraph dev ${GRAPHS}` } : undefined;
-  const program: Project | undefined = web ? { kind: "app", web } : served && (/"http"\s*:/.test(read("langgraph.json")) || !python.length) ? served : pythonOf(under ? files.flatMap((f) => (f.startsWith(under) && f.endsWith(".py") ? f.slice(under.length) : [])) : python, (f) => read(under + f), asksUv) ?? served;
-  const its = !web && list && program?.kind === "app" ? { ...program, build: list } : program;
+  const program: Project | undefined = web ? { kind: "app", web } : served && (/"http"\s*:/.test(read("langgraph.json")) || !python.length) ? served : pythonOf(under ? files.flatMap((f) => (f.startsWith(under) && f.endsWith(".py") ? f.slice(under.length) : [])) : python, (f) => read(under + f), asksUv, space.begins) ?? served;
+  const first = [list, space.lists].filter(Boolean).join(" && "), its = first && program?.kind === "app" ? { ...program, build: first } : program;
   const django = /DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']/.exec(has(`${under}manage.py`) ? read(`${under}manage.py`) : "")?.[1];
   if (django && its?.kind === "app") {
     const gather = files.some((f) => /settings.*\.py$/.test(f) && /^\s*STATIC_ROOT\s*=/m.test(read(f))) ? "python manage.py collectstatic --noinput && " : "";
     return { ...its, web: `${under && `export PYTHONPATH=$PWD && cd ${under.slice(0, -1)} && `}export RUNTIME_DJANGO_SETTINGS=$DJANGO_SETTINGS_MODULE DJANGO_SETTINGS_MODULE=runtime_settings; ${gather}${its.web}`, django };
   }
-  if (web) return { kind: "app", ...(!told && { web }) };
+  if (web) return { kind: "app", ...(!told && { web }), ...(old && { build: old }) };
   if (its || graphs) return its;
   const alone = scriptOf(files, read), made = alone ? undefined : writtenOf(files, read);
   if (alone || made) return alone ?? { kind: "site", ...made };
   if (python.length) return its;
-  if (pagesOfPhp(files, read)) return image(["FROM php:8-cli-alpine", ...extensionsOf(files, read), "WORKDIR /app", "COPY . .", HIDDEN, `CMD ${PHP_SERVES}`]);
+  if (pagesOfPhp(files, read)) return image([...phpImage(files.includes(".php-version") ? phpVersionOf(files, read) : PHP_NOW), ...extensionsOf(files, read), "WORKDIR /app", "COPY . .", HIDDEN, `CMD ${PHP_SERVES}`]);
   if (has("index.html")) return { kind: "site" };
   const only = files.filter((f) => /^[^/]+\.html?$/i.test(f));
   return only.length === 1 && stands(read(only[0]!)) ? { kind: "site", build: `mkdir -p .page && find . -mindepth 1 -maxdepth 1 ! -name '.*' -exec cp -r -t .page {} + && cp ${only[0]!.replace(/[^\w./-]/g, "\\$&")} .page/index.html`, out: ".page" } : undefined;
@@ -604,7 +617,7 @@ function webOf(files: string[], read: (file: string) => string, behind: boolean,
   if (its?.kind !== "app") return undefined;
   const listed = files.includes("package.json"), start = beginsOf(its, files, read, behind), node = listed || /^(cd \S+ && )?(node|bun|npm|pnpm|yarn|npx) /.test(start);
   const run = `${its.migrate ? `${its.migrate} && ` : ""}${start}`;
-  const lines = node ? nodeImage(["WORKDIR /app", "COPY . .", ...(its.adds ? [`RUN bun add ${its.adds.names.join(" ")}`] : []), ...(listed || its.build ? [`RUN ${!its.build ? "bun install" : /\b(?:(?:bun|npm|pnpm(?:@\S+)?|yarn(?:@1)?) install|npm ci)\b(?! --(package-lock|lockfile)-only)/.test(its.build) || !listed ? its.build : `${its.build} && bun install`}`] : [])], its.adds?.web ?? run) : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), `RUN uv venv ${its.once ? "--seed " : ""}.venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then ${theirsOf(files, read)}uv pip install --python .venv/bin/python -r requirements.txt; fi`, "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin", ...(its.once ? [`RUN ${its.once}`] : []), `CMD ${run}`];
+  const lines = node ? nodeImage(["WORKDIR /app", "COPY . .", ...(its.adds ? [`RUN bun add ${its.adds.names.join(" ")}`] : []), ...(listed || its.build ? [`RUN ${!its.build ? "bun install" : /\b(?:(?:bun|npm|pnpm(?:@\S+)?|yarn(?:@1)?) install|npm ci)\b(?! --(package-lock|lockfile)-only)/.test(its.build) || !listed ? its.build : `${its.build} && bun install`}`] : []), ...browserOf(files, read)], its.adds?.web ?? run) : ["FROM python:3.12", "RUN pip install --no-cache-dir uv", "WORKDIR /app", "COPY . .", ...(its.build ? [`RUN ${its.build}`] : []), `RUN uv venv ${its.once ? "--seed " : ""}.venv && if [ -f uv.lock ]; then uv sync --frozen --no-dev; elif [ -f requirements.txt ]; then ${theirsOf(files, read)}uv pip install --python .venv/bin/python -r requirements.txt; fi`, ...browserOf(files, read), "ENV PATH=/app/.venv/bin:/usr/local/bin:/usr/bin:/bin", ...(its.once ? [`RUN ${its.once}`] : []), `CMD ${run}`];
   return { ...besides((image(lines) as { text: string }).text), ...(its.worker && { worker: true as const }), ...(its.django && !behind && { django: its.django }), ...(its.left && { left: its.left }) };
 }
 
@@ -799,7 +812,7 @@ function workerOf(files: string[], read: (file: string) => string, runs: string,
     const migrates = files.some((f) => /^migrations\/.*\.sql$/.test(f)) && /\bbindings\.d1\(/.test(its) ? `for d in $(node -p 'require("./${SETTLED}").d1_databases.map((d) => d.binding).join(" ")'); do npx wrangler d1 migrations apply $d --local --persist-to .wrangler/state -c ${SETTLED}; done; ` : "";
     return `${WRANGLES} ${migrates}exec npx wrangler dev --local -c ${SETTLED} --persist-to .wrangler/state ${AS_HTTPS} ${WRANGLED}`;
   }
-  const code = () => files.filter((f) => /(?<!\.d)\.[cm]?[jt]s$/.test(f) && !ASIDE.test(f)).map(read), stdio = () => code().some((t) => /\b(StdioServerTransport|serveStdio)\b/.test(t)) && !code().some((t) => /\.listen\(|\bserve\(/.test(t));
+  const code = () => files.filter((f) => /(?<!\.d)\.[cm]?[jt]s$/.test(f) && !ASIDE.test(f)).map(read), stdio = () => speaks(code().join("\n"));
   const own = runs && !/\bwrangler (pages )?dev\b/.test(runs) && !(opennext && binds) && !stdio();
   if (own || !(all("main")[0] || (pages && files.some((f) => /^functions\/.*\.[jt]sx?$/.test(f))))) return undefined;
   const migrates = files.some((f) => f.startsWith(`${dir}/`) && f.endsWith(".sql")) ? all("database_name").map((d) => `npx wrangler d1 migrations apply ${d} --local; `).join("") : "";
@@ -833,7 +846,7 @@ export function desktopOf(files: string[], read: (file: string) => string): bool
 }
 
 function nodeOf(files: string[], read: (file: string) => string, web?: string, shares?: string, works?: string | true): Project | undefined {
-  const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; homepage?: string; packageManager?: string; workspaces?: unknown };
+  const p = JSON.parse(read("package.json")) as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object; main?: string; bin?: string | Record<string, string>; homepage?: string; packageManager?: string; workspaces?: unknown };
   const works_ = p.scripts?.["start"] ?? p.scripts?.["dev"] ?? "", tool = web === undefined && !p.scripts?.["build"] && DEV.test(works_) ? BUILDS.exec(works_)?.[1] : undefined, docs = !p.scripts?.["build"] && !works_ && /^(vitepress|vuepress(-vite|-webpack)?) build\b/.test(p.scripts?.["docs:build"] ?? ""), builds = p.scripts?.["build"] ?? (tool ? `${tool} build` : docs ? p.scripts?.["docs:build"] : undefined);
   const first = (...names: string[]) => names.find((f) => files.includes(f));
   const text = (...names: string[]) => files.filter((f) => names.includes(f)).map(read).join("\n");
@@ -874,6 +887,11 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   const settled = worker?.includes(SETTLED);
   if (worker) return { kind: "app", build: [named, settled && !uses("cf") && "bun add cf@1", !uses("wrangler") && "bun add wrangler@4", install, OLD, opennext ? "npx opennextjs-cloudflare build" : builds && (tool ? `npx -y ${builds}` : "npm run build"), settled && !/\b(cf|vite|vp) build\b/.test(builds ?? "") && "npx cf build", settled && SETTLES].filter(Boolean).join(" && "), web: worker };
   const build = !builds ? [named, newer, (lacks.length || client) && install, client && `{ ${client} || true; }`].filter(Boolean).join(" && ") || undefined : `${named && `${named} && `}${handler ? "bun add srvx@1 && " : ""}${install} && ${OLD} && ${swap}${elsewhere}${types}${svelte ? "GCP_BUILDPACKS=1 " : nitro ? "NITRO_PRESET=node-server " : root[0]}${tool ? `npx -y ${builds}${root[1]!.replace(" --", "")}` : `npm run ${docs ? "docs:build" : "build"}${root[1]}`}`;
+  if (web === undefined && !shares && speaks(ownCode(files, /(?<!\.d)\.[cm]?[jt]s$/).map(read).join("\n"))) {
+    const asked = [typeof p.bin === "string" ? p.bin : Object.values(p.bin ?? {})[0], p.main].filter((f): f is string => !!f && /^[\w./-]+$/.test(f)).map((f) => f.replace(/^\.\//, "")).find((f) => builds || files.includes(f));
+    const said = /^(?:node|bun|tsx|ts-node) [\w./-]+\.[cm]?[jt]s$/.test(runs) ? runs.replace(/^(tsx|ts-node) /, "bun ") : undefined, file = said ? undefined : (asked ?? first("index.js", "server.js", "src/index.js", "index.ts", "server.ts", "src/index.ts", "src/server.ts"));
+    if (said || file) return BRIDGED(said ?? `${/\.[cm]?ts$/.test(file!) ? "bun" : "node"} ${file}`, build);
+  }
   const dev = DEV.test(start ?? "") || /\b(expo|react-native) start\b/.test(runs) || (/browser-?sync/i.test(runs) && !/\.listen\(/.test(runs));
   const applies = Object.entries(p.scripts ?? {}).find(([k, v]) => /migrat/.test(k) && /^[^&|;]*(prisma7? migrate deploy|prisma db migrate|payload migrate|drizzle-kit migrate|knex migrate:latest|sequelize db:migrate|node-pg-migrate up|(node|tsx|ts-node|bun) \S*migrate\S*)\s*$/.test(v) && !/undo|down|rollback|revert/.test(k + v));
   const migrate = { ...(applies && { migrate: `npm run ${applies[0]}` }), ...(!applies && tabledOf(files, read, `${written}\n${runs}`)), ...filedOf(files, read, `${written}\n${runs}`) };
@@ -905,6 +923,7 @@ function nodeOf(files: string[], read: (file: string) => string, web?: string, s
   if (uses("@astrojs/node")) return app("HOST=0.0.0.0 node dist/server/entry.mjs");
   if (astro) return app("if [ -f dist/server/entry.mjs ]; then HOST=0.0.0.0 exec node dist/server/entry.mjs; else exec python3 -m http.server $PORT -d dist; fi");
   if (svelte || kit || uses("@sveltejs/adapter-node")) return app("node build");
+  if (uses("vike") && builds && !/\bprerender\s*:\s*(true|\{)/.test(files.filter((f) => /(^|\/)(\+config|\+prerender|vite\.config)\.[cm]?[jt]s$/.test(f)).map(read).join("\n")) && !/\bssr\s*:\s*false/.test(text("pages/+config.ts", "pages/+config.js"))) return app("node_modules/.bin/vite preview --host 0.0.0.0 --port $PORT");
   const rendered = uses("@angular/ssr") && builds && !/"outputMode":\s*"static"/.test(text("angular.json")) && Object.values(p.scripts ?? {}).find((s) => /^node dist\/\S+\/server\.mjs$/.test(s));
   if (rendered) return app(`${files.some((f) => /(^|\/)server\.ts$/.test(f) && /trustProxyHeaders/.test(read(f))) ? "" : '[ -n "$NG_TRUST_PROXY_HEADERS" ] || export NG_ALLOWED_HOSTS="${NG_ALLOWED_HOSTS-*}"; '}exec ${rendered}`);
   if (uses("@react-router/dev") && builds && !/\bssr:\s*false/.test(text("react-router.config.ts", "react-router.config.js", "react-router.config.mjs"))) {
@@ -1028,6 +1047,31 @@ function memberOf(files: string[], read: (file: string) => string, top: { packag
   return { ...run(first), ...(left.length && { left }), ...(members && { members }) } as Project;
 }
 
+/** A program of MCP's own Python SDK before its version 2, which took these names away: a list that names `mcp` and no version installs the one it ends at once with. */
+const MCP_1 = /^\s*(?:from mcp\.server\.fastmcp\b|import mcp\.server\.fastmcp\b)|^\s*@\w+\.(?:list_tools|call_tool|list_resources|read_resource|list_prompts|get_prompt)\(\)/m;
+/** How an MCP server that speaks over its own input and output is served at `/mcp`: one copy of the program `run` answers every client, as a server
+ * that listens does, and none holds a session, so that one that was connected goes on after the next `up`. The bridge is on its disk before it
+ * starts, so that no installer stays beside it and keeps it awake. */
+const BRIDGED = (run: string, build?: string) => {
+  const at = "~/.mcp-proxy-6.11.9", has = `[ -x ${at}/node_modules/.bin/mcp-proxy ] || npm i --silent --no-audit --no-fund --prefix ${at} mcp-proxy@6.11.9`;
+  return { kind: "app" as const, build: [build, `{ ${has}; }`].filter(Boolean).join(" && "), web: `exec ${at}/node_modules/.bin/mcp-proxy --server stream --stateless --host 0.0.0.0 --port $PORT -- sh -c "${run}"`, spoken: true as const };
+};
+/** Whether a program of `code` speaks MCP to the one that began it, over its own input and output, and opens no port. Most MCP servers are written
+ * so, for a client on the same computer. */
+const speaks = (code: string) => /\b(StdioServerTransport|serveStdio|stdio_server)\b/.test(code) && !/\.listen\(|\bserve\(|\b(StreamableHTTP|SSE)\w*Transport\b|\buvicorn\b|\bStreamableHTTPSessionManager\b/.test(code);
+const ownCode = (files: string[], is: RegExp) => files.filter((f) => is.test(f) && !ASIDE.test(f) && !/(^|\/)(node_modules|dist|build)\//.test(f));
+/** The start of the MCP server that the Python `files` are, where it speaks over its own input and output: FastMCP's does wherever its `run()` names no other way. */
+function spokenOf(files: string[], read: (file: string) => string): string | undefined {
+  const its = ownCode(files, /\.py$/).sort((a, b) => a.split("/").length - b.split("/").length), code = its.map(read).join("\n");
+  const made = its.map((f) => [f, /^(\w+)(?:\s*:\s*\w+(?:\[.*\])?)?\s*=\s*(?:\w+\.)?(?:FastMCP|MCPServer)\(/m.exec(read(f))?.[1]] as const).find(([, name]) => name);
+  const quiet = made && !/\btransport\s*=\s*(?!["']stdio["'])|\brun_(http|sse|streamable)\w*\(|\b(http|sse|streamable_http)_app\(|\b(FastAPI|Flask|Starlette)\(|\buvicorn\b/.test(code);
+  if (!/^\s*(?:from|import) (?:mcp|fastmcp)\b/m.test(code) || !(quiet || speaks(code))) return undefined;
+  const begins = its.find((f) => /^if __name__ == ["']__main__["']:|^(?:\w+\.)?run\(|^asyncio\.run\(/m.test(read(f)) && /\brun\(|\bmain\(/.test(read(f)) && !/^from \./m.test(read(f)));
+  if (begins) return `python ${begins}`;
+  const named = files.includes("pyproject.toml") && /^\[project\.scripts\]\s*\n(?:\s*#.*\n)*\s*["']?[\w.-]+["']?\s*=\s*["']([\w.]+):(\w+)["']/m.exec(read("pyproject.toml")), module = made?.[0].replace(/(\/__init__)?\.py$/, "").replace(/^src\//, "").replaceAll("/", ".");
+  return named ? `PYTHONPATH=src:. python -c 'from ${named[1]} import ${named[2]} as its; its()'` : quiet ? `PYTHONPATH=src:. python -c 'from ${module} import ${made[1]} as its; its.run()'` : undefined;
+}
+
 /** The start of the program that opens a chat's client or reads a queue, of Python's `files`: the likeliest name nearest the top. */
 function readerOf(files: string[], read: (file: string) => string): string | undefined {
   const order = ["bot", "main", "worker", "app", "run", "consumer", "tasks", "celery_app", "celery", "index"], rank = (f: string) => (order.indexOf(f.replace(/^.*\/|\.py$/g, "")) + order.length + 1) % (order.length + 1);
@@ -1064,14 +1108,55 @@ const APPS: [server: string, made: RegExp][] = [
   ["gunicorn", /^\s*import mesop as (\w+)/m],
 ];
 
+/** What puts beside a database the browser that a program there opens: Playwright's by its own command, and Debian's for the libraries that Puppeteer's and Selenium's
+ * ask for. A web service's own machine has them, and runs that command itself (`runtime-app`). */
+function browserOf(files: string[], read: (file: string) => string): string[] {
+  const node = files.includes("package.json"), list = node ? Object.keys((JSON.parse(read("package.json")) as { dependencies?: object }).dependencies ?? {}).join("\n") : ["uv.lock", "requirements.txt"].filter((f) => files.includes(f)).map(read).join("\n");
+  const has = (names: string) => new RegExp(`^(?:name = ")?(?:${names})(?![\\w-])`, "m").test(list), at = node ? "node_modules/.bin" : ".venv/bin";
+  const code = files.filter((f) => /\.(py|[cm]?[jt]sx?)$/.test(f)).map(read).join("\n"), opens = ["chromium", "firefox", "webkit"].filter((b) => new RegExp(`\\b${b}\\.launch`).test(code)).join(" ") || "chromium";
+  return [...(has("playwright|patchright|crawl4ai") ? [`RUN for p in ${at}/playwright ${at}/patchright; do [ ! -x $p ] || $p install --with-deps ${opens} || exit 1; done`] : []), ...(has("puppeteer|selenium") ? ["RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends chromium"] : [])];
+}
+
+/** What installs the Debian packages a project lists: in Heroku's `Aptfile`, in Railway's `nixpacks.toml` or `railpack.json`, or in the `packages.txt` of a
+ * Streamlit or Gradio app, which Streamlit's cloud and Hugging Face read. They stay on the machine, so the same list is not asked for again. A name this
+ * release has not leaves the others theirs. */
+function installsOf(files: string[], read: (file: string) => string): string | undefined {
+  const list = ["Aptfile", "nixpacks.toml", "railpack.json"].find((f) => files.includes(f)) ?? (files.includes("packages.txt") && files.some((f) => f.endsWith(".py") && !ASIDE.test(f) && /^\s*(?:import|from) (?:streamlit|gradio)\b/m.test(read(f))) ? "packages.txt" : undefined);
+  const text = (list ? read(list) : "").replace(/#.*$/gm, ""), its = (key: RegExp) => [...text.matchAll(key)].flatMap((m) => [...m[1]!.matchAll(/["']([^"']+)["']/g)].map((x) => x[1]!));
+  const asked = /^(nix|rail)pack/.test(list ?? "") ? [...its(/\b(?:aptPkgs|aptPackages|buildAptPackages)"?\s*[=:]\s*\[([^\]]*)\]/g), ...its(/\bnixPkgs\s*=\s*\[([^\]]*)\]/g).flatMap((p) => NIX[p] ?? [])] : text.split(/\s+/);
+  const all = [...new Set(asked.filter((p) => /^[a-z0-9][a-z0-9.+-]+$/.test(p)).map((p) => RENAMED[p] ?? p))], chrome = all.some((p) => CHROME.test(p));
+  const names = [...all.filter((p) => !CHROME.test(p)), ...(chrome ? ["$chrome"] : [])].join(" "), lists = all.join(" ");
+  return names && `{ [ "$(cat /var/tmp/.packages 2> /dev/null)" = "${lists}" ] || { s=$(command -v sudo); ${chrome ? `${CHROMES}; ` : ""}$s apt-get update -qq; its="$s env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends"; $its ${names} || for p in ${names}; do $its $p || echo "${list}: $p was not installed: this machine's Linux has no package of that name."; done; echo "${lists}" > /var/tmp/.packages; }; }`;
+}
+/** Chrome and its driver by every name old lists have for them. */
+const CHROME = /^(chromium(-browser|-driver|-chromedriver)?|google-chrome(-stable)?)$/;
+/** Sets `$chrome` to Debian's two packages. Ubuntu's of those names hold no browser, each only asks for its snap: there it is Google's own Chrome for programs and the
+ * driver of that same version, at the paths code written for Debian's or Ubuntu's names. */
+const CHROMES = `chrome="chromium chromium-driver"; if grep -qs ^ID=ubuntu /etc/os-release; then chrome=; get="$s npx -y @puppeteer/browsers@2 install"; $get chrome@stable --path /opt/chrome > /dev/null && $get chromedriver@stable --path /opt/chrome > /dev/null && for n in chromium chromium-browser google-chrome google-chrome-stable; do $s ln -sf /opt/chrome/chrome/*/*/chrome /usr/bin/$n; done && $s ln -sf /opt/chrome/chromedriver/*/*/chromedriver /usr/bin/chromedriver || echo "Chrome was not installed: run up again."; fi`;
+/** The programs a `nixPkgs` list asks for, by Debian's names. */
+const NIX: Record<string, string> = { ffmpeg: "ffmpeg", "ffmpeg-full": "ffmpeg", "ffmpeg-headless": "ffmpeg", imagemagick: "imagemagick", ghostscript: "ghostscript", poppler_utils: "poppler-utils", "poppler-utils": "poppler-utils", tesseract: "tesseract-ocr", tesseract4: "tesseract-ocr", tesseract5: "tesseract-ocr", graphviz: "graphviz", pandoc: "pandoc", libreoffice: "libreoffice", vips: "libvips-dev", zbar: "libzbar0", chromium: "chromium", chromedriver: "chromium-driver" };
+/** Packages old lists name that Debian and Ubuntu have under another name now. */
+const RENAMED: Record<string, string> = { "libgl1-mesa-glx": "libgl1", libasound2: "libasound2t64" };
+
+/** What the top of a Hugging Face Space's README says of it: the version of its framework (`lists`, in a `requirements.txt` that does not name it) and the
+ * file it starts (`begins`). */
+function spaceOf(files: string[], read: (file: string) => string): { lists?: string; begins?: string } {
+  const top = files.includes("README.md") ? (/^---\r?\n([\s\S]*?)\r?\n---/.exec(read("README.md"))?.[1] ?? "") : "";
+  const sdk = /^sdk:\s*["']?(gradio|streamlit)["']?\s*$/m.exec(top)?.[1], version = /^sdk_version:\s*["']?(\d+(?:\.\d+)+)["']?\s*$/m.exec(top)?.[1], begins = /^app_file:\s*["']?([\w./-]+\.py)["']?\s*$/m.exec(top)?.[1];
+  return {
+    ...(sdk && version && { lists: `{ grep -qsiE '^ *${sdk} *([^a-z0-9_ -]|$)' requirements.txt || echo '${sdk}==${version}' >> requirements.txt; }` }),
+    ...(sdk && begins && files.includes(begins) && { begins }),
+  };
+}
+
 /** The Python program of `files`, run. `asksUv`: the project asks for a version of uv, for its own install, which
  * this is not: read, it would refuse to start anything. */
-function pythonOf(files: string[], read: (file: string) => string, asksUv: boolean): Project | undefined {
+function pythonOf(files: string[], read: (file: string) => string, asksUv: boolean, begins?: string): Project | undefined {
   const lent = (server: string, args: string): Project => ({ kind: "app", web: `uv run --no-project${asksUv ? " --no-config" : ""} --python python3 --with ${server} ${args}` });
   const depth = (f: string) => f.split("/").length;
   const order = ["main", "app", "server", "api", "wsgi", "asgi", "index", "streamlit_app", "run"];
   const rank = (f: string) => (order.indexOf(f.replace(/^.*\/|\.py$/g, "")) + order.length + 1) % (order.length + 1);
-  const byName = [...files].sort((a, b) => depth(a) - depth(b) || rank(a) - rank(b));
+  const byName = [...files].sort((a, b) => Number(b === begins) - Number(a === begins) || depth(a) - depth(b) || rank(a) - rank(b));
   if (files.includes("rxconfig.py")) return { kind: "app", web: "reflex run --env prod --single-port --backend-host 0.0.0.0 --backend-port $PORT --frontend-port $PORT" };
   const wsgi = files.includes("manage.py") && byName.find((f) => f.endsWith("/wsgi.py"));
   if (wsgi) return lent("gunicorn", `gunicorn ${wsgi.replace(/\.py$/, "").replaceAll("/", ".")} --bind 0.0.0.0:$PORT --threads 8`);

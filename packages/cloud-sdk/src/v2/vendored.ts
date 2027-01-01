@@ -15,7 +15,7 @@ export function standsIn(stack: string | undefined, files: string[], read: (file
   const its = plain(), text = its?.kind === "compose" ? /^ {6}dockerfile_inline: \|\n((?: {8}.*\n|\n)+)/m.exec(its.text ?? "")?.[1] : undefined;
   const php = /^\s+(?:context|build):.*\/runtimes\/(\d\.\d)["']?\s*$/m.exec(stack)?.[1];
   return text?.replace(/^ {8}/gm, "").replaceAll("$$", "$")
-    .replace("FROM composer:2\n", (its) => (php ? `FROM php:${php}-cli-alpine\nRUN apk add --no-cache bash git unzip && echo memory_limit=-1 > /usr/local/etc/php/conf.d/memory.ini\nENV COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_HOME=/tmp\nCOPY --from=composer:2 /usr/bin/composer /usr/bin/composer\n` : its))
+    .replace(/^ARG PHP=.*$/m, (its) => (php ? `ARG PHP=${php}` : its))
     .replace("php artisan migrate --force;", `n=0; until o=$(LOG_CHANNEL=errorlog php artisan migrate --force 2>&1); s=$?; [ $s = 0 ] || [ $n = 90 ] || ! echo "$o" | grep -qE 'refused|\\[2002\\]|\\[08006\\]|starting up|getaddrinfo'; do n=$((n+1)); sleep 1; done; echo "$o";`);
 }
 
@@ -42,7 +42,9 @@ for s, x in services.items():
 if theirs:
     was = os.lstat(file)
     text = re.sub(r'^(      "(?:build|ports|volumes)": )', r"\1!override ", json.dumps({"services": theirs}, indent=2).replace("$", "$$"), flags=re.M)
-    open(file, "a").write(OPEN + text + "\n")
+    # The sail command sets these two for its author; unset, each of Docker's own commands warns of them.
+    own = re.sub(r"(?<!\$)\$\{(WWWUSER|WWWGROUP)\}", r"$" r"{\1:-1000}", open(file, errors="surrogateescape", newline="").read())
+    open(file, "w", errors="surrogateescape", newline="").write(own + OPEN + text + "\n")
     line = lambda s: "%d %d.%09d0 " % (s.st_size, s.st_mtime_ns // 10**9, s.st_mtime_ns % 10**9) + os.path.relpath(file, srv) + "\n"
     try: lines = open(record, errors="surrogateescape").read()
     except OSError: lines = ""

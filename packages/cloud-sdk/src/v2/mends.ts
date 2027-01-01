@@ -85,12 +85,14 @@ const withText = (p: Project, text: string): Project => (p.kind !== "compose" ? 
 
 /** The names a page's builder puts in the pages themselves, for every visitor to read: no secret is called so. */
 const SHOWN = /^(NEXT_PUBLIC|NUXT_PUBLIC|VITE|PUBLIC|REACT_APP|GATSBY|EXPO_PUBLIC|VUE_APP)_/;
+/** A step that runs the project's own code, which may read its settings: its pages' build, what Composer calls once its packages are there, Rails' assets. */
+const OWN_STEP = /^ {8}RUN .*(?:\bnpm run build\b|\bcomposer install (?!--no-scripts)|\bassets:precompile\b)/m;
 /** `text`, a program `up` wrote the image of, with settings of `names` given to the step that builds it: those made to be in its pages, or, `asked` for by name by
  * the build itself, any. No other: what a build is given stands in its image, and each package it installs may read it. */
 export function builtWith(text: string, names: string[], asked = false): string {
-  const at = text.search(/^ {8}RUN .*\bnpm run build\b/m), its = names.filter((k) => new RegExp(`^${NAME}$|^[A-Z]+$`).test(k) && !/^(PORT|HOST|HOSTNAME|PATH|HOME)$|(^|_)ENV$/.test(k) && (asked || SHOWN.test(k)) && !new RegExp(`^ {8}ARG ${k}$`, "m").test(text));
-  if (at < 0 || !its.length) return text;
-  const more = `${text.slice(0, at)}${its.map((k) => `        ARG ${k}\n`).join("")}${text.slice(at)}`, lines = its.map((k) => `        ${k}:${new RegExp(`^ {6}${k}:( .*)$`, "m").exec(text)?.[1] ?? ""}\n`).join("");
+  const its = names.filter((k) => new RegExp(`^${NAME}$|^[A-Z]+$`).test(k) && !/^(PORT|HOST|HOSTNAME|PATH|HOME)$|(^|_)ENV$/.test(k) && (asked || SHOWN.test(k)) && !new RegExp(`^ {8}ARG ${k}$`, "m").test(text));
+  if (!OWN_STEP.test(text) || !its.length) return text;
+  const more = text.split(/^(?= {8}FROM )/m).map((stage) => stage.replace(OWN_STEP, (l) => `${its.map((k) => `        ARG ${k}\n`).join("")}${l}`)).join(""), lines = its.map((k) => `        ${k}:${new RegExp(`^ {6}${k}:( .*)$`, "m").exec(text)?.[1] ?? ""}\n`).join("");
   return /^ {6}args:\n/m.test(more) ? more.replace(/^ {6}args:\n/m, (l) => l + lines) : more.replace(/^ {6}dockerfile_inline: \|\n/m, (l) => `      args:\n${lines}${l}`);
 }
 const OWN_IMAGE = /(^|\/)(Dockerfile[\w.-]*|[\w.-]+\.Dockerfile)$/;

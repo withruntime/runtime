@@ -11,6 +11,7 @@ import { COPY, MACHINES, copied, copyOf, isMadeFor } from "./copies.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
 import { PACKAGES, UNUSED } from "./packages.js";
+import { keepsPhp, lockOf } from "./php.js";
 import { servedBy, standsIn, VENDORED } from "./vendored.js";
 import { BARE, FROM_SQL, MAKE_TABLES, TABLELESS, asSql, tablesOf, whereIn } from "./tables.js";
 import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
@@ -289,7 +290,7 @@ export function namedOf(dir: string, sent: string[]): string[] {
 }
 
 /** Ports no browser opens: a store's, and those of mail, shells, names and queues. */
-const PAGELESS_ = [5432, 3306, 6379, 27017, 22, 25, 53, 110, 143, 465, 587, 993, 995, 1883, 2222, 5672, 8883];
+const PAGELESS_ = [5432, 3306, 6379, 27017, 22, 25, 53, 110, 143, 465, 587, 993, 995, 1025, 1433, 1883, 2222, 4222, 5672, 7687, 8883, 9042, 9092, 11211];
 const PAGELESS = (port: number) => PAGELESS_.includes(port);
 
 /** Whether a program's own example of its settings, `text`, asks for what the Compose file `stack` publishes, by an address of its author's computer. */
@@ -1146,15 +1147,30 @@ const SAMPLE = "Hello from a Runtime App";
 export const STRICT = String.raw`n="${"$"}{ITS_NAME:-$0-$(printf '0%.0s' {1..32})${"$"}{__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS:-.runtimehost.com}}"; ask() { curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $1" -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$p$2"; }; p=$0
 a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && case $(ask "localhost:$p" /) in "$a"|400) ;; *) echo local;; esac;; esac; curl -s -m 5 --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$p/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`;
 const wordsOf = (chunk: string) => (!ours || chunk.startsWith(UNSET) ? chunk : chunk.split(LAST)[1] ?? "");
+/** What Docker writes, with each of its warnings told once: every one of its commands warns again of the same file. That a file still says its `version` is nothing to act on. */
+export function warnedOnce(): (chunk: string) => string {
+  const told = new Set<string>();
+  return (chunk) => chunk.replace(/^time="[^"]*" level=warning msg=("(?:[^"\\\n]|\\.)*")\r?\n/gm, (line, said: string) => {
+    if (told.has(said) || said.includes("attribute `version` is obsolete")) return "";
+    told.add(said);
+    try { return `${JSON.parse(said)}\n`; } catch { return line; }
+  });
+}
 /** `run`, given what the project wrote to this terminal since it began: its build's lines and its program's last. */
 async function heard<T>(run: (said: () => string) => Promise<T>): Promise<T> {
-  const write = process.stderr.write;
-  let said = "";
-  process.stderr.write = ((chunk: string | Uint8Array, ...more: never[]) => ((said = (said + wordsOf(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString())).slice(-HEARD)), write.call(process.stderr, chunk, ...more))) as typeof write;
+  const write = process.stderr.write, once = warnedOnce();
+  let said = "", lock: string | undefined;
+  process.stderr.write = ((chunk: string | Uint8Array, ...more: never[]) => {
+    const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString();
+    said = (said + wordsOf(text)).slice(-HEARD);
+    lock = lockOf(text) ?? lock;
+    return write.call(process.stderr, text.includes(" level=warning ") ? once(text) : chunk, ...more);
+  }) as typeof write;
   try {
     return await run(() => said);
   } finally {
     process.stderr.write = write;
+    if (lock) process.stderr.write(`${lock}\n`);
   }
 }
 /** How what is `made` was mended, and by which way of its folder it runs, as its label keeps it. */
@@ -1672,8 +1688,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const madeNames = keys.flatMap((k) => /^image:(\S+)$/.exec(k)?.[1] ?? []);
   const madeHere = keys.flatMap((k) => { const name = /^image:(\S+)$/.exec(k)?.[1], its = name && imageMadeBy(name, own, read); return its ? [`docker build -t ${quoted(name)} -f ${quoted(`${srv}/${its.file}`)} ${quoted(`${srv}/${its.at}`)} && `] : []; }).join("");
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
+  const keeps_ = keepsPhp(project.kind === "compose" ? (project.text ?? "") : "");
   const hides = kind === "compose" && !project.text && !project.beside && own.some((f) => /(^|\/)(package\.json|composer\.json|uv\.lock|poetry\.lock)$/.test(f));
-  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}${stood === undefined ? "" : `{ docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(VENDORED)} ${srv}.put ${srv} ${quoted(stood)}; } && `}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ ${PULLS(madeNames)}; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build${hides ? ` && { docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(PACKAGES)} ${srv}.put ${srv} || true; }` : ""}`;
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}${stood === undefined ? "" : `{ docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(VENDORED)} ${srv}.put ${srv} ${quoted(stood)}; } && `}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ ${PULLS(madeNames)}; } && ${keeps_}BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build${keeps_ && " $php"}${hides ? ` && { docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(PACKAGES)} ${srv}.put ${srv} || true; }` : ""}`;
   const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}${hides ? ` && { ${UNUSED(srv)}; }` : ""}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
@@ -1929,7 +1946,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (link["host"] === "localhost" && !local) link = (await linked({ host: "public" })) ?? link;
   const url = link["visibility"] === "public" ? link["url"] : (now["url"] ?? (link["url"] && `${String(link["url"])}?runtime_preview_token=${String(link["token"])}`));
   if (url === undefined) return say(/previews:create/.test(String(refused)) ? UNTOLD(name) : `${name} is running, but its URL could not be created: ${refused?.message}`), 0;
-  serves(String(url));
+  const spoken = project.kind === "app" && project.spoken ? new URL("/mcp", String(url)) : undefined;
+  if (spoken) spoken.search = new URL(String(url)).search;
+  serves(String(spoken ?? url));
+  if (spoken) place = undefined, say(`${name} is an MCP server written for programs on the same computer. It is online at /mcp, unchanged. To add it to Claude Code: claude mcp add --transport http ${name} '${spoken}'`);
   await warned();
   const share = (to: string) => `npx withruntime previews create ${String(id)} --port 8080 --visibility ${to}`;
   if (link["visibility"] === "public") say(`Its URL is public. To make it private: ${share("private")}`);
