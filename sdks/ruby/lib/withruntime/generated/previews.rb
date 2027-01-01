@@ -10,9 +10,10 @@ module Withruntime
   # - +visibility+: `private` (default) requires a token; `public` is open to anyone with the URL.
   # - +embed_origins+: Origins allowed to embed it in an iframe; an empty list allows any site. If omitted, an existing preview keeps its value. At most 16 items.
   # - +host+: The Host header your server receives. `public` (default): the public hostname. `localhost`: `localhost` and the port, for servers that reject other hosts (Django, Nuxt, Storybook, Jupyter, development servers). With `localhost`, the server treats every visitor as local, and links it builds from the Host header point to `localhost`. If omitted, an existing preview keeps its value.
+  # - +protocol+: The protocol your server speaks on this port: `http` (default), or `https` for a server with its own certificate, which can be self-signed. Visitors always use HTTPS. Needs a port of its own, not 0.
   # - +password+: Protect the preview with a password of 8 to 128 characters. Browsers show a login prompt; other clients send it with Basic auth and any user name. The preview is then `private`, and you share only its `url`. If omitted, the current password is kept; an empty string removes it, as does making it `public`. Changing it invalidates all existing links and sessions.
   # - +ttl_seconds+: Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400.
-  PreviewCreate = Struct.new(:port, :visibility, :embed_origins, :host, :password, :ttl_seconds, keyword_init: true) do
+  PreviewCreate = Struct.new(:port, :visibility, :embed_origins, :host, :protocol, :password, :ttl_seconds, keyword_init: true) do
     include Told
 
     include Hiding
@@ -27,6 +28,7 @@ module Withruntime
         visibility: h["visibility"],
         embed_origins: h["embedOrigins"],
         host: h["host"],
+        protocol: h["protocol"],
         password: h["password"],
         ttl_seconds: h["ttlSeconds"],
       )
@@ -38,6 +40,7 @@ module Withruntime
         "visibility" => self.visibility,
         "embedOrigins" => self.embed_origins,
         "host" => self.host,
+        "protocol" => self.protocol,
         "password" => self.password,
         "ttlSeconds" => self.ttl_seconds,
       }.compact
@@ -57,10 +60,11 @@ module Withruntime
   # - +token_expires_at+: When `token` expires.
   # - +embed_origins+: Origins allowed to embed it in an iframe. Not set: any site.
   # - +host+: `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname.
+  # - +protocol+: `https` if the server speaks HTTPS on this port. Not set: `http`.
   # - +has_password+: Whether it is protected by a password.
   # - +created_at+: When it was created.
   # - +deleted_at+: When it was deleted.
-  PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :host, :has_password, :created_at, :deleted_at, keyword_init: true) do
+  PreviewInfo = Struct.new(:id, :name, :object, :sandbox_id, :port, :visibility, :url, :state, :token, :token_expires_at, :embed_origins, :host, :protocol, :has_password, :created_at, :deleted_at, keyword_init: true) do
     include Told
 
     include Hiding
@@ -83,6 +87,7 @@ module Withruntime
         token_expires_at: h["tokenExpiresAt"],
         embed_origins: h["embedOrigins"],
         host: h["host"],
+        protocol: h["protocol"],
         has_password: h["hasPassword"],
         created_at: h["createdAt"],
         deleted_at: h["deletedAt"],
@@ -103,6 +108,7 @@ module Withruntime
         "tokenExpiresAt" => self.token_expires_at,
         "embedOrigins" => self.embed_origins,
         "host" => self.host,
+        "protocol" => self.protocol,
         "hasPassword" => self.has_password,
         "createdAt" => self.created_at,
         "deletedAt" => self.deleted_at,
@@ -183,6 +189,11 @@ module Withruntime
       @info.host
     end
 
+    # `https` if the server speaks HTTPS on this port. Not set: `http`.
+    def protocol
+      @info.protocol
+    end
+
     # Whether it is protected by a password.
     def has_password
       @info.has_password
@@ -237,9 +248,9 @@ module Withruntime
     end
 
     # Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites.
-    def create(id, port: nil, visibility: nil, embed_origins: nil, host: nil, password: nil, ttl_seconds: nil, idempotency_key: nil, **given)
+    def create(id, port: nil, visibility: nil, embed_origins: nil, host: nil, protocol: nil, password: nil, ttl_seconds: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, port: port)
-      Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{Withruntime.quoted(id)}/previews", body: Withruntime.fields({ "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "host" => host, "password" => password, "ttlSeconds" => ttl_seconds }, given), idempotency_key: idempotency_key, idempotent: true)))
+      Preview.new(self, PreviewInfo.from(@transport.request("POST", "/v2/sandboxes/#{Withruntime.quoted(id)}/previews", body: Withruntime.fields({ "port" => port, "visibility" => visibility, "embedOrigins" => embed_origins, "host" => host, "protocol" => protocol, "password" => password, "ttlSeconds" => ttl_seconds }, given), idempotency_key: idempotency_key, idempotent: true)))
     end
 
     # Lists a machine's previews, by port.

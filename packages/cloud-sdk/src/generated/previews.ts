@@ -14,6 +14,8 @@ export interface PreviewCreate {
   embedOrigins?: string[];
   /** The Host header your server receives. `public` (default): the public hostname. `localhost`: `localhost` and the port, for servers that reject other hosts (Django, Nuxt, Storybook, Jupyter, development servers). With `localhost`, the server treats every visitor as local, and links it builds from the Host header point to `localhost`. If omitted, an existing preview keeps its value. */
   host?: "public" | "localhost" | (string & {});
+  /** The protocol your server speaks on this port: `http` (default), or `https` for a server with its own certificate, which can be self-signed. Visitors always use HTTPS. Needs a port of its own, not 0. */
+  protocol?: "http" | "https" | (string & {});
   /** Protect the preview with a password of 8 to 128 characters. Browsers show a login prompt; other clients send it with Basic auth and any user name. The preview is then `private`, and you share only its `url`. If omitted, the current password is kept; an empty string removes it, as does making it `public`. Changing it invalidates all existing links and sessions. */
   password?: string;
   /** Lifetime of the link in seconds, from 60 up to the expiry of the calling key (a year at most). Defaults to a day, or the key's expiry if that is sooner. A browser that has opened the link keeps access for a day, up to the key's expiry, so open pages keep working. Rotating revokes all links and browsers immediately. At least 60. At most 31536000. Default: 86400. */
@@ -46,6 +48,8 @@ export interface PreviewInfo {
   embedOrigins?: string[];
   /** `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname. */
   host?: "public" | "localhost" | (string & {});
+  /** `https` if the server speaks HTTPS on this port. Not set: `http`. */
+  protocol?: "http" | "https" | (string & {});
   /** Whether it is protected by a password. */
   hasPassword?: boolean;
   /** When it was created. */
@@ -148,6 +152,11 @@ export class Preview {
   /** `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname. */
   get host(): "public" | "localhost" | (string & {}) | undefined {
     return this.info.host;
+  }
+
+  /** `https` if the server speaks HTTPS on this port. Not set: `http`. */
+  get protocol(): "http" | "https" | (string & {}) | undefined {
+    return this.info.protocol;
   }
 
   /** Whether it is protected by a password. */

@@ -135,7 +135,7 @@ export function listedFor(module: string, { files, read }: Pick<Knows, "files" |
 const packageOf = (module: string) => NAMED[module] ?? module.replaceAll("_", "-");
 /** The module of a well-known package that a program ends for and names itself, as FastAPI does (`requires "python-multipart" to be installed`). */
 const askedFor = (said: string) => {
-  const its = /\brequires? ["'`]?([A-Za-z][\w.-]*)["'`]? to be installed\b/.exec(said)?.[1]?.toLowerCase();
+  const its = /\brequires? (?:that the Python )?["'`]?([A-Za-z][\w.-]*)["'`]? (?:to be|library is) installed\b/.exec(said)?.[1]?.toLowerCase();
   return its && [...Object.keys(NAMED), ...KNOWN].find((m) => packageOf(m).toLowerCase() === its);
 };
 /** The port a program listens at in place of the one it is told, as its machine saw: the one most like a page's, where it has more. */

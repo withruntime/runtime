@@ -4085,8 +4085,8 @@ module Withruntime
     end
 
     # Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites.
-    def create(port = nil, visibility: nil, embed_origins: nil, host: nil, password: nil, ttl_seconds: nil, idempotency_key: nil, **given)
-      @c.create(@id, port: port, visibility: visibility, embed_origins: embed_origins, host: host, password: password, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key, **given)
+    def create(port = nil, visibility: nil, embed_origins: nil, host: nil, protocol: nil, password: nil, ttl_seconds: nil, idempotency_key: nil, **given)
+      @c.create(@id, port: port, visibility: visibility, embed_origins: embed_origins, host: host, protocol: protocol, password: password, ttl_seconds: ttl_seconds, idempotency_key: idempotency_key, **given)
     end
   end
 

@@ -29,6 +29,9 @@ public final class Previews {
     /** The Host header your server receives. `public` (default): the public hostname. `localhost`: `localhost` and the port, for servers that reject other hosts (Django, Nuxt, Storybook, Jupyter, development servers). With `localhost`, the server treats every visitor as local, and links it builds from the Host header point to `localhost`. If omitted, an existing preview keeps its value. */
     public String host;
 
+    /** The protocol your server speaks on this port: `http` (default), or `https` for a server with its own certificate, which can be self-signed. Visitors always use HTTPS. Needs a port of its own, not 0. */
+    public String protocol;
+
     /** Protect the preview with a password of 8 to 128 characters. Browsers show a login prompt; other clients send it with Basic auth and any user name. The preview is then `private`, and you share only its `url`. If omitted, the current password is kept; an empty string removes it, as does making it `public`. Changing it invalidates all existing links and sessions. */
     public String password;
 
@@ -55,6 +58,11 @@ public final class Previews {
       return this;
     }
 
+    public PreviewCreate protocol(String v) {
+      this.protocol = v;
+      return this;
+    }
+
     public PreviewCreate password(String v) {
       this.password = v;
       return this;
@@ -72,6 +80,7 @@ public final class Previews {
       o.visibility = KitJson.asString(m.get("visibility"));
       o.embedOrigins = KitJson.asStringList(m.get("embedOrigins"));
       o.host = KitJson.asString(m.get("host"));
+      o.protocol = KitJson.asString(m.get("protocol"));
       o.password = KitJson.asString(m.get("password"));
       o.ttlSeconds = KitJson.asLong(m.get("ttlSeconds"));
       return o;
@@ -83,6 +92,7 @@ public final class Previews {
       if (visibility != null) m.put("visibility", visibility);
       if (embedOrigins != null) m.put("embedOrigins", embedOrigins);
       if (host != null) m.put("host", host);
+      if (protocol != null) m.put("protocol", protocol);
       if (password != null) m.put("password", password);
       if (ttlSeconds != null) m.put("ttlSeconds", ttlSeconds);
       return m;
@@ -126,6 +136,9 @@ public final class Previews {
 
     /** `localhost` if the server receives `localhost` as the Host header. Not set: the public hostname. */
     public String host;
+
+    /** `https` if the server speaks HTTPS on this port. Not set: `http`. */
+    public String protocol;
 
     /** Whether it is protected by a password. */
     public Boolean hasPassword;
@@ -193,6 +206,11 @@ public final class Previews {
 
     public Preview host(String v) {
       this.host = v;
+      return this;
+    }
+
+    public Preview protocol(String v) {
+      this.protocol = v;
       return this;
     }
 
@@ -288,6 +306,7 @@ public final class Previews {
       o.tokenExpiresAt = KitJson.asString(m.get("tokenExpiresAt"));
       o.embedOrigins = KitJson.asStringList(m.get("embedOrigins"));
       o.host = KitJson.asString(m.get("host"));
+      o.protocol = KitJson.asString(m.get("protocol"));
       o.hasPassword = (m.get("hasPassword") instanceof Boolean b ? b : null);
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.deletedAt = KitJson.asString(m.get("deletedAt"));
@@ -308,6 +327,7 @@ public final class Previews {
       if (tokenExpiresAt != null) m.put("tokenExpiresAt", tokenExpiresAt);
       if (embedOrigins != null) m.put("embedOrigins", embedOrigins);
       if (host != null) m.put("host", host);
+      if (protocol != null) m.put("protocol", protocol);
       if (hasPassword != null) m.put("hasPassword", hasPassword);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (deletedAt != null) m.put("deletedAt", deletedAt);

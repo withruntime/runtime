@@ -5541,9 +5541,9 @@ class SandboxPreviews:
         self._c = client
         self._id = id
 
-    def create(self, port: int, *, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, password: Optional[str] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Preview:
+    def create(self, port: int, *, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, protocol: Optional[Literal["http", "https", "unknown"]] = None, password: Optional[str] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Preview:
         """Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites."""
-        return self._c.create(self._id, visibility=visibility, embed_origins=embed_origins, host=host, password=password, ttl_seconds=ttl_seconds, port=port, idempotency_key=idempotency_key, **given)
+        return self._c.create(self._id, visibility=visibility, embed_origins=embed_origins, host=host, protocol=protocol, password=password, ttl_seconds=ttl_seconds, port=port, idempotency_key=idempotency_key, **given)
 
 
 @told
@@ -6349,9 +6349,9 @@ class AsyncSandboxPreviews:
         self._c = client
         self._id = id
 
-    async def create(self, port: int, *, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, password: Optional[str] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPreview:
+    async def create(self, port: int, *, visibility: Optional[Literal["private", "public", "unknown"]] = None, embed_origins: Optional[List[str]] = None, host: Optional[Literal["public", "localhost", "unknown"]] = None, protocol: Optional[Literal["http", "https", "unknown"]] = None, password: Optional[str] = None, ttl_seconds: Optional[int] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncPreview:
         """Shares a port of a machine, such as a web server's, at a public or private HTTPS URL. Returns the url and, for a private one, a token. If the port already has a preview, this returns it with any changes to its visibility and sites."""
-        return await self._c.create(self._id, visibility=visibility, embed_origins=embed_origins, host=host, password=password, ttl_seconds=ttl_seconds, port=port, idempotency_key=idempotency_key, **given)
+        return await self._c.create(self._id, visibility=visibility, embed_origins=embed_origins, host=host, protocol=protocol, password=password, ttl_seconds=ttl_seconds, port=port, idempotency_key=idempotency_key, **given)
 
 
 @told
