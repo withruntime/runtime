@@ -9,6 +9,8 @@ export type Needs = { database: Record<string, (host: string, open?: string) => 
 /** How code reads one, in each language `up` runs. */
 export const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*"|(?:get|fetch)_env!?\(\s*"|GetEnvironmentVariable\(\s*"|Environment\.get\(\s*"|Platform\.environment\[\s*["']|System\/getenv\s+"|(?:lookupEnv|getEnv)\s+"|Sys\.getenv\(\s*["'])([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
 export const URL_OF = /^((PG|DB|DATABASE|POSTGRES|POSTGRESQL)_(PRISMA_)?UR[LI](_NON_POOLING|_UNPOOLED)?|DIRECT_(DATABASE_)?URL|SQLALCHEMY_DATABASE_URI)$/;
+/** The same under its program's own name (`SHOP_DATABASE_URL`), where that is no second database of it. */
+const ITS_URL = /^(?!(?:\w*_)?(?:TEST|SHADOW|REPLICA|READ|READONLY|READER|OLD|LEGACY|SOURCE|TARGET|REMOTE|EXTERNAL|CACHE|QUEUE|CABLE)_)[A-Z][A-Z0-9_]*_(?:PG|DB|DATABASE|POSTGRES|POSTGRESQL)_UR[LI]$/;
 const KIND_OF = /^(?:DB|DATABASE)_(?:CLIENT|CONNECTION|DIALECT|DRIVER|TYPE|PROVIDER)$/;
 const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
@@ -237,7 +239,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const worker = files.some((f) => /^(wrangler\.(jsonc?|toml)|cloudflare\.config\.[cm]?[jt]s)$/.test(f));
   const example = new Map(pairs(files.filter((f) => !f.includes("/") && (exampleOf(f) || (worker && /^\.dev\.vars\.(example|sample)$/.test(f)))).map(read).join("\n")));
   const packages = its(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Gemfile|go\.mod|Cargo\.toml|mix\.exs)$/);
-  const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !(URL_OF.test(name!) && /sqlite/i.test(after!))).map(([, name]) => name!));
+  const reads = new Set([...code.matchAll(READ)].filter(([, name, after]) => !((URL_OF.test(name!) || ITS_URL.test(name!)) && /sqlite/i.test(after!))).map(([, name]) => name!));
   for (const [, names] of code.matchAll(/import\s*\{([^}]*)\}\s*from\s*["'](?:\$env\/static\/private|\$app\/env\/private|astro:env\/server)["']/g)) for (const [k] of names!.matchAll(/(?<!\bas\s+)\b[A-Z][A-Z0-9_]*\b/g)) reads.add(k);
   for (const f of files) if (/\.([cm]?[jt]s|svelte)$/.test(f) && !ASIDE.test(f)) {
     const its = read(f), env = /import\s*\{\s*env(?:\s+as\s+(\w+))?\s*\}\s*from\s*["']\$env\/dynamic\/private["']/.exec(its);
@@ -248,6 +250,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const insisted = new Set(insistsOf(files.filter((f) => !ASIDE.test(f) && /(^|\/)(start|entry-?point|docker-entrypoint|run|init)[\w-]*\.sh$/.test(f)).map(read).join("\n")));
   for (const [, k] of its(/^(?!(.*\/)?tests?\/)(.*\/)?application(-prod(uction)?)?\.(properties|ya?ml)$/).matchAll(/\$\{([A-Z][A-Z0-9_]*)\}/g)) insisted.add(k!);
   for (const [, k] of its(/^src\/env\.[jt]s$/).matchAll(/(?:^|[{,])\s*([A-Z][A-Z0-9_]*)\s*:\s*\{\s*\}/gm)) insisted.add(k!);
+  const npmrc = its(/(^|\/)\.npmrc$/), scopes = [...npmrc.matchAll(/^\s*(@[\w.-]+):registry\s*=/gm)].map(([, at]) => `"${at}/`);
+  if (/^\s*registry\s*=(?!.*\bregistry\.npmjs\.org)/m.test(npmrc) || scopes.some((at) => packages.includes(at))) for (const [, k] of npmrc.matchAll(/^[^#;\n]*\$\{([A-Z][A-Z0-9_]*)\}/gm)) insisted.add(k!);
   for (const k of insisted) reads.add(k);
   const makes = [...its(/^render\.yaml$/).matchAll(/-\s*key:\s*["']?(\w+)["']?\s*\n\s*generateValue:\s*true/g)].map(([, k]) => k!);
   for (const k of makes) reads.add(k);
@@ -270,13 +274,14 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const own = new Map(pairs(files.filter((f) => DOTENVS.includes(f)).map(read).join("\n")));
   const kinds = [...reads].filter((k) => KIND_OF.test(k) && !set.includes(k) && !set.includes(`=${k}`)).map((k) => own.get(k) || example.get(k) || new RegExp(`\\b${k}["'\\])]*\\s*(?:,|\\|\\||\\?\\?)\\s*["'\`]([\\w.-]+)`).exec(code)?.[1] || ""), lite = kinds.some((k) => /sqlite/i.test(k));
   if (kinds[0]) needs.kind = kinds[0];
-  if ([...reads].some((k) => URL_OF.test(k) && held.has(k) && !set.includes(`=${k}`))) needs.theirs = true;
+  const own_ = [...reads].filter((k) => ITS_URL.test(k)), isUrl = (k: string) => URL_OF.test(k) || (own_.length === 1 && k === own_[0] && ![...reads].some((r) => URL_OF.test(r) || PART_OF.test(r)));
+  if ([...reads].some((k) => isUrl(k) && held.has(k) && !set.includes(`=${k}`))) needs.theirs = true;
   else if (postgres || (!lite && (neon || CLIENT.test(named)))) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);
     const its = (path: string) => (host: string, open?: string) => (open ? openAt(open, host, path) : `postgresql://postgres@${host}:5432/${path}`);
     for (const k of wants) {
       const part = PART_OF.exec(k), beside = besides.find((d) => k === `${d.toUpperCase()}_DATABASE_URL`);
-      if (URL_OF.test(k) && [...reads, ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])].some((r) => URL_OF.test(r))) needs.database[k] = its("postgres");
+      if (isUrl(k) && [...reads, ...(files.some((f) => f.endsWith(".py")) ? example.keys() : [])].some(isUrl)) needs.database[k] = its("postgres");
       else if (beside) needs.database[k] = its(beside);
       else if (part && hosted) needs.database[k] = (host, open) => (part[1] ? (open ? new URL(open).hostname : host) : part[2] ? (open && new URL(open).port) || "5432" : open && k.endsWith("PASSWORD") ? decodeURIComponent(new URL(open).password) : "postgres");
       if (tls && hosted && part?.[1] && k.startsWith("PG")) Object.assign(needs.database, { PGPASSWORD: (_: string, open?: string) => decodeURIComponent(new URL(open!).password), PGSSLMODE: () => "require", PGAPPNAME: (host: string) => host });

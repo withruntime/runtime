@@ -44,6 +44,7 @@ Every guide has been tested on the live cloud:
 
 | Guide | Example |
 | --- | --- |
+| [Deploy an AdonisJS app, with SQLite or Postgres](https://withruntime.com/how-to/deploy-adonisjs) | — |
 | [Deploy an Angular app, with or without SSR](https://withruntime.com/how-to/deploy-angular) | — |
 | [Move an Anything app before it goes offline](https://withruntime.com/how-to/deploy-anything-app) | — |
 | [Deploy an ASP.NET Core app with Postgres](https://withruntime.com/how-to/deploy-aspnet-core) | — |

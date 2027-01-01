@@ -1481,7 +1481,10 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
   const bare = made_.filter((s) => !s.from && !s.text);
   if (bare.length && unmet()) say(created(bare));
-  if (kind === "compose" && /dockerfile_inline/.test(project.text ?? project.beside?.text ?? "") && all.includes(".dockerignore")) aside[".dockerignore"] = `${read(".dockerignore").split("\n").filter((l) => /^\s*[^!#\s]*\.env\b/.test(l)).map((l) => `${l.trim()}\n`).join("")}**/node_modules\n${asksGo ? "" : "**/.git\n"}**/.venv\n**/__pycache__\n`;
+  if (kind === "compose" && /dockerfile_inline/.test(`${project.text ?? project.beside?.text ?? ""}${both?.page?.text ?? ""}`) && all.includes(".dockerignore")) {
+    if (both?.page) for (const f of own.filter((f) => /^[^/]*Dockerfile[^/]*$/.test(f) && !f.endsWith(".dockerignore") && !all.includes(`${f}.dockerignore`))) aside[`${f}.dockerignore`] = read(".dockerignore");
+    aside[".dockerignore"] = `${read(".dockerignore").split("\n").filter((l) => /^\s*[^!#\s]*\.env\b/.test(l)).map((l) => `${l.trim()}\n`).join("")}**/node_modules\n${asksGo ? "" : "**/.git\n"}**/.venv\n**/__pycache__\n`;
+  }
   for (const example of stack === undefined ? [] : own.filter((f) => { const to = configOf(f); return to && !all.includes(to) && !own.some((o) => o < f && configOf(o) === to) && new RegExp(`(^|[\\s"':/-])${to.slice(to.startsWith(pre) ? pre.length : 0).replace(/[^\w/]/g, "\\$&")}(?=[\\s"':}]|$)`, "m").test(stack); })) {
     const to = configOf(example)!, was = untouched ? "" : await gave(`${srv}/${to}`, `${at}/${to}`);
     aside[to] = was || read(example);

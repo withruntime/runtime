@@ -225,7 +225,7 @@ const CALLS: [RegExp, Kind | undefined, (Field | "link" | "-")[], boolean][] = [
 /** Every store on its author's own computer that the program of `files` connects to, one of each kind: in its code by an address, by words, in turn or by nothing; in the
  * files of its settings; or by the names of settings alone. None of a kind that a setting of its own, or `given` at the command, says is elsewhere. */
 export function connectionsOf(files: string[], read: Read, given: string[] = []): Connection[] {
-  const some = (r: RegExp) => files.filter((f) => r.test(f) && !ASIDE.test(f)), packages = `\n${some(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Pipfile|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|Gemfile|[\w.-]+\.(cs|fs|vb)proj|Directory\.Packages\.props)$/).map(read).join("\n")}\n`;
+  const some = (r: RegExp) => files.filter((f) => r.test(f) && !ASIDE.test(f)), packages = `\n${some(/^([\w-]+\/)?(package\.json|requirements[\w./-]*\.txt|pyproject\.toml|Pipfile|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|Gemfile)$|\.(cs|fs|vb)proj$|(^|\/)Directory\.Packages\.props$/).map(read).join("\n")}\n`;
   const own = new Map(pairs(files.filter((f) => DOTENVS.includes(f)).map(read).join("\n")).filter(([, v]) => v)), example = new Map(pairs(files.filter((f) => !f.includes("/") && exampleOf(f)).map(read).join("\n")));
   const laravel = files.includes("artisan") || /laravel/.test(packages), pages = laravel ? [] : some(/(?<!\.(test|spec))\.([cm]?[jt]sx?|py|go|rs|prisma|java|kt|rb|php|cs|fs|vb)$|(^|\/)(config\/config\.json|config\.ru)$/).filter((f) => !/(^|\/)(vendor|node_modules)\//.test(f)).map((f) => ({ f, page: bare(f, withoutNotes(f, read)) }));
   if (files.includes("wp-config.php") && !laravel) pages.push({ f: "wp.php", page: "<?php mysqli_connect(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME)" });
@@ -305,6 +305,11 @@ export function connectionsOf(files: string[], read: Read, given: string[] = [])
       const link: Word = { v: v!.replaceAll("\\\\", "\\"), names: [`ConnectionStrings__${k}`], whole: true }, cache = /^([\w.]+)(?::(\d+))?(,|$)/.exec(link.v!);
       if (link.v && !given.includes(link.names[0]!) && !found.some((s) => s.link?.names[0] === link.names[0])) keep(cache ? { kind: "redis", form: "net", link, host: { v: cache[1]!, names: [] } } : addressOf(link));
     }
+  const unsaid = [...new Set([...code.matchAll(/\bGetConnectionString\(\s*"([\w-]+)"|"ConnectionStrings:([\w-]+)"/g)].map(([, k, x]) => (k ?? x)!))].filter((k) => !given.includes(`ConnectionStrings__${k}`) && !some(/(^|\/)appsettings[\w.]*\.json$/).some((f) => new RegExp(`"${k}"\\s*:\\s*"[^"]`).test(read(f))));
+  for (const k of unsaid) {
+    const said = calledIn(k), kind = said === "none" ? undefined : said ?? (/cache/i.test(k) ? "redis" : only), link: Word = { names: [`ConnectionStrings__${k}`], whole: true };
+    if (kind && drivers.includes(kind)) keep({ kind, form: kind === "mongo" ? "url" : "net", link, host: { names: link.names } }, 3);
+  }
   const mode = laravel && files.includes("artisan") ? calledIn(laravelOf(files, read)) : undefined, sets = new Map<Kind, [string, Word][]>();
   for (const k of laravel ? [...(mode === "mysql" ? ["DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD"] : []), ...(redisOf(files, read) ? ["REDIS_HOST", "REDIS_PORT", ...(/^(null)?$/.test(own.get("REDIS_PASSWORD") ?? "") ? [] : ["REDIS_PASSWORD"])] : [])] : names) {
     const said = calledIn(k.replaceAll("_", " ")), kind = (said === "none" ? undefined : said) ?? (/^(CELERY_)?(BROKER_URL|RESULT_BACKEND)$|^CHANNEL_LAYERS?_URL$/.test(k) ? "redis" : /^(DB|DATABASE|SQLALCHEMY_DATABASE)_/.test(k) ? (laravel ? "mysql" : main) : undefined);
