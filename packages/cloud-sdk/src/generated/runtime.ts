@@ -2876,6 +2876,8 @@ const CARD_POLL_MS = 3000;
 export const cardWait: { for?: (message: string) => number } = {};
 /** Internal: called when a response has been silent for a tenth of its timeout. Set by the CLI to show progress. */
 export const quiet: { told?: (ms: number) => void } = {};
+/** Internal: what this program's calls are counted as. Set by the CLI. */
+export const program: { name?: string } = {};
 const CARD_WAIT_MS = 900000;
 
 
@@ -3081,7 +3083,7 @@ export class Transport {
     if (typeof options === "string") options = { apiKey: options };
     const { token, key, accessToken } = options as { token?: string; key?: string; accessToken?: string };
     this.baseUrl = apiUrl(options.baseUrl);
-    this.#client = options.client ?? "ts";
+    this.#client = options.client ?? program.name ?? "ts";
     this.#silentMs = options.silentMs ?? SILENT_MS;
     const given = (options.apiKey ?? token ?? key ?? accessToken ?? env("RUNTIME_API_KEY"))?.trim().replace(/^(export\s+)?RUNTIME_API_KEY\s*=\s*/, "").replace(/^(["'])(.*)\1$/, "$2").replace(/^Bearer\s+/i, "");
     const job = given ? undefined : jobKeyId();

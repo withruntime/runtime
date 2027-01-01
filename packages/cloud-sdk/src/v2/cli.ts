@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, fstatSync, openAsBlob, readFileSync, statSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { CARRIED, ELSEWHERE, locked, NO_UNDO, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, chunks, deployed, endEach, meaning, ofFolder, quiet, routesOf, ofPipe, tarOf, type Live, type Route } from "../generated/runtime.js";
+import { CARRIED, ELSEWHERE, locked, NO_UNDO, SPEND, STREAMS, Stream, Transport, apiUrl, callRoute, cardWait, chunks, deployed, endEach, meaning, ofFolder, program, quiet, routesOf, ofPipe, tarOf, type Live, type Route } from "../generated/runtime.js";
 import { type Command, type Flag, commandsOf, document, kebab, productsOf } from "./table.js";
 import { obj, str } from "./json.js";
 import { cp, folder, saved } from "./cp.js";
@@ -1772,6 +1772,7 @@ const toldQuiet = (baseUrl: string, ms: number) => (quietly ??= import("../gener
 export async function main(argv: string[]): Promise<number> {
   if (argv[0] === "help" && argv.length > 1) return main([...argv.slice(1).filter((a) => a !== "--help"), "--help"]);
   const [baseUrl, first] = [apiUrl(), argv[0]];
+  program.name = "cli";
   cardWait.for = (message) => waitsForCard(message, baseUrl);
   quiet.told = (ms) => void toldQuiet(baseUrl, ms);
   const TUNNEL = /^(tunnel|port-?forward|forward(-port)?)$/;

@@ -47,18 +47,19 @@ Every guide has been tested on the live cloud:
 | [Deploy an AdonisJS app, with SQLite or Postgres](https://withruntime.com/how-to/deploy-adonisjs) | — |
 | [Deploy an Agno agent with AgentOS and Postgres](https://withruntime.com/how-to/deploy-agno-agent) | — |
 | [Deploy an Angular app, with or without SSR](https://withruntime.com/how-to/deploy-angular) | — |
-| [Move an Anything app before it goes offline](https://withruntime.com/how-to/deploy-anything-app) | — |
+| [Move an Anything (Create.xyz) app before the shutdown on 4 January 2027](https://withruntime.com/how-to/deploy-anything-app) | — |
 | [Deploy an ASP.NET Core app with Postgres](https://withruntime.com/how-to/deploy-aspnet-core) | — |
 | [Deploy an Astro site or server](https://withruntime.com/how-to/deploy-astro) | — |
 | [Deploy a Bolt app on your own hosting](https://withruntime.com/how-to/deploy-bolt-app) | — |
 | [Deploy a BullMQ worker with Redis](https://withruntime.com/how-to/deploy-bullmq-worker) | [examples/bullmq-worker](examples/bullmq-worker) |
+| [Deploy a Bun or Elysia app with Postgres](https://withruntime.com/how-to/deploy-bun) | — |
 | [Deploy a Celery worker with Redis](https://withruntime.com/how-to/deploy-celery-worker) | [examples/celery-worker](examples/celery-worker) |
 | [Deploy a Chainlit app](https://withruntime.com/how-to/deploy-chainlit-app) | — |
 | [Deploy an agent built with the Claude Agent SDK](https://withruntime.com/how-to/deploy-claude-agent-sdk) | — |
 | [Deploy an app you built with Claude Code](https://withruntime.com/how-to/deploy-claude-code-app) | — |
 | [Deploy a CrewAI crew as an API](https://withruntime.com/how-to/deploy-crewai) | — |
 | [Deploy a Dash app](https://withruntime.com/how-to/deploy-dash-app) | — |
-| [Move a Deno Deploy app, or deploy any Deno app](https://withruntime.com/how-to/deploy-deno-app) | — |
+| [Move a Deno Deploy app before the shutdown in April 2027](https://withruntime.com/how-to/deploy-deno-app) | — |
 | [Host a Discord bot 24/7](https://withruntime.com/how-to/deploy-discord-bot) | [examples/discord-bot](examples/discord-bot) |
 | [Deploy a Django app with Postgres](https://withruntime.com/how-to/deploy-django-postgres) | — |
 | [Deploy a Docker Compose app with one command](https://withruntime.com/how-to/deploy-docker-compose) | [examples/docker-compose](examples/docker-compose) |
@@ -71,14 +72,17 @@ Every guide has been tested on the live cloud:
 | [Deploy a Google ADK agent outside Google Cloud](https://withruntime.com/how-to/deploy-google-adk-agent) | — |
 | [Deploy a Google AI Studio app on your own hosting](https://withruntime.com/how-to/deploy-google-ai-studio-app) | — |
 | [Deploy a Gradio app](https://withruntime.com/how-to/deploy-gradio-app) | — |
+| [Deploy a Haystack agent or pipeline](https://withruntime.com/how-to/deploy-haystack) | — |
 | [Deploy a Hono API with Postgres](https://withruntime.com/how-to/deploy-hono) | — |
 | [Deploy a LangGraph agent without a LangSmith license](https://withruntime.com/how-to/deploy-langgraph-agent) | — |
 | [Deploy a Laravel app with Postgres, MySQL or SQLite](https://withruntime.com/how-to/deploy-laravel) | — |
 | [Deploy a LiveKit voice agent on your own server](https://withruntime.com/how-to/deploy-livekit-agent) | — |
+| [Deploy a LlamaIndex agent or workflow](https://withruntime.com/how-to/deploy-llamaindex-agent) | — |
 | [Deploy a Lovable app on your own hosting](https://withruntime.com/how-to/deploy-lovable-app) | — |
 | [Deploy a marimo notebook as an app](https://withruntime.com/how-to/deploy-marimo-notebook) | — |
 | [Deploy a Mastra agent on your own server](https://withruntime.com/how-to/deploy-mastra-agent) | — |
 | [Host an MCP server](https://withruntime.com/how-to/deploy-mcp-server) | [examples/mcp-server](examples/mcp-server) |
+| [Deploy a Microsoft Agent Framework agent without Azure](https://withruntime.com/how-to/deploy-microsoft-agent-framework) | — |
 | [Deploy a NestJS app with Postgres](https://withruntime.com/how-to/deploy-nestjs) | — |
 | [Deploy a Next.js app without a Dockerfile](https://withruntime.com/how-to/deploy-nextjs) | — |
 | [Deploy a NiceGUI app](https://withruntime.com/how-to/deploy-nicegui-app) | — |
@@ -94,11 +98,12 @@ Every guide has been tested on the live cloud:
 | [Deploy a React app](https://withruntime.com/how-to/deploy-react) | — |
 | [Deploy a Reflex app on your own host](https://withruntime.com/how-to/deploy-reflex-app) | — |
 | [Deploy a Replit app on your own hosting](https://withruntime.com/how-to/deploy-replit-app) | — |
-| [Move a Rocket.new app before it goes offline](https://withruntime.com/how-to/deploy-rocket-app) | — |
+| [Put a Rocket.new app back online after the shutdown](https://withruntime.com/how-to/deploy-rocket-app) | — |
 | [Deploy a Rust app with Axum and Postgres](https://withruntime.com/how-to/deploy-rust-axum) | — |
 | [Deploy a Shiny app, in R or Python](https://withruntime.com/how-to/deploy-shiny-app) | — |
 | [Deploy a Socket.IO or WebSocket server](https://withruntime.com/how-to/deploy-socket-io-websockets) | [examples/socket-io-websockets](examples/socket-io-websockets) |
 | [Deploy a Spring Boot app with Postgres](https://withruntime.com/how-to/deploy-spring-boot) | — |
+| [Deploy a Strands agent without AgentCore or Fargate](https://withruntime.com/how-to/deploy-strands-agent) | — |
 | [Deploy Strapi, with SQLite or Postgres](https://withruntime.com/how-to/deploy-strapi) | — |
 | [Deploy a Streamlit app, private or public](https://withruntime.com/how-to/deploy-streamlit-app) | [examples/streamlit-app](examples/streamlit-app) |
 | [Deploy a SvelteKit app outside Vercel](https://withruntime.com/how-to/deploy-sveltekit) | — |
@@ -107,7 +112,7 @@ Every guide has been tested on the live cloud:
 | [Host a Telegram bot](https://withruntime.com/how-to/deploy-telegram-bot) | [examples/telegram-bot](examples/telegram-bot) |
 | [Deploy a Temporal worker](https://withruntime.com/how-to/deploy-temporal-worker) | — |
 | [Deploy a v0 app on your own hosting](https://withruntime.com/how-to/deploy-v0-app) | — |
-| [Move a Val Town app before it shuts down](https://withruntime.com/how-to/deploy-val-town-app) | — |
+| [Move a Val Town app before the shutdown on 10 January 2027](https://withruntime.com/how-to/deploy-val-town-app) | — |
 | [Deploy a Vue app](https://withruntime.com/how-to/deploy-vue) | — |
 
 ## Open-source apps

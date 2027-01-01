@@ -1241,13 +1241,25 @@ const GRAPHS = "--host 0.0.0.0 --port $PORT --no-browser --no-reload";
 const APPS: [server: string, made: RegExp][] = [
   ["uvicorn", /^(\w+)(?:\s*:\s*\w+)?\s*=\s*(?:\w+\.)*(?:Litestar|asgi\.App|ASGIApp|GraphQL|AsyncApp|AGUIApp|restate\.app|get_fast_api_app|create_strands_app|to_a2a)\(/m],
   ["uvicorn", /^(\w+)(?:\s*:\s*\w+)?\s*=\s*\w+\.(?:http_app|streamable_http_app|sse_app|to_web|to_fastapi_app|to_starlette_app)\(/m],
+  ["uvicorn", /^(app|application|api|asgi)(?:\s*:\s*\w+)?\s*=\s*\w+\.(?:app|asgi_app)\s*$/m],
+  ["uvicorn", /^async def (\w+)\(\s*scope\b[^)]*\breceive\b[^)]*\bsend\b/m],
   ["uvicorn", /^\s*from agno\b[\s\S]*?^(\w+)\s*=\s*\w+\.get_app\(/m],
   ["uvicorn", /^(\w+)\s*=\s*A2A\w+Application\([\s\S]*?\)\.build\(/m],
   ["uvicorn", /^\s*from blacksheep\b[\s\S]*?^(\w+)\s*=\s*Application\(/m],
   ["gunicorn", /^(\w+)\s*=\s*(?:falcon\.App|(?:bottle\.)?Bottle|(?:\w+\.)?(?:APIFlask|WSGIApp)|\w+\.make_wsgi_app)\(/m],
+  ["gunicorn", /^def (\w+)\(\s*environ\b[^)]*\bstart_response\b/m],
   ["gunicorn", /^\s*from flask_openapi3\b[\s\S]*?^(\w+)\s*=\s*OpenAPI\(/m],
   ["gunicorn", /^\s*import mesop as (\w+)/m],
 ];
+
+/** A function that makes an app: `bare` where it can be called with nothing. */
+type Maker = { name: string; file: string; kind: string; bare: boolean };
+/** The functions of a file that make an app, by the framework each makes it with. */
+const makersOf = (file: string, code: string): Maker[] =>
+  [...`${code}\n`.matchAll(/^def (\w+)\(((?:(?!\ndef )[\s\S])*?)\)[ \t]*(?:->[^\n]+?)?:[ \t]*(?:#.*)?\n((?:(?:[ \t].*)?\n)*)/gm)].flatMap(([, name, asks, body]) => {
+    const kind = /\b(FastAPI|Starlette|Flask|Quart)\(/.exec(body!)?.[1];
+    return kind ? [{ name: name!, file, kind, bare: asks!.replace(/#.*$/gm, "").replace(/\[[^\]]*\]|\([^)]*\)/g, "").split(",").every((p) => !p.trim() || /=|^\s*\*/.test(p)) }] : [];
+  });
 
 /** What puts beside a database the browser that a program there opens: Playwright's by its own command, and Debian's for the libraries that Puppeteer's and Selenium's
  * ask for. A web service's own machine has them, and runs that command itself (`runtime-app`). */
@@ -1301,17 +1313,23 @@ function pythonOf(files: string[], read: (file: string) => string, asksUv: boole
   if (files.includes("rxconfig.py")) return { kind: "app", web: "reflex run --env prod --single-port --backend-host 0.0.0.0 --backend-port $PORT --frontend-port $PORT" };
   const wsgi = files.includes("manage.py") && byName.find((f) => f.endsWith("/wsgi.py"));
   if (wsgi) return lent("gunicorn", `gunicorn ${wsgi.replace(/\.py$/, "").replaceAll("/", ".")} --bind 0.0.0.0:$PORT --threads 8`);
+  const by = (server: string, its: string) => lent(server, server === "gunicorn" ? `gunicorn ${its} --bind 0.0.0.0:$PORT --threads 8` : `uvicorn ${its} --host 0.0.0.0 --port $PORT`);
+  const makers = byName.filter((f) => f.endsWith(".py")).flatMap((f) => makersOf(f, read(f)));
   for (const f of byName) {
     const code = read(f);
     const at = `${f.replace(/\.py$/, "").replaceAll("/", ".")}:`;
     const made = /^(\w+)(?:\s*:\s*\w+)?\s*=\s*(?:\w+\.)?(FastAPI|Starlette|Flask|Quart)\(/m.exec(code);
     const itself = /^(?:\w+\.)?run\(/m.test(code) || (/serve_forever\(/.test(code) && !code.includes("__main__"));
-    const by = (server: string, its: string) => lent(server, server === "gunicorn" ? `gunicorn ${its} --bind 0.0.0.0:$PORT --threads 8` : `uvicorn ${its} --host 0.0.0.0 --port $PORT`);
     /** Flask passes over its own `app.run()` where its command has begun it: a file that calls it as it is read blocks no server. */
     const flask = (its: string) => { const of = by("gunicorn", its); return itself && of.kind === "app" ? { ...of, web: `FLASK_RUN_FROM_CLI=true ${of.web}` } : of; };
     if (made) return made[2] === "Flask" ? flask(`${at}${made[1]}`) : by("uvicorn", `${at}${made[1]}`);
     const from = [...code.matchAll(/^(\w+)(?:\s*:\s*\w+)?\s*=\s*([a-z_]\w*)\(/gm)].find(([, , f]) => new RegExp(`^def ${f}\\b`, "m").test(code))?.[1], kind = from && /\b(FastAPI|Starlette|Flask|Quart)\(/.exec(code)?.[1];
     if (kind) return kind === "Flask" ? flask(`${at}${from}`) : by("uvicorn", `${at}${from}`);
+    for (const [, its, maker] of code.matchAll(/^(\w+)(?:\s*:\s*\w+)?\s*=\s*(?:\w+\.)?([a-z_]\w*)\(/gm)) {
+      const inside = new RegExp(`^\\s*from\\s+([\\w.]+)\\s+import\\b[^\\n(]*(?:\\([^)]*)?\\b${maker}\\b`, "m").exec(code)?.[1]?.replace(/^\.+/, "").replaceAll(".", "/");
+      const all = makers.filter((m) => m.name === maker), known = all.find((m) => inside && m.file.replace(/(\/__init__)?\.py$/, "").endsWith(inside)) ?? all[0];
+      if (known && !(/__main__/.test(code) && /\bPORT\b|0\.0\.0\.0/.test(code))) return known.kind === "Flask" ? flask(`${at}${its}`) : by("uvicorn", `${at}${its}`);
+    }
     if (/^def create_app\(\s*\)/m.test(code) && /Flask\(/.test(code)) return flask(`"${at}create_app()"`);
     const dash = itself ? undefined : /^(\w+)(?:\s*:\s*[\w.]+)?\s*=\s*(?:dash\.)?Dash\(/m.exec(code)?.[1], its = dash && new RegExp(`^(\\w+)\\s*=\\s*${dash}\\.server\\b`, "m").exec(code)?.[1];
     if (its) return by("gunicorn", `${at}${its}`);
@@ -1325,7 +1343,11 @@ function pythonOf(files: string[], read: (file: string) => string, asksUv: boole
   }
   const agent = byName.find((f) => /(^|\/)(agent|__init__)\.py$/.test(f) && /^root_agent\s*(?::[^=\n]+)?=/m.test(read(f)) && /\bgoogle\.adk\b/.test(read(f)));
   if (agent) return { kind: "app", web: `adk web --host 0.0.0.0 --port $PORT ${agent.split("/").slice(0, -2).join("/") || "."}` };
+  const hay = byName.find((f) => /(^|\/)[^/]+\/pipeline_wrapper\.py$/.test(f) && /\bhayhooks\b/.test(read(f)));
+  if (hay) return { kind: "app", web: `hayhooks run --host 0.0.0.0 --port $PORT --pipelines-dir ${hay.split("/").slice(0, -2).join("/") || "."}` };
   const starts = byName.filter((f) => depth(f) === 1 && !/^(setup|conftest|test_.*|.*_test)\.py$/.test(f) && answers(read(f)) && /\.run\(|run_app\(|serve_forever\(|(run|start)_webhook\(|\.listen\(|\bserve\(/.test(read(f)));
   const main = byName.find((f) => depth(f) === 1 && rank(f) < order.length) ?? (starts.length === 1 ? starts[0] : undefined);
+  const maker = makers.find((m) => m.bare && (!main || (m.file === main && !/\b(run|serve|listen|start)\(/.test(read(main)))));
+  if (maker) { const its = `${maker.file.replace(/(\/__init__)?\.py$/, "").replaceAll("/", ".")}:${maker.name}`; return maker.kind === "Flask" ? by("gunicorn", `"${its}()"`) : by("uvicorn", `${its} --factory`); }
   return main && !drawn(files, read) ? { kind: "app", web: main === "app.py" ? undefined : `python ${main}` } : undefined;
 }
