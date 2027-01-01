@@ -52,7 +52,9 @@ Every guide has been tested on the live cloud:
 | [Deploy a Bolt app on your own hosting](https://withruntime.com/how-to/deploy-bolt-app) | — |
 | [Deploy a BullMQ worker with Redis](https://withruntime.com/how-to/deploy-bullmq-worker) | [examples/bullmq-worker](examples/bullmq-worker) |
 | [Deploy a Celery worker with Redis](https://withruntime.com/how-to/deploy-celery-worker) | [examples/celery-worker](examples/celery-worker) |
+| [Deploy a Chainlit app](https://withruntime.com/how-to/deploy-chainlit-app) | — |
 | [Deploy an app you built with Claude Code](https://withruntime.com/how-to/deploy-claude-code-app) | — |
+| [Deploy a Dash app](https://withruntime.com/how-to/deploy-dash-app) | — |
 | [Move a Deno Deploy app, or deploy any Deno app](https://withruntime.com/how-to/deploy-deno-app) | — |
 | [Host a Discord bot 24/7](https://withruntime.com/how-to/deploy-discord-bot) | [examples/discord-bot](examples/discord-bot) |
 | [Deploy a Django app with Postgres](https://withruntime.com/how-to/deploy-django-postgres) | — |
@@ -63,14 +65,19 @@ Every guide has been tested on the live cloud:
 | [Move a Firebase Studio app to your own hosting](https://withruntime.com/how-to/deploy-firebase-studio-app) | — |
 | [Deploy a Flask app with a Postgres database](https://withruntime.com/how-to/deploy-flask-postgres) | [examples/flask-postgres](examples/flask-postgres) |
 | [Deploy a Go app with Postgres](https://withruntime.com/how-to/deploy-go-postgres) | — |
+| [Deploy a Google ADK agent outside Google Cloud](https://withruntime.com/how-to/deploy-google-adk-agent) | — |
 | [Deploy a Google AI Studio app on your own hosting](https://withruntime.com/how-to/deploy-google-ai-studio-app) | — |
 | [Deploy a Gradio app](https://withruntime.com/how-to/deploy-gradio-app) | — |
 | [Deploy a Hono API with Postgres](https://withruntime.com/how-to/deploy-hono) | — |
+| [Deploy a LangGraph agent without a LangSmith license](https://withruntime.com/how-to/deploy-langgraph-agent) | — |
 | [Deploy a Laravel app with Postgres, MySQL or SQLite](https://withruntime.com/how-to/deploy-laravel) | — |
 | [Deploy a Lovable app on your own hosting](https://withruntime.com/how-to/deploy-lovable-app) | — |
+| [Deploy a marimo notebook as an app](https://withruntime.com/how-to/deploy-marimo-notebook) | — |
+| [Deploy a Mastra agent on your own server](https://withruntime.com/how-to/deploy-mastra-agent) | — |
 | [Host an MCP server](https://withruntime.com/how-to/deploy-mcp-server) | [examples/mcp-server](examples/mcp-server) |
 | [Deploy a NestJS app with Postgres](https://withruntime.com/how-to/deploy-nestjs) | — |
 | [Deploy a Next.js app without a Dockerfile](https://withruntime.com/how-to/deploy-nextjs) | — |
+| [Deploy a NiceGUI app](https://withruntime.com/how-to/deploy-nicegui-app) | — |
 | [Deploy a Nuxt app with Postgres](https://withruntime.com/how-to/deploy-nuxt) | — |
 | [Deploy Payload CMS with Postgres](https://withruntime.com/how-to/deploy-payload-cms) | — |
 | [Deploy a Phoenix app with Postgres and LiveView](https://withruntime.com/how-to/deploy-phoenix) | — |
@@ -78,9 +85,11 @@ Every guide has been tested on the live cloud:
 | [Deploy a React app with a Node.js API and Postgres](https://withruntime.com/how-to/deploy-react-node-postgres) | — |
 | [Deploy a React Router app](https://withruntime.com/how-to/deploy-react-router) | — |
 | [Deploy a React app](https://withruntime.com/how-to/deploy-react) | — |
+| [Deploy a Reflex app on your own host](https://withruntime.com/how-to/deploy-reflex-app) | — |
 | [Deploy a Replit app on your own hosting](https://withruntime.com/how-to/deploy-replit-app) | — |
 | [Move a Rocket.new app before it goes offline](https://withruntime.com/how-to/deploy-rocket-app) | — |
 | [Deploy a Rust app with Axum and Postgres](https://withruntime.com/how-to/deploy-rust-axum) | — |
+| [Deploy a Shiny app, in R or Python](https://withruntime.com/how-to/deploy-shiny-app) | — |
 | [Deploy a Socket.IO or WebSocket server](https://withruntime.com/how-to/deploy-socket-io-websockets) | [examples/socket-io-websockets](examples/socket-io-websockets) |
 | [Deploy a Spring Boot app with Postgres](https://withruntime.com/how-to/deploy-spring-boot) | — |
 | [Deploy Strapi, with SQLite or Postgres](https://withruntime.com/how-to/deploy-strapi) | — |
