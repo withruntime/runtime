@@ -138,7 +138,7 @@ export function keptPlain(files: string[], read: (file: string) => string, env: 
     if (/BASE|END_?POINT|API_?(HOST|URL)/.test(k)) tell(keys.filter(({ name }) => words.get(name)!.test(k) && foreign(hostIn(v) ?? v, name)), at, elsewhere);
     if (SHOWN.test(k)) tell(keys.filter(({ name, value }) => v.includes(value) || new RegExp(`\\$\\{?${name}\\b`).test(v)), at, inPage);
     if (/SMTP|MAIL|PASS/i.test(k)) tell(keys.filter(({ name, value }) => k !== name && (v.includes(value) || new RegExp(`\\$\\{?${name}\\b`).test(v))), at, () => MAIL);
-    if (at.startsWith("--env") && /^(NODE_EXTRA_CA_CERTS|SSL_CERT_(FILE|DIR)|REQUESTS_CA_BUNDLE)$/.test(k)) tell(keys, at, () => "sets custom certificates, without Runtime's");
+    if (at.startsWith("--env") && /^(NODE_EXTRA_CA_CERTS|SSL_CERT_(FILE|DIR)|REQUESTS_CA_BUNDLE|GRPC_DEFAULT_SSL_ROOTS_FILE_PATH)$/.test(k)) tell(keys, at, () => "sets custom certificates, without Runtime's");
   }
   const code = files.filter((f) => !ASIDE.test(f) && /(?<!\.(?:test|spec|min|d))\.([cm]?[jt]sx?|py|rb|vue|svelte|astro|ya?ml|toml|ipynb)$|(^|\/)package\.json$/.test(f) && !/(^|\/)(dist|build|out|\.next|\.output)\/|(^|\/)(pnpm-lock\.yaml|(docker-)?compose[\w.-]*\.ya?ml)$/.test(f)).sort()
     .flatMap((f) => { const text = read(f); return text.length < 512 * 1024 ? [[f, text.replace(/^[ \t]*(?:\/\/|#|\*|\/\*).*$/gm, (l) => " ".repeat(l.length))] as const] : []; });
