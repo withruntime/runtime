@@ -1,5 +1,5 @@
 import { copiesOf } from "./authors.js";
-import { drawnOf, envOf, exampleOf, GUARDS, pairs } from "./needs.js";
+import { drawnOf, envOf, exampleOf, GUARDS, pairs, written } from "./needs.js";
 
 /** The files of settings that a Compose file, `text`, hands its containers (`env_file`) and will not start without, each by its path beside it; none outside its folder. */
 export function handedOf(text: string): string[] {
@@ -30,25 +30,26 @@ export function sourcesOf(all: string[], own: string[], read: (file: string) => 
 
 /** The one maker of the files of settings a Compose project reads and its folder lacks: `named`, else each that its containers are handed, its Compose file's own .env and `more`.
  * One made of .env, or of what .env is made of, is .env again; in any other a line its author filled stays as it is, and a value to be drawn is the one .env has for that name, else
- * one draw for all. What stands on the machine stays: every value of a file made before, and in a copy of .env what guards a program that has been online, where the two were not the same. */
+ * one draw for all. Laravel's own key, which its example leaves empty and its first page is an error without, is drawn in its own shape. What stands on the machine stays: every value of a file made before, and in a copy of .env what guards a program that has been online, where the two were not the same. */
 export async function dotenvsOf({ all, own, read, stack, pre, more, insists, lacks, online, held, plain, draw }: Asks, named?: string[]): Promise<Dotenv[]> {
   const main = `${pre}.env`, tops = [...new Set([main, ".env"])], from = sourcesOf(all, own, read), handed = named ?? handedOf(stack).map((f) => pre + f);
+  const laravel = own.some((f) => /(^|\/)artisan$/.test(f));
   const drawn = new Map<string, string>(), made = new Map<string, Promise<Dotenv | undefined>>(), was = new Map<string, Promise<string | undefined>>();
   const before = (file: string) => was.get(file) ?? was.set(file, held(file)).get(file)!;
   const chain = (file: string): string[] => { const its = all.includes(file) ? undefined : from(file); return its && its !== file ? [file, ...chain(its)] : [file]; };
   const textOf = async (file: string) => (all.includes(file) ? (own.includes(file) ? read(file) : "").replace(/\r/g, "") : (await make(file))?.text ?? "");
   const make = (file: string) => made.get(file) ?? made.set(file, makes(file)).get(file)!;
   const makes = async (file: string): Promise<Dotenv | undefined> => {
-    const its = from(file), there = await before(file), hands = handed.includes(file), its_ = file === main ? insists : [];
+    const its = from(file), there = await before(file), hands = handed.includes(file), its_ = [...(file === main ? insists : []), ...(its && laravel && /^APP_KEY=[ \t]*$/m.test(read(its)) ? ["APP_KEY"] : [])];
     if (!its && !(hands ? there !== undefined || !online : its_.length)) return undefined;
-    const filled = (text: string) => (hands ? `${text}${Object.entries({ ...Object.fromEntries(pairs(there ?? "")), ...lacks }).filter(([k]) => !new RegExp(`^(?:export\\s+)?${k}[ \\t]*=`, "m").test(text)).map(([k, v]) => `${k}=${v}\n`).join("")}` : text);
+    const filled = (text: string) => (hands ? `${text}${Object.entries({ ...Object.fromEntries(written(there ?? "")), ...lacks }).filter(([k]) => !new RegExp(`^(?:export\\s+)?${k}[ \\t]*=`, "m").test(text)).map(([k, v]) => `${k}=${v}\n`).join("")}` : text);
     const top = its && (tops.includes(its) || !all.includes(its) ? its : tops.find((e) => e !== file && !chain(e).includes(file) && from(e) === its && (file !== main || all.includes(e))));
     const beside = new Map<string, string>(), taken = new Set<string>();
-    for (const e of tops) if (e !== file && !chain(e).includes(file) && (all.includes(e) || !tops.includes(file))) for (const [k, v] of pairs(await textOf(e))) if (v) beside.set(k, v);
-    const random = (k: string) => (beside.has(k) ? (taken.add(k), beside.get(k)!) : drawn.get(k) ?? drawn.set(k, drawnOf(stack, k, draw())).get(k)!);
+    for (const e of tops) if (e !== file && !chain(e).includes(file) && (all.includes(e) || !tops.includes(file))) for (const [k, v] of written(await textOf(e))) if (pairs(`${k}=${v}`)[0]?.[1]) beside.set(k, v);
+    const random = (k: string) => (beside.has(k) ? (taken.add(k), beside.get(k)!) : drawn.get(k) ?? drawn.set(k, k === "APP_KEY" && laravel ? `base64:${Buffer.from(draw(), "hex").toString("base64")}` : drawnOf(stack, k, draw())).get(k)!);
     const more_ = async (names: string[]) => (names.length ? envOf("", names, there ?? "", random, "", await plain("", there ?? "")).text.trim() : "");
     if (top) {
-      const [now, then] = [there ?? "", (await before(top)) ?? ""].map((text) => new Map<string, string>(pairs(text))) as [Map<string, string>, Map<string, string>];
+      const [now, then] = [there ?? "", (await before(top)) ?? ""].map((text) => new Map<string, string>(written(text))) as [Map<string, string>, Map<string, string>];
       const text = (await textOf(top)).replace(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=.*$/gm, (line, k: string) => (online && GUARDS(k) && now.get(k) && now.get(k) !== then.get(k) ? `${k}=${now.get(k)}` : line));
       return { file, from: its, text: filled([text.replace(/\n$/, ""), await more_(its_.filter((k) => !new RegExp(`^(?:export\\s+)?${k}[ \\t]*=`, "m").test(text)))].filter(Boolean).map((part) => `${part}\n`).join("")), given: [], values: {} };
     }

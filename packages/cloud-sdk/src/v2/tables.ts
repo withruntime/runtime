@@ -6,8 +6,8 @@ import { ASIDE } from "./needs.js";
  * service's image, settings and volumes, on a network with no way out, where nothing is but the databases this stack runs and the one `up` made it
  * (whose bytes are passed on, by name). Any other is not there. A socket in a volume could lead out past that (a cloud database's proxy), so with one nothing runs. */
 
-/** What a page's error says where its database has no tables. */
-export const TABLELESS = /relation "[^"\n]+" does not exist|UndefinedTable|no such table\b|Table '[^'\n]+' doesn't exist|SQLSTATE\[42S02\]|\bP2021\b|PendingMigrationError|Migrations are pending/i;
+/** What a page's error says where its database has no tables, or none of the functions that the same migrations make there. */
+export const TABLELESS = /relation "[^"\n]+" does not exist|ERROR:\s+function \w+\([^()\n]*\) does not exist|UndefinedTable|no such table\b|Table '[^'\n]+' doesn't exist|SQLSTATE\[42S02\]|\bP2021\b|PendingMigrationError|Migrations are pending/i;
 
 /** What runs a project's own files of SQL on its database's machine, each after the other as one: all of it is there, or none. */
 export const FROM_SQL = ["psql", "-X", "-q", "-1", "-v", "ON_ERROR_STOP=1", "-f", "-", "-U", "postgres", "postgres"];

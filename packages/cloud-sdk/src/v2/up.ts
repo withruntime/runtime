@@ -10,6 +10,7 @@ import { called, halting, parse } from "./cli.js";
 import { COPY, MACHINES, copied, copyOf, isMadeFor } from "./copies.js";
 import { handed } from "./hand.js";
 import { KEPT } from "./kept.js";
+import { PACKAGES, UNUSED } from "./packages.js";
 import { BARE, FROM_SQL, MAKE_TABLES, TABLELESS, asSql, tablesOf, whereIn } from "./tables.js";
 import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keysIn, labelOf, plainIn, withKeys, without } from "./keys.js";
 import { keyFile, savedKey } from "./login.js";
@@ -19,7 +20,7 @@ import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, shownText, st
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
-import { configOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
+import { configOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, standing, written, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { waysThere } from "./hosts.js";
 import { awayOf, desktopOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, LEFT, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
@@ -402,6 +403,8 @@ def why(s, cs):
     if not cs: return ["off", "", ""]
     c = next((c for c in cs if c["State"]["Status"] != "running"), cs[0])
     is_, said = c["State"], run("docker", "compose", "logs", "--no-log-prefix", "--tail", "500", s, err=subprocess.STDOUT).splitlines(True)
+    # The calls a trace of PHP's or Java's lists, which by its end have pushed out what went wrong.
+    said = [l for l in said if not re.match(r"\s*(#\d+ |at [\w$.<>/@]+\(|\.\.\. \d+ (more|common frames))", l)] or said
     # One begun again and again that ends on the same words has said why the first time.
     logs = "".join(said[-20:] if len(set(said[-20:])) > 2 else list(dict.fromkeys(said))[:20])
     code = f"code {is_['ExitCode']}{', out of memory' if is_['OOMKilled'] else ''}"
@@ -555,6 +558,10 @@ done; true`;
 
 /** A container Docker waits up to a minute to begin again, though what it lacked is there now: stopped, so this start is its first (its volumes stay). */
 export const RESTED = "docker compose ps -q --status restarting 2> /dev/null | xargs -r docker stop > /dev/null 2>&1; true";
+
+/** What a stack runs and does not build, pulled before its build. One that a service builds and another only names (a web service and its workers) is asked of
+ * no registry: Compose asks for an untagged one though it is here, is refused, and then stops each other pull too. With none to pull one that is built is named, which is skipped: no name is every one. `made`: images built here by hand. */
+export const PULLS = (made: string[] = []): string => `docker compose pull --quiet --ignore-buildable --policy missing $(docker compose config --format json 2> /dev/null | python3 -I -c ${quoted(`import json, sys; its = json.load(sys.stdin)["services"]; here = {s.get("image") for s in its.values() if s.get("build")} | set(sys.argv[1:]); print(*([n for n, s in its.items() if s.get("image") and not s.get("build") and s["image"] not in here] or [n for n, s in its.items() if s.get("build")][:1]))`)}${made.map((m) => ` ${quoted(m)}`).join("")}) || true`;
 
 /** The images that earlier builds of a stack left without a name, taken away before the next: each held its layers for ever, until the disk was full.
  * Only what a build made and no registry knows (a container someone committed may hold their data), and Docker keeps one that a container still has. */
@@ -1124,7 +1131,7 @@ const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-
 /** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; once something takes the call and it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
 const ERRED = String.raw`for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -sk -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0/") || { [ $? = 7 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}; [ "$s" = 503 ] || break; sleep 1; done
 case $s in 404) for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
-5??) echo "$s"; bash -c "$1" | grep -vE '^#[0-9]+ |^\[stacktrace\]|^"\} *$|:[0-9]+ (Accepted|Closing)$' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
+5??) echo "$s"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
 /** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
  * is this: online, and none of the project's (5 recorded projects were told as online so). */
 const SAMPLE = "Hello from a Runtime App";
@@ -1520,8 +1527,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (project.kind === "app" && project.front) Object.assign(aside, { [PAGE_AT]: PAGE, [PAGE_AT.replace("mjs", "json")]: JSON.stringify({ ...project.front, run: project.front.run.map((r) => ({ ...r, run: r.run ?? project.web })) }) });
   for (const [example, to] of project.kind === "compose" ? [] : project.settings ?? []) if (!all.includes(to)) {
     const was = (await gave(kind === "site" ? "" : `/app/${to}`, `${at}/${to}`)) ?? "";
-    const its = new Map([...Object.entries(env ?? {}), ...pairs(was)]);
-    aside[to] = read(example).replace(/\r/g, "").replace(/^(?:export[ \t]+)?([A-Z][A-Z0-9_]*)[ \t]*=.*$/gm, (line, k: string) => (its.has(k) ? `${k}=${its.get(k)}` : line));
+    const its = new Map([...Object.entries(env ?? {}), ...written(was)]);
+    aside[to] = read(example).replace(/\r/g, "").replace(/^(?:export[ \t]+)?([A-Z][A-Z0-9_]*)[ \t]*=.*$/gm, (line, k: string) => (its.has(k) ? standing(line, its.get(k)!) : line));
     say(`${to} is not in your folder: created there from ${example}. To set your own, write ${to} and run this again.`);
   }
   const seals = stack === undefined || own.includes(`${pre}.env`) ? [] : sealsOf(stack), begunWith = !seals.length || anew ? "" : (await gave(`${its}/.env`, `${at}/${pre}.env`)) ?? "";
@@ -1654,10 +1661,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const byHand = kind === "compose" ? firstOf(own, read) : [];
   for (const { at } of byHand) say(`One of its Dockerfiles copies what ${at || "its top"} builds, which is not in your folder: building it there first.`);
   const owned = `{ [ -e ${srv} ] || install -d ${mine.length ? "-o 1000 -g 1000 " : ""}${srv}; } && chown -hR "$(stat -c %u:%g ${srv})" ${at} && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'`;
+  const madeNames = keys.flatMap((k) => /^image:(\S+)$/.exec(k)?.[1] ?? []);
   const madeHere = keys.flatMap((k) => { const name = /^image:(\S+)$/.exec(k)?.[1], its = name && imageMadeBy(name, own, read); return its ? [`docker build -t ${quoted(name)} -f ${quoted(`${srv}/${its.file}`)} ${quoted(`${srv}/${its.at}`)} && `] : []; }).join("");
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
-  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ docker compose pull --quiet --ignore-buildable --policy missing || true; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build`;
-  const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}`;
+  const hides = kind === "compose" && !project.text && !project.beside && own.some((f) => /(^|\/)(package\.json|composer\.json|uv\.lock|poetry\.lock)$/.test(f));
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ ${PULLS(madeNames)}; } && BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build${hides ? ` && { docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(PACKAGES)} ${srv}.put ${srv} || true; }` : ""}`;
+  const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}${hides ? ` && { ${UNUSED(srv)}; }` : ""}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
   const from = kind === "compose" || !project.build ? "." : kind === "site" && project.out ? project.out : BUILT.filter((d) => d !== "public" || !sent.includes(`${of}public/index.html`)).map((d) => `${of}${d}`).join(" ");

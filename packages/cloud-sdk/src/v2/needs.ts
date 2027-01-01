@@ -92,8 +92,17 @@ export function gpusOf(text: string): Record<string, string> {
   }));
 }
 
+/** What a line of an environment's file sets, `is` the part after its `=`: what stands in quotes, whole, else all before a comment. */
+const valueOf = (is: string) => /^(["'])(.*?)\1\s*(?:#.*)?$/.exec(is.trim())?.[2] ?? is.replace(/(^|\s+)#.*$/, "").trim();
+/** The names an environment's file holds, each with what stands after its `=` as it is written: to write it again, never its value, which without its quotes is another or an error. */
+export const written = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/gm)].map(([, k, v]) => [k!, v!.trim()] as const);
+/** An example's `line` with `is`, what its name has on the machine. One that an `up` until 1.85 wrote of this very line, without its quotes, is the line again. */
+export const standing = (line: string, is: string) => {
+  const [, k, v = ""] = /^(?:export\s+)?(\w+)[ \t]*=[ \t]*(.*)$/.exec(line) ?? [];
+  return /["']/.test(v) && is === v.replace(/(^|\s+)#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2") ? line : `${k}=${is}`;
+};
 /** The names and values an environment's file holds. */
-export const pairs = (text: string) => [...text.matchAll(/^(?:export\s+)?([A-Z][A-Z0-9_]*)[ \t]*=[ \t]*(.*)$/gm)].map(([, k, v]) => [k!, v!.replace(/(^|\s+)#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2")] as const);
+export const pairs = (text: string) => written(text).map(([k, v]) => [k, valueOf(v)] as const);
 
 /** The names a project's own settings, `text`, give a value: any but an address on its author's computer. */
 export const ownOf = (text: string) => pairs(text).filter(([, v]) => v && !LOCAL.test(v)).map(([k]) => k);
@@ -145,7 +154,7 @@ export function plainOf(stack: string, insists: string[], names: string[]): Reco
  * written in it, or has as its own default, stays as both say it. `plain`: values for some of `insists` that are not random ([`plainOf`]).
  * `given`: the names made here, `told`, those of them that are plain. */
 export function envOf(example: string, insists: string[], held: string, random: (name: string) => string, stack = "", plain: Record<string, string> = {}): { text: string; given: string[]; told?: string[] } {
-  const [was, given, seen] = [new Map(pairs(held)), [] as string[], new Set<string>()];
+  const [was, stands, given, seen] = [new Map(pairs(held)), new Map(written(held)), [] as string[], new Set<string>()];
   const must = new Set(insists.filter((k) => !/URL|URI|HOST|DOMAIN|MAIL|PATH|DIR|PORT|NAME|USER|REGION|ENDPOINT|ADDR|VERSION|TAG|IMAGE/.test(k)));
   const same = new Map<string, string>(), make = (k: string, old = "") => {
     const its = (old && same.get(old)) || random(k);
@@ -160,11 +169,11 @@ export function envOf(example: string, insists: string[], held: string, random: 
     if (!k) return line;
     seen.add(k);
     if (/^#/.test(v)) line = `${k}=`;
-    const value = v.replace(/(^|\s+)#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
+    const value = valueOf(v);
     if (KEPT_FOR.test(k) && !fits(k) && (was.has(k) ? /^[0-9a-f]{64}$/.test(was.get(k)!) : BLANK.test(value) || /^\.?localhost$/.test(value))) return `${k}=`;
-    return was.has(k) ? `${k}=${was.get(k)}` : fits(k) && (BLANK.test(value) || /^[A-Za-z]:[\\/]/.test(value)) ? put(k) : (SIGNS.test(k) || SEALS.test(k) || must.has(k) || (/(KEY|SECRET|TOKEN)$/.test(k) && DRAWN.test(above) && !/https?:/.test(above))) && BLANK.test(value) && !(value && new RegExp(`[:=-]\\s*["']?${value.replace(/[^\w]/g, "\\$&")}["'}]*\\s*$`, "m").test(stack)) ? `${k}=${make(k, value)}` : line;
+    return was.has(k) && (was.get(k) || !must.has(k)) ? standing(line, stands.get(k)!) : fits(k) && (BLANK.test(value) || /^[A-Za-z]:[\\/]/.test(value)) ? put(k) : (SIGNS.test(k) || SEALS.test(k) || must.has(k) || (/(KEY|SECRET|TOKEN)$/.test(k) && DRAWN.test(above) && !/https?:/.test(above))) && BLANK.test(value) && !(value && new RegExp(`[:=-]\\s*["']?${value.replace(/[^\w]/g, "\\$&")}["'}]*\\s*$`, "m").test(stack)) ? `${k}=${make(k, value)}` : line;
   }).map((line) => [...same].reduce((l, [old, its]) => l.replace(`:${old}@`, `:${its}@`).replace(new RegExp(`(?<==)${old.length < 16 ? "(?!)" : old.replace(/[^\w]/g, "\\$&")}$`), its), line));
-  const more = insists.filter((k) => !seen.has(k) && (was.has(k) || must.has(k) || fits(k))).map((k) => (!was.has(k) && fits(k) ? put(k) : `${k}=${was.get(k) ?? make(k)}`));
+  const more = insists.filter((k) => !seen.has(k) && (was.has(k) || must.has(k) || fits(k))).map((k) => (!was.has(k) && fits(k) ? put(k) : `${k}=${stands.get(k) ?? make(k)}`));
   return { text: `${[...lines, ...more].join("\n").replace(/\n+$/, "")}\n`, given, ...(told.length && { told }) };
 }
 
