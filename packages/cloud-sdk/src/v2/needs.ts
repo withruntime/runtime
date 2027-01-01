@@ -4,7 +4,7 @@ import { posix } from "node:path";
  * `addresses`: names that hold the app's own address, each to the path after it. `others`: what is left for its owner. `theirs`: its code reads a database's
  * address that its owner gives, so none is made and nothing is changed in one. `store`: each name a client of Redis over HTTPS reads, to
  * whether it holds the store's address or its password. `trusts`: names that are `true` where a visitor's own address is to be believed. */
-export type Needs = { database: Record<string, (host: string, open?: string) => string>; theirs?: true; tls?: true; store?: Record<string, "url" | "token">; secrets: string[]; addresses: Record<string, string>; trusts?: string[]; others: string[] };
+export type Needs = { database: Record<string, (host: string, open?: string) => string>; theirs?: true; tls?: true; store?: Record<string, "url" | "token">; secrets: string[]; addresses: Record<string, string>; trusts?: string[]; kind?: string; others: string[] };
 
 /** How code reads one, in each language `up` runs. */
 export const READ = /(?:process\.env\.|import\.meta\.env\.|\benv(?:iron)?(?:\.(?:get|str|db|url))?[([]\s*["'`]|\b[Gg]etenv\(\s*["']|\bENV(?:\.fetch\(|\[)\s*["']|env::var\(\s*"|(?:get|fetch)_env!?\(\s*"|GetEnvironmentVariable\(\s*"|Environment\.get\(\s*"|Platform\.environment\[\s*["']|System\/getenv\s+"|(?:lookupEnv|getEnv)\s+"|Sys\.getenv\(\s*["'])([A-Z][A-Z0-9_]*)(?=([^]{0,120}))/g;
@@ -261,7 +261,8 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const named = `${packages}\n${its(/^(?:[\w@.-]+\/){2,3}package\.json$/)}\n${code}`, neon = NEON.test(named);
   const tls = neon || /\bssl:\s*(["']require|true|\{)|sslmode["']?\s*[=:]\s*["']?(require|verify)/.test(code);
   const own = new Map(pairs(files.filter((f) => DOTENVS.includes(f)).map(read).join("\n")));
-  const lite = [...reads].some((k) => KIND_OF.test(k) && !set.includes(k) && !set.includes(`=${k}`) && /sqlite/i.test(own.get(k) || example.get(k) || new RegExp(`\\b${k}["'\\])]*\\s*(?:,|\\|\\||\\?\\?)\\s*["'\`]([\\w.-]+)`).exec(code)?.[1] || ""));
+  const kinds = [...reads].filter((k) => KIND_OF.test(k) && !set.includes(k) && !set.includes(`=${k}`)).map((k) => own.get(k) || example.get(k) || new RegExp(`\\b${k}["'\\])]*\\s*(?:,|\\|\\||\\?\\?)\\s*["'\`]([\\w.-]+)`).exec(code)?.[1] || ""), lite = kinds.some((k) => /sqlite/i.test(k));
+  if (kinds[0]) needs.kind = kinds[0];
   if ([...reads].some((k) => URL_OF.test(k) && held.has(k) && !set.includes(`=${k}`))) needs.theirs = true;
   else if (postgres || (!lite && (neon || CLIENT.test(named)))) {
     const hosted = wants.some((k) => used(k) && PART_OF.exec(k)?.[1]);

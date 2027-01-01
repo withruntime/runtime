@@ -362,12 +362,15 @@ const STORES: Record<Kind, [name: string, label: string, text: (c: Connection, f
     `/opt/mssql-tools18/bin/sqlcmd -C -b -S 127.0.0.1 -U sa -P "$MSSQL_SA_PASSWORD" -Q "if db_id('${c.db}') is null create database [${c.db}]"`)],
 };
 
+const SQL: Record<string, RegExp> = { postgres: /^(pg|postgres)/i, mysql: /mysql|maria/i, mariadb: /mysql|maria/i, sqlserver: /mssql|sqlserver/i, sqlite: /sqlite/i };
+
 /** The stores that the program of `files` connects to on its author's own computer and that nothing runs for it: the Compose text of each, on its machine's own `localhost`
  * alone, `env` the settings that say where, and `names` those of each. Its Postgres is left to [`needsOf`] where that makes one. Without them such a program ends at
  * ECONNREFUSED 127.0.0.1:27017. */
 export function storesFor(files: string[], read: Read, given: string[] = []): { services: Record<string, string>; env: Record<string, string>; names: Record<string, string[]> } | undefined {
-  const its = connectionsOf(files, read, given), managed = its.some((c) => c.kind === "postgres") ? needsOf(files, read, given) : undefined, out = { services: {} as Record<string, string>, env: {}, names: {} as Record<string, string[]> };
+  const its = connectionsOf(files, read, given), managed = its.some((c) => SQL[c.kind]) ? needsOf(files, read, given) : undefined, said = Object.values(SQL).some((is) => is.test(managed?.kind ?? "")) ? managed!.kind! : undefined, out = { services: {} as Record<string, string>, env: {}, names: {} as Record<string, string[]> };
   for (const c of its) {
+    if (said && SQL[c.kind] && !SQL[c.kind]!.test(said)) continue;
     if (c.kind === "postgres" && (managed!.theirs || Object.keys(managed!.database).length)) continue;
     const [name, label, text] = STORES[c.kind], tables = c.kind === "mongo" || c.kind === "redis" || c.kind === "sqlserver" ? [] : schemaOf(files, read, c.kind === "postgres" ? "postgres" : "mysql", true).run, made = tables.map((f) => /\bCREATE DATABASE\s+(?:IF NOT EXISTS\s+)?`?([\w-]+)/i.exec(read(f))?.[1]).find(Boolean);
     out.services[name] = text({ ...c, db: c.db || made || "app" }, tables.map((f, i) => `"./${f}:/docker-entrypoint-initdb.d/${tables.length > 1 ? `${i + 10}-` : ""}schema.sql:ro"`));
