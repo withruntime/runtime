@@ -327,18 +327,47 @@ const asidesOf = (said: string) => {
   return !config ? [] : Object.entries((JSON.parse(config) as { services?: Record<string, { build?: unknown; volumes?: { type?: string; source?: string }[] }> }).services ?? {}).filter(([, s]) => !s.build && !s.volumes?.some((v) => v.type === "bind" && v.source?.startsWith("/srv/"))).map(([service]) => service);
 };
 
+/** How a program that takes only the name it was written under, `localhost`, is told. `refused(port)` asks it as a visitor's browser asks a link, and by
+ * that name: `local`, it refuses the link's at any path, or at the one path MCP's own servers have where nothing else is at its top; that path, where
+ * a page is beside it, whose own links are made of the name. */
+const REFUSED = String.raw`import http.client, os, socket, ssl
+said, secure, tls = {}, set(), ssl._create_unverified_context()
+def over(port, host, wait): return tls.wrap_socket(socket.create_connection(("127.0.0.1", port), wait), server_hostname=host.rsplit(":", 1)[0])
+def answer(port, host, wait, path="/", **more):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=wait)
+    try:
+        if port in secure: c.sock = over(port, host, wait)
+        c.request("GET", path, headers={"Host": host, "Accept": "text/html,*/*", "X-Forwarded-For": "192.0.2.1", **more})
+        r = c.getresponse()
+        said[port, host, path] = r.status, r.getheader("content-type") or "", None if r.getheader("set-cookie") else r.getheader("location")
+        return r.status
+    except TimeoutError: return 0
+    except (OSError, http.client.HTTPException): return None
+    finally: c.close()
+def refusal(*a, **more): return is_ if 400 <= (is_ := answer(*a, **more) or 0) < 500 else None
+name = os.environ.get("ITS_NAME") or "%d-" + "0" * 32 + os.environ.get("__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS", ".runtimehost.com")
+def refused(port):
+    at, here, https = name.replace("%d", str(port)), f"localhost:{port}", {"X-Forwarded-Proto": "https"}
+    # One that refuses the name refuses it at any path; a page its author locked to this machine refuses alone, and stays so.
+    first, any_ = (refusal(port, at, 2, p, **https) for p in ("/", "/no-such-page"))
+    # Asked by the name it takes it answers otherwise, be it that nothing is at its top; one that asks who calls says the same to any name; a 400 is no name it takes.
+    if first and first == any_ and refusal(port, here, 10) not in (first, 400): return "local"
+    for p in ("/mcp", "/sse"):
+        if refusal(port, at, 2, p, **https) in (403, 421) and answer(port, here, 2, p) not in (403, 421, None): return "local" if first == 404 else p`;
+
 /** Whether a stack's services answer, looked at for up to 5 s: each `service:port` given ([`portsOf`]) is connected to on
  * this machine, where Docker takes a connection only to what listens (its `userland-proxy` is off here: a default one takes
  * any). A service is up at the first of its ports that takes one; one of another state says why, in Docker's and Linux's
  * words: `off` (it has no container), `ended`, `loops` (begun again 3 times or more), `starts` or `within` (it runs on the network of another, whose port is silent); `works`, its CPUs were busy for over 1 s of the look. Given none, as where Docker's
  * start failed: each service that ended with a failure or is unhealthy. Each port that answers is asked its page as a preview's
- * visitor asks it; `local`, those that refuse that name at any path and not `localhost`, the one they were written under. */
-export const LOOK = String.raw`import http.client, json, os, re, socket, ssl, subprocess, sys, threading, time
+ * visitor asks it ([`REFUSED`]). */
+export const LOOK = String.raw`import json, re, subprocess, sys, threading, time
+${REFUSED}
 def used(): return sum(int(x) for i, x in enumerate(open("/proc/stat").readline().split()) if i in (1, 2, 3, 6, 7)) / os.sysconf("SC_CLK_TCK")
 want, end, cpu = {}, time.monotonic() + 5, used()
 for a in sys.argv[1:]: want.setdefault(a.rsplit(":", 1)[0], []).append(int(a.rsplit(":", 1)[1]))
 def run(*c, err=subprocess.DEVNULL): return subprocess.run(c, stdout=subprocess.PIPE, stderr=err, text=True, errors="replace").stdout
-served, fronts, early, asked, said, secure, tls = set(), {}, set(), {}, {}, set(), ssl._create_unverified_context()
+served, fronts, early, asked = set(), {}, set(), {}
 def takes(port):
     if port in served: return True
     try: socket.create_connection(("127.0.0.1", port), 2).close()
@@ -354,31 +383,15 @@ def takes(port):
     elif is_ and (is_ == 404 or is_ >= 500) and begins(port): fronts[port] = is_; early.add(port)
     else: served.add(port)
     return port in served
-def over(port, host, wait): return tls.wrap_socket(socket.create_connection(("127.0.0.1", port), wait), server_hostname=host.rsplit(":", 1)[0])
 def speaks(port):
     try: over(port, "localhost", 2).close()
     except OSError: return False
     return True
-def answer(port, host, wait, path="/", **more):
-    c = http.client.HTTPConnection("127.0.0.1", port, timeout=wait)
-    try:
-        if port in secure: c.sock = over(port, host, wait)
-        c.request("GET", path, headers={"Host": host, "Accept": "text/html,*/*", "X-Forwarded-For": "192.0.2.1", **more})
-        r = c.getresponse()
-        said[port, host, path] = r.status, r.getheader("content-type") or "", None if r.getheader("set-cookie") else r.getheader("location")
-        return r.status
-    except TimeoutError: return 0
-    except (OSError, http.client.HTTPException): return None
-    finally: c.close()
-def refusal(*a, **more): return is_ if 400 <= (is_ := answer(*a, **more) or 0) < 500 else None
-name = os.environ.get("ITS_NAME") or "%d-" + "0" * 32 + os.environ.get("__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS", ".runtimehost.com")
 def ask(port):
-    # One that refuses the name refuses it at any path; a page its author locked to this machine refuses alone, and stays so.
-    first, any_ = (refusal(port, name % port, 2, p, **{"X-Forwarded-Proto": "https"}) for p in ("/", "/no-such-page"))
-    # Asked by the name it takes it answers otherwise, be it that nothing is at its top; one that asks who calls says the same to any name; a 400 is no name it takes.
-    if first and first == any_ and refusal(port, f"localhost:{port}", 10) not in (first, 400): local.append(port)
+    if (at := refused(port)) == "local": local.append(port)
+    elif at: closed[port] = at
     # What its link opens, by the name that link uses: a page, or the way to one.
-    at = f"localhost:{port}" if port in local else name % port
+    at = f"localhost:{port}" if port in local else name.replace("%d", str(port))
     is_, kind, to = said.get((port, at, "/"), (0, "", None))
     # Asked over HTTPS, it sends its visitor to that same address, and does so again there.
     if 300 <= is_ < 400 and to in ("/", f"https://{at}", f"https://{at}/"): rounds.append(port)
@@ -447,7 +460,7 @@ if used() - cpu <= 1:
     left = {s: cs for s, cs in left.items() if s in within or len(quiet[s]) == len(want[s])}
 # Behind a proxy with nothing there, what ended says why.
 if fronts or not want: left = {**{s: cs for s in services() if any(map(bad, cs := held(s)))}, **left}
-local, pages, rounds, away, turned, instead, asks = [], [], [], [], {}, {}, [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
+local, closed, pages, rounds, away, turned, instead, asks = [], {}, [], [], [], {}, {}, [threading.Thread(target=ask, args=(p,)) for s, ps in want.items() for p in ps if p not in quiet[s]]
 for t in asks: t.start()
 for t in asks: t.join()
 for s, ps in want.items():
@@ -455,7 +468,7 @@ for s, ps in want.items():
     to = next((p for p in ps if p in secure and p in served and p not in rounds), None)
     if to: instead.update({p: to for p in ps if p not in secure and p in rounds + away + quiet[s]})
     if s not in left and (its := [str(p) for p in ps if p in rounds and p not in instead]): turned[s] = ["turns", f"port {', '.join(its)} redirects every visitor to the address they asked for, over and over. Runtime serves HTTPS itself and passes plain HTTP on: turn off this service's own redirect to HTTPS, or have it read X-Forwarded-Proto", run("docker", "compose", "logs", "--no-log-prefix", "--tail", "20", s, err=subprocess.STDOUT)]
-print(json.dumps({"local": sorted(local), "pages": sorted(pages), "secure": sorted(secure), "instead": instead, "left": {**{s: why(s, cs) for s, cs in left.items()}, **turned}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else "", "works": used() - cpu > 1 or bool(fronts) and starting()}))`;
+print(json.dumps({"local": sorted(local), "closed": closed, "pages": sorted(pages), "secure": sorted(secure), "instead": instead, "left": {**{s: why(s, cs) for s, cs in left.items()}, **turned}, "quiet": [p for s, q in quiet.items() if s not in left for p in q], "ps": run("docker", "compose", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}") if left else "", "works": used() - cpu > 1 or bool(fronts) and starting()}))`;
 
 /** The ports that a stack's services on its machine's own network (`network_mode: host`) listen at, which its Compose file has no place to
  * say: each that answers a request, else each there is, once two looks agree. Those on 127.0.0.1 are its machine's alone, but for the page of a
@@ -1156,14 +1169,19 @@ const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-
 /** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks, which goes on where that page sends it on this same address, with its cookies; once something takes the call and it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
 export const ERRED = String.raw`u=/; j=$(mktemp); trap 'rm -f $j' EXIT; for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -sk -m 20 -b $j -c $j -w '\n%{http_code} %{redirect_url}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$u") || { [ $? = 7 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}
 case $s in 3??\ http*://127.0.0.1[:/]*) l=${"$"}{s#*://}; l=/${"$"}{l#*/}; [ "$l" != "$u" ] || exit 0; u=$l; continue;; esac; s=${"$"}{s%% *}; [ "$s" = 503 ] || break; sleep 1; done
-case $s in 404) [ $u = / ] || exit 0; for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
+case $s in 404) [ $u = / ] || exit 0; for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; [ -n "$t" ] || case $(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' "$2://127.0.0.1:$0/mcp") in 40[056]) t=/mcp;; esac; echo "404 $t";;
 5??) echo "$s ${"$"}{u%%\?*}"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
+const CLIENT = (name: string, at: URL) => `To add it to Claude Code: claude mcp add --transport http ${name} '${at}'`;
 /** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
  * is this: online, and none of the project's (5 recorded projects were told as online so). */
 const SAMPLE = "Hello from a Runtime App";
-/** Says `sample` where that answers, and `local` where the program at port $0 of the machine it runs on refuses, at any path, the name a visitor asks for, and not `localhost`, the one it was written under ([`LOOK`]). */
-export const STRICT = String.raw`n="${"$"}{ITS_NAME:-$0-$(printf '0%.0s' {1..32})${"$"}{__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS:-.runtimehost.com}}"; ask() { curl -s -m 10 -o /dev/null -w '%{http_code}' -H "Host: $1" -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$p$2"; }; p=$0
-a=$(ask "$n" /); case $a in 4??) [ "$(ask "$n" /no-such-page)" = "$a" ] && case $(ask "localhost:$p" /) in "$a"|400) ;; *) echo local;; esac;; esac; curl -s -m 5 --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$p/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`;
+/** Says `sample` where that answers, and what the program at port $0 of the machine it runs on refuses a visitor's name at ([`REFUSED`]). */
+export const STRICT = (port: number): string[] => ["bash", "-c", `python3 -I -c "$1" "$0"; curl -s -m 5 --retry 10 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$0/" | head -c 40 | grep -qx '${SAMPLE}' && echo sample; true`, String(port), `${REFUSED}\nimport sys; print(refused(int(sys.argv[1])) or "")`];
+/** What its owner is told of a program that refuses, `at` what [`REFUSED`] says, the name of its own link `url`. */
+const refusedAt = (name: string, port: number, url: string, at = ""): string[] =>
+  at === "local" ? [`${name} accepts only the name localhost:${port}, so its link uses that name: it treats every visitor as local. A domain of your own is passed on as it is: add it to the names ${name} accepts.`]
+  : at.startsWith("/") ? [`${name} refuses its own address at ${at}: its MCP server accepts only localhost. Add "${new URL(url).host}" to its allowed_hosts, or give it host="0.0.0.0": https://withruntime.com/how-to/fix-mcp-invalid-host-header`]
+  : [];
 const wordsOf = (chunk: string) => (!ours || chunk.startsWith(UNSET) ? chunk : chunk.split(LAST)[1] ?? "");
 /** What Docker writes, with each of its warnings told once: every one of its commands warns again of the same file. That a file still says its `version` is nothing to act on. */
 export function warnedOnce(): (chunk: string) => string {
@@ -1456,7 +1474,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       if (place === undefined || !url) continue;
       const its = place || service ? [] : routesOfCode(own, read), to = new URL(url);
       to.pathname = place;
-      say(`${service ? `${service}: its` : "Its"} program has no page at /, which returns 404.${place ? ` It responds here: ${to}` : its.length ? ` Its code names: ${its.join(", ")}` : ""}`);
+      say(`${service ? `${service}: its` : "Its"} program has no page at /, which returns 404.${place ? ` It responds here: ${to}${place === "/mcp" ? `, as an MCP server. ${CLIENT(service || name, to)}` : ""}` : its.length ? ` Its code names: ${its.join(", ")}` : ""}`);
     }
     const [all_, its] = [[...new Set((await Promise.all(away)).flat())], (await Promise.all(built)).flat()], [keys, marks] = [false, true].map((is) => [...new Set(its.filter(([, v]) => PLACEHOLDER.test(v) === is).map(([k]) => k))]) as [string[], string[]];
     if (unlooked) say(`Could not check from here whether its URL exposes a private file or a secret (${unlooked.message}): open it yourself, and try /.env.`);
@@ -1795,7 +1813,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   /** Asked by its own name, never by one like it: a program that takes that name alone refuses every other, as it should. */
   const itsHost = () => (made?.["url"] ? new URL(String(made["url"])).hostname : ""), asIts = (host = "", at = "") => (host ? { env: { ITS_NAME: at + host } } : {});
-  type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string; local?: number[]; pages?: number[]; secure?: number[]; instead?: Record<string, number>; works?: boolean };
+  type Look = { left: Record<string, [state: string, why: string, logs: string]>; quiet: number[]; ps: string; local?: number[]; closed?: Record<string, string>; pages?: number[]; secure?: number[]; instead?: Record<string, number>; works?: boolean };
   const looked = async (...of: string[]) => JSON.parse(String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...of], ...asIts(/^\d+-([0-9a-f]{32}\..+)$/.exec(itsHost())?.[1], "%d-") }))["stdout"])) as Look;
   if (code !== 0) {
     if (kind === "compose") for (const [service, [, why, logs]] of Object.entries((await looked().catch(() => undefined))?.left ?? {})) say(`${service}: ${why}. ${LAST}${logs}`);
@@ -1844,7 +1862,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
         if (p?.["host"] === "localhost" && !local) p = await link({ protocol: look.secure?.includes(port) ? "https" : "http", host: "public" });
         if (!p) continue;
         if (p["token"]) closed.push(port);
-        if (local) say(`${service} accepts only the name localhost:${port}, so its link uses that name: it treats every visitor as local.`);
+        for (const line of refusedAt(service, port, String(p["url"]), local ? "local" : look.closed?.[port])) say(line);
         const url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
         if (print) serves(url, port, service);
         else slow[service] = `${slow[service] ?? ""} ${url}`;
@@ -1958,7 +1976,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (fresh && !unmet()) await call("exec", { id, cwd: "/", cmd: ["bash", "-c", fresh] }).catch(() => ({}));
   if (kind === "app" && (await erred(8080, "true"))) return MENDED;
   if (schema?.left.length && (await tableless())) say(`Its database has no tables, and nothing it runs created them. ${named_(schema.left)} may: ${bySql(schema.left[0]!)}`);
-  const seen = kind === "app" ? String((await call("exec", { id, cwd: "/", cmd: ["bash", "-c", STRICT, "8080"], ...asIts(itsHost()) }).catch(() => ({}) as Thing))["stdout"]).trim() : "";
+  const seen = kind === "app" ? String((await call("exec", { id, cwd: "/", cmd: STRICT(8080), ...asIts(itsHost()) }).catch(() => ({}) as Thing))["stdout"]).trim() : "";
   if (seen === "sample" && !own.some((f) => /\.(py|[cm]?[jt]s|rb|go|html)$/.test(f) && read(f).includes(SAMPLE))) {
     const start = (await call("get", { id }))["start"] as Thing | undefined, last = String(start?.["lastLines"] ?? "");
     if (unmet() && mends(last)) return MENDED;
@@ -1970,7 +1988,6 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   await itsSchedules(8080);
   let refused: Error | undefined;
   const local = seen === "local";
-  if (local) say(`${name} accepts only the name localhost:8080, so its link uses that name: it treats every visitor as local.`);
   const linked = (more: Thing) => callRoute(t, routes["previews.create"]!, { id, port: 8080, ...more }).catch((e: Error) => void (refused = e)) as Promise<Thing | undefined>;
   let link = (await linked(local ? { host: "localhost" } : {})) ?? {};
   if (link["host"] === "localhost" && !local) link = (await linked({ host: "public" })) ?? link;
@@ -1978,8 +1995,9 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (url === undefined) return say(/previews:create/.test(String(refused)) ? UNTOLD(name) : `${name} is running, but its URL could not be created: ${refused?.message}`), 0;
   const spoken = project.kind === "app" && project.spoken ? new URL("/mcp", String(url)) : undefined;
   if (spoken) spoken.search = new URL(String(url)).search;
+  for (const line of refusedAt(name, 8080, String(url), seen)) say(line);
   serves(String(spoken ?? url), 8080);
-  if (spoken) pageAt_(8080).place = undefined, say(`${name} is an MCP server written for programs on the same computer. It is online at /mcp, unchanged. To add it to Claude Code: claude mcp add --transport http ${name} '${spoken}'`);
+  if (spoken) pageAt_(8080).place = undefined, say(`${name} is an MCP server written for programs on the same computer. It is online at /mcp, unchanged. ${CLIENT(name, spoken)}`);
   await warned();
   const share = (to: string) => `npx withruntime previews create ${String(id)} --port 8080 --visibility ${to}`;
   if (link["visibility"] === "public") say(`Its URL is public. To make it private: ${share("private")}`);
