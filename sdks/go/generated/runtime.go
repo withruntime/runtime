@@ -307,12 +307,12 @@ type Live struct {
 	whole []byte
 }
 
-// errSilent ends a call in which nothing moved, sent or answered, for callTimeout: a link that stopped answering. It is
-// counted in tenths while this process runs: one that stood still (a laptop asleep) first hears what came meanwhile.
-var errSilent = fmt.Errorf("withruntime: no data sent or received for %s: %w", callTimeout, context.DeadlineExceeded)
+// errSilent ends a call whose answer said nothing for callTimeout: a link that stopped answering. An upload's answer
+// begins while it still arrives. The time is counted in tenths while this process runs: one that stood still (a laptop
+// asleep) first hears what came meanwhile.
+var errSilent = fmt.Errorf("withruntime: the API sent nothing for %s: %w", callTimeout, context.DeadlineExceeded)
 
-// silent is a body, each read of it heard by its call's silence (quiet): a request's, taken as it is sent, or (cancel
-// set) its answer's, whose close ends the call.
+// silent is an answer's body, each read of it heard by its call's silence (quiet), its close the call's end.
 type silent struct {
 	io.ReadCloser
 	quiet  *atomic.Int32
@@ -326,9 +326,7 @@ func (b *silent) Read(p []byte) (int, error) {
 }
 
 func (b *silent) Close() error {
-	if b.cancel != nil {
-		b.cancel()
-	}
+	b.cancel()
 	return b.ReadCloser.Close()
 }
 
@@ -924,10 +922,6 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		if err != nil {
 			cancel()
 			return err
-		}
-		if quiet != nil && len(payload) > 0 {
-			req.GetBody = func() (io.ReadCloser, error) { return &silent{io.NopCloser(bytes.NewReader(payload)), quiet, nil}, nil }
-			req.Body, _ = req.GetBody()
 		}
 		if wantsRaw {
 			req.Header.Set("accept", "application/octet-stream")

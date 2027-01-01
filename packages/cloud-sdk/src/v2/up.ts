@@ -1349,6 +1349,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (ignored.length) say(`Uploaded even though git ignores them, because the Compose file or Dockerfile uses them: ${ignored.join(", ")}`);
 
   if (bidden) delete asked["start"];
+  const opened = kind === "compose" ? (asked["visibility"] ?? asked["public"]) : undefined, opens = opened !== undefined && { visibility: /^(true|public)$/.test(String(opened)) ? "public" : "private" };
+  if (opens) for (const its of ["visibility", "public"]) delete asked[its];
   const settings = asked;
   const labels: Record<string, unknown> = { ...(asked["labels"] as Thing | undefined), [FOLDER]: folder, [PRODUCT]: product, ...(keys.length && { [MENDS]: keys.join(" ") }) };
   const marks = (made?.["labels"] as Thing | undefined) ?? {}, was = String(marks[PRODUCT]), old = made?.["id"], [, since, then] = /^(\d+)\/(.*)$/.exec(String(marks[UNSERVED])) ?? [];
@@ -1871,15 +1873,16 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     pages = [...ofApp(), ...pages.filter((p) => !ofApp().includes(p))];
     let [look, untold]: [Look, boolean] = [{ left: {}, quiet: [], ps: "" }, false];
     let own_ = false;
-    const linked = new Set<number>(), closed: number[] = [], slow: Record<string, string> = {};
+    const linked = new Set<number>(), closed: number[] = [], shown_: number[] = [], slow: Record<string, string> = {};
     const share = async (its: typeof ports, print = true) => {
       for (const { service, port } of its.filter((p) => !linked.has(p.port))) {
         linked.add(port);
         const local = look.local?.includes(port), link = async (more: Thing) => (await callRoute(t, routes["previews.create"]!, { id, port, ...more }).catch((e: unknown) => { if (!(untold = /previews:create/.test(String(e)))) throw e; })) as Thing | undefined;
-        let p = await link({ protocol: look.secure?.includes(port) ? "https" : "http", ...(local && { host: "localhost" }), ...(own_ && { visibility: "private" }) });
+        let p = await link({ protocol: look.secure?.includes(port) ? "https" : "http", ...(local && { host: "localhost" }), ...(own_ ? { visibility: "private" } : ofApp().some((p) => p.service === service) && opens) });
         if (p?.["host"] === "localhost" && !local) p = await link({ protocol: look.secure?.includes(port) ? "https" : "http", host: "public" });
         if (!p) continue;
         if (p["token"]) closed.push(port);
+        else if (p["visibility"] === "public") shown_.push(port);
         for (const line of refusedAt(service, port, String(p["url"]), local ? "local" : look.closed?.[port])) say(line);
         const url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
         if (print) serves(url, port, service);
@@ -1955,6 +1958,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     for (const [service, [, why, logs]] of dead) say(`${service} isn't responding${slow[service] ? ` after ${waited} s` : ""}: ${why}.${slow[service] ? ` If it's just slow to start, this link opens it once it responds:${slow[service]}\n` : " "}${LAST}${logs}`);
     if (dead.length) say(`${look.ps}Fix it and run this again. Its full logs: npx withruntime containers exec ${name} --user root -- docker compose --project-directory ${its} logs`);
     if (untold && !dead.length) say(UNTOLD(name));
+    for (const port of shown_) say(`${shown_.length + closed.length > 1 ? `Port ${port}: its` : "Its"} URL is public. To make it private: npx withruntime previews create ${String(id)} --port ${port} --visibility private`);
     for (const port of dead.length ? [] : closed) {
       const share = `npx withruntime previews create ${String(id)} --port ${port}`;
       say(`${closed.length > 1 ? `Port ${port}: the` : "The"} link is private and works for a day. For a new link: ${share}. To make it public: ${share} --visibility public`);

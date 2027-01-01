@@ -269,7 +269,8 @@ public final class Transport {
   }
 
   /** Sends {@code b} with {@code payload}, its answer read whole: ended once nothing of either moved for
-   * CALL_TIMEOUT_MS, never for how long they take. It is counted in tenths while this process runs: one that stood
+   * CALL_TIMEOUT_MS, never for how long they take. Java's client tells of an answer only once it sent all of the
+   * payload, so what it took of that counts too. It is counted in tenths while this process runs: one that stood
    * still (a laptop asleep) first hears what came meanwhile. */
   private HttpResponse<?> bySilence(HttpClient by, HttpRequest.Builder b, String method, byte[] payload) throws IOException, InterruptedException {
     AtomicInteger quiet = new AtomicInteger();

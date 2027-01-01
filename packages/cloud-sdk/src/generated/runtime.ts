@@ -2923,10 +2923,9 @@ export class Silence {
   /** Internal: ends the request itself, when it has no signal. */
   onEnd: ((e: Error) => void) | undefined;
 
-  /** If `begun` is false, the time starts at the first byte sent or received. */
-  constructor(ms: number = SILENT_MS, begun = true) {
+  constructor(ms: number = SILENT_MS) {
     this.#ms = ms;
-    if (begun) this.heard();
+    this.heard();
   }
 
   /** A signal that aborts when the time is up. */
@@ -3217,7 +3216,7 @@ export class Transport {
       let text = "";
       let bytes: Uint8Array | undefined;
       let live: Live | undefined;
-      const quiet = new Silence(silentMs, init.data === undefined);
+      const quiet = new Silence(silentMs);
       let unmade: { why: unknown } | undefined;
       try {
         const timeout = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);

@@ -93,6 +93,7 @@ Every guide has been tested on the live cloud:
 | [Deploy an OpenAI Agents SDK agent, with streaming and memory](https://withruntime.com/how-to/deploy-openai-agents-sdk) | — |
 | [Deploy Payload CMS with Postgres](https://withruntime.com/how-to/deploy-payload-cms) | — |
 | [Deploy a Phoenix app with Postgres and LiveView](https://withruntime.com/how-to/deploy-phoenix) | — |
+| [Self-host a Pipecat voice bot](https://withruntime.com/how-to/deploy-pipecat-bot) | — |
 | [Deploy a web scraper or PDF service with Playwright, Puppeteer or Selenium](https://withruntime.com/how-to/deploy-playwright-app) | — |
 | [Deploy a Pydantic AI agent: a chat page or an API, at one URL](https://withruntime.com/how-to/deploy-pydantic-ai-agent) | — |
 | [Deploy a Rails app with Postgres](https://withruntime.com/how-to/deploy-rails) | — |

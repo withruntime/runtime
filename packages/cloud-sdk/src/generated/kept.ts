@@ -476,10 +476,10 @@ function keptOn(m: Modules): Kept {
         answer = new Coming(stream, zstd, get("content-length"));
         ok({ status, ok: status >= 200 && status < 300, statusText: "", headers: { get }, body: answer });
       });
-      if (typeof body === "function") written(stream, body(), () => quiet.heard()).catch(end);
-      else if (packs && body !== undefined) written(stream, packed(m.zlib as Zlib, body), () => quiet.heard()).catch(end);
-      else if (body instanceof Blob) sendFile(stream, body, () => quiet.heard()).catch(end);
-      else if (body !== undefined) send(stream, body, () => quiet.heard());
+      if (typeof body === "function") written(stream, body()).catch(end);
+      else if (packs && body !== undefined) written(stream, packed(m.zlib as Zlib, body)).catch(end);
+      else if (body instanceof Blob) sendFile(stream, body).catch(end);
+      else if (body !== undefined) send(stream, body);
     });
   }
 
@@ -488,7 +488,6 @@ function keptOn(m: Modules): Kept {
     const key = url.origin;
     const body = sent.body;
     if (!own(f) || ("Bun" in globalThis && proxied(url.hostname))) return web(f)(url, sent);
-    sent.quiet.heard();
     if (url.protocol !== "https:" || plain.has(key) || (!held.has(key) && proxied(url.hostname))) return web(byProxy)(url, inPieces(sent));
     const headers = { ...sent.headers };
     if (m.zlib?.createZstdDecompress && !headers["accept-encoding"]) headers["accept-encoding"] = "zstd";
@@ -519,18 +518,17 @@ function keptOn(m: Modules): Kept {
   };
 }
 
-/** `sent` for the runtime's own fetch, a body past one [`FRAME`] a piece at a time, each heard as it is asked for,
- * its length still said: fetch tells nothing of what it sent, and Node.js's ends a call 300 s after it was handed all of
+/** `sent` for the runtime's own fetch, a body past one [`FRAME`] a piece at a time,
+ * its length still said: Node.js's fetch ends a call 300 s after it was handed all of
  * a body at once. A redirect refused and no window: else fetch keeps all it sent, to send it elsewhere. */
 function inPieces(sent: Sent): Sent {
-  const { body: whole, quiet } = sent;
+  const { body: whole } = sent;
   const streamed = (body: ReadableStream<Uint8Array>, headers = sent.headers) => ({ ...sent, headers, body, duplex: "half", redirect: "error", window: null }) as unknown as Sent;
   if (typeof whole === "function") {
     const all = whole()[Symbol.asyncIterator]();
     return streamed(new ReadableStream({
       async pull(c) {
         const { done, value } = await all.next();
-        quiet.heard();
         if (done) c.close();
         else c.enqueue(value);
       },
@@ -543,7 +541,6 @@ function inPieces(sent: Sent): Sent {
   let at = 0;
   const pieces = new ReadableStream<Uint8Array>({
     async pull(c) {
-      quiet.heard();
       const from = at;
       at += FRAME;
       c.enqueue(body instanceof Blob ? await read(body, from) : body.slice(from, at));
@@ -554,21 +551,19 @@ function inPieces(sent: Sent): Sent {
 }
 
 /** `body` written to `stream`: one of a [`FRAME`] at most whole, as the stream's end; a longer one that much at a time,
- * two pieces ahead, `heard` as each is taken: bytes as they are; a string as it is encoded into two buffers, each filled
+ * two pieces ahead: bytes as they are; a string as it is encoded into two buffers, each filled
  * again once its last write was taken, never encoded whole before its first byte leaves (179 MB on a Zen 3 guest: 0.36 s
  * and a second copy of the body before it; 0.09-0.22 s less per upload). Each piece is encoded from at most [`FRAME`]
  * characters, which fill it before their last: encodeInto never splits a character, so a pair astride a piece's end goes
  * whole into the next. */
-function send(stream: H2Stream, body: string | Uint8Array, heard: () => void): void {
-  if (body.length <= FRAME) return stream.end(body, heard);
+function send(stream: H2Stream, body: string | Uint8Array): void {
+  if (body.length <= FRAME) return stream.end(body);
   const encoder = new TextEncoder();
   let at = 0;
   const fill = (piece: Uint8Array) => {
     const { read, written } = typeof body === "string" ? encoder.encodeInto(body.slice(at, at + FRAME), piece) : { read: FRAME, written: 0 };
     stream.write(typeof body === "string" ? piece.subarray(0, written) : body.subarray(at, at + FRAME), (e) => {
-      if (e) return;
-      heard();
-      if (at < body.length) fill(piece);
+      if (!e && at < body.length) fill(piece);
     });
     at += read;
     if (at >= body.length) stream.end();
@@ -591,11 +586,11 @@ export async function* ahead(next: () => Promise<Uint8Array> | undefined): Async
   }
 }
 
-/** `pieces` written to `stream`, two ahead, `heard` as each is taken. Rejects when they cannot be made. */
-async function written(stream: H2Stream, pieces: AsyncIterable<Uint8Array>, heard: () => void): Promise<void> {
+/** `pieces` written to `stream`, two ahead. Rejects when they cannot be made. */
+async function written(stream: H2Stream, pieces: AsyncIterable<Uint8Array>): Promise<void> {
   const taken: Promise<boolean>[] = [];
   for await (const piece of pieces) {
-    taken.push(new Promise((ok) => stream.write(piece, (e) => (e || heard(), ok(!e)))));
+    taken.push(new Promise((ok) => stream.write(piece, (e) => ok(!e))));
     if (taken.length > 1 && !(await taken.shift())) return;
   }
   stream.end();
@@ -632,15 +627,14 @@ async function read(file: Blob, at: number, most = FRAME): Promise<Uint8Array> {
   return piece;
 }
 
-/** `file` written to `stream` a [`FRAME`] at a time, the next one read as each is taken, `heard` then. Rejects when the
+/** `file` written to `stream` a [`FRAME`] at a time, the next one read as each is taken. Rejects when the
  * file cannot be read; a stream that ended says so itself. */
-async function sendFile(stream: H2Stream, file: Blob, heard: () => void): Promise<void> {
+async function sendFile(stream: H2Stream, file: Blob): Promise<void> {
   let next = read(file, 0);
   for (let at = FRAME; ; at += FRAME) {
     const piece = await next;
     if (at < file.size) (next = read(file, at)).catch(() => {});
     if (!(await new Promise<boolean>((ok) => stream.write(piece, (e) => ok(!e))))) return;
-    heard();
     if (at >= file.size) return stream.end();
   }
 }
