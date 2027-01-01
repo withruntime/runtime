@@ -4050,7 +4050,7 @@ def _error(status: int, text: bytes, headers: httpx.Headers, said: Optional[Dict
     code = err.get("code") or f"http_{status}"
     cls = _FAMILY.get(code, RuntimeApiError)
     return cls(status, code, err.get("message") or text.decode(errors="replace"),
-               err.get("requestId") or headers.get("request-id", ""), _retry_after_ms(headers.get("retry-after")),
+               err.get("requestId") or headers.get("request-id", ""), _retry_after_ms(headers.get("retry-after")) if said is None else said.get("retryAfterMs"),
                err.get("hint"), err.get("param"), err.get("details"), err.get("docUrl"))
 
 
@@ -4294,6 +4294,8 @@ class _Request:
         elif body is not None:
             self.data = json.dumps(_said_as_text(body, path), default=_coded).encode()
             self.headers["content-type"] = "application/json"
+        if isinstance(self.data, _Folder) or self.data is not None and len(self.data) > 65536:
+            self.headers["x-runtime-early"] = "1"
         self.raw = raw
         self.t = t
         self.unpack = _unpacker() if packs and raw and not events else None
@@ -4350,12 +4352,12 @@ class _Request:
         return said
 
     def error(self, res: httpx.Response) -> Optional[RuntimeApiError]:
-        """The error the answer is, if any: its status's, or for a run, the
-        one its body says (a run's answer begins at once, so an error after
+        """The error the answer is, if any: its status's, or for a run or a slow upload, the
+        one its body says (its answer begins before its end, so an error after
         that is in its body)."""
         if not res.is_success:
             return _error(res.status_code, res.content, res.headers)
-        if not self.runs or self.raw or not res.content:
+        if not (self.runs or "x-runtime-early" in res.headers) or self.raw or not res.content:
             return None
         try:
             answer = json.loads(res.content)

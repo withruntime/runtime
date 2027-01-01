@@ -913,6 +913,7 @@ module Withruntime
         data = JSON.generate(Withruntime.wire(body))
         headers["content-type"] = "application/json"
       end
+      headers["x-runtime-early"] = "1" if data.to_s.bytesize > 65536
       attempt = silences = 0
       carded = false
       loop do
@@ -953,8 +954,8 @@ module Withruntime
         code = res.code.to_i
         return res.body.to_s.b if code < 300 && raw
         answer = code < 300 && !(res.body.nil? || res.body.empty?) ? JSON.parse(res.body) : nil
-        # A run's answer begins at once, so an error after that is in its body.
-        said = runs && answer.is_a?(Hash) && answer["error"].is_a?(Hash) ? answer["error"] : nil
+        # A run's answer, and a slow upload's, begins before its end, so an error after that is in its body.
+        said = (runs || res["x-runtime-early"]) && answer.is_a?(Hash) && answer["error"].is_a?(Hash) ? answer["error"] : nil
         return answer if code < 300 && said.nil?
         err = said || begin
           JSON.parse(res.body)["error"]
@@ -964,7 +965,7 @@ module Withruntime
         err = {} unless err.is_a?(Hash)
         after = res["retry-after"].to_s
         error = ApiError.of(said ? (said["status"] || 503).to_i : code, err, message: res.body.to_s, request_id: res["request-id"].to_s,
-                                                                             retry_after_ms: after.match?(/\A\d+\z/) ? after.to_i * 1000 : nil)
+                                                                             retry_after_ms: after.match?(/\A\d+\z/) ? after.to_i * 1000 : err["retryAfterMs"])
         # A run whose answer a release cut goes on: followed on under the
         # same key, its retries counted afresh, so releases mid-run spend none.
         attempt = -1 if said && said["details"].is_a?(Hash) && said["details"]["reason"] == RUN_GOES_ON

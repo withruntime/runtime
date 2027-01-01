@@ -498,6 +498,7 @@ public final class Transport {
       if (key != null) b.header("idempotency-key", key);
       if (payload != null) {
         b.header("content-type", contentType);
+        if (payload.length > 65536) b.header("x-runtime-early", "1");
         b.method(method, HttpRequest.BodyPublishers.ofByteArray(payload));
       } else {
         b.method(method, HttpRequest.BodyPublishers.noBody());
@@ -526,8 +527,9 @@ public final class Transport {
       if (res.body() instanceof Live live) return live;
       byte[] got = (byte[]) res.body();
       String text = new String(got, StandardCharsets.UTF_8);
-      // A run's answer begins at once, so an error after that is in its body.
-      Map<String, Object> said = res.statusCode() < 300 && call.runs() ? saidError(text) : null;
+      // A run's answer, and a slow upload's, begins before its end, so an error after that is in its body.
+      boolean early = call.runs() || res.headers().firstValue("x-runtime-early").isPresent();
+      Map<String, Object> said = res.statusCode() < 300 && early ? saidError(text) : null;
       if (res.statusCode() < 300 && said == null) return got;
       Map<String, Object> err;
       try {
@@ -542,7 +544,7 @@ public final class Transport {
       String requestId = err.get("requestId") != null
           ? KitJson.asString(err.get("requestId"))
           : res.headers().firstValue("request-id").orElse("");
-      Long after = retryAfterMs(res);
+      Long after = said != null ? KitJson.asLong(said.get("retryAfterMs")) : retryAfterMs(res);
       ApiException e = new ApiException(ApiException.answered(err, code, status, message, requestId, retries(status, code, after != null), after));
       // A run whose answer a release cut goes on: followed on under the same key, its retries
       // counted afresh, so releases mid-run spend none.

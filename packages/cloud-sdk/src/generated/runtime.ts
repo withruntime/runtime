@@ -3209,6 +3209,7 @@ export class Transport {
       body = JSON.stringify(asBytes(init.body, path), (k, v: unknown) => carried(k, v, path));
       headers["content-type"] = "application/json";
     }
+    if (typeof body === "function" || (body !== undefined && (body instanceof Blob ? body.size : body.length) > 65536)) headers["x-runtime-early"] = "1";
     let carded = false, silences = 0;
     for (let attempt = 0; ; attempt++) {
       const backoff = Math.min(2000, 100 * 2 ** attempt);
@@ -3243,13 +3244,13 @@ export class Transport {
       }
       if (live) return live as T;
       if (bytes !== undefined) return bytes as T;
-      let parsed: { error?: ErrorBody & { status?: number; details?: { reason?: string } } } | undefined;
+      let parsed: { error?: ErrorBody & { status?: number; retryAfterMs?: number; details?: { reason?: string } } } | undefined;
       try {
         parsed = text ? (JSON.parse(text) as typeof parsed) : undefined;
       } catch {
         parsed = undefined;
       }
-      const said = res.ok && init.runs && parsed?.error && typeof parsed.error === "object" ? parsed.error : undefined;
+      const said = res.ok && (init.runs || res.headers.get("x-runtime-early")) && parsed?.error && typeof parsed.error === "object" ? parsed.error : undefined;
       if (res.ok && !said) return hiding(answered((parsed ?? (text ? JSON.parse(text) : undefined)) as T, this), init.hides);
       const status = said ? (said.status ?? 503) : res.status;
       const error = errorOf(
@@ -3259,7 +3260,7 @@ export class Transport {
           message: text || res.statusText,
           requestId: res.headers.get("request-id") ?? "",
         },
-        retryAfter(res),
+        retryAfter(res) ?? said?.retryAfterMs,
       );
       if (said?.details?.reason === RUN_GOES_ON) attempt = -1;
       if (error.code === CARD_REQUIRED && !carded) {

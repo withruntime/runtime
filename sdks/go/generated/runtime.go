@@ -945,6 +945,9 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		if key != "" {
 			req.Header.Set("idempotency-key", key)
 		}
+		if len(payload) > 65536 {
+			req.Header.Set("x-runtime-early", "1")
+		}
 		if raw {
 			req.Header.Set("content-type", "application/octet-stream")
 		} else if body != nil {
@@ -1000,7 +1003,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		var envelope struct {
 			Error *Error `json:"error"`
 		}
-		// A run's answer begins at once, so an error after that is in its body.
+		// A run's answer, and a slow upload's, begins before its end, so an error after that is in its body.
 		said := false
 		if res.StatusCode < 300 {
 			if wantsRaw {
@@ -1011,7 +1014,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 				liveOut.whole = text
 				return nil
 			}
-			said = call.Runs && json.Unmarshal(text, &envelope) == nil && envelope.Error != nil
+			said = (call.Runs || res.Header.Get("x-runtime-early") != "") && json.Unmarshal(text, &envelope) == nil && envelope.Error != nil
 			if !said {
 				if out == nil || len(text) == 0 {
 					return nil
@@ -1027,11 +1030,12 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 		if said {
 			var told struct {
 				Error struct {
-					Status int `json:"status"`
+					Status       int    `json:"status"`
+					RetryAfterMs *int64 `json:"retryAfterMs"`
 				} `json:"error"`
 			}
 			_ = json.Unmarshal(text, &told)
-			apiErr.Status = told.Error.Status
+			apiErr.Status, apiErr.RetryAfterMs = told.Error.Status, told.Error.RetryAfterMs
 			if apiErr.Status == 0 {
 				apiErr.Status = http.StatusServiceUnavailable
 			}
