@@ -260,7 +260,7 @@ export function filesOf(dir: string, at = [""], had?: (file: string) => boolean)
     if (is?.isDirectory()) folder(f.replace(/\/$/, ""));
     else if (is) files.sent.push(f);
   }
-  files.sent = [...new Set(files.sent)];
+  files.sent = [...new Set(files.sent)].filter((f) => !/(^|\/)public\/hot$/.test(f) || !isFile(join(dir, f, "../../package.json")) || !readFileSync(join(dir, f, "../../package.json"), "utf8").includes('"laravel-vite-plugin"'));
   return files;
 }
 
@@ -1802,7 +1802,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (asks) say(asks);
   if (holdsSome && code === 0) say(`Its database's tables are unchanged. If your code has changed them since: ${redo}`);
   const insists = code === 0 || stack === undefined ? [] : insistsOf(stack).filter((k) => !ownOf(aside[`${pre}.env`] ?? (own.includes(`${pre}.env`) ? read(`${pre}.env`) : "")).includes(k));
-  const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", UNREAD, "up", ...insists] }))["stdout"]);
+  const told = code === 0 || stack === undefined ? "" : String((await call("exec", { id, ...user, cwd: "/", cmd: ["bash", "-c", `cd ${its} 2> /dev/null || exit 0; ${UNREAD}`, "up", ...insists] }))["stdout"]);
   const [unset, unread, guards] = [/^unset (.+)$/gm, /^lacks (.+)$/gm, /^guards (.+)$/gm].map((r) => [...told.matchAll(r)].map(([, x]) => x!).sort()) as [string[], string[], string[]];
   const late = stack !== undefined && code !== 0 && unmet() && !unset.length ? await itsSettings(unread.filter((f) => !f.split("/").includes("..")).map((f) => pre + f)) : [];
   if (late.length + (unmet() && !unset.length && late.length === unread.length ? guards.length : 0)) {

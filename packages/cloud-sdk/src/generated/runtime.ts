@@ -1031,12 +1031,21 @@ export async function imageOf<T>(client: object, input: object, options?: unknow
   return image as T;
 }
 
-/** The file or the folder at `here`, on this computer, written at `there`. */
+/** The file or the folder at `here`, on this computer, written at `there`: a file goes into the folder that is there, under its own name, as `cp` puts it. */
 async function uploaded(files: Record<string, Call>, here: string, there: string, options: unknown, said: string): Promise<unknown> {
   const { readFile, stat } = native<typeof import("node:fs/promises")>("node:fs/promises", said), { openAsBlob } = native<typeof import("node:fs")>("node:fs", said);
   const at = await stat(here).catch(() => undefined);
   if (!at) throw new TypeError(said);
-  if (!at.isDirectory()) return files["write"]!(there, at.isFile() && at.size > 0 ? await openAsBlob(here) : await readFile(here), options);
+  if (!at.isDirectory()) {
+    const data = at.isFile() && at.size > 0 ? await openAsBlob(here) : await readFile(here), within = `${there.replace(/\/+$/, "")}/${here.split(/[\\/]/).filter(Boolean).at(-1)}`;
+    if (there.endsWith("/")) return files["write"]!(within, data, options);
+    try {
+      return await files["write"]!(there, data, options);
+    } catch (e) {
+      if ((e as { details?: { reason?: string } }).details?.reason !== "is_a_directory") throw e;
+    }
+    return files["write"]!(within, data, options);
+  }
   return files["uploadFolder"]!(there, tarOf(here, undefined, said), options);
 }
 

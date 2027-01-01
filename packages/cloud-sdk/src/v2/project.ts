@@ -340,10 +340,12 @@ const pagesOfPhp = (files: string[], read: (file: string) => string): boolean =>
   return at ? read(at).replace(/<\?php|\/\*[^]*?\*\/|(\/\/|#).*$/gim, "").trim() !== "" : files.includes("index.html") && own.length > 0;
 };
 export const PAGES_HERE = "npm install --no-audit";
+/** What the pages of a PHP project are made with is installed by the lock that is there, and as strictly as at home: npm refuses a peer that pnpm and Yarn only warn of. */
+const PAGES_BY = `if [ -f pnpm-lock.yaml ]; then npx -y pnpm@10 install; elif [ -f yarn.lock ] && ! grep -q '"packageManager": *"yarn@[2-9]' package.json; then npx -y yarn@1 install --ignore-engines; else ${PAGES_HERE} || ${PAGES_HERE} --no-package-lock --legacy-peer-deps; fi`;
 const PAGES_OF_PHP = (then: string) => `if grep -q '"build"' package.json 2> /dev/null; then { command -v npm > /dev/null || apk add --no-cache nodejs npm; } && { ${then}; }; fi`;
 /** How a PHP project lies in an image: its packages first, by their lists alone, which a change of its code does not install again. */
-const LAID_PHP = ["WORKDIR /app", "COPY composer.* package*.jso[n] ./", `RUN ${LOCKS}${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP(`${PAGES_HERE} || true`)}`, "COPY . ."];
-const ITS_LOCK = "[ ! -f /tmp/its.lock ] || cp /tmp/its.lock composer.lock; ", PAGES_MADE = PAGES_OF_PHP(`${PAGES_HERE} && ${OLD} && npm run build`);
+const LAID_PHP = ["WORKDIR /app", "COPY composer.* package*.jso[n] pnpm-*.yam[l] yarn.loc[k] .npmr[c] ./", `RUN ${LOCKS}${PHP.replace("install", "install --no-scripts --no-autoloader")} || true`, `RUN ${PAGES_OF_PHP(`{ ${PAGES_BY}; } || true`)}`, "COPY . ."];
+const ITS_LOCK = "[ ! -f /tmp/its.lock ] || cp /tmp/its.lock composer.lock; ", PAGES_MADE = PAGES_OF_PHP(`{ ${PAGES_BY}; } && ${OLD} && npm run build`);
 
 /** Node's own modules. */
 const BUILTIN = new Set("assert async_hooks buffer child_process cluster console constants crypto dgram diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks process punycode querystring readline repl stream string_decoder timers tls tty url util v8 vm wasi worker_threads zlib".split(" "));
@@ -427,6 +429,8 @@ const PAGED: { by: string; views: RegExp; asks: RegExp; looks?: RegExp; made: Re
   { by: "bin/console", views: /^templates\/.*\.twig$/, asks: /\bencore_entry_\w+\(/, made: /^public\/([\w./-]+\/)?entrypoints\.json$/ },
 ];
 const MAKES_PAGES = /\b(?:npm run|pnpm(?: run)?|yarn(?: run)?|bun run) (?:build|prod|production|dev|watch|hot)\b|\bvite build\b|\bnpx (?:mix|vite)\b|\bencore (?:dev|prod)/;
+/** The same of a Laravel project that Vite builds the pages of, whose dev server writes none: it serves them, at an address only its author's computer has. */
+const MAKES_VITES = /\b(?:npm run|pnpm(?: run)?|yarn(?: run)?|bun run) (?:build|prod|production)\b|\bvite build\b/;
 
 /** The image that builds a Node project's pages and runs nothing of it: today's Node, or the newest that its node-sass has a program for. */
 const builderOf = (its: string) => { const sass = Number(/"node-sass":\s*"[^"\d]*(\d+)/.exec(its)?.[1] ?? 99); return sass < 6 ? 14 : sass < 8 ? 16 : sass < 9 ? 18 : sass < 99 ? 20 : 22; };
@@ -455,7 +459,8 @@ export function firstOf(files: string[], read: (file: string) => string): { at: 
   }
   const alone = (lines: string[]) => [...kept(lines), "FROM scratch", "COPY --from=build /out/ /"];
   const first = [...steps].map(([at, { from, run, out }]) => ({ at: at.replace(/\/$/, ""), pages: false, out: [...out], lines: alone([`FROM ${from} AS build`, "WORKDIR /app", "COPY . .", `RUN ${run}`, `RUN mkdir /out && cp -r --parents ${[...out].join(" ")} /out`]) }));
-  const makes = files.some((f) => (dockers.includes(f) || /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$|(^|\/)[\w.-]*(entrypoint|start|init|docker)[\w.-]*\.sh$|(^|\/)(docker-)?entrypoint$/.test(f)) && MAKES_PAGES.test(read(f).replace(/^\s*#.*$/gm, "")));
+  const vites = files.some((f) => /(^|\/)package\.json$/.test(f) && read(f).includes('"laravel-vite-plugin"'));
+  const makes = files.some((f) => (dockers.includes(f) || /(^|\/)(docker-)?compose[\w.-]*\.ya?ml$|(^|\/)[\w.-]*(entrypoint|start|init|docker)[\w.-]*\.sh$|(^|\/)(docker-)?entrypoint$/.test(f)) && (vites ? MAKES_VITES : MAKES_PAGES).test(read(f).replace(/^\s*#.*$/gm, "")));
   return [...first, ...(makes ? [] : PAGED.flatMap((of) => files.filter((f) => `/${f}`.endsWith(`/${of.by}`) && !ASIDE.test(f)).map((f) => ({ of, at: f.slice(0, -of.by.length) })))).flatMap(({ of, at }) => {
     const under = files.filter((x) => x.startsWith(at)).map((x) => x.slice(at.length)), its = (x: string) => read(at + x), script = under.includes("package.json") && pagesBy(its("package.json"));
     const asks = (view: string) => of.asks.test(view) && !of.looks?.test(view);

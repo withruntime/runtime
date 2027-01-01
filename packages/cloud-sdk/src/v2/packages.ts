@@ -17,7 +17,7 @@ const OWN = String.raw`def own(at, but=()):
  *
  * Run in the stack's folder once its images are built, with `docker compose config` of every profile on its input and the folder's record ({@link PUT}) and path as arguments.
  */
-export const PACKAGES = String.raw`import hashlib, json, os, re, subprocess, sys
+export const PACKAGES = String.raw`import hashlib, json, os, re, stat, subprocess, sys
 record, srv, OPEN = sys.argv[1], sys.argv[2], "\n---\n# Put here by up: the packages that a mount of this folder hides.\n"
 KINDS = {"node_modules": ("package.json", ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb")), "vendor": ("composer.json", ("composer.lock",)), ".venv": ("pyproject.toml", ("uv.lock", "poetry.lock"))}
 BUILT, SHARED = (".next", ".output", ".nuxt", ".svelte-kit", "public/build"), ("dist", "build")
@@ -71,9 +71,51 @@ for s, x, v, top in binds:
             if key not in hidden:
                 for s2, x2, v2, top2 in binds:
                     if d.startswith(top2 + "/"): hides(key, of, s2, x2, v2["target"], os.path.normpath(os.path.join(v2["target"], os.path.relpath(d, top2))))
-if not hidden:
-    if os.path.exists(ready): open(ready, "w").close()
-    sys.exit()
+def device(at):
+    """The null device as the file Vite's dev server names itself in: Laravel finds no file there, and what is written is gone."""
+    try:
+        if os.path.lexists(at) and not stat.S_ISCHR(os.lstat(at).st_mode): os.remove(at)
+        if not os.path.lexists(at):
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            os.mknod(at, 0o666 | stat.S_IFCHR, os.makedev(1, 3)); os.chmod(at, 0o666)
+    except OSError: pass
+def volumed(name, i, at):
+    """Where Docker keeps a volume of the stack's own, filled from the image as it fills one at its first start."""
+    its = (whole.get("volumes") or {}).get(name) or {}
+    full = its.get("name") or f"{whole['name']}_{name}"
+    if its.get("external") or its.get("driver_opts"): return
+    if not every(full):
+        docker("volume", "create", "--label", f"com.docker.compose.project={whole['name']}", "--label", f"com.docker.compose.volume={name}", full)
+        c = docker("create", "--mount", f"type=volume,src={full},dst={at}", "--entrypoint", "true", i["Id"])
+        if c.returncode: return docker("volume", "rm", full) and None
+        docker("rm", c.stdout.split()[-1])
+    return every(full).get(full)
+def hot():
+    """Where each service sees the public/hot of a Laravel project that Vite builds the pages of: its dev server writes an address of its author's own computer there, and Laravel then sends each visitor to it."""
+    found = {}
+    def to(s, at):
+        if at not in found.setdefault(s, []) and not any(os.path.normpath(v["target"]) == at and v.get("source") != "/dev/null" for v in services[s].get("volumes") or []): found[s].append(at)
+    for d, ds, fs in os.walk(srv):
+        ds[:] = [] if d[len(srv):].count("/") > 2 else sorted(x for x in ds if x not in KINDS and x not in SHARED and not x.startswith("."))
+        if "package.json" not in fs or b'"laravel-vite-plugin"' not in read(os.path.join(d, "package.json")): continue
+        its = os.path.join(d, "public/hot")
+        for s, x, v, top in binds:
+            if its.startswith(top + "/"): device(its); to(s, os.path.normpath(os.path.join(v["target"], os.path.relpath(its, top))))
+        for s, x in services.items():
+            context = (x.get("build") or {}).get("context") or ""
+            i = image(s) if context and (d + "/").startswith(context.rstrip("/") + "/") else None
+            if not i: continue
+            at = os.path.normpath(os.path.join(x.get("working_dir") or i["Config"].get("WorkingDir") or "/", os.path.relpath(d, context), "public/hot"))
+            to(s, at)
+            for v in x.get("volumes") or []:
+                here_ = os.path.normpath(v["target"])
+                if v.get("type") != "volume" or not v.get("source") or not at.startswith(here_ + "/"): continue
+                held = volumed(v["source"], i, here_)
+                if held: device(os.path.join(held, at[len(here_) + 1:]))
+                for s2, x2 in services.items():
+                    for v2 in x2.get("volumes") or []:
+                        if v2.get("type") == "volume" and v2.get("source") == v["source"]: to(s2, os.path.normpath(os.path.join(v2["target"], at[len(here_) + 1:])))
+    return {s: ats for s, ats in found.items() if ats}
 lines = read(ready).decode().splitlines()
 made, none = {n for n in lines if n[:2] != "- "}, {n[2:] for n in lines if n[:2] == "- "}
 mounts, uses = {}, {}
@@ -87,6 +129,10 @@ def begin(name):
     docker("volume", "rm", name)
     docker("volume", "create", "--label", "com.withruntime.up=packages", name)
     here.update(every(name))
+hots = hot()
+if not hidden and not hots:
+    if os.path.exists(ready): open(ready, "w").close()
+    sys.exit()
 def give(name, s, at): mounts.setdefault(s, []).append((name, at)); uses[name] = 1
 def named(top, rel, kind, of): return os.path.normpath(os.path.join(os.path.relpath(top, srv), rel, kind)), [hashlib.sha256(read(f)).hexdigest() for f in of]
 def started(by): return [(s, t, at) for s, t, at in by if not services[s].get("profiles")]
@@ -168,12 +214,12 @@ for (top, rel, kind), (of, by) in sorted(hidden.items()):
         if name in made: first = name
     if first:
         for s, at in lacks: give(first, s, at)
-if mounts:
-    for (top, rel, kind) in hidden:
+if mounts or hots:
+    for (top, rel, kind) in hidden if mounts else ():
         d = os.path.join(top, rel, kind)
         for d in (os.path.dirname(d), d):
             if not os.path.exists(d): os.mkdir(d); os.chown(d, os.stat(top).st_uid, os.stat(top).st_gid)
-    text = json.dumps({"services": {s: {"volumes": [{"type": "volume", "source": n, "target": at} for n, at in m]} for s, m in mounts.items()}, "volumes": {n: {"external": True, "name": n} for n in uses}}, indent=2)
+    text = json.dumps({"services": {s: {"volumes": [{"type": "volume", "source": n, "target": at} for n, at in mounts.get(s, [])] + [{"type": "bind", "source": "/dev/null", "target": at} for at in hots.get(s, [])]} for s in {**mounts, **hots}}, "volumes": {n: {"external": True, "name": n} for n in uses}}, indent=2)
     plain, was = read(file), os.lstat(file)
     open(file, "ab").write((OPEN + text + "\n").encode())
     if docker("compose", "config", "-q").returncode: open(file, "wb").write(plain)
@@ -184,9 +230,11 @@ if mounts:
 open(ready, "w").write("".join(n + "\n" for n in [*sorted(uses), *("- " + n for n in sorted(none))]))`;
 /** Once the new version runs: what an earlier one had and no container uses. Docker keeps one in use, and the list (its argument) says what this one has.
  * A file that the app wrote in dist or build while it was replaced stays where it is. */
-const LEFT = String.raw`import subprocess, sys
+const LEFT = String.raw`import glob, re, subprocess, sys
 ${OWN}
 def asked(*a): return subprocess.run(["docker", "volume", *a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.split("\n")[:-1]
+ps = subprocess.run(["docker", "compose", "ps", "-q"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.split() if '"source": "/dev/null"' in "".join(open(f).read() for f in glob.glob("*compose.y*ml")) else []
+if any(re.search(r"\bvite\b(?! build)", subprocess.run(["docker", "top", c, "-eo", "args"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout) for c in ps): print("Vite's dev server runs too, as your Compose file says. It serves only your own computer, so visitors get the pages that up built.")
 mine, use = ["ls", "-q", "--filter", "label=com.withruntime.up=packages"], open(sys.argv[1]).read().split()
 shared, left = asked(*mine, "--filter", "label=com.withruntime.shared=1"), [n for n in asked(*mine, "--filter", "dangling=true") if n not in use]
 kept = [n for n in left if n in shared and own(asked("inspect", "-f", "{{.Mountpoint}}", n)[0])]

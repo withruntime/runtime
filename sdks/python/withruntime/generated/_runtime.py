@@ -2252,23 +2252,44 @@ def _uploaded_into(one: Any, *args: Any, selector: Any = None, files: Any = None
 
 
 def _upload(files: Any, here: Any, there: str, **given: Any) -> Any:
-    """The file or the folder at ``here``, on this computer, written at ``there``."""
+    """The file or the folder at ``here``, on this computer, written at ``there``: a file goes into the folder that is there, under its own
+    name, as ``cp`` puts it."""
     if os.path.isdir(here):
         return files.upload_folder(there, _Folder(here), **given)
-    data = open(here, "rb")
+    within = f"{there.rstrip('/')}/{os.path.basename(here)}"
 
-    async def later(answer: Any) -> Any:
+    def folder(why: BaseException) -> bool:
+        return isinstance(why, RuntimeApiError) and (why.details or {}).get("reason") == "is_a_directory"
+
+    async def later(answer: Any, data: Any) -> Any:
         with data:
-            return await answer
-    try:
-        answer = files.write(there, data, **given)
-    except BaseException:
+            try:
+                return await answer
+            except RuntimeApiError as why:
+                if not folder(why):
+                    raise
+        with open(here, "rb") as data:
+            return await files.write(within, data, **given)
+
+    def write(to: str) -> Any:
+        data = open(here, "rb")
+        try:
+            answer = files.write(to, data, **given)
+        except BaseException:
+            data.close()
+            raise
+        if inspect.isawaitable(answer):
+            return later(answer, data)
         data.close()
-        raise
-    if inspect.isawaitable(answer):
-        return later(answer)
-    data.close()
-    return answer
+        return answer
+    if there.endswith("/"):
+        return write(within)
+    try:
+        return write(there)
+    except RuntimeApiError as why:
+        if not folder(why):
+            raise
+    return write(within)
 
 
 def _write_each(files: Any, all: Any, **given: Any) -> Any:
