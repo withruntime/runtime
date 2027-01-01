@@ -65,6 +65,7 @@ Every guide has been tested on the live cloud:
 | [Deploy a Django app with Postgres](https://withruntime.com/how-to/deploy-django-postgres) | — |
 | [Deploy a Docker Compose app with one command](https://withruntime.com/how-to/deploy-docker-compose) | [examples/docker-compose](examples/docker-compose) |
 | [Deploy an Emergent app on your own hosting](https://withruntime.com/how-to/deploy-emergent-app) | — |
+| [Deploy an eve agent without Vercel](https://withruntime.com/how-to/deploy-eve-agent) | — |
 | [Deploy a Node.js and Express app with Postgres](https://withruntime.com/how-to/deploy-express-postgres) | [examples/express-postgres](examples/express-postgres) |
 | [Deploy a FastAPI app with Postgres](https://withruntime.com/how-to/deploy-fastapi-postgres) | [examples/fastapi-postgres](examples/fastapi-postgres) |
 | [Move a Firebase Studio app to your own hosting](https://withruntime.com/how-to/deploy-firebase-studio-app) | — |

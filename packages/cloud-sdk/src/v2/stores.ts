@@ -380,7 +380,8 @@ export function storesFor(files: string[], read: Read, given: string[] = []): { 
     const [name, label, text] = STORES[c.kind], tables = c.kind === "mongo" || c.kind === "redis" || c.kind === "sqlserver" ? [] : schemaOf(files, read, c.kind === "postgres" ? "postgres" : "mysql", true).run, made = tables.map((f) => /\bCREATE DATABASE\s+(?:IF NOT EXISTS\s+)?`?([\w-]+)/i.exec(read(f))?.[1]).find(Boolean);
     out.services[name] = text({ ...c, db: c.db || made || "app" }, tables.map((f, i) => `"./${f}:/docker-entrypoint-initdb.d/${tables.length > 1 ? `${i + 10}-` : ""}schema.sql:ro"`));
     const env = Object.fromEntries(Object.entries(c.env).map(([k, v]) => [k, v || (/(^|_)(DB|DATABASE|NAME)$/.test(k) ? made || "app" : "")]).filter(([, v]) => v && !/["$\\\n]/.test(v)));
-    Object.assign(out.env, env), (out.names[label] = Object.keys(env));
+    const laravel = /^(mysql|mariadb)$/.test(c.kind) && !given.includes("DB_CONNECTION") && laravelOf(files, read);
+    Object.assign(out.env, laravel && { DB_CONNECTION: laravel }, env), (out.names[label] = Object.keys(env));
   }
   return Object.keys(out.services).length ? out : undefined;
 }

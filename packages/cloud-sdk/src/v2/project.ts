@@ -90,6 +90,8 @@ const TIMERS: [file: RegExp, imports: RegExp, starts: RegExp, name?: string][] =
   [/\.(cs|fs)$/, /\b(Hangfire|Quartz)\b/, /\.Add(?:HangfireServer|QuartzHostedService|QuartzServer)\(/],
   [/\.go$/, /"github\.com\/(robfig\/cron|go-co-op\/gocron)\b/, /\b(?:cron\.New|gocron\.New\w*)\(/],
   [/\.rb$/, /^/, /\bRufus::Scheduler\.(?:new|singleton|s)\b/, "rufus-scheduler"],
+  [/(^|\/)agent\/schedules\/.+\.[cm]?[jt]s$/, /["'](eve)\/schedules["']/, /\bdefineSchedule\(/],
+  [/(^|\/)agent\/schedules\/.+\.md$/, /^---\n/, /^cron:/m, "eve"],
 ];
 /** The name of what runs jobs at their times in the file `f`. */
 function timerIn(f: string, read: (file: string) => string): string | undefined {

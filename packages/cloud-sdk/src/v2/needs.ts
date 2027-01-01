@@ -14,7 +14,7 @@ const ITS_URL = /^(?!(?:\w*_)?(?:TEST|SHADOW|REPLICA|READ|READONLY|READER|OLD|LE
 const KIND_OF = /^(?:DB|DATABASE)_(?:CLIENT|CONNECTION|DIALECT|DRIVER|TYPE|PROVIDER)$/;
 const PART_OF = /^(?:PG|(?:DB|DATABASE|POSTGRES|POSTGRESQL)_)(?:(HOST(?:NAME)?|SERVER)|(PORT)|(USER(?:NAME)?|PASSWORD|DATABASE|DB|NAME))$/;
 /** A client of Postgres by its package's name, in any language's list; not one that speaks to its own host alone. */
-export const CLIENT = /["'\s/](pg|postgres|db-postgres|db-vercel-postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres|medusa)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b|import\s*\{[^}]*\b(sql|SQL)\b[^}]*\}\s*from\s*["']bun["']|\bBun\.(sql|SQL)\b/;
+export const CLIENT = /["'\s/](pg|postgres|db-postgres|db-vercel-postgres|pg-promise|psycopg(?:2|2-binary)?|asyncpg|pg8000|pq|pgx|tokio-postgres|world-postgres|medusa)["'\s\[=~<>@/,]|provider\s*=\s*"postgres(ql)?"|:postgrex\b|import\s*\{[^}]*\b(sql|SQL)\b[^}]*\}\s*from\s*["']bun["']|\bBun\.(sql|SQL)\b/;
 /** Bun's own client, which reads `DATABASE_URL` by itself, in no line of the project's. */
 const OF_BUN = /import\s*\{[^}]*\bsql\b[^}]*\}\s*from\s*["']bun["']|\bBun\.sql\b|\bnew (?:Bun\.)?SQL\(\s*\)/;
 /** Neon's driver, which speaks to a database's address on the internet alone: over a WebSocket, or HTTP. */
@@ -279,6 +279,7 @@ export function needsOf(files: string[], read: (file: string) => string, set: st
   const configured = new Set(configuredOf(files, read)?.names);
   for (const k of configured) reads.add(k);
   const held = new Set([...set, ...ownOf(files.filter((f) => DOTENVS.includes(f) || (worker && f === ".dev.vars")).map(read).join("\n").replace(medusa ? /^(JWT|COOKIE)_SECRET=supersecret$/gm : /(?!)/, ""))]);
+  if (/"@workflow\/world-postgres"/.test(packages) && !held.has("WORKFLOW_POSTGRES_URL")) reads.add("DATABASE_URL");
   const [, address, secret, trusts] = SIGN_IN.find(([its]) => its.test(packages)) ?? [];
   if (secret && ![...reads, ...held].some((k) => /(^|[^O])AUTH_SECRET$/.test(k))) reads.add(secret);
   const decoupled = decoupledOf(files, read, (k) => held.has(k));
