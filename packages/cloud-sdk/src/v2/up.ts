@@ -18,13 +18,13 @@ import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keys
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
 import { plainCaddy } from "./caddy.js";
-import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, shownText, startedBy, withArchive, withHttps, withSettings } from "./images.js";
+import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, shownText, startedBy, withArchive, withHeaders, withHttps, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
 import { configOf, exampleOf, foldersOf, gpusOf, heldAt, insistsOf, needsOf, originAt, pairs, standing, written, plainOf, ownOf, schemaOf, sealsOf, SHOWN, DOTENVS, unbuiltOf } from "./needs.js";
 import { waysThere } from "./hosts.js";
-import { awayOf, desktopOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, profileOf, projectOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
+import { awakeOf, awayOf, besideOf, desktopOf, portedAt, firstOf, BUILT, DJANGO, ELSEWHERE, PAGES_HERE, profileOf, projectOf, queueOf, sharesOf, startOf, storedOf, waysOf, workersOf, WRANGLER, type Project, type Way, SETTINGS_FILES } from "./project.js";
 import { ALONE, BESIDE, BESIDES, LEFT, RETIRED, RULES, SHOWN as SHOWS, TOLD } from "./rules.js";
 import { SCHEDULE, scheduled, schedulesOf } from "./schedules.js";
 import { commandsOf, document } from "./table.js";
@@ -320,6 +320,12 @@ export function portsOf(said: string): Record<"shared" | "kept", Shared[]> {
   if (open.size && [...open.values()].every(pageless) && shown.length) return { shared: of(new Map([...open, ...shown])), kept: of(alone).filter((p) => pageless(p) && !open.has(p.port)) };
   return open.size ? { shared: of(open), kept: of(alone).filter((p) => !open.has(p.port)) } : { shared: of(alone), kept: [] };
 }
+
+/** The services of a stack (`docker compose config`, on one line) that are another's program as it is, Mailpit or Adminer: an image that nothing here builds and that reads no file of the project's. */
+const asidesOf = (said: string) => {
+  const config = said.split("\n").find((l) => /^\{\s*"/.test(l) && l.includes('"services":'));
+  return !config ? [] : Object.entries((JSON.parse(config) as { services?: Record<string, { build?: unknown; volumes?: { type?: string; source?: string }[] }> }).services ?? {}).filter(([, s]) => !s.build && !s.volumes?.some((v) => v.type === "bind" && v.source?.startsWith("/srv/"))).map(([service]) => service);
+};
 
 /** Whether a stack's services answer, looked at for up to 5 s: each `service:port` given ([`portsOf`]) is connected to on
  * this machine, where Docker takes a connection only to what listens (its `userland-proxy` is off here: a default one takes
@@ -1054,6 +1060,17 @@ async function upOf(baseUrl: string, dir: string, argv: string[], by: By, had?: 
     ways.splice(0, ways.length, ...again, ...ways.filter((w) => !w.author));
   }
   const marks = made?.["labels"] as Thing | undefined, is = marks?.[FOLDER];
+  for (const w of made && !start ? ways : []) {
+    const top = w.at && `${w.at}/`, mine = own.filter((f) => f.startsWith(top)).map((f) => f.slice(top.length)), reads = (f: string) => read(top + f), kind = marks?.[PRODUCT] ?? "containers";
+    if (w.project.kind !== "app" || !w.project.django || mine.includes("Procfile") || kind === "webServices" || !queueOf(mine, reads)) continue;
+    const ran = kind === "workers" ? "CMD celery" : String(((await callRoute(t, routes["containers.exec"]!, { id: made!["id"], user: "root", cwd: "/", cmd: ["bash", "-c", 'cat -- "$0" 2> /dev/null; true', `${homeOf(made, name)}/compose.override.yaml`] })) as Thing)["stdout"]);
+    const rest = mine.filter((f) => !/(^|\/)manage\.py$/.test(f)), worker = /^\s*CMD (celery|dramatiq|arq)\b/m.test(ran) ? projectOf(rest, reads) : undefined;
+    if (!worker) continue;
+    w.project = worker;
+    w.view = [rest, reads];
+    w.stored = storedOf(worker, rest, reads, given).stored;
+    say(`${name} goes on as the worker of its queue. To put the site itself online too: npx withruntime up --name ${name}-site`);
+  }
   let its: Way | undefined;
   const as_ = ways.filter((w) => madeBy(w, made)), same_ = as_.filter((w) => product(w) === (marks?.[PRODUCT] ?? "containers"));
   if (is !== undefined) for (const w of [...same_, ...as_]) if (by.label ? is === by.label(w.at) : await isOf(t, routes, join(dir, w.at), marks)) { its = w; break; }
@@ -1136,10 +1153,11 @@ let ours = false;
 const LAST = "Its last lines:\n";
 /** Where a program that has no page at its top is most often read: its pages first, then what an interface says of itself. */
 const PLACES = "/docs /swagger-ui/index.html /swagger/index.html /api/docs /api-docs /scalar/v1 /redoc /admin/login/ /admin /login /dashboard /ui /app /api /api/health /health /healthz /v1/models /openapi.json";
-/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks; once something takes the call and it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
-const ERRED = String.raw`for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -sk -m 20 -w '\n%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0/") || { [ $? = 7 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}; [ "$s" = 503 ] || break; sleep 1; done
-case $s in 404) for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
-5??) echo "$s"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
+/** The status of the page at port $0 of the machine it runs on, asked as a visitor's browser asks, which goes on where that page sends it on this same address, with its cookies; once something takes the call and it is no 503, which is a page that asks to be asked again, or 10 s went by; where it is a server's error, then the page's text and what $1 prints; where it is a 404, the first of [`PLACES`] that answers. */
+export const ERRED = String.raw`u=/; j=$(mktemp); trap 'rm -f $j' EXIT; for i in 1 2 3 4 5 6 7 8 9 10; do p=$(curl -sk -m 20 -b $j -c $j -w '\n%{http_code} %{redirect_url}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$u") || { [ $? = 7 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}
+case $s in 3??\ http*://127.0.0.1[:/]*) l=${"$"}{s#*://}; l=/${"$"}{l#*/}; [ "$l" != "$u" ] || exit 0; u=$l; continue;; esac; s=${"$"}{s%% *}; [ "$s" = 503 ] || break; sleep 1; done
+case $s in 404) [ $u = / ] || exit 0; for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; echo "404 $t";;
+5??) echo "$s ${"$"}{u%%\?*}"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
 /** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
  * is this: online, and none of the project's (5 recorded projects were told as online so). */
 const SAMPLE = "Hello from a Runtime App";
@@ -1247,16 +1265,16 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   };
   /** What the project says where its own page at `port` of its machine is an error of its server (`logs` prints its program's last lines), told to its owner. */
   let untabled = false;
-  const erred = async (port: number, logs: string, stack?: { at: string; service: string; made: string }, speaks = "http"): Promise<boolean> => {
+  const erred = async (port: number, logs: string, stack?: { at: string; service: string; made: string }, speaks = "http", service?: string): Promise<boolean> => {
     const said = String((await call("exec", { id: made!["id"], ...(kind === "compose" && { user: "root" }), cwd: "/", cmd: ["bash", "-c", ERRED, String(port), logs, speaks] }).catch(() => ({} as Thing)))["stdout"] ?? "");
-    place = /^404 (.*)$/m.exec(said)?.[1];
-    const [, status, words = ""] = /^(5\d\d)\n([^]*)$/.exec(said) ?? [];
+    Object.assign(pageAt_(port), { service, place: /^404 (.*)$/m.exec(said)?.[1] });
+    const [, status, at, words = ""] = /^(5\d\d)(?: \/(\S*))?\n([^]*)$/.exec(said) ?? [];
     if (!status) return false;
     if (/does not export a fetch\(\) function/.test(words)) return say("It has no page: this Worker runs only by its schedule."), false;
     if (unmet() && mends(words)) return true;
     const { how, by, told } = await tabled(words, stack);
-    if (how === "made") return erred(port, logs, undefined, speaks);
-    say(`Its page returns ${status}, an error from the app itself. What it says:\n${words.trim().split("\n").slice(-12).join("\n")}`);
+    if (how === "made") return erred(port, logs, undefined, speaks, service);
+    say(`${service ? `${service}: its` : "Its"} page${at ? ` /${at}` : ""} returns ${status}, an error from the app itself. What it says:\n${words.trim().split("\n").slice(-12).join("\n")}`);
     if (how) (untabled = true), say(bareStill(stack!, by, told));
     return false;
   };
@@ -1346,11 +1364,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (asked["env"]) asked["env"] = Object.fromEntries(Object.entries(asked["env"] as Thing).filter(([k]) => !stays.includes(k) && !hidden.some((h) => h.name === k)));
   if (asked["env"] && !Object.keys(asked["env"] as Thing).length) delete asked["env"];
   if (keyed && (choice.hides || choice.plain.length)) labels[KEYS] = labelOf(choice);
+  const awake = awakeOf(project, own, read);
   if (!made) {
     const says = kind === "compose" && !project.text && !project.stores ? machineOf(sent.filter((f) => COMPOSE.test(f)).map((f) => readFileSync(join(dir, f), "utf8")).join("\n")) : {};
-    const its: Thing = { ...alone, ...(product === "workers" ? { vcpu: 1, memoryGB: 1 } : kind !== "compose" ? BUILDS : project.text || project.stores ? { ...STACK, ...BUILDS, ...(!worker && !(kind === "compose" && project.works) && { idlePauseSeconds: 300 }) } : STACK), ...says, ...settings };
+    const its: Thing = { ...alone, ...(product === "workers" ? { vcpu: 1, memoryGB: 1 } : kind !== "compose" ? { ...BUILDS, ...(awake && { idlePauseSeconds: 0 }) } : project.text || project.stores ? { ...STACK, ...BUILDS, ...(!awake && { idlePauseSeconds: 300 }) } : STACK), ...says, ...settings };
     if (kind === "compose" && says["diskGB"] === undefined && settings["diskGB"] === undefined) its["diskGB"] = Math.min(Number(its["diskGB"] ?? 8 * Number(its["memoryGB"])), 8 * Number(its["memoryGB"]));
-    const rests = its["idlePauseSeconds"] === undefined && !worker ? "sleeps while nobody uses it" : its["idlePauseSeconds"] ? `sleeps after ${its["idlePauseSeconds"]} idle seconds` : worker ? "never sleeps, as it answers no visitor" : "never sleeps (--idle-pause-seconds 300 lets it)";
+    const rests = its["idlePauseSeconds"] === undefined && !worker ? "sleeps while nobody uses it" : its["idlePauseSeconds"] ? `sleeps after ${its["idlePauseSeconds"]} idle seconds` : `never sleeps${awake ? `, as ${awake}` : ""}${worker ? "" : " (it is billed while awake; --idle-pause-seconds 300 lets it sleep)"}`;
     say(`${name}: a new ${NOUN[product]} of ${its["vcpu"]} vCPU and ${its["memoryGB"]} GB that ${rests}. What it costs: https://withruntime.com/pricing`);
     made = kept.made = await call("create", { ...its, ...(hidden.length && { secrets: withKeys(its["secrets"], hidden) }), name, labels });
     mine.push([product, made["id"]]);
@@ -1395,7 +1414,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     for (const k of set?.keys ?? []) put_.add(k);
     const there = kind === "compose" && keys.includes("archive") ? withArchive(f, set?.text ?? its?.text ?? text) : undefined;
     if (there) archived.add(f);
-    const is = there ?? set?.text ?? its?.text ?? text;
+    const was = there ?? set?.text ?? its?.text ?? text, built = kind === "compose" ? withHeaders(f, was, own, read) : undefined, is = built ?? was;
+    if (built) say(`${f}: libssl-dev added to the packages it installs, because the openssl gem in Gemfile.lock can't be built without it. Your own file is unchanged.`);
     return (kind === "compose" && withHttps(f, is, own, read)) || is;
   };
   for (const f of sent) if ((holdsSources(f) || caddies[f]) && lstatSync(join(dir, f)).isFile()) {
@@ -1420,22 +1440,23 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
   if (answer) Object.assign(answer, { product, id, name, url: undefined, urls: undefined });
   const valued = [...sent.filter((f) => DOTENVS.includes(posix.basename(f))).flatMap((f) => pairs(read(f))), ...Object.entries((asked["env"] as Record<string, string> | undefined) ?? {})].map(([k, v]): [string, string] => [k, v]).concat(placed.flatMap(({ name: k, value, placeholder }): [string, string][] => [...(value ? [[k, value] as [string, string]] : []), [k, placeholder]]));
-  /** The first address told; and where its top is a 404, the path its program answers at, empty where none is found ([`ERRED`]). */
-  let [at0, place]: [string | undefined, string | undefined] = [undefined, undefined];
+  /** Each page of it, by its port: its address as told, its service's name where it is one of several, and where its top is a 404, the path its program answers at, empty where none is found ([`ERRED`]). */
+  const told_ = new Map<number, { url?: string; service?: string; place?: string }>(), pageAt_ = (port: number) => told_.get(port) ?? told_.set(port, {}).get(port)!;
   let unlooked: Error | undefined;
   const unseen = (why: Error) => void (unlooked ??= why);
   /** The address `url` of its `service` told to whoever ran this. */
-  const serves = (url: string, service?: string) => {
+  const serves = (url: string, port: number, service?: string) => {
     if (!answer) process.stdout.write(`${service === undefined ? "" : `${service} `}${url}\n`);
     else Object.assign(answer, { url: answer["url"] ?? url, ...(service !== undefined && { urls: { [service]: url, ...(answer["urls"] as Thing | undefined) } }) });
-    away.push(givenAway(url, dir, sent, sentAs, unseen)), built.push(inPages(url, valued, unseen)), at0 ??= url;
+    away.push(givenAway(url, dir, sent, sentAs, unseen)), built.push(inPages(url, valued, unseen)), (pageAt_(port).url ??= url);
   };
   /** Each file no visitor is meant to read that an address told gives them, said. */
   const away: Promise<string[]>[] = [], built: Promise<[name: string, value: string][]>[] = [], warned = async () => {
-    if (place !== undefined && at0) {
-      const its = place ? [] : routesOfCode(own, read), to = new URL(at0);
+    for (const { url, service, place } of told_.values()) {
+      if (place === undefined || !url) continue;
+      const its = place || service ? [] : routesOfCode(own, read), to = new URL(url);
       to.pathname = place;
-      say(`Its program has no page at /, which returns 404.${place ? ` It responds here: ${to}` : its.length ? ` Its code names: ${its.join(", ")}` : ""}`);
+      say(`${service ? `${service}: its` : "Its"} program has no page at /, which returns 404.${place ? ` It responds here: ${to}` : its.length ? ` Its code names: ${its.join(", ")}` : ""}`);
     }
     const [all_, its] = [[...new Set((await Promise.all(away)).flat())], (await Promise.all(built)).flat()], [keys, marks] = [false, true].map((is) => [...new Set(its.filter(([, v]) => PLACEHOLDER.test(v) === is).map(([k]) => k))]) as [string[], string[]];
     if (unlooked) say(`Could not check from here whether its URL exposes a private file or a secret (${unlooked.message}): open it yourself, and try /.env.`);
@@ -1453,9 +1474,11 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
   const ownText = project.kind !== "compose" ? undefined : project.beside?.text ?? project.text;
   if (kind === "compose") for (const [of, names] of Object.entries(project.needs ?? {})) say(`It needs ${of}, and the project doesn't include one, so one runs next to it on the same machine, for this app only, with its data stored there.${names[0] ? ` To use another: --env ${names[0]}=...` : ""}`);
-  const [workers, works] = [workersOf(own, read).map(([k]) => k).join(", "), kind === "compose" && project.works === true];
-  if (works) say(`Its Procfile's workers run next to its web process, on the same machine and databases.${made["idlePauseSeconds"] ? ` It sleeps after ${String(made["idlePauseSeconds"])} idle seconds, and their jobs wait until it wakes. To keep it awake: npx withruntime ${product} update ${name} --idle-pause-seconds 0` : ""}`);
-  else if (workers && (kind === "app" || ownText)) say(`Not run: ${workers}, from its Procfile. Only its web process runs. To run them too, define each as a service in a compose.yaml, with the database they share.`);
+  const workers = workersOf(own, read).map(([k]) => k).join(", ");
+  if (awake && made["idlePauseSeconds"]) say(`${name} sleeps after ${String(made["idlePauseSeconds"])} idle seconds, but ${awake}: those jobs wait until it wakes. To keep it awake: npx withruntime ${product} update ${name} --idle-pause-seconds 0`);
+  const queue = kind !== "site" && !worker && !besideOf(project).length && !own.includes("Procfile") && (kind === "app" || ownText) ? queueOf(own, read) : undefined;
+  if (queue) say(`Not run: the worker of its queue, so its tasks wait. To run it beside the site, name both in a Procfile (web: <the site's command>, and worker: ${queue}), as https://withruntime.com/how-to/deploy-celery-worker shows.`);
+  if (workers && !awake?.includes("Procfile") && !besideOf(project).length && (kind === "app" || ownText)) say(`Not run: ${workers}, from its Procfile. Only its web process runs. To run them too, define each as a service in a compose.yaml, with the database they share.`);
   if (project.left) say(`Not run: ${project.left.join(", ")}, of the same workspace. To run them together, define each as a service in a compose.yaml.`);
   const { asks, env, given, inside: held } = kind === "app" || ownText || (kind === "site" && project.build) ? await wants() : NONE;
   if (env) await call("update", { id, env });
@@ -1682,15 +1705,17 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     }
   }
   const repository = commit && `gits=(); trap 'rm -rf "\${gits[@]}" ${commits.map((c) => c.from).join(" ")}' EXIT; ${commits.map((c) => `[ -f ${c.to}/.git ] || [ -e ${c.to}/.git/HEAD ] || { gits+=(${c.to}/.git); (cd ${c.to} && git init -q && ${c.said(c.from)}) || true; }; `).join("")}`;
-  const byHand = kind === "compose" ? firstOf(own, read) : [];
-  for (const { at } of byHand) say(`One of its Dockerfiles copies what ${at || "its top"} builds, which is not in your folder: building it there first.`);
+  const ourText = project.kind === "compose" ? (project.text ?? project.beside?.text ?? "") : "";
+  const byHand = kind === "compose" ? firstOf(own, read).filter(({ pages }) => !pages || !ourText.includes(PAGES_HERE)) : [];
+  for (const { at, pages } of byHand) say(pages ? `Its pages are built by a script of ${at && `${at}/`}package.json, and the result is not in your folder: building them first.` : `One of its Dockerfiles copies what ${at || "its top"} builds, which is not in your folder: building it there first.`);
+  const madeFirst = byHand.map(({ at: of, lines, out }) => `(d=$(mktemp -d) && printf %s ${quoted(`${lines.join("\n")}\n`)} > "$d/Dockerfile" && printf '.git\\n**/node_modules\\n' > "$d/Dockerfile.dockerignore" && docker build -f "$d/Dockerfile" -o ${quoted(of || ".")} ${quoted(of || ".")}; s=$?; rm -rf "$d"; exit $s) && ${out.map((o) => posix.join(of, o)).map((o) => `{ grep -qsF ${quoted(` ${o}/`)} ${srv}.put || rm -rf ${quoted(`${srv}/${o}`)}; } && `).join("")}`).join("");
   const owned = `{ [ -e ${srv} ] || install -d ${mine.length ? "-o 1000 -g 1000 " : ""}${srv}; } && chown -hR "$(stat -c %u:%g ${srv})" ${at} && export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'`;
   const madeNames = keys.flatMap((k) => /^image:(\S+)$/.exec(k)?.[1] ?? []);
   const madeHere = keys.flatMap((k) => { const name = /^image:(\S+)$/.exec(k)?.[1], its = name && imageMadeBy(name, own, read); return its ? [`docker build -t ${quoted(name)} -f ${quoted(`${srv}/${its.file}`)} ${quoted(`${srv}/${its.at}`)} && `] : []; }).join("");
   const builds = stack === undefined || (/^\s*build\s*:/m.test(stack) && !PACKED.test(stack));
-  const keeps_ = keepsPhp(project.kind === "compose" ? (project.text ?? "") : "");
+  const keeps_ = keepsPhp(ourText);
   const hides = kind === "compose" && !project.text && !project.beside && own.some((f) => /(^|\/)(package\.json|composer\.json|uv\.lock|poetry\.lock)$/.test(f));
-  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${byHand.map((s) => `(cd ${srv}/${quoted(s.at || ".")} && ${s.run}) && `).join("")}${stood === undefined ? "" : `{ docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(VENDORED)} ${srv}.put ${srv} ${quoted(stood)}; } && `}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ ${PULLS(madeNames)}; } && ${keeps_}BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build${keeps_ && " $php"}${hides ? ` && { docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(PACKAGES)} ${srv}.put ${srv} || true; }` : ""}`;
+  const compose = `{ ${HUB}; } && ${builds ? `{ ${UNPACKED}\n} && ` : ""}{ ${UNNAMED}; } && ${madeFirst}${owned} && { trap 'cut=1' TERM INT; (trap '' TERM INT; ${putIn(srv, `${srv}.put`, `${srv}.sent`)}); s=$?; trap - TERM INT; [ $s = 0 ]; } && cd ${its} && { [ -z "$cut" ] || exit 143; } && rm -rf ${at} && { ${repository ?? ""}true; } && { ! head -1 compose.override.yaml 2> /dev/null | grep -q '^# Put here by up' || docker compose config -q 2> /dev/null || rm -f compose.override.yaml; } && { ${GONE}; } && ${stood === undefined ? "" : `{ docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(VENDORED)} ${srv}.put ${srv} ${quoted(stood)}; } && `}{ docker compose config --format json 2> /dev/null | python3 -I -c "$1"; } && { ${RESTED}; } && ${madeHere}{ ${PULLS(madeNames)}; } && ${keeps_}BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build${keeps_ && " $php"}${hides ? ` && { docker compose --profile '*' config --format json 2> /dev/null | python3 -I -c ${quoted(PACKAGES)} ${srv}.put ${srv} || true; }` : ""}`;
   const composed = `${begins !== BEGINS ? `python3 -I ${srv}.up` : "docker compose up -d --quiet-pull --remove-orphans"}${began === begins ? "" : " && touch /run/up"}${hides ? ` && { ${UNUSED(srv)}; }` : ""}`;
   const of = kind === "site" && project.from ? `${project.from}/` : "", functions = kind === "site" ? project.functions : undefined;
   const netlifys = (functions ?? []).filter((f) => f.startsWith("netlify=")).map((f) => f.slice("netlify=".length)), begun = functions && [...functions, ...(copyOf(made!["labels"]) ? [] : schedulesOf(own, read, netlifys).runs).filter((r) => r.host === "netlify" && /^[\w-]+$/.test(r.path.split("/").pop()!)).map((r) => `scheduled=${r.path.split("/").pop()}=${r.cron}`)];
@@ -1806,6 +1831,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     let { shared: ports, kept } = worker ? { shared: [], kept: [] } : both ? { shared: [{ service: "page", port: (both.page ?? project.beside!).port }, ...(both.page ? published.shared : [{ service: "runtime-app", port: both.port }]), ...(both.serves ? [{ service: "front", port: both.serves }] : [])], kept: both.page ? published.kept : [] } : project.beside ? { shared: [{ service: "runtime-app", port: project.beside.port }], kept: [] } : published;
     let pages = both && !both.page ? ports.slice(0, 1) : [PAGELESS, STORE].map((not) => ports.filter((p) => !not(p.to ?? p.port))).find((its) => its.length) ?? [];
     const stores = both && !both.page ? [] : ports.filter((p) => !pages.includes(p));
+    const asides = asidesOf(String(ps["stdout"])), ofApp = () => { const own = pages.filter((p) => !asides.includes(p.service)); return own.length ? own : pages; };
+    pages = [...ofApp(), ...pages.filter((p) => !ofApp().includes(p))];
     let [look, untold]: [Look, boolean] = [{ left: {}, quiet: [], ps: "" }, false];
     let own_ = false;
     const linked = new Set<number>(), closed: number[] = [], slow: Record<string, string> = {};
@@ -1819,7 +1846,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
         if (p["token"]) closed.push(port);
         if (local) say(`${service} accepts only the name localhost:${port}, so its link uses that name: it treats every visitor as local.`);
         const url = `${String(p["url"])}${p["token"] ? `?runtime_preview_token=${String(p["token"])}` : ""}`;
-        if (print) serves(url, service);
+        if (print) serves(url, port, service);
         else slow[service] = `${slow[service] ?? ""} ${url}`;
       }
     };
@@ -1832,7 +1859,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       look.quiet = look.quiet.filter((port) => !secured.some((s) => s.port === port));
       pages = pages.map((p) => ({ ...p, port: look.instead?.[p.port] ?? p.port })).filter((p, i, all) => all.findIndex((x) => x.port === p.port) === i);
       pages = pages.filter((p) => !look.secure?.includes(p.port) || !pages.some((o) => o.service === p.service && !look.secure!.includes(o.port) && look.pages?.includes(o.port)));
-      await share(pages.filter((p) => !look.left[p.service] && look.pages?.includes(p.port)));
+      await share(ofApp().filter((p) => !look.left[p.service] && look.pages?.includes(p.port)));
       const waits = Object.entries(look.left).filter(([, [state]]) => state === "starts" || state === "loops" || (state === "within" && look.works)).map(([service]) => service);
       if (!waits.length) break;
       left -= 5;
@@ -1896,9 +1923,12 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
       const share = `npx withruntime previews create ${String(id)} --port ${port}`;
       say(`${closed.length > 1 ? `Port ${port}: the` : "The"} link is private and works for a day. For a new link: ${share}. To make it public: ${share} --visibility public`);
     }
-    if (!dead.length && pages.length === 1 && (await erred(pages[0]!.port, `cd ${its} && docker compose logs --no-log-prefix --tail 400 ${pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service} 2>&1`, { at: its, service: pages[0]!.service === "page" ? "runtime-app" : pages[0]!.service, made: given ? database : "" }, look.secure?.includes(pages[0]!.port) ? "https" : "http"))) return MENDED;
+    for (const { service, port } of dead.length ? [] : pages) {
+      const of = service === "page" ? "runtime-app" : service;
+      if (await erred(port, `cd ${its} && docker compose logs --no-log-prefix --tail 400 ${of} 2>&1`, { at: its, service: of, made: given ? database : "" }, look.secure?.includes(port) ? "https" : "http", pages.length > 1 ? service : undefined)) return MENDED;
+    }
     await warned();
-    if (!dead.length && !worker) await itsSchedules(pages.length === 1 ? pages[0]!.port : undefined);
+    if (!dead.length && !worker) await itsSchedules(ofApp().length === 1 ? ofApp()[0]!.port : undefined);
     if (both && dead.length && !look.left["page"] && !look.left["front"]) return unmet() && mends() ? MENDED : (say(mendOf(project, as, label !== undefined, valued)), -1);
     if (untabled && !(UNMET in ((made?.["labels"] as Thing | undefined) ?? {}))) await mark((l) => ({ ...l, [UNMET]: "yes" }));
     return dead.length ? failed(1) : untabled ? (await ends(), 0) : online();
@@ -1948,8 +1978,8 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (url === undefined) return say(/previews:create/.test(String(refused)) ? UNTOLD(name) : `${name} is running, but its URL could not be created: ${refused?.message}`), 0;
   const spoken = project.kind === "app" && project.spoken ? new URL("/mcp", String(url)) : undefined;
   if (spoken) spoken.search = new URL(String(url)).search;
-  serves(String(spoken ?? url));
-  if (spoken) place = undefined, say(`${name} is an MCP server written for programs on the same computer. It is online at /mcp, unchanged. To add it to Claude Code: claude mcp add --transport http ${name} '${spoken}'`);
+  serves(String(spoken ?? url), 8080);
+  if (spoken) pageAt_(8080).place = undefined, say(`${name} is an MCP server written for programs on the same computer. It is online at /mcp, unchanged. To add it to Claude Code: claude mcp add --transport http ${name} '${spoken}'`);
   await warned();
   const share = (to: string) => `npx withruntime previews create ${String(id)} --port 8080 --visibility ${to}`;
   if (link["visibility"] === "public") say(`Its URL is public. To make it private: ${share("private")}`);

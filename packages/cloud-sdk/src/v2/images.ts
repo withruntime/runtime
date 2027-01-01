@@ -26,12 +26,12 @@ function stagesOf(lines: string[]) {
 }
 
 /** What each tool keeps on its machine for the next build: what it downloads, or compiles by content, and never a folder that a running program reads (Deno's,
- * installed gems, a virtual store of pnpm's). `set` is what it needs to be told for that. */
+ * installed gems, a virtual store of pnpm's). `set` is what it needs to be told for that. Yarn 1 breaks its own where two installs write it at once. */
 const KEPT: [of: RegExp, at: string[], set?: string][] = [
   [/\b(npm|npx)\b/, ["/root/.npm/_cacache"]],
   [/\bbunx?\b/, ["/root/.bun/install/cache"]],
   [/\bpnpm\b/, ["/root/.local/share/pnpm/store"], "npm_config_enable_global_virtual_store=false pnpm_config_enable_global_virtual_store=false"],
-  [/\byarn\b/, ["/usr/local/share/.cache/yarn"]],
+  [/\byarn\b/, ["/usr/local/share/.cache/yarn,sharing=locked"]],
   [/\buv\b/, ["/root/.cache/uv"], "UV_LINK_MODE=copy"],
   [/\bpip[\d.]* install\b/, ["/root/.cache/pip"]],
   [/\bbundle install\b/, ["/usr/local/bundle/cache"]],
@@ -66,6 +66,10 @@ else
   rm -rf /app/.git
 fi
 exit 0`.split("\n");
+/** TypeScript's own check goes on past what it finds, writing what it compiles all the same: the bundler after it needs no more. NestJS's
+ * own start compiles again, so what its build wrote is what starts. */
+const SOFT = `{ for b in $(find . -maxdepth 6 -path '*/node_modules/.bin/*' \\( -name tsc -o -name vue-tsc -o -name svelte-check -o -name nest \\)); do grep -q '^"$0.own"' "$b" || { mv "$b" "$b.own" && printf '#!/bin/sh\\n[ "$1" != start ] || for m in dist/main.js dist/src/main.js; do [ ! -f $m ] || exec node $m; done\\n"$0.own" "$@" || [ "$1" != start ]\\n' > "$b" && chmod +x "$b"; }; done; }`;
+export const soft = (build: string, dollar = "$") => build.replace(/((?:\b\w+=\S* )*)npm run build/g, (_, env: string) => `${SOFT.replaceAll("$", () => dollar)} && ${env}npm run build`);
 /** `lines` of an image that `up` writes, each step after the project's files are in it with what its tools keep ([`KEPT`], [`NEXT_CACHE`]). */
 export function kept(lines: string[]): string[] {
   const from = lines.findIndex((l) => l.startsWith("COPY "));
@@ -229,6 +233,13 @@ export function withArchive(file: string, text: string): string | undefined {
   const lines = text.split("\n"), stages = stagesOf(lines), runs = (n: number, past: number) => stages.some((s, m) => s.made.includes(n) && s.runs.some((at) => m !== n || at > past));
   const puts = new Set(stages.flatMap((s, n) => [...(s.made.length === 1 && s.from !== "scratch" ? [s.at] : []), ...(stages[s.made.at(-1)!]!.from === "scratch" ? [] : s.roots)].filter((at) => runs(n, at))));
   return puts.size ? lines.flatMap((l, at) => (puts.has(at) ? [l, `${ARCHIVE}${l.endsWith("\r") ? "\r" : ""}`] : [l])).join("\n") : undefined;
+}
+
+/** `text`, the Dockerfile `file`, with what Ruby's `openssl` gem is built with where the lock beside it names that gem, and its image has a compiler alone: each app
+ * that `rails new` made from 18 December 2026 on (Kamal 2.13, by net-ssh 8.3) ended so, in the Dockerfile Rails itself writes. Undefined where it changes nothing. */
+export function withHeaders(file: string, text: string, files: string[], read: Read): string | undefined {
+  const lock = file.replace(/[^/]*$/, "Gemfile.lock");
+  return OURS.test(file) && files.includes(lock) && /\bbuild-essential\b/.test(text) && !/\blibssl-dev\b/.test(text) && /^ {4}openssl \(/m.test(read(lock)) ? text.replace(/\bbuild-essential\b/, "$& libssl-dev") : undefined;
 }
 
 const AUDITED = /\bnpm\b(?:\s+--?[\w-]+(?:[= ][\w./-]+)?)*?\s+(?:ci|cit|install|i|install-ci-test|install-test|add)\b([^&;|\\]*)/g;
