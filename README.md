@@ -87,6 +87,7 @@ Every guide has been tested on the live cloud:
 | [Deploy a Streamlit app, private or public](https://withruntime.com/how-to/deploy-streamlit-app) | [examples/streamlit-app](examples/streamlit-app) |
 | [Deploy a SvelteKit app outside Vercel](https://withruntime.com/how-to/deploy-sveltekit) | — |
 | [Deploy a Symfony app with Postgres](https://withruntime.com/how-to/deploy-symfony) | — |
+| [Deploy a TanStack Start app with Postgres](https://withruntime.com/how-to/deploy-tanstack-start) | — |
 | [Host a Telegram bot](https://withruntime.com/how-to/deploy-telegram-bot) | [examples/telegram-bot](examples/telegram-bot) |
 | [Deploy a v0 app on your own hosting](https://withruntime.com/how-to/deploy-v0-app) | — |
 | [Move a Val Town app before it shuts down](https://withruntime.com/how-to/deploy-val-town-app) | — |

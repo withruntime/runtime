@@ -216,7 +216,7 @@ export function mended(project: Project, key: string, files: string[]): Project 
   if (rule === "image") return project.kind === "compose" && !text ? project : undefined;
   if (rule === "rust") return build && project.kind === "app" ? { ...project, build: `${RUST} && ${RUST_AT} && ${build}`, web: `${RUST_AT}; ${project.web ?? "npm start"}` } : text?.includes("        RUN npm i -g bun pnpm@10\n") ? withText(project, text.replaceAll("        RUN npm i -g bun pnpm@10\n", `$&        RUN ${RUST}\n        ENV PATH=/root/.cargo/bin:$$$$PATH\n`)) : undefined;
   if (rule === "torch") return project.kind === "compose" ? project : undefined;
-  if (rule === "pnpm") return project.kind === "compose" && !text?.includes("dockerfile_inline") && files.some((f) => OWN_IMAGE.test(f)) ? project : undefined;
+  if (rule === "pnpm" || rule === "archive") return project.kind === "compose" && !text?.includes("dockerfile_inline") && files.some((f) => OWN_IMAGE.test(f)) ? project : undefined;
   if (rule === "serve") return text && START.test(text) && SERVES.split("|").includes(of) ? withText(project, text.replace(START, `$1 ${of}`)) : undefined;
   if (project.kind !== "app") return undefined;
   if (rule === "port") return /^\d{2,5}$/.test(of) ? { ...project, web: `python3 .runtime-relay.py ${of} & ${project.web ?? (files.includes("package.json") ? "npm start" : "python3 app.py")}` } : undefined;
@@ -234,11 +234,15 @@ export function mended(project: Project, key: string, files: string[]): Project 
 /** What a package's manager says of one it could not fetch, or whose bytes are not its lock's. */
 const UNFETCHED = /\b(404|403|410)\b|not found in (?:the )?(?:package )?(?:registry|index)|no matching (?:version|distribution)|no version (?:is )?matching|could not (?:find|resolve|fetch|transfer)|failed to (?:fetch|download|resolve)|unable to (?:locate|fetch|resolve)|integrity|(?:hash|checksum)(?:es)?\b.{0,20}\b(?:mismatch|do not match|failed)|EINTEGRITY|ETARGET/i;
 
+/** What apt says of packages that Debian or Ubuntu has no more at the address an image knows: those of a release that has ended, moved to its archive. */
+const MOVED_APT = /^E: Failed to fetch https?:\/\/(?:[\w-]+\.)*(?:debian\.org|ubuntu\.com)\/\S* +404\b|The repository 'https?:\/\/(?:[\w-]+\.)*(?:debian\.org|ubuntu\.com)\/[^'\n]*' (?:does not have|no longer has) a Release file/m;
+
 /** All that mends `project`, which said `said` and did not come online, that `had` holds not yet: none where no rule knows. */
 export function mendsOf(project: Project, said: string, knows: Knows, had: Set<string>): Mend[] {
   const plain = said.replace(/\x1b\[[0-9;]*m/g, "").replace(/^#\d+ [\d.]+ /gm, "");
   const changed = (k: string) => knows.changed?.includes(k) && !had.has(k);
   if (changed("torch") && (NEEDS_CARD.test(plain) || (knows.moved === "only" && !changed("mirrors")))) return [{ key: "torch", said: "It did not start with PyTorch's CPU build: rebuilding with the one its files specify." }];
+  if (MOVED_APT.test(plain) && !had.has("archive") && mended(project, "archive", knows.files)) return [{ key: "archive", said: "" }];
   const as: Mend[] = knows.moved && changed("mirrors") ? [{ key: "mirrors", said: "Its build failed with packages from their original sources: rebuilding with the mirrors its files specify." }] : [];
   if (knows.moved === "only" || (as.length && UNFETCHED.test(plain))) return as;
   const own = project.kind === "compose" && textOf(project) === undefined, { files } = knows;

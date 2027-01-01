@@ -5,17 +5,20 @@ type Read = (file: string) => string;
 export type Setting = { key: string; env: string; where: (line: string) => boolean };
 const OURS = /(^|\/)([\w.-]*dockerfile[\w.-]*|containerfile)$/i;
 
-/** The stages of a Dockerfile's `lines`: `at` its FROM, `end` past its last line, its `steps` with no comment, and what it is `made` of, itself first. */
+/** The stages of a Dockerfile's `lines`: `at` its FROM, `end` past its last line, its `steps` with no comment, where its shell `runs` and where it is root's again, and what it is `made` of, itself first. */
 function stagesOf(lines: string[]) {
-  const stages: { at: number; end: number; from: string; as?: string; steps: string[]; made: number[] }[] = [];
+  const stages: { at: number; end: number; from: string; as?: string; steps: string[]; runs: number[]; roots: number[]; made: number[] }[] = [];
   let within: string | undefined;
   for (const [at, line] of lines.entries()) {
     const [, from, as] = (within !== undefined || (at && /\\\s*$/.test(lines[at - 1]!)) ? null : /^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(line)) ?? [], stage = stages.at(-1);
     if (from) {
       const of = stages.map((s) => s.as).lastIndexOf(from.toLowerCase());
-      stages.push({ at, end: lines.length, from: from.toLowerCase(), ...(as && { as: as.toLowerCase() }), steps: [], made: [stages.length, ...(stages[of]?.made ?? [])] });
+      stages.push({ at, end: lines.length, from: from.toLowerCase(), ...(as && { as: as.toLowerCase() }), steps: [], runs: [], roots: [], made: [stages.length, ...(stages[of]?.made ?? [])] });
       if (stage) stage.end = at;
-    } else if (stage && !/^\s*#/.test(line)) stage.steps.push(line);
+    } else if (stage && !/^\s*#/.test(line)) {
+      stage.steps.push(line);
+      if (within === undefined && !/\\\s*$/.test(lines[at - 1]!)) /^\s*RUN\s+(?:--\S+\s+)*(?!\[|--)\S/i.test(line) ? stage.runs.push(at) : /^\s*USER\s+["']?(root|0)["']?(:\S+)?\s*$/i.test(line) && stage.roots.push(at);
+    }
     if (within === undefined) within = /^\s*(?:RUN|COPY|ADD)\b.*<<-?\s*["']?(\w+)/i.exec(line)?.[1];
     else if (line.trim() === within) within = undefined;
   }
@@ -207,6 +210,17 @@ export function withSettings(file: string, text: string, settings: Setting[]): {
 
 /** pnpm told to warn, as the one a Dockerfile was written for did, where today's ends. */
 export const PNPM: Setting = { key: "pnpm", env: "pnpm_config_strict_dep_builds=false", where: (line) => /\bpnpm\b/.test(line) };
+
+/** A release of Debian or Ubuntu that has ended has its packages at another address, which its image does not know: asked whether this one's are there, and if so read
+ * from there. Of a release that has not ended, and in any other image, it changes nothing; and run twice it is as run once. */
+export const ARCHIVE = `RUN u=; if [ -d /etc/apt ] && . /etc/os-release; then c=\${VERSION_CODENAME:-$(echo "$VERSION" | sed 's/.*(\\(.*\\)).*/\\1/')}; case $ID in debian) u=archive.debian.org/debian s="s,(deb|security)\\.debian\\.org,archive.debian.org,g; /^deb.* $c-updates /d; /^Suites:/s, $c-updates,,";; ubuntu) u=old-releases.ubuntu.com/ubuntu s="s,(archive|security)\\.ubuntu\\.com,old-releases.ubuntu.com,g";; esac; fi; if [ -n "$u" ] && /usr/lib/apt/apt-helper download-file http://$u/dists/$c/Release /tmp/ended; then find /etc/apt -name '*.list' -o -name '*.sources' | xargs sed -i -E "$s"; fi; rm -f /tmp/ended`;
+/** `text`, the Dockerfile `file`, with [`ARCHIVE`] in each outside image that a shell step is run in, and again where such an image is made root's; undefined where none is. */
+export function withArchive(file: string, text: string): string | undefined {
+  if (!OURS.test(file)) return undefined;
+  const lines = text.split("\n"), stages = stagesOf(lines), runs = (n: number, past: number) => stages.some((s, m) => s.made.includes(n) && s.runs.some((at) => m !== n || at > past));
+  const puts = new Set(stages.flatMap((s, n) => [...(s.made.length === 1 && s.from !== "scratch" ? [s.at] : []), ...(stages[s.made.at(-1)!]!.from === "scratch" ? [] : s.roots)].filter((at) => runs(n, at))));
+  return puts.size ? lines.flatMap((l, at) => (puts.has(at) ? [l, `${ARCHIVE}${l.endsWith("\r") ? "\r" : ""}`] : [l])).join("\n") : undefined;
+}
 
 const AUDITED = /\bnpm\b(?:\s+--?[\w-]+(?:[= ][\w./-]+)?)*?\s+(?:ci|cit|install|i|install-ci-test|install-test|add)\b([^&;|\\]*)/g;
 /** npm's report of known weaknesses left out of an image's build, which waits for it: npm reads all that was ever said of each such package first (29 Dec:

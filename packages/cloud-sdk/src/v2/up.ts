@@ -15,7 +15,7 @@ import { IN_PAGE, PLACEHOLDER, choiceOf, holdsSettings, hostsOf, keptPlain, keys
 import { keyFile, savedKey } from "./login.js";
 import { holdsSources, nearer } from "./mirrors.js";
 import { plainCaddy } from "./caddy.js";
-import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, shownText, startedBy, withHttps, withSettings } from "./images.js";
+import { AUDIT, emptied, PNPM, REFETCHES, saysAudit, type Setting, shownText, startedBy, withArchive, withHttps, withSettings } from "./images.js";
 import { asSent, isSetup, textOf } from "./texts.js";
 import { FOR_CPUS, leavesOpen } from "./torch.js";
 import { type Mend, UNSET, builtWith, endsForGood, imageMadeBy, mended, mendsOf, RELAY, RELAYED } from "./mends.js";
@@ -1348,12 +1348,14 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   }
   const inImages: Setting[] = kind !== "compose" || keys.includes("source") ? [] : [...(keys.includes("pnpm") ? [PNPM] : []), ...(keys.includes("torch") || !leavesOpen(own, read) ? [] : [FOR_CPUS]), ...(saysAudit(own, read) ? [] : [AUDIT])];
   const caddies = plainCaddy(own, (f) => readFileSync(join(dir, f)).toString("latin1"), own.filter((f) => COMPOSE.test(kind === "compose" && project.in && f.startsWith(`${project.in}/`) ? f.slice(project.in.length + 1) : f)), ((made["doors"] as { port: number }[] | undefined) ?? []).map((d) => d.port));
-  const mirrored = new Set<string>(), put_ = new Set<string>(), near = (f: string, text: string) => {
+  const mirrored = new Set<string>(), put_ = new Set<string>(), archived = new Set<string>(), near = (f: string, text: string) => {
     if (caddies[f]) return caddies[f];
     const its = keys.includes("mirrors") ? undefined : nearer(f, text, (x) => sent.includes(x)); for (const m of its?.mirrors ?? []) mirrored.add(m);
     const set = withSettings(f, its?.text ?? text, inImages);
     for (const k of set?.keys ?? []) put_.add(k);
-    const is = set?.text ?? its?.text ?? text;
+    const there = kind === "compose" && keys.includes("archive") ? withArchive(f, set?.text ?? its?.text ?? text) : undefined;
+    if (there) archived.add(f);
+    const is = there ?? set?.text ?? its?.text ?? text;
     return (kind === "compose" && withHttps(f, is)) || is;
   };
   for (const f of sent) if ((holdsSources(f) || caddies[f]) && lstatSync(join(dir, f)).isFile()) {
@@ -1584,6 +1586,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   if (Object.keys(caddies).length) say(`Runtime serves HTTPS for this project's Caddy, so it is sent set to plain HTTP: ${Object.keys(caddies).sort().join(", ")}. Your folder is unchanged.`);
   if (mirrored.size) say(`Its files fetch packages from ${[...mirrored].sort().join(", ")}, mirrors far from here: downloading them from their original sources instead. Your folder is unchanged.`);
   if (put_.has("torch")) say("Installing PyTorch's CPU build: the default one adds 5 GB for a GPU, which this machine does not have. Your folder is unchanged.");
+  if (archived.size) say(`apt did not find its packages for ${[...archived].join(", ")}. If that image's Debian or Ubuntu release has ended, they now come from its archive, which gets no security fixes: choose a newer image in FROM. Your folder is unchanged.`);
   if (put_.has("audit")) say("Skipping npm's audit in its image's build, which can wait up to a minute for it: run npm audit to see it.");
   kept.changed = [...(mirrored.size ? ["mirrors"] : []), ...(put_.has("torch") ? ["torch"] : [])];
   const commits = stamped.flatMap((r, n) => { const its = commitOf(join(dir, r)); return its ? [{ ...its, to: quoted(posix.join(srv, r)), from: `${up}.git${n || ""}` }] : []; }), [commit] = commits;
@@ -1727,7 +1730,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
   const looked = async (...of: string[]) => JSON.parse(String((await call("exec", { id, ...user, cwd: its, cmd: ["bash", "-c", 'python3 -I -c "$0" "$@"', LOOK, ...of], ...asIts(/^\d+-([0-9a-f]{32}\..+)$/.exec(itsHost())?.[1], "%d-") }))["stdout"])) as Look;
   if (code !== 0) {
     if (kind === "compose") for (const [service, [, why, logs]] of Object.entries((await looked().catch(() => undefined))?.left ?? {})) say(`${service}: ${why}. ${LAST}${logs}`);
-    if (kept.changed.length && mends(undefined, unmet() ? "any" : "only")) return MENDED;
+    if ((kept.changed.length || !unmet()) && mends(undefined, unmet() ? "any" : "only")) return MENDED;
     return failed(Number(code ?? 1));
   }
 
