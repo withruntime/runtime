@@ -1271,6 +1271,10 @@ export interface Machine {
 
 /** Method names from other clouds' SDKs, as aliases. */
 export interface MachineFiles {
+  /** Uploads a file or a whole folder from this computer: `upload("./app", "/workspace/app")`. A file's bytes are streamed and a folder is packed as it is sent, so either can be any size. A file goes inside `there` if `there` is a folder. */
+  upload(here: string, there: string, options?: RequestOptions): Promise<any>;
+  /** Downloads a file or a whole folder to this computer: `download("/workspace/out", "./out")`. A file goes inside `here` if `here` is a folder; a folder needs `here` to be new or empty. Resolves to the local path. */
+  download(path: string, here: string, options?: RequestOptions): Promise<string>;
   writeFiles(...args: any[]): Promise<any>;
   writeMany(...args: any[]): Promise<any>;
   writeAll(...args: any[]): Promise<any>;

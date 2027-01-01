@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, AsyncIterator, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union, overload
+from typing import Any, AsyncIterator, Coroutine, Dict, Generic, Iterator, List, Literal, NoReturn, Optional, TYPE_CHECKING, Tuple, Type, TypeVar, Union, overload
 
 from ._runtime import (alike, Answer, async_chunks, AsyncEventStream, AsyncPages, AsyncStream, AsyncTransport, Data, EventStream, hiding, Listed, Page, Stream,
                        Transport, async_page, chunks, compact, connects, deprecated, image_of_folder, keep, kept_or_new, made, of_folder, OfProcess, open_enum, owned, page, quoted, read, record_eq, record_repr, theirs, to_send,
@@ -4876,6 +4876,28 @@ class MachineFiles:
         """Reads a file of any size in chunks, without loading it all into memory. All chunks come from the same version of the file. A connection lost before the end raises StreamCutError."""
         return self._c.read_stream(self._id, path=path)
 
+    @overload
+    def upload(self, here: Any, there: str, **given: Any) -> Any: ...
+
+    @overload
+    def upload(self, *args: Any, **given: Any) -> Any: ...
+
+    def upload(self, *args: Any, **given: Any) -> Any:
+        """Uploads a file or a whole folder from this computer: ``upload("./app", "/workspace/app")``. A file's bytes are streamed and a folder is packed as it is sent, so either can be any size. A file goes inside ``there`` if ``there`` is a folder."""
+        from ._runtime import _missing
+        return _missing(self, "upload")(*args, **given)
+
+    @overload
+    def download(self, path: str, here: Any, **given: Any) -> str: ...
+
+    @overload
+    def download(self, *args: Any, **given: Any) -> Any: ...
+
+    def download(self, *args: Any, **given: Any) -> Any:
+        """Downloads a file or a whole folder to this computer: ``download("/workspace/out", "./out")``. A file goes inside ``here`` if ``here`` is a folder; a folder needs ``here`` to be new or empty. Returns the local path."""
+        from ._runtime import _missing
+        return _missing(self, "download")(*args, **given)
+
     def write(self, path: str, data: Data, *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
         """Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place."""
         return self._c.write(self._id, data, mode=mode, offset=offset, sha256=sha256, path=path, idempotency_key=idempotency_key, **given)
@@ -5683,6 +5705,28 @@ class AsyncMachineFiles:
     def read_stream(self, path: str) -> AsyncIterator[bytes]:
         """Reads a file of any size in chunks, without loading it all into memory. All chunks come from the same version of the file. A connection lost before the end raises StreamCutError."""
         return self._c.read_stream(self._id, path=path)
+
+    @overload
+    def upload(self, here: Any, there: str, **given: Any) -> Coroutine[Any, Any, Any]: ...
+
+    @overload
+    def upload(self, *args: Any, **given: Any) -> Any: ...
+
+    def upload(self, *args: Any, **given: Any) -> Any:
+        """Uploads a file or a whole folder from this computer: ``upload("./app", "/workspace/app")``. A file's bytes are streamed and a folder is packed as it is sent, so either can be any size. A file goes inside ``there`` if ``there`` is a folder."""
+        from ._runtime import _missing
+        return _missing(self, "upload")(*args, **given)
+
+    @overload
+    def download(self, path: str, here: Any, **given: Any) -> Coroutine[Any, Any, str]: ...
+
+    @overload
+    def download(self, *args: Any, **given: Any) -> Any: ...
+
+    def download(self, *args: Any, **given: Any) -> Any:
+        """Downloads a file or a whole folder to this computer: ``download("/workspace/out", "./out")``. A file goes inside ``here`` if ``here`` is a folder; a folder needs ``here`` to be new or empty. Returns the local path."""
+        from ._runtime import _missing
+        return _missing(self, "download")(*args, **given)
 
     async def write(self, path: str, data: Data, *, mode: Optional[str] = None, offset: Optional[int] = None, sha256: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> FileWritten:
         """Streams the request body to a file of any size, creating missing directories. The file is replaced only when the whole body has arrived; otherwise it stays unchanged. With offset, the content is written into the file in place."""
