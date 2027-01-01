@@ -1178,7 +1178,7 @@ const DOWN = String.raw`ECONNREFUSED|[Cc]onnection refused|[Cc]onnect call faile
 export const ERRED = String.raw`u=/; j=$(mktemp); trap 'rm -f $j' EXIT; for i in {1..30}; do p=$(curl -sk -m 20 -b $j -c $j -w '\n%{http_code} %{redirect_url}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$u") || { [ $? = 7 ] && [ $i -lt 10 ] || exit 0; s=; sleep 1; continue; }; s=${"$"}{p##*$'\n'}
 case $s in 3??\ http*://127.0.0.1[:/]*) l=${"$"}{s#*://}; l=/${"$"}{l#*/}; [ "$l" != "$u" ] || exit 0; u=$l; continue;; esac; s=${"$"}{s%% *}; case $s in 503) [ $i -lt 10 ] || break;; 5??) { bash -c "$1" | tail -c 3000; printf %s "$p"; } | grep -qE '${DOWN}' || break;; *) break;; esac; sleep 1; done
 case $s in 404) [ $u = / ] || exit 0; for t in ${PLACES}; do [ "$(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' -H 'X-Forwarded-Proto: https' "$2://127.0.0.1:$0$t")" != 200 ] || break; t=; done; [ -n "$t" ] || case $(curl -sk -m 3 -o /dev/null -w '%{http_code}' -H 'Accept: text/html,*/*' "$2://127.0.0.1:$0/mcp") in 40[056]) t=/mcp;; esac; echo "404 $t";;
-5??) echo "$s ${"$"}{u%%\?*}"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[^>]*>[^<]*<\/(style|script)>//g;s/<[^>]*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
+5??) echo "$s ${"$"}{u%%\?*}"; bash -c "$1" | grep -vE '^\s*(#[0-9]+ |\[stacktrace\]|"\} *$|at [][:alnum:]_$.<>/@]+\(|\.\.\. [0-9]+ (more|common frames))|:[0-9]+ (Accepted|Closing)$|"(GET|HEAD) [^"]* HTTP/[0-9.]+"? [0-9]{3}|\[(warn|notice)\] [0-9]+#' | tail -c 6000; printf '%s' "${"$"}{p%$'\n'*}" | tr -s '\n ' ' ' | sed -E 's/<(style|script)[ >]|<!--/\n&/g;s/<\/(style|script)>|-->/&\n/g' | grep -vE '^<(style|script|!--)' | tr '\n' ' ' | sed -E 's/<[a-zA-Z\/!][^>"]*("[^"]*"[^>"]*)*>/ /g;s/ +/ /g' | head -c 4000;; esac`;
 const CLIENT = (name: string, at: URL) => `To add it to Claude Code: claude mcp add --transport http ${name} '${at}'`;
 /** What a web service with nothing in it yet answers (`runtime-app`). A version that ends gives its place back to the one before it, which on a first deploy
  * is this: online, and none of the project's (5 recorded projects were told as online so). */
@@ -1300,7 +1300,7 @@ async function one(t: Transport, routes: ReturnType<typeof routesOf>, dir: strin
     if (unmet() && mends(words)) return true;
     const { how, by, told } = await tabled(words, stack);
     if (how === "made") return erred(port, logs, undefined, speaks, service);
-    say(`${service ? `${service}: its` : "Its"} page${at ? ` /${at}` : ""} returns ${status}, an error from the app itself. What it says:\n${words.trim().split("\n").slice(-12).join("\n")}`);
+    say(`${service ? `${service}: its` : "Its"} page${at ? ` /${at}` : ""} returns ${status}, an error from the app itself. What it says:\n${words.trim().split("\n").slice(-12).map((l) => (l.length > 800 ? `${l.slice(0, 800)}…` : l)).join("\n")}`);
     if (how) (untabled = true), say(bareStill(stack!, by, told));
     return false;
   };

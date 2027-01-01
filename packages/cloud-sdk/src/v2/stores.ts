@@ -403,9 +403,10 @@ function ownOf_(texts: string[], env: Map<string, string>): Own[] {
     const out = v.trim().replace(/^(["'])(.*)\1(?:\s+#.*)?$/, "$2").replace(/\$\$|\$\{(\w+)(?:(:?[-?])([^{}]*))?\}|\$(\w+)/g, (all, k: string | undefined, how: string | undefined, other: string | undefined, bare: string | undefined) => (all === "$$" ? "$" : env.get((k ?? bare)!) || (how?.includes("-") ? other! : "\n")));
     return out.includes("\n") ? undefined : out;
   };
-  return [...all].flatMap(([service, its]): Own[] => {
+  return [...all].flatMap(([service, text]): Own[] => {
+    const its = text.replace(/^( +)environment:[ \t]*([[{])((?:"[^"]*"|'[^']*'|\$\{[^}]*\}|\$(?!\{)|[^\]}"'$])*)[\]}]/m, (_, pad: string, list: string, held: string) => `${pad}environment:${apart(held, /,/).filter(Boolean).map((x) => `\n${pad}  ${list === "[" ? "- " : ""}${x}`).join("")}`);
     const [, name = "", tag = ""] = /^([^@]*?)(?::([^:/@]*))?(?:@.*)?$/.exec(plain(/^\s+image:\s*(.+)$/m.exec(its)?.[1] ?? "") ?? "") ?? [], is = OWN.find(([, r]) => r.test(name));
-    if (!is || /^\s+(profiles|extends):/m.test(its)) return [];
+    if (!is || /^\s+(profiles|extends):|^\s+<<:|^\s+environment:[ \t]*\*/m.test(its)) return [];
     const says = new Map([...its.matchAll(/^\s+(?:-\s*["']?([A-Z][A-Z0-9_]*)=(.*?)["']?|["']?([A-Z][A-Z0-9_]*)["']?:[ \t]+(.*))$/gm)].map(([, a, x, b, y]) => [(a ?? b)!, plain((x ?? y)!)] as const)), at = is[2];
     const ports = [...[...its.matchAll(/^\s+ports:\s*(\[.*\]|(?:\n\s*(?:-|target|published|protocol|host_ip|mode|name).*)+)/gm)].map(([, said]) => said).join("\n").matchAll(/(?:^|[\s\[,-])["']?((?:[\d.]+:)?(?:\d+|\$\{[^}]*\})):(\d+)(?:\/tcp)?["']?(?=\s|,|\]|$)/g)].map(([, from, to]) => [plain(from!)?.replace(/^.*:/, ""), to]), long = new RegExp(`target:\\s*["']?${at}\\b[^-]*?published:\\s*["']?(\\d+)`).exec(its)?.[1];
     const from = long ?? ports.find(([, to]) => to === at)?.[0], host = /^\s+network_mode:\s*["']?host/m.test(its), open = from !== undefined || host, here = { service, kind: is[0], tag: /\d+(?:\.\d+)*/.exec(tag)?.[0] ?? "", port: from ?? at, open };
