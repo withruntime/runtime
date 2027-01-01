@@ -206,11 +206,11 @@ class SecretSettings:
 
     #: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
     visible: Optional[bool] = None
-    #: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+    #: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
     hosts: Optional[List[str]] = None
     #: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
     header: Optional[str] = None
-    #: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+    #: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
     format: Optional[str] = None
     #: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
     env_name: Optional[str] = None
@@ -270,11 +270,11 @@ class SecretInfo(Answer):
     version: int
     #: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
     visible: Optional[bool] = None
-    #: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+    #: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
     hosts: Optional[List[str]] = None
     #: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
     header: Optional[str] = None
-    #: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+    #: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
     format: Optional[str] = None
     #: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
     env_name: Optional[str] = None
@@ -358,11 +358,11 @@ class SecretSet:
 
     #: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
     visible: Optional[bool] = None
-    #: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+    #: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
     hosts: Optional[List[str]] = None
     #: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
     header: Optional[str] = None
-    #: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+    #: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
     format: Optional[str] = None
     #: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
     env_name: Optional[str] = None
@@ -439,7 +439,7 @@ class Secret:
 
     @property
     def hosts(self) -> Optional[List[str]]:
-        """Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets."""
+        """Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets."""
         return read(self, "hosts")
 
     @property
@@ -449,7 +449,7 @@ class Secret:
 
     @property
     def format(self) -> Optional[str]:
-        """Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only."""
+        """Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only."""
         return read(self, "format")
 
     @property
@@ -575,7 +575,7 @@ class AsyncSecret:
 
     @property
     def hosts(self) -> Optional[List[str]]:
-        """Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets."""
+        """Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets."""
         return read(self, "hosts")
 
     @property
@@ -585,7 +585,7 @@ class AsyncSecret:
 
     @property
     def format(self) -> Optional[str]:
-        """Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only."""
+        """Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only."""
         return read(self, "format")
 
     @property

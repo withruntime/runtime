@@ -1,0 +1,42 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 24, "networks": [], "secrets": [] }
+services:
+  infisical:
+    image: infisical/infisical:latest
+    entrypoint: ["sh", "-c", "export ENCRYPTION_KEY=$$(printf %.32s $$ROOT_KEY); exec ./standalone-entrypoint.sh"]
+    ports:
+      - "8080:8080"
+    environment:
+      NODE_ENV: production
+      SITE_URL: ${PUBLIC_URL:?}
+      ROOT_KEY: ${ENCRYPTION_KEY:?}
+      AUTH_SECRET: ${AUTH_SECRET:?}
+      DB_CONNECTION_URI: postgres://infisical:${DB_PASSWORD:?}@db:5432/infisical
+      REDIS_URL: redis://cache:6379
+      TELEMETRY_ENABLED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    restart: unless-stopped
+  cache:
+    image: redis:8-alpine
+    volumes:
+      - cache:/data
+    restart: unless-stopped
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: infisical
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: infisical
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infisical"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  cache:
+  db:

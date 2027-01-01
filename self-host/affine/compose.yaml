@@ -1,0 +1,45 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 24, "networks": [], "secrets": [] }
+services:
+  affine:
+    image: ghcr.io/toeverything/affine:stable
+    command: sh -c "node ./scripts/self-host-predeploy.js && exec node ./dist/main.js"
+    ports:
+      - "3010:3010"
+    environment:
+      NODE_ENV: production
+      AFFINE_SERVER_EXTERNAL_URL: ${PUBLIC_URL:?}
+      AFFINE_INDEXER_ENABLED: "false"
+      DATABASE_URL: postgresql://affine:${DB_PASSWORD:?}@db:5432/affine
+      REDIS_SERVER_HOST: cache
+    volumes:
+      - storage:/root/.affine/storage
+      - config:/root/.affine/config
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    restart: unless-stopped
+  cache:
+    image: redis:8-alpine
+    volumes:
+      - cache:/data
+    restart: unless-stopped
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: affine
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: affine
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U affine"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  storage:
+  config:
+  cache:
+  db:

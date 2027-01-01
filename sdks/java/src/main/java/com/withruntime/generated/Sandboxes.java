@@ -24,7 +24,7 @@ public final class Sandboxes extends Machines {
     /** Value for this machine only. Omit it to use a stored secret, or one the machine already has. */
     public String value;
 
-    /** Hosts it is sent to, over HTTPS. Defaults to the vendor's API for well-known names such as `OPENAI_API_KEY`. */
+    /** Hosts it is sent to, over HTTPS on port 443. Defaults to the vendor's API for well-known names such as `OPENAI_API_KEY`. */
     public List<String> hosts;
 
     /** Header to set. Defaults to wherever your code puts the placeholder. */

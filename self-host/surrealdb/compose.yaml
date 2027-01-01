@@ -1,0 +1,16 @@
+x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": [] }
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:latest
+    user: root
+    command: start --bind 0.0.0.0:8000 rocksdb:/data/app.db
+    ports:
+      - "8000:8000"
+    environment:
+      SURREAL_USER: root
+      SURREAL_PASS: ${SURREAL_PASSWORD:?}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+volumes:
+  data:

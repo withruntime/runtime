@@ -18,7 +18,7 @@ type MachineSecret struct {
 	Name string `json:"name"`
 	// Value Value for this machine only. Omit it to use a stored secret, or one the machine already has.
 	Value *string `json:"value,omitzero"`
-	// Hosts Hosts it is sent to, over HTTPS. Defaults to the vendor's API for well-known names such as `OPENAI_API_KEY`.
+	// Hosts Hosts it is sent to, over HTTPS on port 443. Defaults to the vendor's API for well-known names such as `OPENAI_API_KEY`.
 	Hosts []string `json:"hosts,omitzero"`
 	// Header Header to set. Defaults to wherever your code puts the placeholder.
 	Header *string `json:"header,omitzero"`

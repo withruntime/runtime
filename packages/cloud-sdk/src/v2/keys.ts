@@ -74,10 +74,6 @@ export const IN_PAGE = "puts it in the page sent to every visitor";
 const BASE = /(?<![\w$])(["']?)(\w*?(?:base_?(?:url|uri)|api_?base(?:_?url)?|base_?path|end_?point|api_?(?:host|url)))["']?\]?(?:\s*:\s*[A-Za-z][\w.[\]| ]*(?==))?\s*([:=](?![=>])|(?=[,}]))/gi;
 /** A client given certificates of its own choice, in whose list ours is not. */
 const CERTS = /certifi\.where\(|\bcafile\s*[=:]|\bca_(?:certs?|bundle)\s*=|\bverify=(?!True\b|False\b)["'\w]|(?<![\w$.-])ca\s*:\s*\[?\s*(?:await\s+)?(?:fs\b|readFile|ca\b|cert|process\.env)/;
-/** Google's own client that speaks gRPC, which is never filled in, unless told to speak REST. */
-const GRPC = /google\.generativeai|google import generativeai|langchain_google_genai|google\.ai\.generativelanguage/;
-/** xAI's own Python client, which speaks gRPC alone. */
-const XAI = /^[ \t]*(?:import|from) xai_sdk\b/m;
 /** A key given to a mail server as its password: SMTP is no HTTPS request. */
 const SMTP = /(?<![a-z])smtp(?:s|lib)?(?![a-z])|\bcreateTransport\s*\(/i, MAIL = "uses it as a mail server's password, where a placeholder is never replaced";
 /** Code that starts machines of its own: what it gives them of its environment is read there, where this app's placeholder is worth nothing. */
@@ -187,12 +183,8 @@ export function keptPlain(files: string[], read: (file: string) => string, env: 
       for (const m of text.matchAll(/starts_?with\s*\(\s*\(?\w?["'`]([^"'`]{3,})["'`]|["'`/]\^\(?(?:\?:)?([A-Za-z][\w-]{2,20})|[!=]==?\s*["'`]([\w-]{3,12})["'`]/gi)) if (value.startsWith((m[1] ?? m[2] ?? m[3])!)) one(m.index, "checks how it starts");
       if (has(name) || words.get(name)!.test(text)) {
         one(CERTS.exec(text)?.index, "uses a client that trusts only custom certificates");
-        if (hostsOf(name).includes("api.x.ai")) one(XAI.exec(text)?.index, "uses gRPC, where a placeholder is never replaced");
         if (hostsOf(name).includes("api.sendgrid.com")) one(/data_?residency/i.exec(text)?.index, elsewhere(name));
-        if (hostsOf(name).some((h) => h.endsWith(".googleapis.com"))) {
-          if (!/transport\s*=\s*["']rest["']/.test(text)) one(GRPC.exec(text)?.index, "uses gRPC, where a placeholder is never replaced (set transport=\"rest\" to use it)");
-          if (/@google\/genai|\bgoogle(?:\.| import )genai\b/.test(text)) one(/\.live\.connect\(/.exec(text)?.index, inUrl);
-        }
+        if (hostsOf(name).some((h) => h.endsWith(".googleapis.com")) && /@google\/genai|\bgoogle(?:\.| import )genai\b/.test(text)) one(/\.live\.connect\(/.exec(text)?.index, inUrl);
       }
     }
   }

@@ -1,0 +1,98 @@
+x-runtime: { "vcpu": 4, "memoryGB": 8, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  gateway:
+    image: nginx:1.29-alpine
+    ports:
+      - "80:80"
+    configs:
+      - source: gateway
+        target: /etc/nginx/conf.d/default.conf
+    depends_on:
+      - api
+    restart: unless-stopped
+  api:
+    image: ghcr.io/firecrawl/firecrawl:latest
+    command: node dist/src/harness.js --start-docker
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3002"
+      ENV: local
+      USE_DB_AUTHENTICATION: "false"
+      REDIS_URL: redis://cache:6379
+      REDIS_RATE_LIMIT_URL: redis://cache:6379
+      NUQ_DATABASE_URL: postgres://postgres:${DB_PASSWORD:?}@db:5432/postgres
+      NUQ_RABBITMQ_URL: amqp://queue:5672
+      PLAYWRIGHT_MICROSERVICE_URL: http://browser:3000/scrape
+      SEARXNG_ENDPOINT: http://search:8080
+      BULL_AUTH_KEY: ${BULL_AUTH_KEY:?}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      MODEL_NAME: ${MODEL_NAME:-}
+    ulimits:
+      nofile: 65535
+    depends_on:
+      db:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    restart: unless-stopped
+  browser:
+    image: ghcr.io/firecrawl/playwright-service:latest
+    environment:
+      PORT: "3000"
+      BLOCK_MEDIA: "true"
+      MAX_CONCURRENT_PAGES: "10"
+    shm_size: 1gb
+    restart: unless-stopped
+  search:
+    image: searxng/searxng:latest
+    configs:
+      - source: search
+        target: /etc/searxng/settings.yml
+    restart: unless-stopped
+  queue:
+    image: rabbitmq:4-management-alpine
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 3s
+      timeout: 10s
+      retries: 40
+    restart: unless-stopped
+  cache:
+    image: redis:8-alpine
+    restart: unless-stopped
+  db:
+    image: ghcr.io/firecrawl/nuq-postgres:latest
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+configs:
+  gateway:
+    content: |
+      server {
+        listen 80;
+        client_max_body_size 50m;
+        proxy_read_timeout 600s;
+        resolver 127.0.0.11 valid=5s;
+        set $$api http://api:3002;
+        location / {
+          if ($$http_authorization != "Bearer ${FIRECRAWL_API_KEY:?}") { return 401; }
+          proxy_set_header Host $$http_host;
+          proxy_pass $$api;
+        }
+      }
+  search:
+    content: |
+      use_default_settings: true
+      server: { secret_key: "${SEARCH_SECRET:?}", limiter: false }
+      search: { formats: [html, json] }
+volumes:
+  db:

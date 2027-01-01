@@ -9,7 +9,7 @@ module Withruntime
   # A secret for one machine.
   # - +name+: Name, which is also the environment variable your code reads.
   # - +value+: Value for this machine only. Omit it to use a stored secret, or one the machine already has.
-  # - +hosts+: Hosts it is sent to, over HTTPS. Defaults to the vendor's API for well-known names such as `OPENAI_API_KEY`.
+  # - +hosts+: Hosts it is sent to, over HTTPS on port 443. Defaults to the vendor's API for well-known names such as `OPENAI_API_KEY`.
   # - +header+: Header to set. Defaults to wherever your code puts the placeholder.
   # - +format+: Header value, containing `{value}`.
   MachineSecret = Struct.new(:name, :value, :hosts, :header, :format, keyword_init: true) do

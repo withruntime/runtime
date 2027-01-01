@@ -127,6 +127,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | --- | --- | --- |
 | [Activepieces](self-host/activepieces) | an open-source Zapier alternative with its own Postgres | `npx withruntime up activepieces` |
 | [Actual Budget](self-host/actual) | envelope budgeting on your own server, synced to every device you have | `npx withruntime up actual` |
+| [AFFiNE](self-host/affine) | documents, whiteboards and databases in one workspace on your own server, for the web, desktop and mobile apps | `npx withruntime up affine` |
 | [Apache Airflow](self-host/airflow) | Airflow 3 with Postgres and a generated password | `npx withruntime up airflow` |
 | [AnythingLLM](self-host/anythingllm) | chat with your own documents | `npx withruntime up anythingllm` |
 | [Appsmith](self-host/appsmith) | internal tools and admin panels in place of Retool | `npx withruntime up appsmith` |
@@ -152,6 +153,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Drupal](self-host/drupal) | Drupal 11 with Composer and its own database | `npx withruntime up drupal` |
 | [ERPNext](self-host/erpnext) | accounting, stock, sales, purchasing and HR with no per-user pricing | `npx withruntime up erpnext` |
 | [Excalidraw](self-host/excalidraw) | the hand-drawn-style whiteboard at your own URL | `npx withruntime up excalidraw` |
+| [Firecrawl](self-host/firecrawl) | scrape, crawl, map and search with no credits to count, behind an API key | `npx withruntime up firecrawl` |
 | [Firefly III](self-host/firefly) | personal finance with your accounts, budgets and bills on your own server, with Postgres and its daily cron job already set up | `npx withruntime up firefly` |
 | [Flowise](self-host/flowise) | a visual builder for AI agents, Postgres included | `npx withruntime up flowise` |
 | [FreshRSS](self-host/freshrss) | a self-hosted RSS reader in place of Feedly, refreshed twice an hour | `npx withruntime up freshrss` |
@@ -162,6 +164,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Hermes Agent](self-host/hermes) | Nous Research's agent that learns how you work, running 24/7 | `npx withruntime up hermes` |
 | [Home Assistant](self-host/home-assistant) | automations, history and a dashboard you can open from anywhere | `npx withruntime up home-assistant` |
 | [Immich](self-host/immich) | your own photo library in place of Google Photos or iCloud, with search by what is in a photo | `npx withruntime up immich` |
+| [Infisical](self-host/infisical) | every API key, password and certificate your team uses, in one encrypted place, with any number of people and machines | `npx withruntime up infisical` |
 | [Instant](self-host/instant) | the server, its dashboard, Postgres and file storage on a machine of your own | `npx withruntime up instant` |
 | [Invoice Ninja](self-host/invoiceninja) | invoices, quotes, payments and time tracking on your own server, in place of FreshBooks | `npx withruntime up invoiceninja` |
 | [Jellyfin](self-host/jellyfin) | stream your own films, series and music to every device | `npx withruntime up jellyfin` |
@@ -172,6 +175,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Kestra](self-host/kestra) | data pipelines and jobs written in YAML | `npx withruntime up kestra` |
 | [Keycloak](self-host/keycloak) | single sign-on for everything you run | `npx withruntime up keycloak` |
 | [Label Studio](self-host/label-studio) | label data for training and evals | `npx withruntime up label-studio` |
+| [Langflow](self-host/langflow) | the visual builder for AI agents and RAG, with its flows in Postgres and sign-in on | `npx withruntime up langflow` |
 | [Langfuse](self-host/langfuse) | traces, evals and prompts for your LLM app | `npx withruntime up langfuse` |
 | [LibreChat](self-host/librechat) | one chat interface for every model your team uses | `npx withruntime up librechat` |
 | [Linkwarden](self-host/linkwarden) | bookmarks for you and your team, with an archived copy of every page and full-text search | `npx withruntime up linkwarden` |
@@ -184,6 +188,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Meilisearch](self-host/meilisearch) | search-as-you-type for your app | `npx withruntime up meilisearch` |
 | [Memos](self-host/memos) | quick notes in Markdown | `npx withruntime up memos` |
 | [Metabase](self-host/metabase) | dashboards for your databases | `npx withruntime up metabase` |
+| [Milvus](self-host/milvus) | the vector database in one container, with a password and HTTPS | `npx withruntime up milvus` |
 | [Miniflux](self-host/miniflux) | a fast, quiet RSS reader | `npx withruntime up miniflux` |
 | [MLflow](self-host/mlflow) | a tracking server for your experiments, models and LLM traces | `npx withruntime up mlflow` |
 | [n8n](self-host/n8n) | workflow automation with its own Postgres | `npx withruntime up n8n` |
@@ -207,7 +212,9 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [SearXNG](self-host/searxng) | a private metasearch engine for people and a JSON search API for your AI agents | `npx withruntime up searxng` |
 | [SonarQube](self-host/sonarqube) | code quality checks for every pull request, with Postgres | `npx withruntime up sonarqube` |
 | [Stirling PDF](self-host/stirling-pdf) | merge, split, sign, convert and OCR PDFs in the browser, on your own server | `npx withruntime up stirling-pdf` |
+| [Supabase](self-host/supabase) | Postgres, sign-in, the REST and GraphQL APIs, Realtime, file storage, Edge Functions and Studio on one HTTPS address | `npx withruntime up supabase` |
 | [Apache Superset](self-host/superset) | open-source dashboards in place of Tableau or Looker | `npx withruntime up superset` |
+| [SurrealDB](self-host/surrealdb) | documents, graphs, vectors and live queries in one database, over HTTPS and WebSocket | `npx withruntime up surrealdb` |
 | [Trilium Notes](self-host/trilium) | a knowledge base of linked notes on your own server, in sync with the desktop app | `npx withruntime up trilium` |
 | [Twenty](self-host/twenty) | a modern CRM with a full API | `npx withruntime up twenty` |
 | [Typesense](self-host/typesense) | typo-tolerant search as you type, in place of Algolia | `npx withruntime up typesense` |
@@ -215,6 +222,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Uptime Kuma](self-host/uptime-kuma) | uptime monitoring from outside your own servers | `npx withruntime up uptime-kuma` |
 | [Vaultwarden](self-host/vaultwarden) | a Bitwarden server for your family or team | `npx withruntime up vaultwarden` |
 | [Vikunja](self-host/vikunja) | shared to-do lists, boards and timelines | `npx withruntime up vikunja` |
+| [Weaviate](self-host/weaviate) | vector and keyword search in one database, with an API key and HTTPS for both of its ports | `npx withruntime up weaviate` |
 | [Wiki.js](self-host/wikijs) | a Markdown wiki with Postgres | `npx withruntime up wikijs` |
 | [Windmill](self-host/windmill) | turn scripts into jobs, flows and internal apps | `npx withruntime up windmill` |
 | [WordPress](self-host/wordpress) | your site, its editor and its database | `npx withruntime up wordpress` |

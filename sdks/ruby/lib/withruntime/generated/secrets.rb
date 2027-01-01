@@ -145,9 +145,9 @@ module Withruntime
 
   # A secret's settings, without its value.
   # - +visible+: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
-  # - +hosts+: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+  # - +hosts+: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
   # - +header+: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
-  # - +format+: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+  # - +format+: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
   # - +env_name+: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
   # - +scope+: Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026).
   # - +policies+: Limits on how it can be used. Hidden secrets only.
@@ -183,9 +183,9 @@ module Withruntime
 
   # A secret, without its value.
   # - +visible+: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
-  # - +hosts+: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+  # - +hosts+: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
   # - +header+: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
-  # - +format+: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+  # - +format+: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
   # - +env_name+: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
   # - +scope+: Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026).
   # - +policies+: Limits on how it can be used. Hidden secrets only.
@@ -245,9 +245,9 @@ module Withruntime
 
   # A secret to store or replace, or, without its value, to update.
   # - +visible+: Expose the actual value inside the machine: in the environment variable from start, and in `/run/secrets/<envName>` (mode 0400, owned by root), updated within a second of any change, delete or scope change. Use it for values that can't be added to HTTP requests, such as a database password or an SSH key. Can only be changed together with the value. Defaults to false.
-  # - +hosts+: Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+  # - +hosts+: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
   # - +header+: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
-  # - +format+: Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+  # - +format+: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
   # - +env_name+: Environment variable that holds the placeholder or, if visible, the value. Defaults to the secret's name. If two secrets on the same machine use the same variable, the one whose name sorts first wins.
   # - +scope+: Which machines can use it. Defaults to all in the organization, except that sandboxes, browsers, desktops, CI runners and builds get it only if their `secrets` list it (or if the organization stored such a secret before 28 December 2026).
   # - +policies+: Limits on how it can be used. Hidden secrets only.
@@ -314,7 +314,7 @@ module Withruntime
       @info.visible
     end
 
-    # Hosts the value is sent to over HTTPS: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
+    # Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
     def hosts
       @info.hosts
     end
@@ -324,7 +324,7 @@ module Withruntime
       @info.header
     end
 
-    # Header value, in which `{value}` is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
+    # Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
     def format
       @info.format
     end

@@ -1,0 +1,35 @@
+x-runtime: { "vcpu": 2, "memoryGB": 8, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  milvus:
+    image: milvusdb/milvus:latest
+    command: milvus run standalone
+    ports:
+      - "19530:19530"
+    environment:
+      DEPLOY_MODE: STANDALONE
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/embedEtcd.yaml
+      COMMON_STORAGETYPE: local
+      COMMON_SECURITY_AUTHORIZATIONENABLED: "true"
+      COMMON_SECURITY_DEFAULTROOTPASSWORD: ${MILVUS_PASSWORD:?}
+    configs:
+      - source: etcd
+        target: /milvus/configs/embedEtcd.yaml
+    volumes:
+      - data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9091/healthz"]
+      interval: 3s
+      retries: 60
+    restart: unless-stopped
+configs:
+  etcd:
+    content: |
+      listen-client-urls: http://0.0.0.0:2379
+      advertise-client-urls: http://0.0.0.0:2379
+      quota-backend-bytes: 4294967296
+      auto-compaction-mode: revision
+      auto-compaction-retention: '1000'
+volumes:
+  data:
