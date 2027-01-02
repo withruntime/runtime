@@ -81,6 +81,12 @@ export class ContainerProcess {
   async poll(): Promise<number | null> {
     return this.#p.poll();
   }
+  toJSON(): object {
+    return {  };
+  }
+  [Symbol.for("nodejs.util.inspect.custom")](): object {
+    return this.toJSON();
+  }
 }
 
 export class Sandbox {
@@ -176,6 +182,12 @@ export class Sandbox {
   /** @deprecated Not supported on Runtime: take a snapshot with snapshotFilesystem before the sandbox ends. */
   experimentalGetExitSnapshot(..._: unknown[]): never {
     throw new Refused("modal", "Sandbox.experimentalGetExitSnapshot", "take a snapshot with snapshotFilesystem before the sandbox ends");
+  }
+  toJSON(): object {
+    return { sandboxId: this.sandboxId };
+  }
+  [Symbol.for("nodejs.util.inspect.custom")](): object {
+    return this.toJSON();
   }
 }
 

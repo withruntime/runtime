@@ -15,6 +15,7 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      LIQUIBASE_ANALYTICS_ENABLED: "false" # no usage data to Liquibase, its database tool
     depends_on:
       db:
         condition: service_healthy

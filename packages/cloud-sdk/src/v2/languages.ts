@@ -106,16 +106,18 @@ function dartOf(files: string[], read: Read): Built | undefined {
   return { lines: ["FROM dart:stable", "WORKDIR /app", "COPY . .", `RUN dart pub get && ${frog ? "dart pub global activate dart_frog_cli && dart pub global run dart_frog_cli:dart_frog build && cd build && dart pub get && dart compile exe bin/server.dart -o /bin/program" : `dart compile exe ${main} -o /bin/program`}`], start: "exec /bin/program" };
 }
 
+const DENO = new RegExp(`\\bDeno\\.serve\\(|\\b(?:from|import)\\s*\\(?\\s*["'](?:npm:|jsr:|https://deno.land/)`);
+
 /** Deno: its own task to start where it says one, else the file that serves. Its server listens where this image says, whatever port its code left out. */
 function denoOf(files: string[], read: Read): Built | undefined {
-  if (!files.some((f) => /^deno\.jsonc?$/.test(f)) && (files.includes("package.json") || !files.some((f) => /^[^/]+\.[jt]sx?$/.test(f) && !BESIDE(f) && /\bDeno\.serve\(|\bfrom\s*["'](npm:|jsr:|https:\/\/deno\.land\/)/.test(read(f))))) return undefined;
+  if (!files.some((f) => /^deno\.jsonc?$/.test(f)) && (files.includes("package.json") || !files.some((f) => /^[^/]+\.[jt]sx?$/.test(f) && !BESIDE(f) && DENO.test(read(f))))) return undefined;
   const own = ["deno.json", "deno.jsonc"].find((f) => files.includes(f)), text = own ? read(own) : "", tasks = /"tasks"\s*:\s*\{([^]*)/.exec(text)?.[1] ?? "", has = (t: string) => new RegExp(`"${t}"\\s*:`).test(tasks);
   const code = files.filter((f) => /\.[jt]sx?$/.test(f) && !BESIDE(f)), serves = (f: string) => /\bDeno\.serve\(|\.listen\(|\bserve\(|export default \{[^}]*fetch/.test(read(f));
   const main = ["main.ts", "server.ts", "mod.ts", "index.ts", "app.ts", "main.tsx", "src/main.ts", "src/server.ts", "src/index.ts", "server/main.ts", "main.js", "server.js"].find((f) => code.includes(f) && serves(f));
   const task = ["start", "serve", "prod", "preview"].find(has);
   if (!task && !main && !has("dev")) return undefined;
   if (!task && !code.some(serves)) return undefined;
-  return { lines: [`FROM denoland/deno:debian`, "ENV DENO_DIR=/deno", "WORKDIR /app", "COPY . .", `RUN deno install --allow-scripts || true${has("build") ? "; deno task build" : main ? `; deno cache ${main} || true` : ""}`], start: `export DENO_SERVE_ADDRESS=tcp:0.0.0.0:$PORT; exec deno ${task ? `task ${task}` : main ? (/export default \{[^}]*fetch/.test(read(main)) ? `serve -A --host 0.0.0.0 --port $PORT ${main}` : `run -A ${main}`) : "task dev"}` };
+  return { lines: ["FROM denoland/deno:debian", "ENV DENO_DIR=/deno", "WORKDIR /app", "COPY . .", `RUN deno install --allow-scripts || true${has("build") ? "; deno task build" : main ? `; deno cache ${main} || true` : ""}`], start: `export DENO_SERVE_ADDRESS=tcp:0.0.0.0:$PORT; exec deno ${task ? `task ${task}` : main ? (/export default \{[^}]*fetch/.test(read(main)) ? `serve -A --host 0.0.0.0 --port $PORT ${main}` : `run -A ${main}`) : "task dev"}` };
 }
 
 function haskellOf(files: string[], read: Read): Built | undefined {

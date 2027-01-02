@@ -42,7 +42,17 @@ _now: "contextvars.ContextVar[Optional[_Using]]" = contextvars.ContextVar("withr
 """Whose call this is: the key of the object it was called on (`aio`), none for the environment's."""
 
 
-class _Held:
+class _Shown:
+    """Printed as what it holds, as theirs is."""
+
+    _shows: Tuple[str, ...] = ()
+
+    def __repr__(self) -> str:
+        its = {**{k: v for k, v in vars(self).items() if not k.startswith("_")}, **{k: getattr(self, k) for k in self._shows}}
+        return f"{type(self).__name__}({', '.join(f'{k}={v!r}' for k, v in its.items())})"
+
+
+class _Held(_Shown):
     """An object of a rival's: it goes by the key its client was given, as what made it does, or by the environment's."""
 
     _using: Optional[_Using] = None
@@ -181,6 +191,7 @@ class Process(_Held):
     def __init__(self, sandbox: str, id: Optional[str], feed: Optional[Dict[str, Any]] = None) -> None:
         self.sandbox, self.id, self.feed, self._end = sandbox, id, feed or {}, None
         self.code: Optional[int] = None
+        self.said = {"stdout": "", "stderr": "", "text": ""}
 
     def _m(self) -> Any:
         """The verbs it is read, written and signalled through: its sandbox's."""
@@ -272,9 +283,10 @@ class Process(_Held):
         if rest:
             yield rest
 
-    def _fed(self, c: Any, seen: Dict[str, str]) -> None:
+    def _fed(self, c: Any) -> None:
         stream = "stderr" if c.stream == "stderr" else "stdout"
-        seen[stream] += c.text
+        self.said[stream] += c.text
+        self.said["text"] += c.text
         if self.feed.get(stream) is not None:
             with _as(None):
                 self.feed[stream](c.text)
@@ -286,18 +298,16 @@ class Process(_Held):
         """Waits for the process to end, and passes its output to the callbacks in ``feed`` (such as ``on_stdout``)
         while it runs. Returns the output and the exit code."""
         if self._end is None:
-            seen = {"stdout": "", "stderr": ""}
             for c in self._said():
-                self._fed(c, seen)
-            self._end = types.SimpleNamespace(**seen, exit_code=self._exit())
+                self._fed(c)
+            self._end = types.SimpleNamespace(**self.said, exit_code=self._exit())
         return self._end
 
     async def ran_async(self) -> Any:
         if self._end is None:
-            seen = {"stdout": "", "stderr": ""}
             async for c in self._said_async():
-                self._fed(c, seen)
-            self._end = types.SimpleNamespace(**seen, exit_code=self._exit())
+                self._fed(c)
+            self._end = types.SimpleNamespace(**self.said, exit_code=self._exit())
         return self._end
 
     def read(self, stream: Optional[str] = None) -> Tuple[str, int]:

@@ -13,6 +13,7 @@ services:
       DB_POSTGRESDB_HOST: db
       DB_POSTGRESDB_USER: n8n
       DB_POSTGRESDB_PASSWORD: ${DB_PASSWORD:?}
+      N8N_DIAGNOSTICS_ENABLED: "false" # no usage data to its makers
     volumes:
       - n8n:/home/node/.n8n
     depends_on:

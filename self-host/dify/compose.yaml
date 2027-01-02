@@ -64,6 +64,7 @@ services:
       PLUGIN_DAEMON_KEY: ${PLUGIN_KEY:?}
       INNER_API_KEY_FOR_PLUGIN: ${PLUGIN_INNER_KEY:?}
       MODE: api
+      DISABLE_TELEMETRY: "true" # no usage data to its makers
     volumes:
       - files:/app/api/storage
     healthcheck:

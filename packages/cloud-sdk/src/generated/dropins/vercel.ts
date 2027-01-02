@@ -29,6 +29,12 @@ export class Command {
   async kill(signal?: string): Promise<void> {
     return this.#p.signal(signal);
   }
+  toJSON(): object {
+    return { exitCode: this.exitCode };
+  }
+  [Symbol.for("nodejs.util.inspect.custom")](): object {
+    return this.toJSON();
+  }
 }
 
 export class Snapshot {

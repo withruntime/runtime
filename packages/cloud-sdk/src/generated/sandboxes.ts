@@ -1254,6 +1254,8 @@ export interface Stored {
   parentId?: string;
   /** The ID of what it is attached to, if anything. */
   attachedTo?: string;
+  /** The path an attached volume is mounted at, such as `/data`. */
+  path?: string;
   /** Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet. */
   moving?: "attaching" | "detaching" | (string & {});
   /** When it was created. */

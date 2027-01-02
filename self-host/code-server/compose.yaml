@@ -2,6 +2,7 @@ x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": 
 services:
   code-server:
     image: codercom/code-server:latest
+    command: ["--disable-telemetry"] # no usage data to its makers
     ports:
       - "8080:8080"
     environment:

@@ -1,0 +1,31 @@
+x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 24, "networks": [], "secrets": [] }
+services:
+  gate:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+    environment:
+      API_KEY: ${API_KEY:?}
+    configs:
+      - source: caddy
+        target: /etc/caddy/Caddyfile
+    depends_on:
+      kokoro: { condition: service_healthy }
+    restart: unless-stopped
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    healthcheck:
+      test: [CMD, curl, -fs, "http://localhost:8880/health"]
+      interval: 2s
+      start_period: 90s
+    restart: unless-stopped
+configs:
+  caddy:
+    content: |
+      :80 {
+        @key header Authorization "Bearer {$$API_KEY}"
+        handle @key {
+          reverse_proxy kokoro:8880
+        }
+        respond "Wrong key" 401
+      }

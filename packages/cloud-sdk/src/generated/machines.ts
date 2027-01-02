@@ -2,7 +2,7 @@
 // change the spec; `spec-gen write DIR` builds it.
 
 import type { Page, RequestOptions, Data, Live, Hears, Waited, Finished, Ran, Listed, PortLinks, Transport } from "./runtime.js";
-import { Paginated, told, Stream, EventStream, chunks, ONE, ITS, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, doing, rulesOf, writeEach, appended, text, led, living, copied, snapped, apart, NO_UNDO, NO_KEY } from "./runtime.js";
+import { Paginated, told, Stream, EventStream, chunks, ONE, ITS, hear, passed, unheard, byOne, ran, ranNow, named, pictured, unpacked, spawned, calledAs, doing, rulesOf, writeEach, appended, text, led, living, copied, snapped, apart, NO_UNDO, NO_KEY, readAs } from "./runtime.js";
 import type { Door } from "./sandboxes.js";
 import type { Schedule } from "./sandboxes.js";
 import type { HealthCheck } from "./sandboxes.js";
@@ -237,7 +237,10 @@ export class MachineFiles {
   }
 
   /** Returns a file's content. */
-  read(path: string, query: Omit<MachineReadQuery, "path"> & RequestOptions = {}, options?: RequestOptions): Promise<Uint8Array> {
+  read(path: string, query: "utf8" | "utf-8" | { encoding: string }, options?: RequestOptions): Promise<string>;
+  read(path: string, query?: Omit<MachineReadQuery, "path"> & RequestOptions, options?: RequestOptions): Promise<Uint8Array>;
+  read(path: string, query: any = {}, options?: RequestOptions): Promise<any> {
+    if (typeof query === "string" || "encoding" in query || ["text", "bytes"].includes((query as { format?: string }).format!)) return readAs(this, path, query, options);
     return this.#c.read(this.#id, { ...query, path: path } as MachineReadQuery, options);
   }
 
@@ -700,9 +703,11 @@ export class Machine {
   exec(cmd: ExecRequest & Hears & { stream: true }, options?: RequestOptions): Stream<OutputChunk, Finished<Process>>;
   exec(cmd: string | string[], input?: Omit<ExecRequest, "cmd"> & Hears & Waited, options?: RequestOptions): Promise<Ran<Process>>;
   exec(cmd: ExecRequest & Hears & Waited, options?: RequestOptions): Promise<Ran<Process>>;
+  exec(program: string, args: string[], input?: Omit<ExecRequest, "cmd"> & Hears & Waited, options?: RequestOptions): Promise<Ran<Process>>;
   exec(cmd: string | string[] | (ExecRequest & Hears), input?: Omit<ExecRequest, "cmd"> & Hears, options?: RequestOptions): Promise<Process>;
   /** Runs a command and returns its process and output when it exits, or immediately with wait false. A paused machine is resumed first; with autoWake false, the call returns 409 `sandbox_paused` instead. A retry with the same Idempotency-Key doesn't run the command again: it returns the first run's process. A different command with the same key returns 409 `idempotency_key_reused`. After 20 seconds, the response starts with status 200 and sends spaces until the command exits; an error after that is in the body, with its `status`. */
   exec(cmd: string | string[] | (ExecRequest & Hears), input: any = {}, options?: RequestOptions): any {
+    if (Array.isArray(input)) return (this as any).exec([cmd, ...input], options, arguments[3]);
     if (cmd && typeof cmd === "object" && !Array.isArray(cmd)) return (this as any).exec(...apart(arguments, 0, "cmd"));
     return this.#c.exec(this.id, { ...input, cmd: cmd } as ExecRequest, options);
   }
@@ -722,7 +727,7 @@ export class Machine {
     return this.#c.fork(this.id, input, options);
   }
 
-  /** Restores a machine's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result. */
+  /** Restores a machine to one of its snapshots or to an earlier second. A snapshot brings back its files, memory and running processes as they were, and volumes it had then as new ones. An earlier second brings back the disk alone, as if it had lost power then, and boots from it. Either way it keeps its ID, name, settings and network address, and later changes stay in its history, so you can restore forward again. A running machine runs again before the call returns; a paused one stays paused until it next resumes. A retry with the same Idempotency-Key returns the same result. */
   async restore(at: string, input: Omit<RestoreRequest, "at"> = {}, options?: RequestOptions): Promise<this> {
     const now = await this.#c.restore(this.id, { ...input, ...led("at", at) } as RestoreRequest, options);
     if (now.id !== this.id) return new (this.constructor as new (client: unknown, info: unknown) => this)(this.#c, now);
@@ -979,6 +984,10 @@ export class Machines {
   exec(id: string, input: ExecRequest & Hears & Waited, options?: RequestOptions): Promise<Ran<Process>>;
   exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): Promise<Process>;
   exec(id: string, input: ExecRequest & Hears, options?: RequestOptions): any {
+    if (input.signal instanceof AbortSignal) {
+      const { signal, ...its } = input;
+      return this.exec(id, its as never, { signal, ...options });
+    }
     const both = [input.onOutput, input.onData, input.stream].find((f) => typeof f === "function") as ((text: string) => unknown) | undefined;
     if (both) {
       const { stream: _, onOutput: __, onData: ___, ...its } = input;
@@ -1146,7 +1155,7 @@ export class Machines {
     return copied(this.transport.request<Forked>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:fork`, { body: input, options, idempotent: true, hides: {"sandboxes":{"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true}} }), (it) => this[ITS](it));
   }
 
-  /** Restores a machine's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result. */
+  /** Restores a machine to one of its snapshots or to an earlier second. A snapshot brings back its files, memory and running processes as they were, and volumes it had then as new ones. An earlier second brings back the disk alone, as if it had lost power then, and boots from it. Either way it keeps its ID, name, settings and network address, and later changes stay in its history, so you can restore forward again. A running machine runs again before the call returns; a paused one stays paused until it next resumes. A retry with the same Idempotency-Key returns the same result. */
   restore(id: string, input: RestoreRequest, options?: RequestOptions): Promise<Listed<SandboxInfo, Machine>> {
     return living(this.transport.request<SandboxInfo>("POST", `/v2/${this.at}/${encodeURIComponent(id)}:restore`, { body: input, options, idempotent: true, hides: {"undo":true,"password":true,"connectionString":true,"url":true,"cdpUrl":true} }), (it) => this[ITS](it));
   }
@@ -1336,6 +1345,10 @@ export interface MachineFiles {
   upload(...args: any[]): Promise<any>;
   put(...args: any[]): Promise<any>;
   push(...args: any[]): Promise<any>;
+  writeText(...args: any[]): Promise<any>;
+  writeTextFile(...args: any[]): Promise<any>;
+  readText(...args: any[]): Promise<any>;
+  readTextFile(...args: any[]): Promise<any>;
 }
 
 /** Method names from other clouds' SDKs, as aliases. */

@@ -1266,6 +1266,8 @@ type Stored struct {
 	ParentID *string `json:"parentId,omitzero"`
 	// AttachedTo The ID of what it is attached to, if anything.
 	AttachedTo *string `json:"attachedTo,omitzero"`
+	// Path The path an attached volume is mounted at, such as `/data`.
+	Path *string `json:"path,omitzero"`
 	// Moving Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet.
 	Moving *string `json:"moving,omitzero"`
 	// CreatedAt When it was created.
@@ -2074,7 +2076,7 @@ func (c *Sandboxes) Fork(ctx context.Context, id string, in ForkRequest, opts *R
 	return out, nil
 }
 
-// Restore Restores a sandbox's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result.
+// Restore Restores a sandbox to one of its snapshots or to an earlier second. A snapshot brings back its files, memory and running processes as they were, and volumes it had then as new ones. An earlier second brings back the disk alone, as if it had lost power then, and boots from it. Either way it keeps its ID, name, settings and network address, and later changes stay in its history, so you can restore forward again. A running machine runs again before the call returns; a paused one stays paused until it next resumes. A retry with the same Idempotency-Key returns the same result.
 func (c *Sandboxes) Restore(ctx context.Context, id string, in RestoreRequest, opts *RequestOptions) (*SandboxInfo, error) {
 	out := new(SandboxInfo)
 	if err := c.t.Do(ctx, "POST", "/v2/sandboxes/"+url.PathEscape(id)+":restore", nil, in, Call{Idempotent: true}, opts, out); err != nil {
@@ -2510,7 +2512,7 @@ func (s *Sandbox) Fork(ctx context.Context, in *ForkRequest, opts *RequestOption
 	return s.c.Fork(ctx, s.Info.ID, b, opts)
 }
 
-// Restore Restores a sandbox's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result.
+// Restore Restores a sandbox to one of its snapshots or to an earlier second. A snapshot brings back its files, memory and running processes as they were, and volumes it had then as new ones. An earlier second brings back the disk alone, as if it had lost power then, and boots from it. Either way it keeps its ID, name, settings and network address, and later changes stay in its history, so you can restore forward again. A running machine runs again before the call returns; a paused one stays paused until it next resumes. A retry with the same Idempotency-Key returns the same result.
 func (s *Sandbox) Restore(ctx context.Context, at string, in *RestoreRequest, opts *RequestOptions) error {
 	var b RestoreRequest
 	if in != nil {

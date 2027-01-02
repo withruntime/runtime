@@ -79,8 +79,10 @@ class VolumeCreate:
 
     #: Automatic snapshot schedule. Off by default.
     snapshot_schedule: Optional["SnapshotSchedule"] = None
-    #: A name. Names don't have to be unique; if two volumes share one, use the ID.
+    #: A name, unique among the project's volumes.
     name: Optional[str] = None
+    #: With `name`: return the existing volume with that name, unchanged, or create it.
+    get_or_create: Optional[bool] = None
     #: Labels to filter by.
     labels: Optional[Dict[str, str]] = None
     #: Size in MiB, 64 to 409600 (400 GiB). Defaults to 10240 (10 GiB). It can be grown later, but not shrunk. Billed for its full size while attached to a running machine, and otherwise only for the bytes stored. Can't be combined with `from`, which uses the snapshot's size. At least 64. At most 409600. Default: 10240.
@@ -99,9 +101,10 @@ class VolumeCreate:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None) -> None:
+    def __init__(self, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, get_or_create: Optional[bool] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None) -> None:
         self.snapshot_schedule = snapshot_schedule
         self.name = name
+        self.get_or_create = get_or_create
         self.labels = labels
         self.size_mib = size_mib
         self.from_ = from_
@@ -115,6 +118,7 @@ class VolumeCreate:
         return cls(
             snapshot_schedule=SnapshotSchedule.from_dict(d["snapshotSchedule"]) if d.get("snapshotSchedule") is not None else None,
             name=d.get("name"),
+            get_or_create=d.get("getOrCreate"),
             labels=d.get("labels"),
             size_mib=d.get("sizeMiB"),
             from_=d.get("from"),
@@ -128,6 +132,7 @@ class VolumeCreate:
         return compact({
             "snapshotSchedule": self.snapshot_schedule,
             "name": self.name,
+            "getOrCreate": self.get_or_create,
             "labels": self.labels,
             "sizeMiB": self.size_mib,
             "from": self.from_,
@@ -143,7 +148,7 @@ class VolumeCreate:
 class VolumeSnapshot:
     """A volume snapshot to take."""
 
-    #: A name. If two snapshots share one, use the ID.
+    #: A name. Snapshots can share one: reading, restoring or starting from that name then uses the newest, and updating or deleting needs the ID.
     name: Optional[str] = None
     #: Labels to filter by.
     labels: Optional[Dict[str, str]] = None
@@ -178,6 +183,8 @@ class VolumeUpdate:
     delete_after_seconds: Optional[int] = None
     #: If true, block deletes (409 `delete_protected`) until you set it to false. Not allowed while it has a `deleteAt`, unless you also send `deleteAfterSeconds` 0.
     delete_protection: Optional[bool] = None
+    #: New name, unique among the project's volumes.
+    name: Optional[str] = None
     #: New, larger size in MiB, up to 409600 (400 GiB). The volume must be detached and can't shrink. Its data is kept, and the file system grows on the next mount. At least 64. At most 409600.
     size_mib: Optional[int] = None
     #: New automatic snapshot schedule. Set `everySeconds` to 0 to turn it off.
@@ -192,9 +199,10 @@ class VolumeUpdate:
     __repr__ = record_repr
     __eq__ = record_eq
 
-    def __init__(self, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, path: Optional[str] = None, detach_from: Optional[str] = None) -> None:
+    def __init__(self, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, name: Optional[str] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, path: Optional[str] = None, detach_from: Optional[str] = None) -> None:
         self.delete_after_seconds = delete_after_seconds
         self.delete_protection = delete_protection
+        self.name = name
         self.size_mib = size_mib
         self.snapshot_schedule = snapshot_schedule
         self.attached_to = attached_to
@@ -206,6 +214,7 @@ class VolumeUpdate:
         return cls(
             delete_after_seconds=d.get("deleteAfterSeconds"),
             delete_protection=d.get("deleteProtection"),
+            name=d.get("name"),
             size_mib=d.get("sizeMiB"),
             snapshot_schedule=SnapshotSchedule.from_dict(d["snapshotSchedule"]) if d.get("snapshotSchedule") is not None else None,
             attached_to=d.get("attachedTo"),
@@ -217,6 +226,7 @@ class VolumeUpdate:
         return compact({
             "deleteAfterSeconds": self.delete_after_seconds,
             "deleteProtection": self.delete_protection,
+            "name": self.name,
             "sizeMiB": self.size_mib,
             "snapshotSchedule": self.snapshot_schedule,
             "attachedTo": self.attached_to,
@@ -290,6 +300,11 @@ class Volume:
         return read(self, "attached_to")
 
     @property
+    def path(self) -> Optional[str]:
+        """The path an attached volume is mounted at, such as `/data`."""
+        return read(self, "path")
+
+    @property
     def moving(self) -> Optional[Literal["attaching", "detaching", "unknown"]]:
         """Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet."""
         return read(self, "moving")
@@ -373,10 +388,10 @@ class Volume:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Volume":
+    def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, get_or_create: Optional[bool] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Volume":
         """Creates one and returns it. Same as ``Runtime().volumes.create()``, with its own client. Uses ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are those of create."""
-        return Volumes(Transport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, attach=attach, scratch=scratch, idempotency_key=idempotency_key, **given)
+        return Volumes(Transport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, get_or_create=get_or_create, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, attach=attach, scratch=scratch, idempotency_key=idempotency_key, **given)
 
     def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "Volume":
         """Returns a volume."""
@@ -396,9 +411,9 @@ class Volume:
         """Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot."""
         return self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key, **given)
 
-    def update(self, path: Optional[str] = None, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Volume":
+    def update(self, path: Optional[str] = None, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, name: Optional[str] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "Volume":
         """Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots."""
-        keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, size_mib=size_mib, snapshot_schedule=snapshot_schedule, attached_to=attached_to, detach_from=detach_from, path=path, idempotency_key=idempotency_key, **given))
+        keep(self, self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, name=name, size_mib=size_mib, snapshot_schedule=snapshot_schedule, attached_to=attached_to, detach_from=detach_from, path=path, idempotency_key=idempotency_key, **given))
         return self
 
     def __enter__(self) -> "Volume":
@@ -421,9 +436,9 @@ class Volumes:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
 
-    def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Volume:
+    def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, get_or_create: Optional[bool] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> Volume:
         """Creates a volume, empty or from a snapshot. A volume is a persistent disk that is kept when its machine is deleted. A retry with the same Idempotency-Key returns the same volume."""
-        return Volume(self, Stored.from_dict(self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "attach": attach, "scratch": scratch}, given), idempotency_key=idempotency_key, idempotent=True)))
+        return Volume(self, Stored.from_dict(self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "getOrCreate": get_or_create, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "attach": attach, "scratch": scratch}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> Page[VolumeItem]:
         """Lists the project's volumes, newest first."""
@@ -441,9 +456,9 @@ class Volumes:
         """Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot."""
         return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "Snapshots", "Snapshot"), "image": ("images", "Images", "Image"), "volume": ("volumes", "Volumes", "Volume")}))
 
-    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, path: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> VolumeItem:
+    def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, name: Optional[str] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, path: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> VolumeItem:
         """Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots."""
-        return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "sizeMiB": size_mib, "snapshotSchedule": snapshot_schedule, "attachedTo": attached_to, "path": path, "detachFrom": detach_from}, given), idempotency_key=idempotency_key, idempotent=True)), (Volume, self))
+        return made(Stored.from_dict(self._transport.request("POST", f"/v2/volumes/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "name": name, "sizeMiB": size_mib, "snapshotSchedule": snapshot_schedule, "attachedTo": attached_to, "path": path, "detachFrom": detach_from}, given), idempotency_key=idempotency_key, idempotent=True)), (Volume, self))
 
 
 
@@ -511,6 +526,11 @@ class AsyncVolume:
         return read(self, "attached_to")
 
     @property
+    def path(self) -> Optional[str]:
+        """The path an attached volume is mounted at, such as `/data`."""
+        return read(self, "path")
+
+    @property
     def moving(self) -> Optional[Literal["attaching", "detaching", "unknown"]]:
         """Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet."""
         return read(self, "moving")
@@ -594,10 +614,10 @@ class AsyncVolume:
         return f"{type(self).__name__}({self.info!r})"
 
     @classmethod
-    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
+    async def create(cls, *, api_key: Optional[str] = None, base_url: Optional[str] = None, project: Optional[str] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, get_or_create: Optional[bool] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
         """Creates one and returns it. Same as ``Runtime().volumes.create()``, with its own client. Uses ``RUNTIME_API_KEY``,
         or ``api_key``. The other arguments are those of create."""
-        return await AsyncVolumes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, attach=attach, scratch=scratch, idempotency_key=idempotency_key, **given)
+        return await AsyncVolumes(AsyncTransport(api_key=api_key, base_url=base_url, project=project)).create(snapshot_schedule=snapshot_schedule, name=name, get_or_create=get_or_create, labels=labels, size_mib=size_mib, from_=from_, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, attach=attach, scratch=scratch, idempotency_key=idempotency_key, **given)
 
     async def refresh(self, *, wait: Optional[float] = None, if_state: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
         """Returns a volume."""
@@ -617,9 +637,9 @@ class AsyncVolume:
         """Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot."""
         return await self._c.snapshot(self.id, name=name, labels=labels, idempotency_key=idempotency_key, **given)
 
-    async def update(self, path: Optional[str] = None, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
+    async def update(self, path: Optional[str] = None, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, name: Optional[str] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> "AsyncVolume":
         """Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots."""
-        keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, size_mib=size_mib, snapshot_schedule=snapshot_schedule, attached_to=attached_to, detach_from=detach_from, path=path, idempotency_key=idempotency_key, **given))
+        keep(self, await self._c.update(self.id, delete_after_seconds=delete_after_seconds, delete_protection=delete_protection, name=name, size_mib=size_mib, snapshot_schedule=snapshot_schedule, attached_to=attached_to, detach_from=detach_from, path=path, idempotency_key=idempotency_key, **given))
         return self
 
     async def __aenter__(self) -> "AsyncVolume":
@@ -642,9 +662,9 @@ class AsyncVolumes:
     def __init__(self, transport: AsyncTransport) -> None:
         self._transport = transport
 
-    async def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncVolume:
+    async def create(self, *, snapshot_schedule: Optional["SnapshotSchedule"] = None, name: Optional[str] = None, get_or_create: Optional[bool] = None, labels: Optional[Dict[str, str]] = None, size_mib: Optional[int] = None, from_: Optional[str] = None, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, attach: Optional["VolumeAttach"] = None, scratch: Optional[bool] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncVolume:
         """Creates a volume, empty or from a snapshot. A volume is a persistent disk that is kept when its machine is deleted. A retry with the same Idempotency-Key returns the same volume."""
-        return AsyncVolume(self, Stored.from_dict(await self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "attach": attach, "scratch": scratch}, given), idempotency_key=idempotency_key, idempotent=True)))
+        return AsyncVolume(self, Stored.from_dict(await self._transport.request("POST", f"/v2/volumes", body=compact({"snapshotSchedule": snapshot_schedule, "name": name, "getOrCreate": get_or_create, "labels": labels, "sizeMiB": size_mib, "from": from_, "deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "attach": attach, "scratch": scratch}, given), idempotency_key=idempotency_key, idempotent=True)))
 
     def list(self, *, name: Optional[str] = None, state: Optional[str] = None, label: Optional[List[str]] = None, cursor: Optional[str] = None, limit: Optional[int] = None, **given: NoReturn) -> AsyncPages[AsyncVolumeItem]:
         """Lists the project's volumes, newest first."""
@@ -662,9 +682,9 @@ class AsyncVolumes:
         """Takes a snapshot of the volume, which you can restore as a new volume (`from`). If it is attached to a running machine, the snapshot is crash-consistent, as after a power loss. It is ready immediately, and its backup copy usually follows within seconds. A retry with the same Idempotency-Key returns the same snapshot."""
         return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quoted(id)}:snapshot", body=compact({"name": name, "labels": labels}, given), idempotency_key=idempotency_key, idempotent=True)), (theirs, self, {"snapshot": ("snapshots", "AsyncSnapshots", "AsyncSnapshot"), "image": ("images", "AsyncImages", "AsyncImage"), "volume": ("volumes", "AsyncVolumes", "AsyncVolume")}))
 
-    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, path: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncVolumeItem:
+    async def update(self, id: str, *, delete_after_seconds: Optional[int] = None, delete_protection: Optional[bool] = None, name: Optional[str] = None, size_mib: Optional[int] = None, snapshot_schedule: Optional["SnapshotSchedule"] = None, attached_to: Optional[str] = None, path: Optional[str] = None, detach_from: Optional[str] = None, idempotency_key: Optional[str] = None, **given: NoReturn) -> AsyncVolumeItem:
         """Attaches a volume to a machine (`attachedTo`, at `path`) or detaches it (`detachFrom`), and returns when that is done. The machine keeps running, and only reboots, keeping its disk, if files under `path` are in use. Also changes its size (`sizeMiB`, can only grow), lifetime (`deleteAfterSeconds`), delete protection (`deleteProtection`) or snapshot schedule (`snapshotSchedule`). A new lifetime counts from now; 0 removes it. When it ends, Runtime deletes the volume, without an undo. A lifetime and delete protection can't be combined (409 `delete_protected`). A new schedule replaces the current one; `everySeconds` 0 turns it off and keeps existing snapshots."""
-        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "sizeMiB": size_mib, "snapshotSchedule": snapshot_schedule, "attachedTo": attached_to, "path": path, "detachFrom": detach_from}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncVolume, self))
+        return made(Stored.from_dict(await self._transport.request("POST", f"/v2/volumes/{quoted(id)}:update", body=compact({"deleteAfterSeconds": delete_after_seconds, "deleteProtection": delete_protection, "name": name, "sizeMiB": size_mib, "snapshotSchedule": snapshot_schedule, "attachedTo": attached_to, "path": path, "detachFrom": detach_from}, given), idempotency_key=idempotency_key, idempotent=True)), (AsyncVolume, self))
 
 
 if TYPE_CHECKING:

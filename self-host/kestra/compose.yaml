@@ -15,6 +15,10 @@ services:
             username: kestra
             password: ${DB_PASSWORD:?}
         kestra:
+          anonymous-usage-report: # no usage data to its makers
+            enabled: false
+          ui-anonymous-usage-report:
+            enabled: false
           server:
             basicAuth:
               username: admin@example.com

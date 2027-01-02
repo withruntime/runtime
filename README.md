@@ -174,6 +174,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Karakeep](self-host/karakeep) | save and search links, notes and images, in place of Pocket | `npx withruntime up karakeep` |
 | [Kestra](self-host/kestra) | data pipelines and jobs written in YAML | `npx withruntime up kestra` |
 | [Keycloak](self-host/keycloak) | single sign-on for everything you run | `npx withruntime up keycloak` |
+| [Kokoro](self-host/kokoro) | text to speech behind an API key, at the same address and with the same fields as OpenAI's | `npx withruntime up kokoro` |
 | [Label Studio](self-host/label-studio) | label data for training and evals | `npx withruntime up label-studio` |
 | [Langflow](self-host/langflow) | the visual builder for AI agents and RAG, with its flows in Postgres and sign-in on | `npx withruntime up langflow` |
 | [Langfuse](self-host/langfuse) | traces, evals and prompts for your LLM app | `npx withruntime up langfuse` |
@@ -223,6 +224,7 @@ Deploy any of these by name, with the database it needs, generated passwords and
 | [Vaultwarden](self-host/vaultwarden) | a Bitwarden server for your family or team | `npx withruntime up vaultwarden` |
 | [Vikunja](self-host/vikunja) | shared to-do lists, boards and timelines | `npx withruntime up vikunja` |
 | [Weaviate](self-host/weaviate) | vector and keyword search in one database, with an API key and HTTPS for both of its ports | `npx withruntime up weaviate` |
+| [Whisper](self-host/whisper) | an API that takes the same calls as OpenAI's `whisper-1`, with subtitles, word times and the name of each speaker | `npx withruntime up whisper` |
 | [Wiki.js](self-host/wikijs) | a Markdown wiki with Postgres | `npx withruntime up wikijs` |
 | [Windmill](self-host/windmill) | turn scripts into jobs, flows and internal apps | `npx withruntime up windmill` |
 | [WordPress](self-host/wordpress) | your site, its editor and its database | `npx withruntime up wordpress` |

@@ -87,6 +87,11 @@ module Withruntime
       @info.attached_to
     end
 
+    # The path an attached volume is mounted at, such as `/data`.
+    def path
+      @info.path
+    end
+
     # Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet.
     def moving
       @info.moving

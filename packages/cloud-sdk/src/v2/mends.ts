@@ -225,6 +225,7 @@ export function mended(project: Project, key: string, files: string[]): Project 
   const lists = (line: string): Project => ({ ...project, build: [build, line].filter(Boolean).join(" && ") });
   if (rule === "asof") return /^20\d\d-\d\d-\d\d$/.test(of) && !files.includes("uv.toml") ? lists(`printf 'exclude-newer = "%s"\\n' ${of} > uv.toml && { cmp -s uv.toml /app/uv.toml || rm -rf /app/.venv; }`) : undefined;
   if (rule === "cv2") return lists(`sed -i -E 's/^(opencv(-contrib)?-python)([^-]|$)/\\1-headless\\3/' requirements.txt`);
+  if (rule === "eventlet") return lists(`sed -i -E 's/^(gunicorn(\\[[^]]*\\])?)([^A-Za-z0-9_-].*)?$/\\1<26/I' requirements.txt && { grep -qiE '^gunicorn([^A-Za-z0-9_-]|$)' requirements.txt || printf '\\ngunicorn<26\\n' >> requirements.txt; }`);
   if (rule === "listed") return /^[A-Za-z][\w.-]*$/.test(of) ? lists(`printf '\\n%s\\n' ${of} >> requirements.txt`) : undefined;
   return rule === "python" && (KNOWN.has(of) || Object.hasOwn(NAMED, of)) ? lists(`printf '\\n%s\\n' ${packageOf(of)} >> requirements.txt`) : undefined;
 }
@@ -265,6 +266,7 @@ export function mendsOf(project: Project, said: string, knows: Knows, had: Set<s
     /ERR_PNPM_IGNORED_BUILDS/.test(plain) && { key: "pnpm", said: "Its Dockerfile uses the latest pnpm, which now fails where older versions only warned that a package's script was not run: set to warn." },
     /\berror TS\d+/.test(plain) && { key: "types", said: "Its type check fails, which its pages do not need: building anyway." },
     /libGL\.so|libgthread|libglib-2/.test(plain) && /\bcv2\b/.test(plain) && { key: "cv2", said: "Its OpenCV build needs a display, which a server does not have: using the headless build instead." },
+    /Entry point \('gunicorn\.workers', 'eventlet'\) not found/.test(plain) && { key: "eventlet", said: "It starts gunicorn with eventlet, which gunicorn 26 took out: installing the last gunicorn that has it." },
     knows.day && MOVED_ON.test(plain) && { key: `asof:${knows.day}`, said: `A package it does not pin has changed since it was written: installing its packages as of ${knows.day}, the day of its last commit.` },
     UNFOUND.test(plain) && { key: "finds", said: "Its compiled files import each other without the .js that Node.js asks for: started so that Node.js finds them." },
     python && { key: `runs:${python}`, said: `Its packages do not support the default Python: using Python ${python}, which they do.` },

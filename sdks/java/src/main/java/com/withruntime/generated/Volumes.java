@@ -80,8 +80,11 @@ public final class Volumes {
     /** Automatic snapshot schedule. Off by default. */
     public SnapshotSchedule snapshotSchedule;
 
-    /** A name. Names don't have to be unique; if two volumes share one, use the ID. */
+    /** A name, unique among the project's volumes. */
     public String name;
+
+    /** With `name`: return the existing volume with that name, unchanged, or create it. */
+    public Boolean getOrCreate;
 
     /** Labels to filter by. */
     public Map<String, String> labels;
@@ -111,6 +114,11 @@ public final class Volumes {
 
     public VolumeCreate name(String v) {
       this.name = v;
+      return this;
+    }
+
+    public VolumeCreate getOrCreate(Boolean v) {
+      this.getOrCreate = v;
       return this;
     }
 
@@ -154,6 +162,7 @@ public final class Volumes {
       VolumeCreate o = new VolumeCreate();
       o.snapshotSchedule = (m.get("snapshotSchedule") == null ? null : SnapshotSchedule.of(m.get("snapshotSchedule")));
       o.name = KitJson.asString(m.get("name"));
+      o.getOrCreate = (m.get("getOrCreate") instanceof Boolean b ? b : null);
       o.labels = KitJson.asStringMap(m.get("labels"));
       o.sizeMiB = KitJson.asLong(m.get("sizeMiB"));
       o.from = KitJson.asString(m.get("from"));
@@ -168,6 +177,7 @@ public final class Volumes {
       Map<String, Object> m = new LinkedHashMap<>();
       if (snapshotSchedule != null) m.put("snapshotSchedule", snapshotSchedule.toMap());
       if (name != null) m.put("name", name);
+      if (getOrCreate != null) m.put("getOrCreate", getOrCreate);
       if (labels != null) m.put("labels", labels);
       if (sizeMiB != null) m.put("sizeMiB", sizeMiB);
       if (from != null) m.put("from", from);
@@ -181,7 +191,7 @@ public final class Volumes {
 
   /** A volume snapshot to take. */
   public static final class VolumeSnapshot {
-    /** A name. If two snapshots share one, use the ID. */
+    /** A name. Snapshots can share one: reading, restoring or starting from that name then uses the newest, and updating or deleting needs the ID. */
     public String name;
 
     /** Labels to filter by. */
@@ -221,6 +231,9 @@ public final class Volumes {
     /** If true, block deletes (409 `delete_protected`) until you set it to false. Not allowed while it has a `deleteAt`, unless you also send `deleteAfterSeconds` 0. */
     public Boolean deleteProtection;
 
+    /** New name, unique among the project's volumes. */
+    public String name;
+
     /** New, larger size in MiB, up to 409600 (400 GiB). The volume must be detached and can't shrink. Its data is kept, and the file system grows on the next mount. At least 64. At most 409600. */
     public Long sizeMiB;
 
@@ -243,6 +256,11 @@ public final class Volumes {
 
     public VolumeUpdate deleteProtection(Boolean v) {
       this.deleteProtection = v;
+      return this;
+    }
+
+    public VolumeUpdate name(String v) {
+      this.name = v;
       return this;
     }
 
@@ -276,6 +294,7 @@ public final class Volumes {
       VolumeUpdate o = new VolumeUpdate();
       o.deleteAfterSeconds = KitJson.asLong(m.get("deleteAfterSeconds"));
       o.deleteProtection = (m.get("deleteProtection") instanceof Boolean b ? b : null);
+      o.name = KitJson.asString(m.get("name"));
       o.sizeMiB = KitJson.asLong(m.get("sizeMiB"));
       o.snapshotSchedule = (m.get("snapshotSchedule") == null ? null : SnapshotSchedule.of(m.get("snapshotSchedule")));
       o.attachedTo = KitJson.asString(m.get("attachedTo"));
@@ -288,6 +307,7 @@ public final class Volumes {
       Map<String, Object> m = new LinkedHashMap<>();
       if (deleteAfterSeconds != null) m.put("deleteAfterSeconds", deleteAfterSeconds);
       if (deleteProtection != null) m.put("deleteProtection", deleteProtection);
+      if (name != null) m.put("name", name);
       if (sizeMiB != null) m.put("sizeMiB", sizeMiB);
       if (snapshotSchedule != null) m.put("snapshotSchedule", snapshotSchedule.toMap());
       if (attachedTo != null) m.put("attachedTo", attachedTo);

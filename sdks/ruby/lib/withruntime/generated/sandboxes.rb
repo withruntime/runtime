@@ -3004,6 +3004,7 @@ module Withruntime
   # - +stored_bytes+: Bytes stored now. 0 until first measured, a few minutes after it is `ready`.
   # - +parent_id+: The ID of its source, if any: the machine or volume a snapshot was taken of, or an image's base.
   # - +attached_to+: The ID of what it is attached to, if anything.
+  # - +path+: The path an attached volume is mounted at, such as `/data`.
   # - +moving+: Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet.
   # - +created_at+: When it was created.
   # - +version+: An image's version number. Each build or save under the same name adds one.
@@ -3020,7 +3021,7 @@ module Withruntime
   # - +delete_waits_for+: Once `deleteAt` has passed: the ID of what it is still attached to. It is deleted as soon as it is detached.
   # - +delete_protection+: Whether deletes are blocked (409 `delete_protected`) until an update turns this off.
   # - +snapshot_schedule+: A volume's automatic snapshot schedule. Not set when off.
-  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :moving, :created_at, :version, :upload_to, :tags, :entrypoint, :cmd, :error, :setup_error, :deleted_at, :undo, :undo_until, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
+  Stored = Struct.new(:id, :object, :name, :state, :labels, :size_bytes, :stored_bytes, :parent_id, :attached_to, :path, :moving, :created_at, :version, :upload_to, :tags, :entrypoint, :cmd, :error, :setup_error, :deleted_at, :undo, :undo_until, :delete_at, :delete_waits_for, :delete_protection, :snapshot_schedule, keyword_init: true) do
     include Told
 
     include Hiding
@@ -3040,6 +3041,7 @@ module Withruntime
         stored_bytes: h["storedBytes"],
         parent_id: h["parentId"],
         attached_to: h["attachedTo"],
+        path: h["path"],
         moving: h["moving"],
         created_at: h["createdAt"],
         version: h["version"],
@@ -3070,6 +3072,7 @@ module Withruntime
         "storedBytes" => self.stored_bytes,
         "parentId" => self.parent_id,
         "attachedTo" => self.attached_to,
+        "path" => self.path,
         "moving" => self.moving,
         "createdAt" => self.created_at,
         "version" => self.version,
@@ -3758,7 +3761,7 @@ module Withruntime
       @c.fork(@info.id, count: count, name: name, labels: labels, secrets: secrets, max_cost: max_cost, idle_pause_seconds: idle_pause_seconds, vcpu: vcpu, delete_after_seconds: delete_after_seconds, delete_protection: delete_protection, at: at, network: network, networks: networks, idempotency_key: idempotency_key, **given)
     end
 
-    # Restores a machine's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result.
+    # Restores a machine to one of its snapshots or to an earlier second. A snapshot brings back its files, memory and running processes as they were, and volumes it had then as new ones. An earlier second brings back the disk alone, as if it had lost power then, and boots from it. Either way it keeps its ID, name, settings and network address, and later changes stay in its history, so you can restore forward again. A running machine runs again before the call returns; a paused one stays paused until it next resumes. A retry with the same Idempotency-Key returns the same result.
     def restore(at = nil, idempotency_key: nil, **given)
       @info = @c.restore(@info.id, at: at, idempotency_key: idempotency_key, **given)
       self
@@ -4004,7 +4007,7 @@ module Withruntime
       Forked.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:fork", body: Withruntime.fields({ "count" => count, "name" => name, "labels" => labels, "secrets" => secrets, "maxCost" => max_cost, "idlePauseSeconds" => idle_pause_seconds, "vcpu" => vcpu, "deleteAfterSeconds" => delete_after_seconds, "deleteProtection" => delete_protection, "at" => at, "network" => network, "networks" => networks }, given), idempotency_key: idempotency_key, idempotent: true))
     end
 
-    # Restores a machine's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result.
+    # Restores a machine to one of its snapshots or to an earlier second. A snapshot brings back its files, memory and running processes as they were, and volumes it had then as new ones. An earlier second brings back the disk alone, as if it had lost power then, and boots from it. Either way it keeps its ID, name, settings and network address, and later changes stay in its history, so you can restore forward again. A running machine runs again before the call returns; a paused one stays paused until it next resumes. A retry with the same Idempotency-Key returns the same result.
     def restore(id, at: nil, idempotency_key: nil, **given)
       Withruntime.needs(given, at: at)
       SandboxInfo.from(@transport.request("POST", "/v2/#{self.class::AT}/#{Withruntime.quoted(id)}:restore", body: Withruntime.fields({ "at" => at }, given), idempotency_key: idempotency_key, idempotent: true))

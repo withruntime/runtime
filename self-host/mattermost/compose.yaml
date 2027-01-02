@@ -9,6 +9,7 @@ services:
       MM_SQLSETTINGS_DRIVERNAME: postgres
       MM_SQLSETTINGS_DATASOURCE: postgres://mattermost:${DB_PASSWORD:?}@db:5432/mattermost?sslmode=disable
       MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
+      MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false" # no usage data to its makers; the daily security check stays
     volumes:
       - data:/mattermost/data
       - config:/mattermost/config

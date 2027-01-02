@@ -15,6 +15,7 @@ services:
       DB_DATABASE: directus
       DB_USER: directus
       DB_PASSWORD: ${DB_PASSWORD:?}
+      TELEMETRY: "false" # no usage data to its makers
     volumes:
       - uploads:/directus/uploads
     depends_on:

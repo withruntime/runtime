@@ -15,6 +15,7 @@ services:
       AUTHENTIK_POSTGRESQL__PASSWORD: ${DB_PASSWORD:?}
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
       AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+      AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true" # no usage data to its makers
     volumes:
       - data:/data
     depends_on:

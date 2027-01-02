@@ -60,6 +60,12 @@ export class CommandHandle {
   async kill(signal?: string): Promise<void> {
     return this.#p.signal(signal);
   }
+  toJSON(): object {
+    return { pid: this.pid, exitCode: this.exitCode };
+  }
+  [Symbol.for("nodejs.util.inspect.custom")](): object {
+    return this.toJSON();
+  }
 }
 
 export class EntryInfo {

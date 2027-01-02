@@ -3,24 +3,39 @@
 """withruntime.blaxel: Blaxel's SyncSandboxInstance on Runtime. Change `from blaxel.core import` to `from withruntime.blaxel import`; RUNTIME_API_KEY replaces BL_API_KEY, which is never read or sent. Blaxel's async SandboxInstance is SyncSandboxInstance's methods awaited as .aio(...)."""
 
 import contextlib  # noqa: F401
+import json  # noqa: F401
 import math  # noqa: F401
 import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, _copy, _given, _Held, aio, image_ref, port_url, port_url_async, refuse_others,
+    Process, Refused, _copy, _given, _Held, _Shown, aio, image_ref, port_url, port_url_async, refuse_others,
 )
 
 rt, art = _copy("blaxel")
 
 
 class ProcessResponse(_Held):
+    _shows = ("stdout", "stderr", "logs", "pid", "name",)
+
     def __init__(self, p: Process) -> None:
         self._p = p
 
     @property
     def exit_code(self) -> Any:
         return self._p.poll()
+
+    @property
+    def stdout(self) -> Any:
+        return self._p.said["stdout"]
+
+    @property
+    def stderr(self) -> Any:
+        return self._p.said["stderr"]
+
+    @property
+    def logs(self) -> Any:
+        return self._p.said["text"]
 
     @property
     def pid(self) -> Any:
@@ -47,7 +62,7 @@ class ProcessResponse(_Held):
     kill = aio(_kill, _kill_async)
 
 
-class Preview:
+class Preview(_Shown):
     def __init__(self, answer: Any) -> None:
         a = answer
         self.url = str(getattr(a, "url", None) or "")
@@ -119,16 +134,18 @@ class SyncSandboxInstance(_Held):
         return None
 
     def _create(cls, o: Dict[str, Any] = None) -> Any:
-        refuse_others("blaxel", "SyncSandboxInstance.create", (o or {}), ["image", "labels", "memory", "name", "ports"])
+        refuse_others("blaxel", "SyncSandboxInstance.create", (o or {}), ["image", "labels", "memory", "name", "ports", "ttl"])
         kw: Dict[str, Any] = {}
         if (o or {}).get("name") is not None:
             kw["name"] = (o or {}).get("name")
-        if (o or {}).get("image") is not None:
+        if (o or {}).get("image") is not None and (o or {}).get("image") not in ["blaxel/base-image:latest"]:
             kw["from_"] = image_ref((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
             kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
+        if (o or {}).get("ttl") is not None:
+            kw["delete_after_seconds"] = round(float(str((o or {}).get("ttl")).rstrip("smhd")) * {"m": 60, "h": 3600, "d": 86400}.get(str((o or {}).get("ttl"))[-1:], 1))
         answer = rt().sandboxes.create(**kw)
         try:
             for each in (o or {}).get("ports") or []:
@@ -144,16 +161,18 @@ class SyncSandboxInstance(_Held):
             raise
 
     async def _create_async(cls, o: Dict[str, Any] = None) -> Any:
-        refuse_others("blaxel", "SyncSandboxInstance.create", (o or {}), ["image", "labels", "memory", "name", "ports"])
+        refuse_others("blaxel", "SyncSandboxInstance.create", (o or {}), ["image", "labels", "memory", "name", "ports", "ttl"])
         kw: Dict[str, Any] = {}
         if (o or {}).get("name") is not None:
             kw["name"] = (o or {}).get("name")
-        if (o or {}).get("image") is not None:
+        if (o or {}).get("image") is not None and (o or {}).get("image") not in ["blaxel/base-image:latest"]:
             kw["from_"] = image_ref((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
             kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
+        if (o or {}).get("ttl") is not None:
+            kw["delete_after_seconds"] = round(float(str((o or {}).get("ttl")).rstrip("smhd")) * {"m": 60, "h": 3600, "d": 86400}.get(str((o or {}).get("ttl"))[-1:], 1))
         answer = await art().sandboxes.create(**kw)
         try:
             for each in (o or {}).get("ports") or []:
@@ -171,16 +190,18 @@ class SyncSandboxInstance(_Held):
     create = aio(_create, _create_async, on_class=True)
 
     def _create_if_not_exists(cls, o: Dict[str, Any] = None) -> Any:
-        refuse_others("blaxel", "SyncSandboxInstance.create_if_not_exists", (o or {}), ["image", "labels", "memory", "name", "ports"])
+        refuse_others("blaxel", "SyncSandboxInstance.create_if_not_exists", (o or {}), ["image", "labels", "memory", "name", "ports", "ttl"])
         kw: Dict[str, Any] = {}
         if (o or {}).get("name") is not None:
             kw["name"] = (o or {}).get("name")
-        if (o or {}).get("image") is not None:
+        if (o or {}).get("image") is not None and (o or {}).get("image") not in ["blaxel/base-image:latest"]:
             kw["from_"] = image_ref((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
             kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
+        if (o or {}).get("ttl") is not None:
+            kw["delete_after_seconds"] = round(float(str((o or {}).get("ttl")).rstrip("smhd")) * {"m": 60, "h": 3600, "d": 86400}.get(str((o or {}).get("ttl"))[-1:], 1))
         kw["get_or_create"] = True
         answer = rt().sandboxes.create(**kw)
         for each in (o or {}).get("ports") or []:
@@ -190,16 +211,18 @@ class SyncSandboxInstance(_Held):
         return SyncSandboxInstance(answer.id)
 
     async def _create_if_not_exists_async(cls, o: Dict[str, Any] = None) -> Any:
-        refuse_others("blaxel", "SyncSandboxInstance.create_if_not_exists", (o or {}), ["image", "labels", "memory", "name", "ports"])
+        refuse_others("blaxel", "SyncSandboxInstance.create_if_not_exists", (o or {}), ["image", "labels", "memory", "name", "ports", "ttl"])
         kw: Dict[str, Any] = {}
         if (o or {}).get("name") is not None:
             kw["name"] = (o or {}).get("name")
-        if (o or {}).get("image") is not None:
+        if (o or {}).get("image") is not None and (o or {}).get("image") not in ["blaxel/base-image:latest"]:
             kw["from_"] = image_ref((o or {}).get("image"))
         if (o or {}).get("memory") is not None:
             kw["memory_gb"] = max(1, (o or {}).get("memory") * 1048576 / 1e9)
         if (o or {}).get("labels") is not None:
             kw["labels"] = (o or {}).get("labels")
+        if (o or {}).get("ttl") is not None:
+            kw["delete_after_seconds"] = round(float(str((o or {}).get("ttl")).rstrip("smhd")) * {"m": 60, "h": 3600, "d": 86400}.get(str((o or {}).get("ttl"))[-1:], 1))
         kw["get_or_create"] = True
         answer = await art().sandboxes.create(**kw)
         for each in (o or {}).get("ports") or []:
@@ -241,7 +264,7 @@ class _SyncSandboxInstanceProcess:
         self._owner = owner
 
     def _exec(self, o: Dict[str, Any]) -> Any:
-        refuse_others("blaxel", "SyncSandboxInstance.process.exec", (o or {}), ["command", "env", "timeout", "working_dir"])
+        refuse_others("blaxel", "SyncSandboxInstance.process.exec", (o or {}), ["command", "env", "timeout", "wait_for_completion", "working_dir"])
         kw: Dict[str, Any] = {}
         if (o or {}).get("command") is not None:
             kw["cmd"] = (o or {}).get("command")
@@ -254,10 +277,13 @@ class _SyncSandboxInstanceProcess:
         kw["wait"] = False
         kw["stdin_open"] = True
         answer = rt().sandboxes.exec(self._owner.id, **kw)
-        return ProcessResponse(Process(self._owner.id, answer.id))
+        p = Process(self._owner.id, answer.id)
+        if (o or {}).get("wait_for_completion") is True:
+            p.ran()
+        return ProcessResponse(p)
 
     async def _exec_async(self, o: Dict[str, Any]) -> Any:
-        refuse_others("blaxel", "SyncSandboxInstance.process.exec", (o or {}), ["command", "env", "timeout", "working_dir"])
+        refuse_others("blaxel", "SyncSandboxInstance.process.exec", (o or {}), ["command", "env", "timeout", "wait_for_completion", "working_dir"])
         kw: Dict[str, Any] = {}
         if (o or {}).get("command") is not None:
             kw["cmd"] = (o or {}).get("command")
@@ -270,7 +296,10 @@ class _SyncSandboxInstanceProcess:
         kw["wait"] = False
         kw["stdin_open"] = True
         answer = await art().sandboxes.exec(self._owner.id, **kw)
-        return ProcessResponse(Process(self._owner.id, answer.id))
+        p = Process(self._owner.id, answer.id)
+        if (o or {}).get("wait_for_completion") is True:
+            await p.ran_async()
+        return ProcessResponse(p)
 
     exec = aio(_exec, _exec_async)
 

@@ -208,7 +208,7 @@ class SecretSettings:
     visible: Optional[bool] = None
     #: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
     hosts: Optional[List[str]] = None
-    #: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
+    #: Header to set on every request to its hosts, for an API that reads its key from one we don't know. The placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key, apikey and similar), with or without this. Hidden secrets only.
     header: Optional[str] = None
     #: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
     format: Optional[str] = None
@@ -272,7 +272,7 @@ class SecretInfo(Answer):
     visible: Optional[bool] = None
     #: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
     hosts: Optional[List[str]] = None
-    #: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
+    #: Header to set on every request to its hosts, for an API that reads its key from one we don't know. The placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key, apikey and similar), with or without this. Hidden secrets only.
     header: Optional[str] = None
     #: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
     format: Optional[str] = None
@@ -360,7 +360,7 @@ class SecretSet:
     visible: Optional[bool] = None
     #: Hosts the value is sent to, over HTTPS on port 443: a host name or a wildcard such as `*.example.com`. For domains where anyone can register a subdomain, such as `supabase.co`, list each full host name. If omitted when you set a new value, an existing secret keeps its hosts, header, scope and policies, and a new secret with a well-known name (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY and similar) is sent only to that vendor's API. Required for any other name. Not allowed for visible secrets.
     hosts: Optional[List[str]] = None
-    #: Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only.
+    #: Header to set on every request to its hosts, for an API that reads its key from one we don't know. The placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key, apikey and similar), with or without this. Hidden secrets only.
     header: Optional[str] = None
     #: Header value, containing `{value}`, which is replaced by the secret. Defaults to `{value}`. Hidden secrets only.
     format: Optional[str] = None
@@ -444,7 +444,7 @@ class Secret:
 
     @property
     def header(self) -> Optional[str]:
-        """Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only."""
+        """Header to set on every request to its hosts, for an API that reads its key from one we don't know. The placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key, apikey and similar), with or without this. Hidden secrets only."""
         return read(self, "header")
 
     @property
@@ -580,7 +580,7 @@ class AsyncSecret:
 
     @property
     def header(self) -> Optional[str]:
-        """Header to set on every request to its hosts. By default, the placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key and similar). Hidden secrets only."""
+        """Header to set on every request to its hosts, for an API that reads its key from one we don't know. The placeholder is replaced wherever your code puts it in a credential header (Authorization, x-api-key, apikey and similar), with or without this. Hidden secrets only."""
         return read(self, "header")
 
     @property

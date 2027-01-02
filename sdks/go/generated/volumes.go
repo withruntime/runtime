@@ -27,8 +27,10 @@ type VolumeSettings struct {
 // VolumeCreate A volume to create: an empty disk, formatted as ext4 on first mount.
 type VolumeCreate struct {
 	VolumeSettings
-	// Name A name. Names don't have to be unique; if two volumes share one, use the ID.
+	// Name A name, unique among the project's volumes.
 	Name *string `json:"name,omitzero"`
+	// GetOrCreate With `name`: return the existing volume with that name, unchanged, or create it.
+	GetOrCreate *bool `json:"getOrCreate,omitzero"`
 	// Labels Labels to filter by.
 	Labels map[string]string `json:"labels,omitzero"`
 	// SizeMib Size in MiB, 64 to 409600 (400 GiB). Defaults to 10240 (10 GiB). It can be grown later, but not shrunk. Billed for its full size while attached to a running machine, and otherwise only for the bytes stored. Can't be combined with `from`, which uses the snapshot's size. At least 64. At most 409600. Default: 10240.
@@ -47,7 +49,7 @@ type VolumeCreate struct {
 
 // VolumeSnapshot A volume snapshot to take.
 type VolumeSnapshot struct {
-	// Name A name. If two snapshots share one, use the ID.
+	// Name A name. Snapshots can share one: reading, restoring or starting from that name then uses the newest, and updating or deleting needs the ID.
 	Name *string `json:"name,omitzero"`
 	// Labels Labels to filter by.
 	Labels map[string]string `json:"labels,omitzero"`
@@ -56,6 +58,8 @@ type VolumeSnapshot struct {
 // VolumeUpdate Changes to a volume. Omitted fields keep their value.
 type VolumeUpdate struct {
 	StoredUpdate
+	// Name New name, unique among the project's volumes.
+	Name *string `json:"name,omitzero"`
 	// SizeMib New, larger size in MiB, up to 409600 (400 GiB). The volume must be detached and can't shrink. Its data is kept, and the file system grows on the next mount. At least 64. At most 409600.
 	SizeMib *int64 `json:"sizeMiB,omitzero"`
 	// SnapshotSchedule New automatic snapshot schedule. Set `everySeconds` to 0 to turn it off.

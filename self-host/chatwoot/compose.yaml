@@ -19,6 +19,7 @@ services:
       POSTGRES_USERNAME: chatwoot
       POSTGRES_PASSWORD: ${DB_PASSWORD:?}
       POSTGRES_DATABASE: chatwoot
+      DISABLE_TELEMETRY: "true" # no usage counts to its makers; one call a day stays
     volumes:
       - storage:/app/storage
     depends_on:

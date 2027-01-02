@@ -3,12 +3,13 @@
 """withruntime.e2b.desktop: e2b-desktop's Sandbox on a Runtime desktop. Change `from e2b_desktop import` to `from withruntime.e2b.desktop import`; RUNTIME_API_KEY replaces E2B_API_KEY, which is never read or sent. Its screen is 1280x800, always shown through noVNC (stream.get_url)."""
 
 import contextlib  # noqa: F401
+import json  # noqa: F401
 import math  # noqa: F401
 import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, _copy, _given, _Held, aio, image_ref, port_url, port_url_async, refuse_others,
+    Process, Refused, _copy, _given, _Held, _Shown, aio, image_ref, port_url, port_url_async, refuse_others,
 )
 
 rt, art = _copy("e2b_desktop")
@@ -19,7 +20,7 @@ class _Enum(str):
         return str(self)
 
 
-class CommandResult:
+class CommandResult(_Shown):
     def __init__(self, answer: Any) -> None:
         a = answer
         self.stdout = str(getattr(a, "stdout", None) or "")
@@ -36,7 +37,7 @@ class CommandExitError(Exception):
         self.exit_code = (-1 if getattr(a, "exit_code", None) is None else getattr(a, "exit_code", None))
 
 
-class Execution:
+class Execution(_Shown):
     def __init__(self, answer: Any) -> None:
         a = answer
         self.text = str(next((getattr(x, "text", None) for x in (getattr(a, "results", None) or []) if getattr(x, "main", None)), None) or "")
@@ -45,6 +46,8 @@ class Execution:
 
 
 class CommandHandle(_Held):
+    _shows = ("pid",)
+
     def __init__(self, p: Process) -> None:
         self._p = p
 

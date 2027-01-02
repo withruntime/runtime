@@ -3,12 +3,13 @@
 """withruntime.modal: Modal Sandboxes on Runtime. Change `import modal` to `from withruntime import modal`; RUNTIME_API_KEY replaces Modal's token. An app is a label; an image is a Runtime image or snapshot, or a public image by its reference."""
 
 import contextlib  # noqa: F401
+import json  # noqa: F401
 import math  # noqa: F401
 import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, _copy, _given, _Held, aio, image_ref, port_url, port_url_async, refuse_others,
+    Process, Refused, _copy, _given, _Held, _Shown, aio, image_ref, port_url, port_url_async, refuse_others,
 )
 from withruntime.generated import AlreadyExistsError as AlreadyExistsError  # noqa: F401
 from withruntime.generated import NotFoundError as NotFoundError  # noqa: F401
@@ -245,6 +246,8 @@ class Image(_Held):
 
 
 class ContainerProcess(_Held):
+    _shows = ()
+
     def __init__(self, p: Process) -> None:
         self._p = p
 

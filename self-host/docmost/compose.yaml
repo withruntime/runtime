@@ -9,6 +9,7 @@ services:
       APP_SECRET: ${APP_SECRET:?}
       DATABASE_URL: postgresql://docmost:${DB_PASSWORD:?}@db:5432/docmost
       REDIS_URL: redis://redis:6379
+      DISABLE_TELEMETRY: "true" # no usage data to its makers
     volumes:
       - storage:/app/data/storage
     depends_on:

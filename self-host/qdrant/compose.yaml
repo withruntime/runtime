@@ -6,6 +6,7 @@ services:
       - "6333:6333"
     environment:
       QDRANT__SERVICE__API_KEY: ${API_KEY:?}
+      QDRANT__TELEMETRY_DISABLED: "true" # no usage data to its makers
     volumes:
       - data:/qdrant/storage
     restart: unless-stopped

@@ -9,6 +9,7 @@ services:
       SONAR_JDBC_USERNAME: sonar
       SONAR_JDBC_PASSWORD: ${DB_PASSWORD:?}
       SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      SONAR_TELEMETRY_ENABLE: "false" # no usage data to its makers; one call at the start stays
     volumes:
       - data:/opt/sonarqube/data
       - extensions:/opt/sonarqube/extensions

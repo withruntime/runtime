@@ -44,5 +44,8 @@ configs:
       import os
       SQLALCHEMY_DATABASE_URI = "postgresql+psycopg2://superset:" + os.environ["DB_PASSWORD"] + "@db/superset"
       ENABLE_PROXY_FIX = True
+      from superset.config import TALISMAN_CONFIG
+      pictures = TALISMAN_CONFIG["content_security_policy"]["img-src"]
+      pictures[:] = [p for p in pictures if "scarf.sh" not in p] # no counting pixel of its makers
 volumes:
   db:

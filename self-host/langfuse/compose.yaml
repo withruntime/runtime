@@ -1,7 +1,7 @@
 x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": [] }
 services:
   web:
-    image: langfuse/langfuse:3
+    image: langfuse/langfuse:4
     ports:
       - "3000:3000"
     environment: &environment
@@ -36,6 +36,8 @@ services:
       LANGFUSE_INIT_ORG_NAME: Main
       LANGFUSE_INIT_PROJECT_ID: main
       LANGFUSE_INIT_PROJECT_NAME: Main
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-main
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-${PROJECT_KEY:?}
       LANGFUSE_INIT_USER_EMAIL: admin@example.com
       LANGFUSE_INIT_USER_NAME: Admin
       LANGFUSE_INIT_USER_PASSWORD: ${ADMIN_PASSWORD:?}
@@ -50,7 +52,7 @@ services:
         condition: service_started
     restart: unless-stopped
   worker:
-    image: langfuse/langfuse-worker:3
+    image: langfuse/langfuse-worker:4
     environment: *environment
     depends_on:
       db:
@@ -63,7 +65,7 @@ services:
         condition: service_started
     restart: unless-stopped
   clickhouse:
-    image: clickhouse/clickhouse-server:25.8
+    image: clickhouse/clickhouse-server:26.8
     environment:
       CLICKHOUSE_USER: clickhouse
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}

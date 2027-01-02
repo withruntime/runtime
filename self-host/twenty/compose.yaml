@@ -9,6 +9,7 @@ services:
       APP_SECRET: ${APP_SECRET:?}
       PG_DATABASE_URL: postgres://twenty:${DB_PASSWORD:?}@db:5432/twenty
       REDIS_URL: redis://redis:6379
+      TELEMETRY_ENABLED: "false" # no usage data to its makers
     volumes:
       - storage:/app/packages/twenty-server/.local-storage
     depends_on:
@@ -27,6 +28,7 @@ services:
       REDIS_URL: redis://redis:6379
       DISABLE_DB_MIGRATIONS: "true"
       DISABLE_CRON_JOBS_REGISTRATION: "true"
+      TELEMETRY_ENABLED: "false"
     volumes:
       - storage:/app/packages/twenty-server/.local-storage
     depends_on:

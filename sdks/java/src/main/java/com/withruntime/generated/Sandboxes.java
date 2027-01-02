@@ -2070,7 +2070,7 @@ public final class Sandboxes extends Machines {
       return on().fork(id, null, null);
     }
 
-    /** Restores a machine's disk to an earlier second, as if it had lost power then. It keeps its ID, name, settings and network address, but not its memory. Later changes stay in its history, so you can restore forward again. A running machine reboots from the restored disk before the call returns; a paused one stays paused and boots from it when it next resumes. A retry with the same Idempotency-Key returns the same result. */
+    /** Restores a machine to one of its snapshots or to an earlier second. A snapshot brings back its files, memory and running processes as they were, and volumes it had then as new ones. An earlier second brings back the disk alone, as if it had lost power then, and boots from it. Either way it keeps its ID, name, settings and network address, and later changes stay in its history, so you can restore forward again. A running machine runs again before the call returns; a paused one stays paused until it next resumes. A retry with the same Idempotency-Key returns the same result. */
     public Sandbox restore(RestoreRequest input) {
       take(on().restore(id, input, null));
       return this;
@@ -7050,6 +7050,9 @@ public final class Sandboxes extends Machines {
     /** The ID of what it is attached to, if anything. */
     public String attachedTo;
 
+    /** The path an attached volume is mounted at, such as `/data`. */
+    public String path;
+
     /** Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet. */
     public String moving;
 
@@ -7140,6 +7143,11 @@ public final class Sandboxes extends Machines {
 
     public Stored attachedTo(String v) {
       this.attachedTo = v;
+      return this;
+    }
+
+    public Stored path(String v) {
+      this.path = v;
       return this;
     }
 
@@ -7243,6 +7251,7 @@ public final class Sandboxes extends Machines {
       o.storedBytes = KitJson.asLong(m.get("storedBytes"));
       o.parentId = KitJson.asString(m.get("parentId"));
       o.attachedTo = KitJson.asString(m.get("attachedTo"));
+      o.path = KitJson.asString(m.get("path"));
       o.moving = KitJson.asString(m.get("moving"));
       o.createdAt = KitJson.asString(m.get("createdAt"));
       o.version = KitJson.asLong(m.get("version"));
@@ -7273,6 +7282,7 @@ public final class Sandboxes extends Machines {
       if (storedBytes != null) m.put("storedBytes", storedBytes);
       if (parentId != null) m.put("parentId", parentId);
       if (attachedTo != null) m.put("attachedTo", attachedTo);
+      if (path != null) m.put("path", path);
       if (moving != null) m.put("moving", moving);
       if (createdAt != null) m.put("createdAt", createdAt);
       if (version != null) m.put("version", version);

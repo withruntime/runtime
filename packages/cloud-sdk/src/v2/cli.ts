@@ -994,8 +994,9 @@ async function ssh(baseUrl: string, id: string | undefined, words: string[]): Pr
     return 0;
   }
   const line = words.slice(words[0] === "--" ? 1 : 0).join(" ");
+  const [, user, on] = /^([\w.-]+)@(.+)$/.exec(id) ?? [];
   const here = { input: true, stops: true, tty: !line || Boolean(process.stdout.isTTY) };
-  return print(await called(new Transport({ baseUrl }), routesOf(document()), "sandboxes.exec", { id, cmd: line || ["bash", "-l"] }, here));
+  return print(await called(new Transport({ baseUrl }), routesOf(document()), "sandboxes.exec", { id: on ?? id, ...(user && { user }), cmd: line || ["bash", "-l"] }, here));
 }
 
 /** `runtime queue consume <id> -- <command>`: each message as it comes, on the command's standard input and in RUNTIME_MESSAGE: done with where it ends well,
@@ -1332,7 +1333,8 @@ function worded(commands: Command[], argv: string[]): string[] {
     return does ? [first, does, ...rest.slice(1)] : [first, "list-topics", ...rest];
   }
   if (first === "build" && second && !its) return worded(commands, ["images", "build", second, ...rest.map((a) => a.replace(/^(--tag|-t)(?==|$)/, "--name"))]);
-  if (first === "shell" && second && !second.startsWith("-") && !rest.some((a) => a.startsWith("--session"))) return ["ssh", second, ...rest];
+  if (first === "scp") return ["cp", second, ...rest];
+  if (/^(shell|terminal|console|attach|connect)$/.test(first) && second && !second.startsWith("-") && !rest.some((a) => a.startsWith("--session"))) return ["ssh", second, ...rest];
   if (/^(files?|fs)$/.test(verb) && commands.some((x) => x.name === `${its}.exec`) && /^(chmod|chown)$/.test(rest[0] ?? "")) {
     const [, on, at] = /^([^:/]+):(\/.*)$/.exec(rest[1] ?? "") ?? [], [id, path, to, ...more] = on ? [on, at!, ...rest.slice(2)] : rest.slice(1);
     if (id && path && to) return [first, "exec", id, ...more.filter((a) => /^--user/.test(a)), "--", rest[0]!, ...more.filter((a) => /^(-R|--recursive)$/.test(a)), to, path];
@@ -1542,7 +1544,7 @@ function worded(commands: Command[], argv: string[]): string[] {
   const machine = !own && (!path || verb === "deploy") && commands.some((x) => x.name === `${product}.update`) && commands.some((x) => x.name === `${product}.${LOGS}`);
   if (machine) {
     const [id = "", ...more] = rest, what = meaning("machine", verb);
-    if (/^(shell|terminal|attach|console|bash|ssh)$/.test(verb) && id && !id.startsWith("-")) return ["ssh", ...rest];
+    if (/^(shell|terminal|attach|console|bash|ssh|connect)$/.test(verb) && id && !id.startsWith("-")) return ["ssh", ...rest];
     if (verb === "mv" && bareWords(rest, 3)) return filed(first, "mv", rest)!;
     if (verb === "watch" && id && !id.startsWith("-")) return filed(first, "watch", rest)!;
     if (/^(url|get-url)$/.test(verb) && /^\d+$/.test(more[0] ?? "")) return ["previews", "create", ...ported(rest)];

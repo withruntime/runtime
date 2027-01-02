@@ -1,0 +1,18 @@
+x-runtime: { "vcpu": 4, "memoryGB": 8, "diskGB": 32, "networks": [], "secrets": [] }
+services:
+  whisper:
+    image: hwdsl2/whisper-server:latest
+    ports:
+      - "9000:9000"
+    environment:
+      WHISPER_API_KEY: ${API_KEY:?}
+      WHISPER_MODEL: ${WHISPER_MODEL:-large-v3-turbo}
+      WHISPER_THREADS: ${WHISPER_THREADS:-4}
+      WHISPER_CONDITION_ON_PREVIOUS_TEXT: "false"
+      WHISPER_DIARIZATION: ${WHISPER_DIARIZATION:-false}
+      WHISPER_DISABLE_USAGE_COUNTS: 1
+    volumes:
+      - models:/var/lib/whisper
+    restart: unless-stopped
+volumes:
+  models:

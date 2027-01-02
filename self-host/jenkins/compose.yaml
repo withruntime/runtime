@@ -2,6 +2,8 @@ x-runtime: { "vcpu": 1, "memoryGB": 2, "diskGB": 16, "networks": [], "secrets": 
 services:
   jenkins:
     image: jenkins/jenkins:lts
+    environment:
+      JENKINS_JAVA_OPTS: -Dhudson.model.UsageStatistics.disabled=true # no usage data to its makers
     ports:
       - "8080:8080"
     volumes:

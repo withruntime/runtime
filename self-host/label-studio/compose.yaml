@@ -16,6 +16,9 @@ services:
       POSTGRE_NAME: labelstudio
       POSTGRE_USER: labelstudio
       POSTGRE_PASSWORD: ${DB_PASSWORD:?}
+      COLLECT_ANALYTICS: "false" # no usage data to its makers
+      SENTRY_DSN: "" # no crash reports to them either
+      FRONTEND_SENTRY_DSN: ""
     volumes:
       - data:/label-studio/data
     depends_on:

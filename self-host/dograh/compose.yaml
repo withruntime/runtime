@@ -55,7 +55,7 @@ services:
         condition: service_started
     restart: unless-stopped
   files:
-    image: minio/minio:latest
+    image: pgsty/silo:latest # MinIO, whose own image is gone from Docker Hub
     command: server /data
     environment:
       MINIO_ROOT_USER: dograh

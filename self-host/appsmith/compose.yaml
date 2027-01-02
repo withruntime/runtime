@@ -2,6 +2,8 @@ x-runtime: { "vcpu": 2, "memoryGB": 4, "diskGB": 32, "networks": [], "secrets": 
 services:
   appsmith:
     image: appsmith/appsmith-ce:latest
+    environment:
+      APPSMITH_DISABLE_TELEMETRY: "true" # no usage events to its makers, once it was restarted after you made your account; a ping every 2 hours stays
     ports:
       - "80:80"
     volumes:

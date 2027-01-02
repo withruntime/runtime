@@ -23,8 +23,10 @@ export interface VolumeSettings {
 
 /** A volume to create: an empty disk, formatted as ext4 on first mount. Give at most one of `sizeMiB` and `from`. */
 export interface VolumeCreate extends VolumeSettings {
-  /** A name. Names don't have to be unique; if two volumes share one, use the ID. */
+  /** A name, unique among the project's volumes. */
   name?: string;
+  /** With `name`: return the existing volume with that name, unchanged, or create it. */
+  getOrCreate?: boolean;
   /** Labels to filter by. */
   labels?: Record<string, string>;
   /** Size in MiB, 64 to 409600 (400 GiB). Defaults to 10240 (10 GiB). It can be grown later, but not shrunk. Billed for its full size while attached to a running machine, and otherwise only for the bytes stored. Can't be combined with `from`, which uses the snapshot's size. At least 64. At most 409600. Default: 10240. */
@@ -43,7 +45,7 @@ export interface VolumeCreate extends VolumeSettings {
 
 /** A volume snapshot to take. */
 export interface VolumeSnapshot {
-  /** A name. If two snapshots share one, use the ID. */
+  /** A name. Snapshots can share one: reading, restoring or starting from that name then uses the newest, and updating or deleting needs the ID. */
   name?: string;
   /** Labels to filter by. */
   labels?: Record<string, string>;
@@ -51,6 +53,8 @@ export interface VolumeSnapshot {
 
 /** Changes to a volume. Omitted fields keep their value. */
 export interface VolumeUpdate extends StoredUpdate {
+  /** New name, unique among the project's volumes. */
+  name?: string;
   /** New, larger size in MiB, up to 409600 (400 GiB). The volume must be detached and can't shrink. Its data is kept, and the file system grows on the next mount. At least 64. At most 409600. */
   sizeMiB?: number;
   /** New automatic snapshot schedule. Set `everySeconds` to 0 to turn it off. */
@@ -145,6 +149,11 @@ export class Volume {
   /** The ID of what it is attached to, if anything. */
   get attachedTo(): string | undefined {
     return this.info.attachedTo;
+  }
+
+  /** The path an attached volume is mounted at, such as `/data`. */
+  get path(): string | undefined {
+    return this.info.path;
   }
 
   /** Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet. */
@@ -361,6 +370,10 @@ export interface Volume {
   put(...args: any[]): Promise<any>;
   push(...args: any[]): Promise<any>;
   write(...args: any[]): Promise<any>;
+  writeText(...args: any[]): Promise<any>;
+  writeTextFile(...args: any[]): Promise<any>;
+  readText(...args: any[]): Promise<any>;
+  readTextFile(...args: any[]): Promise<any>;
   deleteFile(...args: any[]): Promise<any>;
   removeFile(...args: any[]): Promise<any>;
 }
@@ -388,6 +401,10 @@ export interface Volumes {
   put(id: string, ...args: any[]): Promise<any>;
   push(id: string, ...args: any[]): Promise<any>;
   write(id: string, ...args: any[]): Promise<any>;
+  writeText(id: string, ...args: any[]): Promise<any>;
+  writeTextFile(id: string, ...args: any[]): Promise<any>;
+  readText(id: string, ...args: any[]): Promise<any>;
+  readTextFile(id: string, ...args: any[]): Promise<any>;
   deleteFile(id: string, ...args: any[]): Promise<any>;
   removeFile(id: string, ...args: any[]): Promise<any>;
 }

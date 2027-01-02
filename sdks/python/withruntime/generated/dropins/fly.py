@@ -3,12 +3,13 @@
 """withruntime.fly: Fly's Sprites on Runtime. Change `from sprites import` to `from withruntime.fly import`; RUNTIME_API_KEY replaces SPRITE_TOKEN, which is never read or sent. A sprite is a Runtime sandbox found by its name; a run's stdout and stderr are text."""
 
 import contextlib  # noqa: F401
+import json  # noqa: F401
 import math  # noqa: F401
 import types  # noqa: F401
 from typing import Any, Dict  # noqa: F401
 
 from withruntime.generated.dropins._runtime import (  # noqa: F401
-    Process, Refused, _copy, _given, _Held, aio, image_ref, port_url, port_url_async, refuse_others,
+    Process, Refused, _copy, _given, _Held, _Shown, aio, image_ref, port_url, port_url_async, refuse_others,
 )
 
 rt, art = _copy("fly")
@@ -19,7 +20,7 @@ class _Enum(str):
         return str(self)
 
 
-class CompletedProcess:
+class CompletedProcess(_Shown):
     def __init__(self, answer: Any) -> None:
         a = answer
         self.returncode = (-1 if getattr(a, "exit_code", None) is None else getattr(a, "exit_code", None))
@@ -27,7 +28,7 @@ class CompletedProcess:
         self.stderr = str(getattr(a, "stderr", None) or "")
 
 
-class RunCodeResult:
+class RunCodeResult(_Shown):
     def __init__(self, answer: Any) -> None:
         a = answer
         self.stdout = str(getattr(a, "stdout", None) or "")

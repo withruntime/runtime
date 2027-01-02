@@ -206,6 +206,11 @@ export class Image {
     return this.info.attachedTo;
   }
 
+  /** The path an attached volume is mounted at, such as `/data`. */
+  get path(): string | undefined {
+    return this.info.path;
+  }
+
   /** Set if a volume was still being attached or detached when the update returned. `attaching`: not mounted yet, so files written to its path now don't go to the volume. `detaching`: not released yet. */
   get moving(): "attaching" | "detaching" | (string & {}) | undefined {
     return this.info.moving;

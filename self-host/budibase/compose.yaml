@@ -16,6 +16,7 @@ services:
       PLATFORM_URL: ${PUBLIC_URL:?}
       BB_ADMIN_USER_EMAIL: admin@example.com
       BB_ADMIN_USER_PASSWORD: ${ADMIN_PASSWORD:?}
+      ENABLE_ANALYTICS: "false" # no usage data to its makers
     volumes:
       - data:/data
     restart: unless-stopped

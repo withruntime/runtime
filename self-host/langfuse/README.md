@@ -12,12 +12,12 @@ npx withruntime up langfuse
 It generates the passwords and prints the HTTPS URL. You need Node.js and a [Runtime Cloud](https://withruntime.com) account.
 [Monthly cost, first sign-in and updates](https://withruntime.com/deploy/langfuse).
 
-Langfuse 3 needs six services, which makes it tedious to self-host. All of them are in `compose.yaml`, with eight generated secrets.
+Langfuse 4 needs six services, which makes it tedious to self-host. All of them are in `compose.yaml`, with nine generated secrets.
 
 ## Run it on your own machine
 
 ```bash
-for k in ADMIN_PASSWORD CLICKHOUSE_PASSWORD DB_PASSWORD ENCRYPTION_KEY MINIO_PASSWORD NEXTAUTH_SECRET REDIS_PASSWORD SALT; do echo "$k=$(openssl rand -hex 32)"; done > .env
+for k in ADMIN_PASSWORD CLICKHOUSE_PASSWORD DB_PASSWORD ENCRYPTION_KEY MINIO_PASSWORD NEXTAUTH_SECRET PROJECT_KEY REDIS_PASSWORD SALT; do echo "$k=$(openssl rand -hex 32)"; done > .env
 echo PUBLIC_URL=http://localhost:3000 >> .env
 docker compose up -d
 ```

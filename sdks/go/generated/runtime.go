@@ -980,7 +980,7 @@ func (t *Transport) Do(ctx context.Context, method, path string, query url.Value
 			res.Body = &silent{ReadCloser: res.Body, quiet: quiet, cancel: cancel}
 		}
 		text, err := io.ReadAll(res.Body)
-		if err != nil && context.Cause(actx) == errSilent {
+		if context.Cause(actx) == errSilent {
 			err = errSilent
 			silences++
 		}

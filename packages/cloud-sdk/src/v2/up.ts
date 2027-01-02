@@ -260,7 +260,7 @@ export function filesOf(dir: string, at = [""], had?: (file: string) => boolean)
     if (is?.isDirectory()) folder(f.replace(/\/$/, ""));
     else if (is) files.sent.push(f);
   }
-  files.sent = [...new Set(files.sent)].filter((f) => !/(^|\/)public\/hot$/.test(f) || !isFile(join(dir, f, "../../package.json")) || !readFileSync(join(dir, f, "../../package.json"), "utf8").includes('"laravel-vite-plugin"'));
+  files.sent = [...new Set(files.sent)].filter((f) => !/(^|\/)(\.venv|node_modules)$/.test(f) && (!/(^|\/)public\/hot$/.test(f) || !isFile(join(dir, f, "../../package.json")) || !readFileSync(join(dir, f, "../../package.json"), "utf8").includes('"laravel-vite-plugin"')));
   return files;
 }
 

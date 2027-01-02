@@ -16,6 +16,7 @@ services:
     environment:
       ORIGIN: ${PUBLIC_URL:?}
       OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:?}
+      DO_NOT_TRACK: "1" # no usage data to its makers
     volumes:
       - state:/home/node/.openclaw
     restart: unless-stopped
